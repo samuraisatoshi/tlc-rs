@@ -245,8 +245,11 @@ fn the_options_whose_effect_the_binary_reproduces_are_executed_not_refused() {
 
 #[test]
 fn the_pool_size_comes_from_the_option_then_the_environment_then_a_quarter_of_the_cores() {
-    // A opção é a do jar; o conjunto tem sempre o mesmo tamanho que ela quando ela aparece.
-    assert_eq!(run("-workers 4 Ok.tla").pool, 4);
+    // O teto padrao e o numero de nucleos da maquina, entao a assercao usa o menor dos dois:
+    // o runner do CI tem menos nucleos que esta maquina (falhou em 2026-12-03 por isso).
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    // A opção é a do jar; o conjunto tem o tamanho dela ou o teto da máquina.
+    assert_eq!(run("-workers 4 Ok.tla").pool, 4.min(cores));
     assert_eq!(run("-workers 1 Ok.tla").pool, 1, "a régua passa -workers 1");
     let environment = [("TLARS_WORKERS", "6")];
     let Parsed::Run(options) = with_environment("Ok.tla", &environment) else {
@@ -254,20 +257,21 @@ fn the_pool_size_comes_from_the_option_then_the_environment_then_a_quarter_of_th
     };
     assert_eq!(
         (options.workers, options.pool),
-        (1, 6),
+        (1, 6.min(cores)),
         "o resumo fica em 1"
     );
     let Parsed::Run(options) = with_environment("-workers 2 Ok.tla", &environment) else {
         panic!("esperava Run");
     };
-    assert_eq!(options.pool, 2, "a opção vale mais que a variável");
+    assert_eq!(
+        options.pool,
+        2.min(cores),
+        "a opção vale mais que a variável"
+    );
     // Sem opção nem variável, um quarto dos núcleos; com o piso padrão de 1.
     let default = run("Ok.tla");
     assert!(default.pool >= 1);
-    assert_eq!(
-        default.pool,
-        (std::thread::available_parallelism().map_or(1, |n| n.get()) * 25 + 50) / 100
-    );
+    assert_eq!(default.pool, ((cores * 25 + 50) / 100).max(1));
 }
 
 #[test]

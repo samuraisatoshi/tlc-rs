@@ -117,12 +117,12 @@ impl Fp64 {
     /// The same as extending by each byte of `bytes`, eight bytes per table step.
     pub fn extend_bytes(&self, fp: u64, bytes: &[u8]) -> u64 {
         let mut fp = fp;
-        let mut chunks = bytes.chunks_exact(8);
-        for c in &mut chunks {
-            let word = u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]);
+        let (words, rest) = bytes.as_chunks::<8>();
+        for c in words {
+            let word = u64::from_le_bytes(*c);
             fp = self.slice::<8>(fp, word);
         }
-        for &byte in chunks.remainder() {
+        for &byte in rest {
             fp = self.step(fp, byte);
         }
         fp

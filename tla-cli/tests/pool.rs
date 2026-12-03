@@ -1,0 +1,127 @@
+//! The search with more than one worker (card CD-TLARS-108), with the `tlc-rs` binary as a process,
+//! on the versioned fixtures of `xtask/check-fixtures`.
+//!
+//! - `the_pool_runs_the_requested_number_of_workers` must fail on the code before the card: the
+//!   binary showed the number of workers and searched with one thread. The pool prints the line
+//!   `tlc-rs lock stats: workers=N ...` on the error output when `TLARS_LOCK_STATS` is set.
+//! - `a_search_with_more_workers_gives_the_verdict_totals_and_trace_of_one_worker` holds the
+//!   parity: the exit code, the totals of a complete search, the depth, and the error with its
+//!   trace are those of one worker. It passes before the card and must stay green after it.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A new folder with the check fixtures.
+struct Folder {
+    dir: PathBuf,
+}
+
+impl Folder {
+    fn new(label: &str) -> Folder {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("pool-{label}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create the test folder");
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/check-fixtures");
+        for entry in fs::read_dir(fixtures).expect("read the fixtures") {
+            let path = entry.expect("entry").path();
+            let spec = matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("tla" | "cfg")
+            );
+            if path.is_file() && spec {
+                fs::copy(&path, dir.join(path.file_name().expect("name"))).expect("copy");
+            }
+        }
+        Folder { dir }
+    }
+
+    fn run(&self, spec: &str, workers: usize, stats: bool) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tlc-rs"));
+        command
+            .current_dir(&self.dir)
+            .args(["-workers", &workers.to_string(), "-fp", "0", "-seed", "1"])
+            .args(["-config", &format!("{spec}.cfg"), &format!("{spec}.tla")]);
+        for (name, _) in std::env::vars() {
+            if name.starts_with("TLCRS_") || name == "TLARS_LOCK_STATS" {
+                command.env_remove(name);
+            }
+        }
+        if stats {
+            command.env("TLARS_LOCK_STATS", "1");
+        }
+        command.output().expect("run tlc-rs")
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn stdout_of(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// What must not change with the number of workers: the exit code, the error text, the depth and,
+/// for a search that completes, the totals. For an error, the trace keeps its length (a search
+/// with BFS levels finds a shortest trace) but not its steps: when two violations are at the same
+/// level, the jar with more than one worker reports the one that a worker met first. A search that
+/// stops on an error has totals that depend on when it stopped, so they are left out there.
+fn verdict_of(output: &Output) -> (i32, Vec<String>) {
+    let code = output
+        .status
+        .code()
+        .expect("the process exited with a code");
+    let text = stdout_of(output);
+    let completed = code == 0;
+    let mut lines: Vec<String> = text
+        .lines()
+        .filter(|line| {
+            line.starts_with("Error:")
+                || line.starts_with("The depth of the complete state graph search")
+                || (completed && line.contains(" states generated, "))
+        })
+        .map(str::to_string)
+        .collect();
+    let trace_states = text
+        .lines()
+        .filter(|line| line.starts_with("State "))
+        .count();
+    lines.push(format!("trace states: {trace_states}"));
+    (code, lines)
+}
+
+#[test]
+fn the_pool_runs_the_requested_number_of_workers() {
+    let folder = Folder::new("workers");
+    for workers in [2, 4] {
+        let output = folder.run("Diamond", workers, true);
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(
+            stderr.contains(&format!("tlc-rs lock stats: workers={workers} ")),
+            "no pool line for -workers {workers}; the error output was:\n{stderr}"
+        );
+    }
+}
+
+#[test]
+fn a_search_with_more_workers_gives_the_verdict_totals_and_trace_of_one_worker() {
+    let folder = Folder::new("parity");
+    for spec in [
+        "Diamond",
+        "ManyActions",
+        "SharedSuccessor",
+        "Structured",
+        "InvariantLater",
+        "Deadlock",
+    ] {
+        let single = verdict_of(&folder.run(spec, 1, false));
+        for workers in [2, 4, 8] {
+            let many = verdict_of(&folder.run(spec, workers, false));
+            assert_eq!(many, single, "{spec} with -workers {workers}");
+        }
+    }
+}

@@ -1,0 +1,51 @@
+str	a_b
+mv	x_
+int	-2147483648
+str	Name
+int	2
+fcn	$3	$4	$0	$4
+tuple
+setn	$1	$1	$1	$1	$1	$1
+tuple	$4	$2	$2
+tuple	$3	$3
+fcn	$1	$8
+fcni	-1	$10	$10	$4
+fcn	$1	$3	$1	$9	$1	$11
+eq	$1	$12
+finite	$9
+elems	$3
+tuple
+ppr	$8
+rec	WF_f	$5
+ppr	$4
+mem	$3	$0
+excepts	$6	0
+tofcn	$14
+eq	$5	$10
+elems	$2
+tosetenum	$10
+setn	$3
+torcd	$1
+cmp	$18	$18
+pprtext	<<FALSE, m1, "tab\\there", "x", 1, 100, "tab\\there", -2147483648, 0, -1, FALSE, "tab\\there", 3, "abc", "a long string value", "tab\\there", "x", 1, FALSE, "abc">>  	100
+cmp	$17	$9
+torcd	$17
+mem	$6	$8
+apply	$5	$4
+torcd	$13
+mem	$3	$6
+cmp	$3	$13
+elems	$7
+size	$22
+mem	$15	$14
+apply	$11	$4
+isnorm	$14
+size	$18
+tofcn	$3
+cmp	$22	$20
+tofcn	$2
+selectpath	$11	$12
+deepnorm	$2
+ppr	$2
+applyargs	$8	$10	$9
+except	$12	0	$23

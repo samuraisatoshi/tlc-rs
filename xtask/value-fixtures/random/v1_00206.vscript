@@ -1,0 +1,51 @@
+str	ffhere
+int	10
+str	SF_a
+int	10
+str	tab\there
+int	3
+str	x
+interval	3	9
+fcn
+fcni	0	$8	$8	$8
+setn
+fcn	$5	$7	$3	$8	$1	$10
+tuple	$11	$9
+set
+fcnn
+apply	$12	$5
+torcd	$1
+pprtext	(3 :> -2147483648 @@ FALSE :> 0 @@ 7 :> "a long string value" @@ -2147483648 :> "x" @@ 7 :> 4 @@ m1 :> 7 @@ 3 :> "x" @@ "x" :> -2147483648 @@ 0 :> 0 @@ 0 :> 0 @@ -2147483648 :> "x" @@ "x" :> 3 @@ 7 :> m1 @@ 4 :> 7 @@ "x" :> -2147483648 @@ "a long string value" :> 7 @@ 0 :> FALSE @@ -2147483648 :> 3)	100
+eq	$1	$1
+fcn
+applyargs	$14	$16	$1
+eq	$16	$18
+selectpath	$14	$4	$1
+except	$5	0	$7
+rec
+select	$14	$1
+pprtext	{1..5, "x", "tab\\there", 1..5, "a long string value", "abc"}	40
+mem	$3	$17
+except	$11	2	$0	$18	$14
+print	$0
+size	$5
+domain	$12
+deepnorm	$14
+print	$16
+kind	$15
+mem	$9	$17
+except	$10	2	$24	$17	$23
+selectpath	$17	$4	$20
+select	$17	$11
+eq	$23	$26
+elems	$20
+except	$11	0	$17
+except	$13	1	$24	$22
+defined	$5
+apply	$17	$25
+fcn
+excepts	$21	2	1	$2	$28	0	$26
+cmp	$27	$18
+print	$6
+totuple	$6
+domain	$21

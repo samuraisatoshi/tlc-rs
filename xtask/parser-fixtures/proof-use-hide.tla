@@ -1,0 +1,7 @@
+---- MODULE M ----
+THEOREM T == TRUE
+<1> USE A, B DEF C, D
+<1> HIDE E
+<1> USE ONLY F
+<1> QED OBVIOUS
+====

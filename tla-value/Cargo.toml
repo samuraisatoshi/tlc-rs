@@ -1,0 +1,12 @@
+[package]
+name = "tla-value"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Valores do TLC para o tla-rs: o modelo de valores, a comparação, a impressão e a impressão digital"
+
+# Só os núcleos compartilhados do próprio projeto (internação e mensagens); sem dependências
+# externas (decisões D9 e D20).
+[dependencies]
+tla-intern = { path = "../tla-intern" }
+tla-msg = { path = "../tla-msg" }

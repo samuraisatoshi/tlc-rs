@@ -1,0 +1,39 @@
+mv	p_b
+mv	ab
+mv	m3
+mv	m4
+int	-1
+int	-1
+int	10
+str	
+str	back\\slash
+setn	$2	$1
+rec	a	$2	val	$0	f_1	$1
+tuple	$0	$3	$0	$2
+fcni	0	$1	$0	$3	$5
+print	$7
+deepnorm	$9
+permute	$3	2	$0	$0	$3	$1
+recn
+fcnn
+hash	$13
+hash	$13
+permute	$14	3	$1	$1	$2	$2	$3	$0
+eq	$3	$13
+cmp	$16	$13
+permute	$0	3	$0	$3	$1	$0	$2	$2
+cmp	$0	$17
+permute	$0	3	$0	$2	$1	$3	$3	$0
+eq	$13	$13
+deepnorm	$16
+cmp	$14	$16
+permute	$3	4	$0	$1	$1	$0	$2	$3	$3	$2
+permute	$18	4	$0	$2	$1	$1	$2	$3	$3	$0
+permute	$1	3	$0	$1	$1	$0	$2	$2
+cmp	$19	$21
+permute	$3	4	$0	$2	$1	$3	$2	$1	$3	$0
+set	$0	$3
+cmp	$19	$22
+permute	$3	2	$1	$2	$2	$3
+isnorm	$24
+set	$16	$12	$5	$15

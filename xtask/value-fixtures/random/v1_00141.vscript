@@ -1,0 +1,37 @@
+str	b
+mv	p_a
+int	-2
+int	4
+int	0
+str	x
+mv	p_b
+setn	$4	$2	$2	$4
+set	$5	$0	$5	$4
+fcnn	$2	$7	$2	$3
+tuple	$1	$6	$1	$4
+fcnn	$9	$6	$9	$10	$9	$9	$9	$2
+fcnn	$11	$4
+fcn	$3	$0	$2	$3	$3	$2
+interval	3	1
+set	$1	$1	$6	$1
+deepnorm	$9
+torcd	$0
+cmp	$3	$2
+applyargs	$13	$11
+apply	$10	$3
+excepts	$12	1	2	$5	$6	$5
+cmp	$1	$1
+eq	$16	$19
+deepnorm	$15
+tosetenum	$8
+tuple	$9
+eq	$9	$13
+select	$9	$2
+totuple	$13
+pprtext	5	20
+totuple	$16
+cmp	$10	$21
+pprtext	[f0 |-> "x", f1 |-> 0, f2 |-> 4, f3 |-> "abc", f4 |-> 1, f5 |-> "a long string value", f6 |-> "abc", f7 |-> -1, f8 |-> 7, f9 |-> TRUE, f10 |-> p_a, f11 |-> 1, f12 |-> FALSE, f13 |-> 3, f14 |-> <<1, 2>>, f15 |-> "x", f16 |-> 1, f17 |-> "x", f18 |-> -1, f19 |-> "tab\\there", f20 |-> -2147483648, f21 |-> 1..5, f22 |-> "a long string value", f23 |-> p_a, f24 |-> "tab\\there"]	20
+cmp	$15	$8
+mem	$16	$24
+pprtext	<<2147483647, "x", FALSE, "x", 10, 1..5, p_a, -2147483648, TRUE, 1..5, "a long string value", "tab\\there", "tab\\there", "abc", 2, 100, 5, TRUE, m1, "a long string value", "a long string value", "tab\\there", "x", "tab\\there", TRUE, p_a, 5, "tab\\there", "a long string value", "abc">>	20

@@ -1,0 +1,31 @@
+str	a b
+str	A
+int	-2147483648
+mv	p_a
+bool	true
+int	4
+int	2
+fcnn	$3	$5	$3	$1
+fcni	1	$0	$0
+setn	$1	$1
+fcni	-1	$4	$4	$4
+fcni	1
+tuple	$6	$2	$9
+recn	b	$9	x	$11
+interval	1	1
+cmp	$3	$3
+eq	$10	$9
+tofcn	$2
+fpstate
+fpstate	$6	$7	$6
+fp	$6
+fpstate	$0	$3	$1	$12
+fcnn
+fp	$16
+apply	$16	$0
+fp	$8
+hash	$15
+fpx	int	1055702911
+tofcn	$1
+selectpath	$8
+except	$12	0	$0

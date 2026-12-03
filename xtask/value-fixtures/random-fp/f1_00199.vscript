@@ -1,0 +1,22 @@
+str	a
+str	SF_a
+str	b
+int	0
+str	A
+bool	false
+tuple
+tuple	$0	$0	$6
+fcni	1	$5	$5
+set	$4	$2	$0	$0	$1
+setn	$1	$2	$2	$4
+interval	5	5
+fpx	byte	-131
+norm	$9
+except	$8	1	$2	$0
+fpx	byte	157
+fp	$7
+fpx	byte	208
+domain	$8
+fp	$6
+norm	$0
+except	$10	1	$0	$5

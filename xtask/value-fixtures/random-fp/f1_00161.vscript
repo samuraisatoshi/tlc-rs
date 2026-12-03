@@ -1,0 +1,31 @@
+int	3
+str	a b
+int	2
+bool	false
+int	2147483647
+mv	p_a
+fcni	2	$0	$2	$0
+fcni	-1
+tuple	$2	$7	$7
+interval	-2	1
+setn	$2	$0
+set	$2	$0	$2	$4	$4	$4
+fcni	-1	$9	$10
+fpx	str	xxxxxxxxxxxxxxxxxxxxxxx
+norm	$0
+tuple	$6	$6
+print	$6
+hash	$9
+fp	$12
+fp	$4
+fpstate	$2	$2	$8	$1
+fpstate
+select	$8	$0
+tosetenum	$3
+fp	$3
+fp	$4
+fpx	int	4	99510bd7c4750e72
+fpstate
+fp	$9
+deepnorm	$4
+except	$11	0	$15

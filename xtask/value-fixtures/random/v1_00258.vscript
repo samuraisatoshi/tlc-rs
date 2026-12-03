@@ -1,0 +1,22 @@
+int	-1
+str	back\\slash
+int	7
+str	abc
+str	é
+int	3
+str	nl\nhere
+str	_
+set
+fcnn
+set
+except	$10	2	$9	$8	$1
+selectpath	$9	$0	$6
+tofcn	$8
+eq	$4	$3
+cmp	$2	$11
+except	$10	1	$10	$13
+except	$8	0	$8
+cmp	$11	$11
+excepts	$2	1	1	$11	$9
+fcni	1	$0	$13
+finite	$12

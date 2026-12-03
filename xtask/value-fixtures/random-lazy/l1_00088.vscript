@@ -1,0 +1,64 @@
+int	5
+int	1
+int	2
+int	7
+int	4
+str	ab
+str	c
+setn	$0
+setn	$5	$5
+setn
+setn	$9	$9	$7	$7
+set	$6	$6	$6
+interval	0	2
+fcni	1	$2	$9	$8
+tosetenum	$7
+kind	$10
+except	$9	0	$4
+sofcns	$11	$3
+cup	$9	$10
+eq	$17	$9
+eq	$15	$16
+defined	$8
+hash	$16
+cap	$12	$9
+mem	$2	$17
+tosetenum	$14
+eq	$18	$2
+deepnorm	$16
+cap	$16	$11
+set
+union	$21
+cap	$14	$19
+kind	$8
+sofrcdsn	y	$19
+except	$5	1	$12	$16
+norm	$16
+fp	$7
+subset	$14
+cmp	$23	$17
+cap	$18	$23
+set	$22	$17	$16
+unionv	$28
+eq	$26	$27
+print	$17
+set	$18	$17	$16
+union	$30
+cap	$27	$24
+mem	$6	$22
+kind	$16
+set
+set	$28	$8	$28
+unionv	$34
+isnorm	$10
+set	$29	$28
+unionv	$36
+except	$17	0	$18
+mem	$6	$2
+print	$17
+cap	$10	$11
+size	$35
+cmp	$30	$36
+sofcns	$23	$8
+sofcns	$19	$27
+finite	$37

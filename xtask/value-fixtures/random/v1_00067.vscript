@@ -1,0 +1,19 @@
+int	2
+int	5
+str	z1
+fcni	1	$1	$0	$1
+interval	3	2
+fcni	0	$0	$0
+tuple
+set
+excepts	$7	0
+finite	$1
+except	$8	0	$7
+elems	$4
+domain	$6
+torcd	$9
+print	$9
+except	$5	1	$1	$8
+eq	$12	$8
+select	$3	$9
+except	$1	0	$10

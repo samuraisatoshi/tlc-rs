@@ -1,0 +1,36 @@
+mv	ab
+mv	q_x
+mv	m2
+int	2147483647
+int	0
+str	q"t
+str	SF_a
+fcnn	$2	$2
+setn	$1
+tuple	$8	$7	$2
+fcnn	$0	$2	$1	$8
+fcn	$1	$1
+fcnn	$0	$1	$2	$0	$1	$2
+set	$3
+permute	$9	3	$0	$0	$1	$1	$2	$2
+permute	$9	3	$0	$2	$1	$1	$2	$0
+deepnorm	$15
+rec	_	$15	WF_f	$0	name	$2	val	$1
+setn	$1	$1
+norm	$15
+set	$1
+tuple	$0
+cmp	$15	$15
+print	$14
+eq	$14	$14
+cmp	$15	$14
+eq	$9	$14
+permute	$19	2	$0	$2	$1	$1
+permute	$9	3	$0	$1	$1	$2	$2	$0
+cmp	$9	$14
+permute	$7	3	$0	$0	$1	$2	$2	$1
+eq	$20	$22
+setn	$0	$1
+permute	$17	1	$0	$0
+cmp	$14	$20
+permute	$14	3	$0	$1	$1	$0	$2	$2

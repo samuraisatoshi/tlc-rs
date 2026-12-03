@@ -1,0 +1,51 @@
+int	5
+int	1
+int	4
+int	-1
+str	y
+str	abc
+str	foo
+mv	p_b
+set
+setn	$4	$6
+setn
+setn	$2	$3
+set	$2
+interval	2	4
+fcn	$3	$3
+fcn	$6	$0	$0	$3
+fcni	1	$11
+mem	$1	$13
+empty	$8
+elemsn	$10
+set	$9	$2	$6
+deepnorm	$12
+finite	$17
+elemsn	$8
+setn	$3	$2	$3	$0
+tosetenum	$3
+except	$16	0	$0
+mem	$11	$8
+subset	$10
+print	$8
+eq	$4	$13
+cmp	$18	$11
+kind	$18
+mem	$10	$18
+mem	$12	$0
+sofcns	$11	$19
+ppr	$3
+cap	$11	$21
+mem	$2	$17
+set	$3	$3	$1	$2
+subseteq	$8	$22
+diff	$21	$17
+except	$21	0	$5
+set	$5
+eq	$22	$11
+softuples	$22
+isnorm	$24
+tosetenum	$24
+fp	$29
+empty	$11
+norm	$0

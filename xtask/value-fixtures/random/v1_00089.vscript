@@ -1,0 +1,40 @@
+int	3
+int	10
+int	7
+mv	m1
+undef
+undef
+str	a b
+tuple	$5
+interval	3	2
+tuple	$3
+fcn
+fcni	-1	$0
+set	$3	$3	$3
+torcd	$1
+applyargs	$7	$10
+cmp	$8	$8
+fcni	1	$0	$1	$9
+apply	$7	$1
+totuple	$6
+eq	$4	$5
+cmp	$5	$5
+excepts	$9	1	1	$6	$15
+isnorm	$5
+print	$6
+isnorm	$18
+except	$7	1	$0	$0
+totuple	$1
+except	$10	0	$0
+domain	$10
+tofcn	$7
+totuple	$3
+cmp	$9	$9
+applyargs	$11	$3
+excepts	$11	0
+domain	$10
+tosetenum	$1
+excepts	$10	0
+except	$11	1	$4	$11
+interval	5	5
+cmp	$21	$14

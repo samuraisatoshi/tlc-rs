@@ -1,0 +1,47 @@
+int	-2147483648
+int	4
+str	
+interval	0	3
+fcni	1	$0	$0	$1
+tuple	$3	$3	$0	$1
+fcnn
+set
+deepnorm	$3
+pprtext	(10 :> "x" @@ <<1, 2>> :> 10 @@ 10 :> <<1, 2>> @@ "x" :> 10)	40
+tuple
+pprtext	p_a	100
+fcn
+mem	$6	$4
+finite	$9
+eq	$5	$5
+size	$0
+cmp	$3	$9
+mem	$1	$2
+eq	$5	$3
+apply	$9	$2
+norm	$7
+domain	$8
+pprtext	<<"x", "a long string value", <<1, 2>>, -2147483648, "abc", 10, -1>>	100
+excepts	$7	1	1	$2	$9
+defined	$4
+pprtext	("tab\\there" :> "tab\\there" @@ "abc" :> "abc" @@ "tab\\there" :> "tab\\there")	80
+norm	$5
+elems	$0
+applyargs	$6	$3	$6
+cmp	$3	$3
+kind	$6
+eq	$11	$11
+cmp	$11	$12
+rec	f_1	$8	val	$1	c	$6	y	$12
+cmp	$1	$6
+size	$2
+fcni	-1	$2	$2	$2
+size	$4
+mem	$2	$13
+tofcn	$13
+pprtext	[f0 |-> 4, f1 |-> "a long string value", f2 |-> 0, f3 |-> 1..5, f4 |-> 1, f5 |-> 1..5, f6 |-> <<1, 2>>, f7 |-> "tab\\there", f8 |-> 7, f9 |-> "x", f10 |-> "abc", f11 |-> 1..5, f12 |-> 10, f13 |-> -2147483648, f14 |-> <<1, 2>>]	40
+applyargs	$9	$11
+apply	$5	$1
+size	$2
+eq	$1	$16
+apply	$5	$0

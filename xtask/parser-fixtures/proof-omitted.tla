@@ -1,0 +1,3 @@
+---- MODULE M ----
+THEOREM T == TRUE OMITTED
+====

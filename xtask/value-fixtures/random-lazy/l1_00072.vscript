@@ -1,0 +1,29 @@
+int	2
+int	0
+int	4
+int	1
+int	7
+int	5
+str	
+str	c
+set
+setn	$8	$8
+set	$0	$2	$2	$0
+interval	0	3
+fcn	$4	$2
+rec	y	$4	val	$3
+softuples	$2	$9	$4
+cup	$8	$9
+ppr	$12
+cap	$11	$8
+hash	$15
+sofcns	$11	$3
+tosetenum	$13
+elems	$18
+mem	$4	$8
+subseteq	$18	$15
+mem	$6	$16
+norm	$8
+cap	$11	$10
+deepnorm	$10
+setn

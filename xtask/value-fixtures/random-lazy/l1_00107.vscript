@@ -1,0 +1,52 @@
+int	2
+int	3
+int	1
+int	4
+str	x
+str	c
+str	A
+mv	q_c
+setn
+setn	$1	$3
+set	$0
+setn	$5
+tuple	$2
+rec	b	$3	WF_f	$0	a	$12
+cmp	$9	$4
+tosetenum	$8
+set	$7	$7
+norm	$8
+elems	$0
+cap	$2	$11
+cap	$8	$14
+subseteq	$9	$11
+subseteq	$7	$15
+set
+union	$18
+finite	$10
+size	$17
+except	$17	0	$18
+cup	$17	$15
+cup	$21	$18
+set
+eq	$18	$10
+set	$16
+unionv	$24
+setn	$6	$5	$4	$4
+set	$6	$4
+deepnorm	$10
+softuples	$15	$15	$10
+sofrcdsn	x	$19	_	$24
+elemsn	$24
+mem	$13	$23
+hash	$26
+tosetenum	$16
+set
+tosetenum	$30
+sofcns	$9	$31
+kind	$27
+set	$3	$0
+tosetenum	$19
+print	$15
+eq	$18	$27
+deepnorm	$26

@@ -1,0 +1,17 @@
+mv	p_b
+int	10
+str	tab\there
+set
+interval	0	0
+setn	$2	$2	$2	$2	$2	$2
+ppr	$2
+torcd	$1
+torcd	$6
+print	$7
+pprtext	0	100
+except	$3	2	$4	$6	$7
+interval	-2	1
+torcd	$6
+torcd	$5
+isnorm	$4
+tuple	$10

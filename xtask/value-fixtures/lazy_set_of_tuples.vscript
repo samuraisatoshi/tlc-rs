@@ -1,0 +1,71 @@
+int	1
+int	2
+int	3
+str	a
+str	b
+set	$1	$0
+set	$4	$3
+softuples	$5	$6
+print	$7
+size	$7
+finite	$7
+isnorm	$7
+defined	$7
+kind	$7
+empty	$7
+fp	$7
+hash	$7
+elems	$7
+elemsn	$7
+tosetenum	$7
+tuple	$0	$3
+mem	$9	$7
+tuple	$3	$0
+mem	$10	$7
+tuple	$0
+mem	$11	$7
+tuple	$0	$3	$3
+mem	$12	$7
+fcni	1	$0	$3
+mem	$13	$7
+fcn	$0	$0	$2	$3
+mem	$14	$7
+fcn	$3	$0
+mem	$15	$7
+rec	a	$0
+mem	$16	$7
+rec
+mem	$17	$7
+mem	$0	$7
+mv	m
+mem	$18	$7
+set
+set	$3
+softuples	$19	$20
+elems	$21
+set	$3
+softuples	$22
+elems	$23
+interval	1	3
+interval	1	2
+set	$3
+softuples	$24	$25	$26
+elems	$27
+tuple	$3
+set	$3
+set	$3
+int	1
+softuples	$28	$29
+elems	$32
+print	$32
+size	$32
+softuples	$30	$31
+elems	$33
+print	$33
+size	$33
+interval	1	50000
+interval	1	50000
+softuples	$34	$35
+size	$36
+print	$36
+finite	$36

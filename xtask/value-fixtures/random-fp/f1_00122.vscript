@@ -1,0 +1,23 @@
+str	b
+bool	true
+int	10
+bool	false
+undef
+str	WF_x
+fcn
+set	$2	$2	$2	$2	$2	$2
+tuple
+fpx	byte	-9
+fp	$0
+norm	$4
+fpstate	$1	$1	$6	$0
+fpstate	$6	$6	$0
+selectpath	$8	$3
+hash	$3
+fp	$2
+cmp	$2	$2
+except	$2	0	$7
+fpstate	$2	$3	$2	$3
+fpx	str	ab
+totuple	$6
+fp	$7

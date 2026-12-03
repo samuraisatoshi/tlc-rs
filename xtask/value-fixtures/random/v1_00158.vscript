@@ -1,0 +1,30 @@
+int	-2147483648
+int	2
+str	ab
+str	z1
+int	5
+str	tab\there
+str	WF_x
+undef
+fcnn	$6	$4	$6	$4
+rec
+set	$2	$0	$0	$4	$1	$0
+fcn	$1	$6	$4	$4	$1	$3	$4	$5
+eq	$7	$4
+mem	$7	$7
+fcn
+domain	$8
+apply	$9	$5
+tofcn	$5
+torcd	$3
+except	$12	2	$3	$3	$11
+size	$17
+except	$11	0	$5
+mem	$2	$6
+pprtext	("tab\\there" :> 3 @@ "tab\\there" :> 1..5 @@ "tab\\there" :> "tab\\there" @@ "abc" :> "abc" @@ "x" :> -1 @@ "a long string value" :> FALSE @@ "x" :> 4 @@ 4 :> "x" @@ "x" :> 0 @@ 3 :> "x" @@ 2147483647 :> "abc" @@ p_a :> 10 @@ FALSE :> FALSE @@ 10 :> p_a @@ "abc" :> 2147483647 @@ "x" :> 3 @@ 0 :> "x" @@ "x" :> 4 @@ 4 :> "x" @@ FALSE :> "a long string value" @@ -1 :> "x" @@ "abc" :> "abc" @@ "tab\\there" :> "tab\\there" @@ 1..5 :> "tab\\there" @@ 3 :> "tab\\there")	20
+except	$12	0	$4
+apply	$11	$3
+fcni	-1
+pprtext	SUBSET {p_a}	100
+selectpath	$11	$1	$4
+cmp	$14	$14

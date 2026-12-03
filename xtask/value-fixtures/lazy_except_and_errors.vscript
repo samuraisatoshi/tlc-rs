@@ -1,0 +1,92 @@
+int	1
+int	2
+set	$0
+cup	$2	$2
+cap	$2	$2
+diff	$2	$2
+set	$2
+unionv	$6
+subset	$2
+sofcns	$2	$2
+sofrcds	a	$2
+softuples	$2	$2
+except	$3	0	$1
+except	$3	1	$0	$1
+excepts	$3	0
+excepts	$3	1	1	$0	$1
+cmp	$3	$0
+eq	$3	$0
+mv	m
+cmp	$3	$16
+mv	p_typed
+eq	$3	$17
+except	$4	0	$1
+except	$4	1	$0	$1
+excepts	$4	0
+excepts	$4	1	1	$0	$1
+cmp	$4	$0
+eq	$4	$0
+mv	m
+cmp	$4	$22
+mv	p_typed
+eq	$4	$23
+except	$5	0	$1
+except	$5	1	$0	$1
+excepts	$5	0
+excepts	$5	1	1	$0	$1
+cmp	$5	$0
+eq	$5	$0
+mv	m
+cmp	$5	$28
+mv	p_typed
+eq	$5	$29
+except	$7	0	$1
+except	$7	1	$0	$1
+excepts	$7	0
+excepts	$7	1	1	$0	$1
+cmp	$7	$0
+eq	$7	$0
+mv	m
+cmp	$7	$34
+mv	p_typed
+eq	$7	$35
+except	$8	0	$1
+except	$8	1	$0	$1
+excepts	$8	0
+excepts	$8	1	1	$0	$1
+cmp	$8	$0
+eq	$8	$0
+mv	m
+cmp	$8	$40
+mv	p_typed
+eq	$8	$41
+except	$9	0	$1
+except	$9	1	$0	$1
+excepts	$9	0
+excepts	$9	1	1	$0	$1
+cmp	$9	$0
+eq	$9	$0
+mv	m
+cmp	$9	$46
+mv	p_typed
+eq	$9	$47
+except	$10	0	$1
+except	$10	1	$0	$1
+excepts	$10	0
+excepts	$10	1	1	$0	$1
+cmp	$10	$0
+eq	$10	$0
+mv	m
+cmp	$10	$52
+mv	p_typed
+eq	$10	$53
+except	$11	0	$1
+except	$11	1	$0	$1
+excepts	$11	0
+excepts	$11	1	1	$0	$1
+cmp	$11	$0
+eq	$11	$0
+mv	m
+cmp	$11	$58
+mv	p_typed
+eq	$11	$59

@@ -1,0 +1,33 @@
+str	a b
+mv	m2
+int	2
+fcnn	$0	$1	$1	$1
+set	$0	$0	$0
+setn	$2	$2
+interval	-2	1
+set	$1	$1	$1	$1	$1	$1
+setn	$2	$2	$7	$5	$5
+defined	$7
+deepnorm	$1
+excepts	$4	0
+tofcn	$7
+except	$5	1	$7	$9
+select	$3	$0
+pprtext	<<-2147483648, p_a, "a long string value", <<1, 2>>, "tab\\there", "abc", "tab\\there", 5, 1..5, "a long string value", 10, FALSE, "abc", FALSE, -2147483648, "a long string value", p_a, "abc", FALSE>>	40
+isnorm	$12
+except	$5	0	$11
+fcni	1
+applyargs	$14	$6	$12
+pprtext	[f0 |-> 2, f1 |-> "tab\\there", f2 |-> "tab\\there"]}	60
+selectpath	$14	$0	$9
+except	$7	0	$3
+tosetenum	$7
+apply	$3	$15
+except	$8	1	$17	$5
+except	$5	2	$7	$19	$0
+print	$5
+eq	$7	$7
+mem	$5	$7
+cmp	$10	$18
+totuple	$7
+totuple	$7

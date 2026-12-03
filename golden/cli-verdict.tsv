@@ -1,0 +1,3 @@
+id	reason
+EWD840/MC	com -lncheck final a busca do jar nao termina em 300 s (precisa do grafo completo, ~39M estados/min, CD-TLARS-043); no default a periodica acha a violacao cedo e o veredito e exit 13 com traco, que e o que o usuario ve. Compara-se veredito, traco e termino (CD-TLARS-052)
+VoteProof/MC	no default o par termina na violacao de liveness (exit 13), igual nos dois lados; com -lncheck final o jar para no deadlock (exit 11), um cenario que o usuario nao encontra por padrao. Compara-se veredito, traco e termino (CD-TLARS-052)

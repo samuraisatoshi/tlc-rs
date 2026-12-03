@@ -1,0 +1,28 @@
+int	2
+int	4
+int	-1
+int	1
+int	3
+int	10
+str	a
+str	abc
+mv	r_xy
+set	$7	$7	$7	$7
+set	$6
+set	$0	$4	$1
+interval	1	1
+fcni	1	$8
+tuple	$6
+except	$11	1	$1	$14
+except	$12	1	$10	$8
+subseteq	$16	$9
+elemsn	$9
+cmp	$11	$11
+cap	$9	$11
+subset	$11
+set
+unionv	$19
+cap	$18	$9
+subseteq	$9	$21
+empty	$18
+empty	$17

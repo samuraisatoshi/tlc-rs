@@ -1,0 +1,44 @@
+int	0
+undef
+int	-2
+int	3
+fcni	1
+tuple	$3	$3	$3	$3
+set
+fcni	1	$6	$6	$6	$5
+set	$7
+tuple	$0	$3	$2	$2
+set
+recn	_	$0	val	$2	WF_f	$4	é	$4
+elems	$1
+size	$7
+domain	$7
+domain	$9
+set
+ppr	$3
+select	$4	$1
+elems	$13
+setn	$3
+pprtext	m1	20
+size	$2
+elems	$12
+fcn
+applyargs	$7	$13
+elems	$16
+domain	$4
+cmp	$16	$14
+ppr	$2
+tofcn	$19
+totuple	$19
+select	$5	$3
+cmp	$5	$2
+except	$10	2	$10	$18	$1
+domain	$7
+eq	$0	$18
+eq	$24	$0
+norm	$1
+selectpath	$5
+except	$2	2	$6	$2	$10
+pprtext	[f0 |-> "x", f1 |-> -2, f2 |-> -1, f3 |-> -1, f4 |-> "x", f5 |-> "tab\\there", f6 |-> 10, f7 |-> "abc", f8 |-> "tab\\there", f9 |-> TRUE, f10 |-> 7, f11 |-> 2147483647, f12 |-> 2147483647, f13 |-> "x", f14 |-> m1, f15 |-> "abc", f16 |-> 1, f17 |-> "abc"]  	80
+apply	$4	$21
+interval	5	5

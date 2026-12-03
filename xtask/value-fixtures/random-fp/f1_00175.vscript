@@ -1,0 +1,45 @@
+int	100
+undef
+str	SF_a
+int	4
+int	0
+fcnn	$2	$2
+interval	3	1
+tuple	$4
+set
+fcn	$2	$2	$2	$6	$2	$1
+interval	-2	-3
+tuple	$6
+fp	$9
+fp	$4
+hash	$5
+except	$3	1	$1	$9
+fp	$7
+tosetenum	$7
+fpx	str	nl\nhere	9994f5ce0b90c558
+hash	$3
+fp	$7
+setn	$0	$0
+except	$14	1	$4	$8
+deepnorm	$9
+print	$12
+fpstate
+hash	$0
+fcni	0	$11	$15
+excepts	$14	0
+fpx	int	-2147483648
+fcn
+eq	$18	$1
+selectpath	$16	$8	$11
+tuple	$13	$15	$8
+except	$4	1	$17	$11
+except	$11	0	$0
+except	$18	1	$3	$7
+fp	$2
+fp	$14
+fp	$9
+deepnorm	$4
+tofcn	$23
+tosetenum	$3
+fp	$9
+tuple	$6	$23

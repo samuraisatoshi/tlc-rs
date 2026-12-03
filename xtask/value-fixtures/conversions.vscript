@@ -1,0 +1,78 @@
+int	1
+int	2
+int	1
+set	$0
+interval	1	2
+tuple	$0	$1
+rec	a	$0
+fcni	1	$0
+str	a
+fcn	$8	$0
+str	hi
+mv	m
+bool	true
+undef
+set
+tuple
+rec
+fcn
+tosetenum	$2
+tosetenum	$3
+tosetenum	$4
+tosetenum	$5
+tosetenum	$6
+tosetenum	$7
+tosetenum	$9
+tosetenum	$10
+tosetenum	$11
+tosetenum	$12
+tosetenum	$13
+tosetenum	$14
+tosetenum	$15
+tosetenum	$16
+tosetenum	$17
+totuple	$2
+totuple	$3
+totuple	$4
+totuple	$5
+totuple	$6
+totuple	$7
+totuple	$9
+totuple	$10
+totuple	$11
+totuple	$12
+totuple	$13
+totuple	$14
+totuple	$15
+totuple	$16
+totuple	$17
+torcd	$2
+torcd	$3
+torcd	$4
+torcd	$5
+torcd	$6
+torcd	$7
+torcd	$9
+torcd	$10
+torcd	$11
+torcd	$12
+torcd	$13
+torcd	$14
+torcd	$15
+torcd	$16
+torcd	$17
+tofcn	$2
+tofcn	$3
+tofcn	$4
+tofcn	$5
+tofcn	$6
+tofcn	$7
+tofcn	$9
+tofcn	$10
+tofcn	$11
+tofcn	$12
+tofcn	$13
+tofcn	$14
+tofcn	$15
+tofcn	$16
+tofcn	$17

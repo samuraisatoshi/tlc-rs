@@ -1,0 +1,45 @@
+int	10
+int	2
+int	1
+int	4
+str	A
+str	c
+str	ab
+mv	m2
+set
+setn
+setn	$6	$5	$4	$5
+set	$8	$10	$9
+set
+fcni	0	$2	$10	$0
+fcn	$5	$3	$0	$4	$4	$6
+cmp	$12	$11
+setn	$13	$7
+subseteq	$11	$10
+ppr	$12
+deepnorm	$9
+cmp	$10	$9
+subseteq	$9	$8
+sofcns	$11	$9
+set	$1
+cup	$9	$1
+size	$17
+size	$18
+cup	$11	$8
+set	$8	$9
+union	$20
+kind	$9
+cup	$15	$8
+defined	$11
+norm	$10
+cup	$21	$15
+print	$22
+subseteq	$12	$12
+subset	$9
+setn
+subseteq	$18	$24
+subset	$23
+elemsn	$19
+size	$10
+kind	$18
+size	$8

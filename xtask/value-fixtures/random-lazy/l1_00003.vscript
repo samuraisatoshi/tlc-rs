@@ -1,0 +1,55 @@
+int	10
+int	2
+int	4
+int	-1
+int	3
+str	z1
+str	a
+str	ab
+str	b
+set	$6	$8	$5
+set	$7	$6
+setn	$4
+interval	1	3
+fcn
+rec
+ppr	$12
+empty	$11
+empty	$12
+mem	$14	$10
+set	$12
+union	$15
+set	$15
+defined	$10
+sofrcds	f_1	$16
+sofcns	$12	$10
+print	$12
+sofcns	$18	$10
+set	$16	$11	$15
+unionv	$21
+sofcns	$15	$3
+except	$22	1	$10	$4
+elemsn	$9
+setn	$21	$17	$11	$11
+eq	$21	$9
+size	$20
+empty	$7
+hash	$12
+finite	$18
+eq	$25	$16
+setn	$0
+mem	$16	$9
+sofcns	$21	$17
+tosetenum	$14
+size	$27
+tosetenum	$12
+elemsn	$27
+set
+unionv	$30
+diff	$10	$25
+sofcns	$31	$22
+except	$20	0	$17
+cmp	$12	$20
+mem	$18	$29
+set	$31	$12
+unionv	$35

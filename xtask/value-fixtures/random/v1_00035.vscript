@@ -1,0 +1,24 @@
+int	1
+int	-1
+str	é
+interval	1	0
+setn	$0
+fcni	0	$1	$0	$0	$2
+fcni	1
+fcni	2
+rec
+fcni	1
+setn
+interval	5	4
+domain	$7
+excepts	$10	0
+totuple	$12
+pprtext	{7, 2147483647}	100
+applyargs	$9	$3
+kind	$5
+size	$5
+norm	$12
+except	$7	1	$7	$15
+mem	$4	$10
+totuple	$12
+excepts	$5	0

@@ -1,0 +1,18 @@
+int	1
+int	2
+tuple	$0	$1
+rec	a	$0
+tuple	$2	$3
+selectpath	$4	$0	$1
+int	2
+str	a
+selectpath	$4	$6	$7
+int	7
+selectpath	$4	$0	$9
+selectpath	$4	$0	$1	$0
+int	5
+selectpath	$12	$0
+int	5
+apply	$14	$0
+set
+domain	$16

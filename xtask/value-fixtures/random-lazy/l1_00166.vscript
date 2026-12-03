@@ -1,0 +1,35 @@
+int	10
+int	5
+int	0
+int	3
+int	1
+int	2
+str	foo
+str	abc
+mv	q_c
+setn	$8	$8	$8
+set	$2
+set
+tuple	$4
+tuple	$8
+rec	b	$1	a	$6	_	$12
+cup	$11	$10
+kind	$15
+sofrcds	y	$9	x	$10
+defined	$7
+set	$6	$7
+cup	$17	$17
+subseteq	$15	$18
+set	$6
+tosetenum	$16
+cap	$18	$15
+fp	$10
+cmp	$16	$16
+except	$19	1	$1	$5
+mem	$9	$21
+sofrcds	WF_f	$9	a	$20	c	$10
+subseteq	$19	$20
+mem	$20	$15
+tosetenum	$20
+elems	$23
+hash	$21

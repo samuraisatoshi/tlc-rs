@@ -1,0 +1,21 @@
+int	10
+str	x
+int	100
+int	2147483647
+bool	false
+rec	name	$0	y	$4
+fcni	-1
+interval	3	1
+pprtext	("abc" :> p_a @@ 1..5 :> 100 @@ "a long string value" :> "x" @@ "tab\\there" :> "x" @@ -1 :> 1 @@ "tab\\there" :> 100 @@ "tab\\there" :> 1 @@ FALSE :> -1 @@ "abc" :> -1 @@ m1 :> "a long string value" @@ m1 :> "tab\\there" @@ TRUE :> "abc" @@ FALSE :> "tab\\there" @@ "tab\\there" :> FALSE @@ "abc" :> TRUE @@ "tab\\there" :> m1 @@ "a long string value" :> m1 @@ -1 :> "abc" @@ -1 :> FALSE @@ 1 :> "tab\\there" @@ 100 :> "tab\\there" @@ 1 :> -1 @@ "x" :> "tab\\there" @@ "x" :> "a long string value" @@ 100 :> 1..5 @@ p_a :> "abc")	80
+fcn	$1	$0	$1	$0
+except	$3	0	$7
+cmp	$3	$7
+pprtext	("x" :> 1 @@ FALSE :> 3 @@ <<1, 2>> :> "tab\\there" @@ "tab\\there" :> 1 @@ "a long string value" :> "tab\\there" @@ 2 :> "tab\\there" @@ 4 :> "abc" @@ -2 :> "tab\\there" @@ <<1, 2>> :> 5 @@ FALSE :> "x" @@ "a long string value" :> 7 @@ "x" :> "x" @@ 7 :> "a long string value" @@ "x" :> FALSE @@ 5 :> <<1, 2>> @@ "tab\\there" :> -2 @@ "abc" :> 4 @@ "tab\\there" :> 2 @@ "tab\\there" :> "a long string value" @@ 1 :> "tab\\there" @@ "tab\\there" :> <<1, 2>> @@ 3 :> FALSE @@ 1 :> "x")}	20
+totuple	$9
+fcni	1	$7	$1	$0	$9
+selectpath	$6
+select	$5	$1
+isnorm	$12
+applyargs	$11	$13
+cmp	$1	$3
+norm	$9

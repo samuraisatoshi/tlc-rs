@@ -1,0 +1,30 @@
+str	a
+int	-1
+int	2
+int	-2147483648
+interval	-2	4
+fcn
+set	$2	$1	$2
+interval	1	4
+fcn
+fcni	1	$7	$7	$7
+fcn	$1	$7	$1	$3	$1	$3
+tosetenum	$8
+tosetenum	$0
+fp	$6
+fp	$0
+except	$5	2	$3	$0	$9
+eq	$13	$12
+fp	$9
+fpx	char	60124	e38e5e299e133e60
+fp	$10
+fcn	$1	$8	$1	$8	$3	$8	$1	$11
+fpstate
+except	$3	0	$11
+fp	$1
+fp	$7
+fpstate	$0
+fcnn
+fcn	$0	$1	$0	$14
+fp	$8
+excepts	$14	2	0	$16	1	$17	$7

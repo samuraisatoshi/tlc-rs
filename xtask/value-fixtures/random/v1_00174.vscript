@@ -1,0 +1,26 @@
+int	2147483647
+str	é
+mv	x_
+mv	m2
+undef
+str	
+tuple	$3	$3
+fcn	$2	$5	$3	$1	$2	$1
+recn	a	$3	y	$3	b	$1	_	$6
+set	$7	$7	$8	$6
+tuple	$1	$0
+set	$3	$3	$3
+rec
+tuple	$4	$4
+mem	$11	$9
+mem	$3	$2
+select	$12	$1
+apply	$6	$0
+excepts	$2	2	0	$12	0	$0
+fcn	$1	$0	$1	$4
+domain	$7
+apply	$13	$0
+cmp	$0	$17
+mem	$15	$15
+mem	$18	$18
+size	$15

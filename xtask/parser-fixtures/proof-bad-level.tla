@@ -1,0 +1,5 @@
+---- MODULE M ----
+THEOREM T == TRUE
+<1>1. TRUE
+<3>1. TRUE OBVIOUS
+====

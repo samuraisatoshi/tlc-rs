@@ -1,0 +1,33 @@
+int	2
+int	4
+int	5
+int	1
+str	abc
+str	ab
+str	x
+mv	p_a
+set	$5
+set	$8	$6
+set	$5	$4
+setn	$1
+tuple	$10	$6	$0
+tuple	$2	$12
+mem	$3	$6
+tosetenum	$9
+sofcns	$8	$11
+set
+union	$16
+sofrcds	x	$17
+defined	$9
+elems	$16
+fp	$9
+size	$12
+print	$6
+softuples	$15	$10
+kind	$8
+norm	$13
+except	$16	0	$7
+sofrcds	WF_f	$17
+deepnorm	$14
+diff	$19	$8
+cup	$19	$19

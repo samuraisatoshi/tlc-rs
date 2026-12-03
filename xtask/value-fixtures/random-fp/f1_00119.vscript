@@ -1,0 +1,26 @@
+str	foo
+int	1
+int	10
+bool	false
+undef
+interval	1	7
+fcn
+fcnn
+interval	-2	4
+setn	$0	$0	$0	$0	$0
+fcnn
+tuple	$4	$7	$7
+norm	$4
+selectpath	$10
+domain	$7
+fp	$3
+selectpath	$10	$3
+except	$6	2	$1	$0	$2
+excepts	$11	0
+excepts	$7	1	0	$16
+applyargs	$10	$2	$12
+norm	$14
+fcni	0
+torcd	$13
+fp	$11
+hash	$7

@@ -1,0 +1,21 @@
+mv	ab
+mv	p_b
+int	5
+int	100
+int	-1
+str	a b
+str	back\\slash
+tuple	$2	$0
+fcnn	$0	$1	$1	$0
+set	$1	$0	$7	$1
+print	$5
+print	$5
+deepnorm	$4
+permute	$0	1	$0	$0
+permute	$0	2	$0	$1	$1	$0
+norm	$8
+permute	$0	2	$0	$1	$1	$0
+permute	$8	1	$1	$1
+permute	$1	1	$0	$1
+permute	$1	2	$0	$1	$1	$0
+deepnorm	$13

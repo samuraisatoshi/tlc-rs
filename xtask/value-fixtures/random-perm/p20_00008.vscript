@@ -1,0 +1,20 @@
+mv	m1
+mv	q_y
+int	0
+int	2147483647
+set	$0	$0	$2	$2	$1
+fcnn	$1	$3
+fcnn	$0	$1
+set	$0	$1	$0	$0
+set	$1	$1	$1	$0
+recn
+permute	$9	2	$0	$1	$1	$0
+permute	$4	2	$0	$0	$1	$1
+setn
+permute	$6	2	$0	$0	$1	$1
+permute	$0	1	$0	$1
+cmp	$14	$11
+eq	$13	$10
+permute	$6	2	$0	$0	$1	$1
+permute	$13	1	$1	$0
+tuple	$0	$3	$15

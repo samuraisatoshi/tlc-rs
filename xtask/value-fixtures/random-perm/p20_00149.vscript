@@ -1,0 +1,42 @@
+mv	p_a
+mv	m2
+mv	m1
+int	1
+int	10
+int	10
+str	foo
+fcni	1
+fcn
+fcni	0	$1
+fcnn	$0	$1	$1	$0	$2	$2
+fcni	2	$2
+rec	a	$1	val	$6	_	$0
+fcni	1	$12
+permute	$7	3	$0	$0	$1	$2	$2	$1
+eq	$7	$14
+eq	$7	$14
+eq	$7	$14
+permute	$2	3	$0	$0	$1	$1	$2	$2
+eq	$2	$15
+recn	c	$2	y	$0
+permute	$2	2	$1	$0	$2	$2
+permute	$7	3	$0	$1	$1	$2	$2	$0
+permute	$15	3	$0	$2	$1	$0	$2	$1
+permute	$13	2	$1	$0	$2	$1
+permute	$16	2	$0	$1	$1	$0
+eq	$7	$18
+deepnorm	$7
+cmp	$7	$18
+permute	$0	3	$0	$2	$1	$1	$2	$0
+permute	$21	2	$1	$1	$2	$2
+cmp	$16	$23
+norm	$4
+fcni	0
+set	$1	$1	$14	$20	$1
+fcn	$1	$1	$0	$19	$14	$2	$24	$0
+permute	$0	3	$0	$2	$1	$0	$2	$1
+fcn
+permute	$1	3	$0	$1	$1	$0	$2	$2
+norm	$24
+tuple	$1	$1	$17
+cmp	$20	$29

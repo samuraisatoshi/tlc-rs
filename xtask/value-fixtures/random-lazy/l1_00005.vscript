@@ -1,0 +1,41 @@
+int	0
+int	7
+int	5
+int	10
+int	1
+str	z1
+str	A
+str	y
+set
+setn	$7	$7
+set	$4	$8	$1	$7
+set	$5	$6	$7
+setn	$1	$2
+tuple
+fcni	2	$8
+norm	$7
+tosetenum	$8
+set
+unionv	$16
+sofrcdsn	b	$12	c	$17	f_1	$15
+set	$15	$16	$15
+deepnorm	$12
+subset	$17
+print	$8
+fp	$12
+set	$18	$17	$10
+union	$21
+isnorm	$8
+set	$18	$20	$19
+union	$23
+eq	$18	$1
+cmp	$22	$22
+mem	$13	$12
+diff	$20	$16
+cmp	$22	$21
+mem	$3	$10
+sofcns	$15	$10
+sofrcdsn	f_1	$23	c	$22	b	$15
+norm	$12
+subset	$18
+mem	$12	$15

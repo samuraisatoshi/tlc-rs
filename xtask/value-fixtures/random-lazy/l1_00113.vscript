@@ -1,0 +1,46 @@
+int	-1
+int	0
+int	10
+int	5
+int	7
+str	x
+str	y
+str	b
+str	z1
+set
+set
+set	$4
+set	$6
+tuple	$8
+fcni	1	$11	$10
+elems	$10
+subset	$11
+tosetenum	$12
+subseteq	$12	$12
+mem	$6	$16
+mem	$14	$12
+sofrcds	val	$10	c	$11
+mem	$13	$5
+tosetenum	$10
+subseteq	$14	$12
+except	$10	1	$12	$14
+set	$16
+unionv	$20
+set	$10	$16	$10
+unionv	$22
+diff	$22	$23
+elems	$24
+eq	$11	$11
+finite	$20
+norm	$23
+setn	$13	$22	$0
+isnorm	$16
+size	$10
+mem	$1	$17
+set	$10	$12	$11
+unionv	$26
+mem	$4	$17
+size	$24
+sofrcdsn	_	$10
+setn	$15	$4	$0
+fp	$28

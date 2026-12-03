@@ -1,0 +1,27 @@
+str	x
+mv	x_
+int	7
+str	ab
+tuple	$3	$3	$0	$3
+fcn
+tuple	$1
+set	$3	$0	$3	$0
+apply	$5	$4
+except	$5	1	$2	$8
+mem	$9	$1
+except	$5	0	$4
+kind	$2
+eq	$6	$6
+excepts	$5	1	2	$0	$2	$2
+size	$4
+select	$6	$2
+pprtext	(-2147483648 :> "x" @@ -1 :> "tab\\there" @@ TRUE :> 7 @@ m1 :> -2 @@ 2 :> "tab\\there" @@ 1 :> 1 @@ p_a :> 3 @@ "tab\\there" :> 7 @@ 5 :> 3 @@ 0 :> 10 @@ 5 :> <<1, 2>> @@ 10 :> -1 @@ -1 :> 10 @@ <<1, 2>> :> 5 @@ 10 :> 0 @@ 3 :> 5 @@ 7 :> "tab\\there" @@ 3 :> p_a @@ 1 :> 1 @@ "tab\\there" :> 2 @@ -2 :> m1 @@ 7 :> TRUE @@ "tab\\there" :> -1 @@ "x" :> -2147483648)	20
+applyargs	$6	$1
+select	$5	$12
+norm	$7
+domain	$6
+pprtext	SUBSET {TRUE, 7, "a long string value", "a long string value", 5, 7, -1, 5, FALSE, 4, "a long string value", m1, TRUE, 1..5, -1, "abc", -2147483648, "tab\\there", m1, "tab\\there", "tab\\there", 7, 2147483647, p_a, "x", 7, "tab\\there"}	40
+elems	$13
+tosetenum	$10
+eq	$16	$7
+fcni	2	$14

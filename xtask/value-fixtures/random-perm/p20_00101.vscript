@@ -1,0 +1,39 @@
+mv	ab
+mv	p_c
+mv	p_b
+mv	m4
+int	0
+fcn
+tuple	$2	$2	$1	$4
+set	$0	$3	$0	$2	$1
+tuple	$2	$1
+fcn	$3	$3	$1	$0	$0	$2
+fcn	$4	$0	$3	$8	$0	$2
+fcn
+rec	name	$0	é	$3	WF_f	$4
+permute	$10	4	$0	$2	$1	$0	$2	$3	$3	$1
+set	$0	$3	$3
+cmp	$10	$13
+cmp	$10	$13
+print	$4
+permute	$10	3	$1	$0	$2	$1	$3	$3
+eq	$10	$13
+fcn	$0	$12
+cmp	$10	$15
+fcn	$3	$3
+norm	$10
+cmp	$10	$13
+permute	$6	4	$0	$2	$1	$1	$2	$3	$3	$0
+cmp	$18	$18
+set
+permute	$2	3	$0	$3	$1	$1	$2	$2
+cmp	$20	$13
+permute	$0	3	$0	$3	$1	$2	$3	$0
+permute	$8	4	$0	$2	$1	$1	$2	$3	$3	$0
+cmp	$0	$21
+permute	$11	3	$0	$1	$2	$0	$3	$3
+permute	$2	4	$0	$3	$1	$1	$2	$2	$3	$0
+fcn	$3	$1	$7	$0
+permute	$11	4	$0	$0	$1	$1	$2	$2	$3	$3
+cmp	$11	$23
+tuple	$19	$3	$0

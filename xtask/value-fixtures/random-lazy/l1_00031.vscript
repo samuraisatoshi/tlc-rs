@@ -1,0 +1,37 @@
+int	-1
+int	0
+int	10
+int	3
+str	c
+str	ab
+str	y
+mv	ab
+set	$7	$7	$7
+set	$2
+set	$7	$7	$7	$7
+fcn
+mem	$7	$8
+isnorm	$3
+tosetenum	$9
+mem	$11	$12
+size	$12
+norm	$12
+ppr	$10
+isnorm	$3
+sofrcds	name	$8
+softuples	$12
+diff	$4	$6
+subseteq	$13	$14
+deepnorm	$12
+defined	$9
+diff	$9	$12
+set
+unionv	$17
+tosetenum	$17
+set	$2	$1
+ppr	$19
+subset	$18
+cap	$15	$19
+mem	$14	$14
+deepnorm	$10
+subset	$13

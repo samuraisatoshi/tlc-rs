@@ -1,0 +1,6 @@
+_BM1	---- MODULE	1:1	1:11
+IDENTIFIER	M	1:13	1:13
+SEPARATOR	----	1:15	1:18
+op_56	\\	2:1	2:1
+EOF		2:1	2:1
+#end-of-file

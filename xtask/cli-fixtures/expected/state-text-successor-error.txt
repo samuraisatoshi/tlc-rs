@@ -1,0 +1,28 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/StateTextNext.tla
+Parsing file <STDLIB>/Integers.tla
+Parsing file <STDLIB>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module StateTextNext
+Starting... (<DATETIME>)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at <DATETIME>.
+Error: The second argument of \div is 0.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ x = 0
+/\ y = 0
+
+Error: The error occurred when TLC was evaluating the nested
+expressions at the following positions:
+0. Line 5, column 9 to line 6, column 24 in StateTextNext
+1. Line 5, column 12 to line 5, column 45 in StateTextNext
+2. Line 6, column 12 to line 6, column 24 in StateTextNext
+3. Line 6, column 17 to line 6, column 24 in StateTextNext
+
+
+1 states generated, 1 distinct states found, 0 states left on queue.
+Finished in <DURATION> at (<DATETIME>)
+status exit:255

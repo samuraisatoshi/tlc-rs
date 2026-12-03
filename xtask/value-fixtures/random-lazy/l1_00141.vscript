@@ -1,0 +1,34 @@
+int	2
+int	3
+int	-1
+int	10
+str	abc
+str	y
+mv	r_xy
+set	$2	$1	$0
+setn	$1
+set	$2	$3	$3
+interval	0	2
+fcni	2	$1	$6	$8
+fcni	1
+sofrcds	val	$8
+norm	$7
+subseteq	$11	$10
+cap	$7	$13
+deepnorm	$9
+cmp	$13	$13
+set	$13	$10
+unionv	$15
+softuples	$13
+cup	$16	$7
+eq	$2	$8
+cap	$7	$14
+sofrcdsn	name	$17	_	$8	a	$3
+except	$15	0	$20
+except	$7	1	$14	$15
+set	$3	$1	$1
+empty	$17
+kind	$13
+tosetenum	$13
+tosetenum	$19
+diff	$16	$23

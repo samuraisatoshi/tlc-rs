@@ -1,0 +1,46 @@
+str	back\\slash
+undef
+str	y
+fcn	$0	$2
+interval	3	6
+fcn
+set	$0	$0
+fcn
+fcn	$1	$5	$1	$0	$1	$7
+interval	-2	-1
+norm	$7
+tofcn	$4
+hash	$3
+excepts	$5	0
+isnorm	$2
+fpx	str	A
+fp	$9
+fp	$4
+tofcn	$5
+fpstate	$2	$1
+tuple	$7	$8
+interval	0	0
+fp	$7
+fp	$9
+fp	$7
+excepts	$6	0
+fp	$0
+fpx	long	-3552133198382791684
+fp	$8
+print	$2
+cmp	$8	$13
+fpstate	$13
+fp	$9
+fp	$2
+except	$8	2	$2	$2	$8
+fpstate	$6
+excepts	$3	0
+setn	$8	$0	$6	$0
+hash	$5
+eq	$3	$7
+fp	$8
+apply	$8	$14
+fp	$4
+fpstate	$14	$14
+apply	$7	$10
+cmp	$1	$1

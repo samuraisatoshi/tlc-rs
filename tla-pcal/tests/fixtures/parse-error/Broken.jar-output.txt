@@ -1,0 +1,6 @@
+
+Unrecoverable error:
+ -- Expected ":=" but found "skip"
+    line 7, column 8.
+
+!! WARNING: The PlusCal algorithm and its TLA+ translation in module Broken filename since the last translation.

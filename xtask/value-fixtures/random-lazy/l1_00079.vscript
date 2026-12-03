@@ -1,0 +1,43 @@
+int	-1
+int	3
+int	10
+int	5
+int	2
+int	7
+str	z1
+str	A
+str	ab
+mv	p_a
+set	$0	$5	$2	$5
+setn
+setn	$10
+setn	$8
+setn	$2	$0	$0	$1
+fcni	2	$2	$4	$9
+isnorm	$1
+defined	$11
+mem	$6	$14
+cap	$12	$14
+subset	$13
+isnorm	$13
+subset	$12
+except	$14	1	$13	$0
+eq	$17	$11
+defined	$10
+deepnorm	$13
+eq	$6	$14
+except	$10	0	$2
+cup	$12	$16
+empty	$14
+mem	$0	$18
+finite	$11
+deepnorm	$14
+fp	$17
+subseteq	$18	$11
+elems	$18
+isnorm	$21
+fp	$17
+deepnorm	$18
+mem	$15	$17
+setn	$9	$9
+softuples	$17	$17	$22

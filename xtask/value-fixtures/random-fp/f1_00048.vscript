@@ -1,0 +1,36 @@
+str	abc
+str	SF_a
+str	a b
+undef
+str	a b
+fcni	-1	$4
+set	$1	$4	$4	$0	$2	$4
+fcn	$2	$4	$1	$2	$0	$0	$3	$5
+tuple	$2	$0	$2	$2
+tuple	$1	$2
+tuple	$6
+fp	$2
+eq	$3	$3
+cmp	$4	$1
+print	$5
+except	$10	0	$6
+tuple
+fp	$9
+applyargs	$7	$12	$2
+fp	$3
+fcnn	$2	$3
+fp	$13
+fp	$0
+fpstate	$12	$5
+hash	$5
+fp	$1
+norm	$0
+fpstate	$14
+except	$8	2	$14	$12	$12
+fp	$0
+fpx	long	-1
+setn	$0	$4	$2	$1	$0	$0
+tuple	$4
+fp	$5
+fpstate	$0
+fpstate	$6	$10	$0

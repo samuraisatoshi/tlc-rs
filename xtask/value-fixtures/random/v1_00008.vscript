@@ -1,0 +1,31 @@
+bool	false
+bool	true
+int	100
+str	Name
+mv	q_c
+int	100
+bool	true
+fcnn	$2	$4	$2	$0
+setn
+rec	val	$0	name	$5
+fcnn	$3	$6
+rec	a	$8	f_1	$3	é	$5	WF_f	$4
+fcni	1
+interval	1	0
+print	$6
+cmp	$2	$2
+except	$5	2	$13	$4	$11
+kind	$12
+cmp	$11	$3
+excepts	$2	1	1	$14	$10
+cmp	$4	$4
+cmp	$8	$8
+cmp	$14	$0
+apply	$9	$3
+kind	$4
+select	$11	$3
+eq	$13	$1
+deepnorm	$7
+tosetenum	$1
+isnorm	$0
+deepnorm	$16

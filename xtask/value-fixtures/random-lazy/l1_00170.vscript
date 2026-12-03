@@ -1,0 +1,28 @@
+int	5
+int	0
+int	1
+int	2
+str	A
+str	x
+str	bar
+str	b
+setn	$4
+set	$5	$5
+set	$7	$3	$5	$2
+tuple
+cmp	$9	$10
+set	$3	$2	$3
+empty	$10
+sofcns	$9	$9
+sofrcds	x	$12
+cap	$14	$9
+kind	$13
+except	$13	1	$12	$8
+subset	$14
+tosetenum	$14
+set
+finite	$15
+set
+union	$20
+norm	$20
+eq	$14	$13

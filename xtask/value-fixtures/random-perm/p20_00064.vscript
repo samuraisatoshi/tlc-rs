@@ -1,0 +1,28 @@
+mv	p_a
+mv	ab
+mv	m1
+int	-2
+str	back\\slash
+fcni	1	$0
+fcnn	$0	$0	$1	$0	$2	$0
+tuple	$2	$0
+fcni	1	$2	$1	$0	$0
+tuple	$0	$2	$2	$1
+set	$2
+setn	$0	$1	$1	$6	$1
+set	$0
+permute	$7	3	$0	$2	$1	$1	$2	$0
+permute	$5	1	$2	$2
+fcnn	$0	$2	$1	$0
+eq	$14	$13
+set	$0	$0
+eq	$7	$13
+cmp	$13	$13
+eq	$7	$13
+isnorm	$14
+permute	$10	3	$0	$0	$1	$1	$2	$2
+tuple
+permute	$7	3	$0	$0	$1	$1	$2	$2
+print	$14
+permute	$2	2	$0	$0	$2	$2
+cmp	$19	$17

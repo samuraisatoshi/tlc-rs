@@ -1,0 +1,24 @@
+mv	ab
+mv	p_a
+int	-2
+int	0
+int	-2147483648
+str	bar
+set	$0	$0	$3	$1	$0
+fcn	$1	$6
+tuple	$1	$6
+recn	_	$7	b	$1	c	$0	a	$1
+fcn	$0	$1
+print	$6
+deepnorm	$2
+set	$1	$1	$1
+norm	$1
+print	$3
+permute	$7	2	$0	$0	$1	$1
+eq	$7	$12
+fcnn	$0	$1
+cmp	$12	$12
+fcn	$0	$1	$1	$0
+eq	$7	$12
+eq	$12	$12
+eq	$12	$12

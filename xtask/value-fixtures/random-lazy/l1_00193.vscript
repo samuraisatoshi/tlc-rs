@@ -1,0 +1,53 @@
+int	0
+int	1
+int	4
+int	7
+int	2
+str	
+str	bar
+str	y
+str	c
+mv	r_xy
+set
+setn
+set	$11	$11
+interval	0	3
+fcn	$6	$4	$3	$6
+tuple
+fcni	2
+diff	$11	$12
+tosetenum	$11
+empty	$17
+mem	$10	$13
+cmp	$11	$12
+isnorm	$13
+sofcns	$17	$12
+diff	$13	$11
+set	$12
+eq	$20	$10
+diff	$10	$19
+kind	$21
+subset	$17
+cmp	$11	$22
+set	$18	$20	$12
+union	$24
+sofrcds	WF_f	$21
+subset	$17
+sofrcds	name	$18
+diff	$10	$24
+mem	$12	$20
+ppr	$19
+elemsn	$17
+subseteq	$13	$12
+eq	$28	$23
+subseteq	$25	$10
+kind	$23
+set
+except	$24	0	$22
+set	$0	$1	$3	$4
+set	$17
+unionv	$33
+set	$28
+union	$35
+cup	$24	$26
+tosetenum	$17

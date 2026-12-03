@@ -1,0 +1,26 @@
+undef
+int	5
+undef
+mv	ab
+fcnn
+interval	5	11
+fcni	1
+fpstate	$4	$6	$4	$3
+except	$6	0	$3
+fpstate	$0	$6	$5
+rec	a	$0
+apply	$4	$3
+selectpath	$8	$3	$2
+except	$4	0	$6
+fpstate	$5	$3
+fcn	$1	$11	$1	$3	$1	$1
+isnorm	$11
+fp	$2
+norm	$5
+fp	$10
+fp	$12
+fp	$12
+fp	$8
+totuple	$1
+fcn	$4	$5	$4	$10
+fcn	$7	$2	$2	$6	$0	$4

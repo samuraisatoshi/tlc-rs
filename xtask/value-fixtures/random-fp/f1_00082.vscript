@@ -1,0 +1,34 @@
+str	y
+int	-2147483648
+str	_
+str	ffhere
+str	c
+int	7
+int	10
+fcnn
+rec	val	$0	é	$6	f_1	$4	_	$0
+set
+rec	b	$0	WF_f	$4	é	$0	a	$4
+interval	5	8
+interval	0	-2
+fcni	2	$8	$8	$7
+except	$7	0	$5
+fcn
+tofcn	$1
+except	$8	2	$12	$9	$12
+isnorm	$12
+tosetenum	$3
+tosetenum	$4
+totuple	$1
+set
+hash	$17
+fpx	byte	-252	e51cbaf83c5212f6
+interval	1	0
+fp	$12
+fp	$12
+fp	$11
+fp	$21
+fpstate	$5	$22	$12	$0
+domain	$10
+cmp	$3	$15
+fp	$0

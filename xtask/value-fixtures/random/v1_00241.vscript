@@ -1,0 +1,20 @@
+undef
+str	b
+str	back\\slash
+int	-2
+str	A
+tuple	$1	$0
+interval	-2	1
+fcnn	$4	$3	$2	$5
+set	$2	$1	$4	$4	$1	$1
+rec	y	$0	x	$4
+fcnn	$1	$2
+mem	$3	$8
+excepts	$9	1	2	$9	$0	$2
+mem	$1	$4
+ppr	$9
+fcn	$1	$1	$1	$7
+fcn
+cmp	$12	$13
+deepnorm	$10
+mem	$11	$11

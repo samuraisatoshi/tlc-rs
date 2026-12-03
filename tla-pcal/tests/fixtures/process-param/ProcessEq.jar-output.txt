@@ -1,0 +1,7 @@
+pcal.trans Version 1.11 of 31 December 2020
+
+Unrecoverable error:
+ -- Expected "=" or "\in"  but found "Q"
+    line 6, column 10.
+
+exit=255

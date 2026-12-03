@@ -1,0 +1,12 @@
+int	1
+int	2
+str	a
+rec	a	$0	b	$1
+except	$3	1	$2	$1
+str	zz
+except	$3	1	$5	$1
+except	$3	1	$0	$1
+except	$3	1	$0	$1
+except	$3	2	$2	$2	$1
+recn	a	$0	b	$1
+except	$10	1	$2	$1

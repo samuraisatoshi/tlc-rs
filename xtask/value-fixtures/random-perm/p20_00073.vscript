@@ -1,0 +1,23 @@
+mv	m3
+mv	m1
+mv	q_x
+int	7
+int	-1
+int	10
+str	ffhere
+str	foo
+set	$2
+fcni	1	$2
+tuple	$1	$2	$0
+set	$0	$1	$0	$0	$7
+setn	$2	$2	$0	$0
+rec	f_1	$1
+fcn	$10	$1	$4	$0
+print	$2
+permute	$2	3	$0	$1	$1	$2	$2	$0
+deepnorm	$15
+print	$11
+cmp	$15	$15
+cmp	$2	$15
+eq	$2	$15
+eq	$2	$15

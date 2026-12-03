@@ -1,0 +1,47 @@
+undef
+int	-1
+bool	true
+int	10
+int	-1
+int	2
+str	b
+tuple	$1	$1
+fcni	1
+set	$3	$4
+interval	0	3
+rec	a	$8	é	$10	f_1	$8
+tuple	$5
+interval	1	-1
+interval	0	1
+set
+domain	$8
+select	$12	$1
+interval	5	4
+tofcn	$4
+size	$5
+ppr	$3
+interval	3	6
+select	$7	$5
+fcni	-1	$18
+domain	$8
+eq	$4	$3
+mem	$19	$23
+elems	$23
+print	$7
+deepnorm	$13
+pprtext	<<"abc", "tab\\there", "abc", "a long string value", "a long string value", TRUE, "x", 2147483647, "tab\\there", "abc", -2, "tab\\there", "a long string value", 1, "a long string value", "tab\\there", "tab\\there", 2147483647, "tab\\there", TRUE, "x", -1>>	100
+rec	_	$2	c	$6
+pprtext	SUBSET {"x", 7, "tab\\there", <<1, 2>>, <<1, 2>>, 0, "x", "x", "a long string value", 4, 2, 0, "abc", 0, "abc", "a long string value", 100, 2, "x", "tab\\there", 3, "x", "abc"}	40
+except	$1	1	$7	$10
+elems	$22
+mem	$6	$6
+kind	$16
+applyargs	$22	$1
+norm	$19
+except	$1	1	$8	$20
+isnorm	$3
+size	$17
+tosetenum	$19
+elems	$8
+apply	$11	$6
+elems	$19

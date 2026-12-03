@@ -1,0 +1,28 @@
+int	-1
+int	3
+int	4
+int	0
+int	10
+int	7
+str	
+str	x
+str	a
+mv	m1
+setn	$9	$9	$9	$9
+setn	$7
+set	$6	$7	$8	$8
+setn	$7
+setn
+interval	2	4
+tuple	$9	$11
+elems	$14
+kind	$10
+tosetenum	$11
+cup	$11	$14
+sofcns	$12	$6
+eq	$15	$15
+subset	$15
+set	$12	$11
+union	$21
+sofrcdsn	c	$12
+mem	$4	$12

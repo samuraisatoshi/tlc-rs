@@ -1,0 +1,38 @@
+bool	false
+mv	ab
+mv	p_b
+str	b
+mv	q_c
+str	back\\slash
+int	0
+interval	1	2
+recn	WF_f	$5	name	$6
+interval	1	1
+fcni	0	$1	$2	$2	$1
+tuple	$0	$2	$2
+tuple	$6
+fcn	$4	$2	$4	$12	$4	$6	$1	$8
+tuple	$11
+except	$8	0	$6
+mem	$13	$10
+totuple	$3
+except	$10	1	$13	$6
+apply	$8	$5
+cmp	$7	$7
+select	$10	$6
+except	$11	2	$6	$6	$6
+tosetenum	$10
+cmp	$14	$14
+fcni	1	$18	$20	$15
+elems	$17
+except	$10	1	$6	$6
+torcd	$9
+fcni	2	$23	$6
+applyargs	$12	$21
+selectpath	$13	$24
+tofcn	$0
+isnorm	$0
+excepts	$8	0
+size	$5
+cmp	$28	$19
+fcnn	$1	$27	$4	$25	$2	$0

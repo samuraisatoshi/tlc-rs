@@ -1,0 +1,44 @@
+mv	m3
+int	-2147483648
+int	100
+str	cr\rhere
+str	a
+str	
+int	4
+tuple	$4	$3	$0	$6
+set	$0	$0
+setn	$2	$2	$6	$1	$2	$6
+interval	1	2
+setn	$6	$8
+fcnn	$4	$3	$4	$4
+set	$1	$6	$1	$2	$6	$1
+size	$10
+tosetenum	$11
+eq	$8	$13
+selectpath	$7	$11
+isnorm	$15
+except	$2	2	$12	$1	$1
+norm	$9
+except	$6	0	$0
+finite	$8
+cmp	$1	$1
+except	$1	1	$5	$9
+elems	$4
+tofcn	$0
+selectpath	$7	$18	$1
+applyargs	$7	$15	$3
+cmp	$2	$1
+pprtext	SUBSET {2147483647, "a long string value", "x", "tab\\there", "x", TRUE, 5, 2, "x", "x", "tab\\there", 4, "a long string value", "abc", "x", -2147483648, "x", "tab\\there"}	100
+except	$11	1	$0	$19
+rec
+isnorm	$23
+except	$6	2	$21	$22	$15
+eq	$3	$6
+eq	$14	$24
+except	$9	0	$15
+totuple	$19
+mem	$20	$25
+eq	$8	$9
+fcni	1	$21	$18
+domain	$7
+mem	$22	$24

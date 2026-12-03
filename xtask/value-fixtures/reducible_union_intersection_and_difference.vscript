@@ -1,0 +1,342 @@
+int	1
+int	2
+int	3
+int	4
+str	a
+set	$2	$0	$1	$0
+setn	$0	$1	$2
+interval	2	5
+interval	3	1
+set	$1	$3
+interval	3	6
+set
+set	$0	$4
+set	$0
+subset	$13
+tuple	$0
+set	$0
+set	$3
+cup	$16	$17
+set
+rcup	$5	$9
+isnorm	$20
+print	$20
+rcap	$5	$9
+isnorm	$21
+print	$21
+rdiff	$5	$9
+isnorm	$22
+print	$22
+rcup	$5	$10
+isnorm	$23
+print	$23
+rcap	$5	$10
+isnorm	$24
+print	$24
+rdiff	$5	$10
+isnorm	$25
+print	$25
+rcup	$5	$11
+isnorm	$26
+print	$26
+rcap	$5	$11
+isnorm	$27
+print	$27
+rdiff	$5	$11
+isnorm	$28
+print	$28
+rcup	$5	$12
+isnorm	$29
+print	$29
+rcap	$5	$12
+isnorm	$30
+print	$30
+rdiff	$5	$12
+isnorm	$31
+print	$31
+rcup	$5	$14
+isnorm	$32
+print	$32
+rcap	$5	$14
+isnorm	$33
+print	$33
+rdiff	$5	$14
+isnorm	$34
+print	$34
+rcup	$5	$15
+isnorm	$35
+print	$35
+rcap	$5	$15
+isnorm	$36
+print	$36
+rdiff	$5	$15
+isnorm	$37
+print	$37
+rcup	$5	$18
+isnorm	$38
+print	$38
+rcap	$5	$18
+isnorm	$39
+print	$39
+rdiff	$5	$18
+isnorm	$40
+print	$40
+rcup	$6	$9
+isnorm	$41
+print	$41
+rcap	$6	$9
+isnorm	$42
+print	$42
+rdiff	$6	$9
+isnorm	$43
+print	$43
+rcup	$6	$10
+isnorm	$44
+print	$44
+rcap	$6	$10
+isnorm	$45
+print	$45
+rdiff	$6	$10
+isnorm	$46
+print	$46
+rcup	$6	$11
+isnorm	$47
+print	$47
+rcap	$6	$11
+isnorm	$48
+print	$48
+rdiff	$6	$11
+isnorm	$49
+print	$49
+rcup	$6	$12
+isnorm	$50
+print	$50
+rcap	$6	$12
+isnorm	$51
+print	$51
+rdiff	$6	$12
+isnorm	$52
+print	$52
+rcup	$6	$14
+isnorm	$53
+print	$53
+rcap	$6	$14
+isnorm	$54
+print	$54
+rdiff	$6	$14
+isnorm	$55
+print	$55
+rcup	$6	$15
+isnorm	$56
+print	$56
+rcap	$6	$15
+isnorm	$57
+print	$57
+rdiff	$6	$15
+isnorm	$58
+print	$58
+rcup	$6	$18
+isnorm	$59
+print	$59
+rcap	$6	$18
+isnorm	$60
+print	$60
+rdiff	$6	$18
+isnorm	$61
+print	$61
+rcup	$7	$9
+isnorm	$62
+print	$62
+rcap	$7	$9
+isnorm	$63
+print	$63
+rdiff	$7	$9
+isnorm	$64
+print	$64
+rcup	$7	$10
+isnorm	$65
+print	$65
+rcap	$7	$10
+isnorm	$66
+print	$66
+rdiff	$7	$10
+isnorm	$67
+print	$67
+rcup	$7	$11
+isnorm	$68
+print	$68
+rcap	$7	$11
+isnorm	$69
+print	$69
+rdiff	$7	$11
+isnorm	$70
+print	$70
+rcup	$7	$12
+isnorm	$71
+print	$71
+rcap	$7	$12
+isnorm	$72
+print	$72
+rdiff	$7	$12
+isnorm	$73
+print	$73
+rcup	$7	$14
+isnorm	$74
+print	$74
+rcap	$7	$14
+isnorm	$75
+print	$75
+rdiff	$7	$14
+isnorm	$76
+print	$76
+rcup	$7	$15
+isnorm	$77
+print	$77
+rcap	$7	$15
+isnorm	$78
+print	$78
+rdiff	$7	$15
+isnorm	$79
+print	$79
+rcup	$7	$18
+isnorm	$80
+print	$80
+rcap	$7	$18
+isnorm	$81
+print	$81
+rdiff	$7	$18
+isnorm	$82
+print	$82
+rcup	$8	$9
+isnorm	$83
+print	$83
+rcap	$8	$9
+isnorm	$84
+print	$84
+rdiff	$8	$9
+isnorm	$85
+print	$85
+rcup	$8	$10
+isnorm	$86
+print	$86
+rcap	$8	$10
+isnorm	$87
+print	$87
+rdiff	$8	$10
+isnorm	$88
+print	$88
+rcup	$8	$11
+isnorm	$89
+print	$89
+rcap	$8	$11
+isnorm	$90
+print	$90
+rdiff	$8	$11
+isnorm	$91
+print	$91
+rcup	$8	$12
+isnorm	$92
+print	$92
+rcap	$8	$12
+isnorm	$93
+print	$93
+rdiff	$8	$12
+isnorm	$94
+print	$94
+rcup	$8	$14
+isnorm	$95
+print	$95
+rcap	$8	$14
+isnorm	$96
+print	$96
+rdiff	$8	$14
+isnorm	$97
+print	$97
+rcup	$8	$15
+isnorm	$98
+print	$98
+rcap	$8	$15
+isnorm	$99
+print	$99
+rdiff	$8	$15
+isnorm	$100
+print	$100
+rcup	$8	$18
+isnorm	$101
+print	$101
+rcap	$8	$18
+isnorm	$102
+print	$102
+rdiff	$8	$18
+isnorm	$103
+print	$103
+rcup	$19	$9
+isnorm	$104
+print	$104
+rcap	$19	$9
+isnorm	$105
+print	$105
+rdiff	$19	$9
+isnorm	$106
+print	$106
+rcup	$19	$10
+isnorm	$107
+print	$107
+rcap	$19	$10
+isnorm	$108
+print	$108
+rdiff	$19	$10
+isnorm	$109
+print	$109
+rcup	$19	$11
+isnorm	$110
+print	$110
+rcap	$19	$11
+isnorm	$111
+print	$111
+rdiff	$19	$11
+isnorm	$112
+print	$112
+rcup	$19	$12
+isnorm	$113
+print	$113
+rcap	$19	$12
+isnorm	$114
+print	$114
+rdiff	$19	$12
+isnorm	$115
+print	$115
+rcup	$19	$14
+isnorm	$116
+print	$116
+rcap	$19	$14
+isnorm	$117
+print	$117
+rdiff	$19	$14
+isnorm	$118
+print	$118
+rcup	$19	$15
+isnorm	$119
+print	$119
+rcap	$19	$15
+isnorm	$120
+print	$120
+rdiff	$19	$15
+isnorm	$121
+print	$121
+rcup	$19	$18
+isnorm	$122
+print	$122
+rcap	$19	$18
+isnorm	$123
+print	$123
+rdiff	$19	$18
+isnorm	$124
+print	$124
+isnorm	$5
+set	$0
+rcup	$0	$125
+rcap	$4	$7
+tuple	$0
+rdiff	$128	$7
+kind	$125

@@ -1,0 +1,46 @@
+int	1
+int	10
+int	7
+int	2
+str	a
+str	c
+setn	$1	$2	$1
+set
+setn
+set	$3	$2	$2	$2
+set	$4	$5	$4	$4
+interval	2	4
+rec	WF_f	$7	a	$1
+tuple	$4	$0
+tuple	$5
+set	$10	$10	$6
+union	$15
+tosetenum	$15
+elems	$8
+elemsn	$10
+except	$10	1	$2	$3
+subseteq	$15	$9
+subset	$7
+set	$4	$4	$5
+cmp	$15	$11
+cmp	$17	$19
+eq	$9	$19
+cmp	$15	$8
+eq	$16	$11
+deepnorm	$6
+set	$10
+unionv	$21
+set	$19	$9
+unionv	$23
+setn	$6	$21
+hash	$24
+elemsn	$10
+isnorm	$0
+subseteq	$20	$15
+diff	$6	$23
+hash	$16
+finite	$10
+ppr	$7
+set	$3	$12
+tosetenum	$19
+setn	$8	$27	$7	$7

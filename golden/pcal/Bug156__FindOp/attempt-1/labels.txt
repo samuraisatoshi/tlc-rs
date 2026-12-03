@@ -1,0 +1,85 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following labels were added:
+  Lbl_1 at line 294, column 7
+  Lbl_2 at line 295, column 7
+  Lbl_3 at line 297, column 10
+  Lbl_4 at line 305, column 14
+  Lbl_5 at line 320, column 5
+  Lbl_6 at line 323, column 5
+  Lbl_7 at line 337, column 3
+  Lbl_8 at line 338, column 3
+  Lbl_9 at line 344, column 3
+  Lbl_10 at line 346, column 3
+  Lbl_11 at line 348, column 6
+  Lbl_12 at line 350, column 6
+  Lbl_13 at line 353, column 12
+  Lbl_14 at line 285, column 3 of macro called at line 354, column 28
+  Lbl_15 at line 355, column 12
+  Lbl_16 at line 357, column 9
+  Lbl_17 at line 366, column 3
+  Lbl_18 at line 367, column 3
+  Lbl_19 at line 373, column 3
+  Lbl_20 at line 375, column 3
+  Lbl_21 at line 377, column 6
+  Lbl_22 at line 379, column 6
+  Lbl_23 at line 382, column 12
+  Lbl_24 at line 285, column 3 of macro called at line 383, column 28
+  Lbl_25 at line 384, column 12
+  Lbl_26 at line 386, column 9
+  Lbl_27 at line 398, column 3
+  Lbl_28 at line 400, column 3
+  Lbl_29 at line 412, column 3
+  Lbl_30 at line 417, column 3
+  Lbl_31 at line 441, column 3
+  Lbl_32 at line 443, column 7
+  Lbl_33 at line 459, column 3
+  Lbl_34 at line 464, column 7
+  Lbl_35 at line 465, column 7
+  Lbl_36 at line 476, column 3
+  Lbl_37 at line 480, column 11
+  Lbl_38 at line 505, column 3
+  Lbl_39 at line 510, column 7
+  Lbl_40 at line 517, column 12
+  Lbl_41 at line 522, column 16
+  Lbl_42 at line 523, column 16
+  Lbl_43 at line 529, column 12
+  Lbl_44 at line 531, column 16
+  Lbl_45 at line 532, column 16
+  Lbl_46 at line 539, column 12
+  Lbl_47 at line 545, column 12
+  Lbl_48 at line 562, column 7
+  Lbl_49 at line 285, column 3 of macro called at line 564, column 11
+  Lbl_50 at line 566, column 7
+  Lbl_51 at line 567, column 7
+  Lbl_52 at line 573, column 7
+  Lbl_53 at line 575, column 11
+  Lbl_54 at line 579, column 15
+  Lbl_55 at line 581, column 15
+  Lbl_56 at line 589, column 12
+  Lbl_57 at line 591, column 12
+  Lbl_58 at line 593, column 15
+  Lbl_59 at line 600, column 7
+  Lbl_60 at line 602, column 11
+  Lbl_61 at line 614, column 7
+  Lbl_62 at line 619, column 3
+  Lbl_63 at line 627, column 3
+  Lbl_64 at line 629, column 7
+  Lbl_65 at line 635, column 15
+  Lbl_66 at line 636, column 15
+  Lbl_67 at line 640, column 19
+  Lbl_68 at line 641, column 19
+  Lbl_69 at line 667, column 3
+  Lbl_70 at line 670, column 3
+  Lbl_71 at line 672, column 7
+  Lbl_72 at line 673, column 7
+  Lbl_73 at line 677, column 11
+  Lbl_74 at line 682, column 15
+  Lbl_75 at line 683, column 15
+  Lbl_76 at line 284, column 3 of macro called at line 708, column 3
+  Lbl_77 at line 712, column 3
+  Lbl_78 at line 719, column 3
+  Lbl_79 at line 737, column 7
+Parsing completed.
+Warning: symbols were renamed.
+Translation completed.
+New file FindOp.tla written.

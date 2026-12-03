@@ -1,0 +1,10 @@
+constant	S	set:{set:{int:1},set:{int:2,set:{int:3}},set:{}}
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

@@ -1,0 +1,53 @@
+int	1
+int	-1
+int	5
+int	2
+str	foo
+str	z1
+str	c
+str	ab
+setn	$1	$0
+set	$5	$3
+set	$5
+interval	1	1
+tuple	$9
+rec	val	$8
+set	$11	$10	$9
+union	$14
+sofcns	$11	$11
+norm	$15
+finite	$16
+elemsn	$13
+tosetenum	$16
+setn
+diff	$11	$15
+cmp	$11	$15
+tosetenum	$8
+set	$20
+unionv	$21
+cmp	$17	$15
+eq	$21	$15
+elems	$8
+eq	$21	$14
+sofcns	$20	$10
+mem	$8	$16
+mem	$12	$19
+set	$21	$19	$9
+union	$24
+subset	$25
+subset	$18
+mem	$2	$14
+subseteq	$10	$27
+except	$14	1	$1	$24
+subseteq	$14	$11
+sofrcds	a	$17	é	$16
+print	$25
+setn	$29	$14	$8	$27
+deepnorm	$23
+isnorm	$27
+cmp	$26	$21
+diff	$15	$29
+subset	$23
+tosetenum	$24
+isnorm	$8
+cap	$29	$23

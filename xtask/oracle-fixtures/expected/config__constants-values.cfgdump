@@ -1,0 +1,17 @@
+constant	A	int:1
+constant	B	string:s
+constant	C	bool:true
+constant	D	bool:false
+constant	E	model:foo
+constant	F	set:{}
+constant	G	set:{int:1,int:2}
+constant	H	set:{model:a,string:b,set:{model:c}}
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

@@ -1,0 +1,31 @@
+int	4
+str	y
+int	5
+recn	a	$2
+fcn	$0	$1
+setn
+setn
+setn	$1	$1	$1
+excepts	$6	2	1	$1	$0	0	$2
+eq	$8	$8
+tofcn	$5
+fp	$2
+cmp	$8	$3
+except	$6	2	$4	$1	$6
+fp	$4
+eq	$8	$8
+norm	$7
+fp	$3
+fpx	char	224
+hash	$0
+fp	$6
+applyargs	$4	$3	$2
+tuple	$10	$8	$0
+tosetenum	$6
+fpstate	$6	$2
+fp	$4
+fp	$4
+fp	$4
+fpstate	$7	$1	$4
+fpx	char	17748
+tuple	$0	$12	$10

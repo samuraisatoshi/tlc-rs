@@ -1,0 +1,48 @@
+int	-1
+str	
+int	5
+tuple	$2	$2	$0	$2
+fcn	$1	$1
+set	$1	$1	$1	$1
+fcni	-1	$5	$5	$2	$2
+set	$2	$2	$2	$0	$0
+apply	$6	$3
+apply	$4	$1
+fcn
+cmp	$5	$8
+fp	$2
+selectpath	$3
+isnorm	$11
+fp	$10
+fpx	long	-1
+tosetenum	$3
+cmp	$0	$6
+fp	$0
+eq	$10	$4
+tofcn	$4
+select	$3	$0
+excepts	$5	0
+fpx	str	q"t
+fp	$12
+fpx	long	0	75c719baf3e5627f
+fp	$10
+norm	$8
+set
+hash	$4
+interval	-2	-1
+eq	$1	$12
+deepnorm	$12
+excepts	$7	0
+tosetenum	$0
+except	$4	2	$19	$11	$15
+except	$3	0	$20
+eq	$6	$10
+cmp	$7	$7
+hash	$3
+torcd	$6
+fpstate	$1	$3	$16	$1
+selectpath	$10	$1	$0
+deepnorm	$4
+fcn	$18	$0	$6	$9	$10	$22	$10	$2
+fp	$24
+fpstate	$1	$14	$7

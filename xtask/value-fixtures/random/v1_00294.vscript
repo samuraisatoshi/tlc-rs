@@ -1,0 +1,35 @@
+mv	q_c
+int	2147483647
+str	SF_a
+set
+setn	$0	$0	$0
+rec	val	$1
+interval	-2	-3
+fcni	2	$1	$1	$6
+fcnn	$1	$2	$1	$3
+mem	$7	$1
+tosetenum	$6
+eq	$0	$0
+defined	$7
+cmp	$3	$3
+ppr	$8
+except	$7	0	$0
+finite	$7
+except	$7	0	$3
+cmp	$3	$3
+select	$7	$2
+mem	$10	$9
+fcnn	$0	$11	$0	$10	$0	$4	$0	$8
+eq	$4	$11
+applyargs	$13	$0
+apply	$8	$0
+eq	$7	$8
+size	$3
+pprtext	"x"	40
+pprtext	"abc"	40
+norm	$8
+isnorm	$15
+mem	$2	$4
+excepts	$8	0
+interval	1	2
+except	$13	2	$11	$8	$13

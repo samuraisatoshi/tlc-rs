@@ -1,0 +1,40 @@
+mv	q_y
+mv	q_x
+mv	ab
+mv	p_b
+int	4
+int	2
+str	q"t
+str	ffhere
+setn	$1
+recn
+fcni	2	$1	$2
+print	$6
+permute	$2	4	$0	$0	$1	$1	$2	$3	$3	$2
+permute	$10	1	$2	$0
+cmp	$11	$11
+cmp	$12	$12
+fcnn	$0	$1	$2	$0
+cmp	$11	$11
+permute	$10	4	$0	$1	$1	$3	$2	$2	$3	$0
+cmp	$10	$12
+permute	$2	4	$0	$3	$1	$1	$2	$0	$3	$2
+cmp	$2	$11
+deepnorm	$14
+cmp	$10	$14
+cmp	$2	$11
+permute	$10	2	$0	$1	$3	$2
+set	$3	$3	$0
+permute	$3	4	$0	$0	$1	$2	$2	$1	$3	$3
+eq	$15	$11
+eq	$10	$14
+eq	$2	$15
+recn	a	$0	name	$1
+fcni	1	$3	$1
+fcni	1	$20	$3	$2	$0
+fcn	$0	$0	$3	$1
+permute	$13	4	$0	$2	$1	$0	$2	$3	$3	$1
+tuple	$9	$1
+eq	$10	$12
+permute	$13	4	$0	$2	$1	$0	$2	$3	$3	$1
+permute	$10	3	$0	$3	$2	$2	$3	$1

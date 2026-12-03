@@ -1,0 +1,33 @@
+str	ab
+undef
+int	-2
+int	0
+int	-2
+rec	y	$3	f_1	$2
+fcni	0	$2	$3
+tuple	$2	$3
+set	$5
+interval	0	-1
+fcni	-1
+set	$1	$1	$1
+rec	c	$9	val	$8
+domain	$12
+apply	$6	$10
+except	$6	1	$0	$0
+mem	$4	$0
+domain	$12
+pprtext	SUBSET {p_a, "abc", "a long string value", TRUE}	100
+tuple	$13	$16	$12	$13
+mem	$8	$17
+except	$10	2	$2	$9	$3
+pprtext	-1	20
+applyargs	$7	$0	$1
+print	$13
+eq	$6	$10
+selectpath	$10	$14
+norm	$17
+pprtext	[f0 |-> FALSE, f1 |-> 7, f2 |-> FALSE, f3 |-> "a long string value", f4 |-> "tab\\there", f5 |-> "a long string value", f6 |-> p_a, f7 |-> TRUE, f8 |-> "abc", f9 |-> "abc", f10 |-> "abc", f11 |-> 2147483647, f12 |-> 0, f13 |-> 10, f14 |-> "abc", f15 |-> -2, f16 |-> 0, f17 |-> -2, f18 |-> 2147483647, f19 |-> TRUE, f20 |-> <<1, 2>>]  	60
+excepts	$8	2	1	$5	$20	2	$6	$9	$20
+elems	$15
+size	$6
+cmp	$21	$14

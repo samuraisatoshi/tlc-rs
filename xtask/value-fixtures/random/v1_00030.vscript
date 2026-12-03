@@ -1,0 +1,53 @@
+mv	m2
+str	abc
+int	10
+str	A
+int	-2
+undef
+int	-2
+interval	-2	-2
+fcnn
+recn	c	$3
+tuple	$6	$3	$3
+tuple	$1	$0	$0	$0
+set
+fcni	1	$9
+tuple	$2	$9
+set	$10	$8	$6	$6
+elems	$0
+apply	$10	$4
+totuple	$16
+select	$10	$2
+applyargs	$9	$12
+eq	$3	$3
+pprtext	{<<1, 2>>, 3, "x", 100, "tab\\there", "x", 100, "tab\\there", 3, 1, "x", 2147483647, 2147483647}	40
+totuple	$16
+eq	$1	$1
+deepnorm	$12
+eq	$15	$15
+except	$13	0	$14
+deepnorm	$0
+mem	$12	$0
+pprtext	<<"a long string value", -2, m1, m1, "a long string value", "abc">>	80
+pprtext	{FALSE, "tab\\there", "a long string value", -2147483648}	40
+ppr	$15
+finite	$9
+selectpath	$11	$14
+mem	$19	$22
+ppr	$22
+apply	$10	$4
+applyargs	$13	$8	$18
+excepts	$14	1	0	$17
+eq	$23	$21
+deepnorm	$10
+selectpath	$11	$1	$21
+cmp	$2	$6
+torcd	$15
+fcnn	$4	$9	$6	$6	$2	$12	$6	$1	$4	$5
+selectpath	$8	$16	$0
+pprtext	p_a	20
+except	$10	2	$26	$29	$25
+eq	$0	$13
+eq	$20	$0
+cmp	$10	$3
+eq	$9	$26

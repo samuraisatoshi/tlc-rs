@@ -1,0 +1,21 @@
+bool	false
+str	abc
+mv	m3
+str	abc
+str	b
+set
+fcn	$5	$0	$5	$2
+rec	WF_f	$3
+set
+fcnn
+set	$2	$2	$2	$2	$2	$2
+eq	$4	$4
+pprtext	(p_a :> m1 @@ <<1, 2>> :> 7 @@ p_a :> FALSE @@ 5 :> 3 @@ 5 :> 10 @@ 4 :> 1..5 @@ 10 :> -2147483648 @@ "a long string value" :> "a long string value" @@ -1 :> -2 @@ -2147483648 :> "a long string value" @@ 4 :> 2147483647 @@ -1 :> TRUE @@ "a long string value" :> "tab\\there" @@ 7 :> 7 @@ "tab\\there" :> "a long string value" @@ TRUE :> -1 @@ 2147483647 :> 4 @@ "a long string value" :> -2147483648 @@ -2 :> -1 @@ "a long string value" :> "a long string value" @@ -2147483648 :> 10 @@ 1..5 :> 4 @@ 10 :> 5 @@ 3 :> 5 @@ FALSE :> p_a @@ 7 :> <<1, 2>> @@ m1 :> p_a)}	60
+apply	$9	$1
+except	$5	2	$0	$8	$11
+isnorm	$9
+select	$9	$4
+deepnorm	$12
+cmp	$7	$7
+tosetenum	$12
+fcn	$11	$11	$1	$7	$12	$13	$13	$1

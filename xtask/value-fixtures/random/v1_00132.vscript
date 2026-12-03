@@ -1,0 +1,51 @@
+mv	ab
+str	ffhere
+bool	false
+int	2
+bool	false
+str	b
+set	$4	$4
+tuple	$6	$6	$0	$0
+set	$3	$3	$3	$3	$3
+fcn	$2	$3	$2	$2	$4	$6	$8	$7
+fcni	-1	$5	$5
+rec	y	$8	é	$2
+tofcn	$6
+totuple	$7
+domain	$9
+torcd	$0
+fcni	1	$11	$11	$11
+ppr	$8
+ppr	$6
+pprtext	SUBSET {"tab\\there", "tab\\there", "abc", -2, "a long string value", "abc", 5, "a long string value", 10, FALSE, 7, 100, 10, TRUE, "abc"}	80
+except	$7	1	$5	$16
+tosetenum	$11
+apply	$7	$3
+totuple	$5
+except	$3	1	$17	$17
+excepts	$3	0
+applyargs	$11	$0
+except	$7	1	$3	$16
+fcnn	$13	$2	$24	$3	$14	$17
+except	$25	2	$9	$4	$19
+pprtext	[f0 |-> "a long string value", f1 |-> "abc", f2 |-> 7, f3 |-> TRUE, f4 |-> "a long string value", f5 |-> "a long string value", f6 |-> "abc", f7 |-> 10, f8 |-> "tab\\there", f9 |-> "x", f10 |-> "a long string value", f11 |-> -2147483648, f12 |-> 0, f13 |-> 1..5, f14 |-> 2, f15 |-> "abc", f16 |-> -2, f17 |-> -2147483648, f18 |-> 1..5, f19 |-> "a long string value", f20 |-> "abc", f21 |-> 0, f22 |-> "a long string value", f23 |-> "x", f24 |-> 1..5]	80
+apply	$11	$1
+cmp	$18	$14
+fcni	1	$25	$16
+selectpath	$10	$4
+applyargs	$7	$9
+except	$6	2	$13	$13	$7
+pprtext	{0, "tab\\there", "x", 4, "abc", "tab\\there", "x", "x", -2147483648, "a long string value", "tab\\there", 0, "x", 2, p_a, m1, 2, 0, TRUE, "x", 2147483647, "abc", "x", 3, "abc", 7, -2147483648, <<1, 2>>, 3}	40
+cmp	$18	$22
+applyargs	$25	$10	$17
+print	$24
+excepts	$10	0
+kind	$31
+eq	$15	$22
+set	$0	$0	$0
+mem	$34	$32
+apply	$25	$0
+isnorm	$6
+apply	$16	$24
+pprtext	("a long string value" :> m1 @@ m1 :> m1 @@ m1 :> "a long string value")	40
+isnorm	$23

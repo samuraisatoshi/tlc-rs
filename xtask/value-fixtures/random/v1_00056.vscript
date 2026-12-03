@@ -1,0 +1,33 @@
+int	100
+int	3
+str	
+undef
+int	100
+int	10
+bool	true
+int	-2147483648
+fcni	0
+rec	val	$7
+set	$3	$7	$4
+rec
+interval	-2	-4
+tuple	$4	$7	$5	$7
+set	$5	$0
+selectpath	$9
+deepnorm	$13
+mem	$5	$8
+totuple	$0
+tosetenum	$2
+apply	$11	$2
+pprtext	[f0 |-> 100, f1 |-> 2147483647, f2 |-> 7, f3 |-> -2, f4 |-> "abc", f5 |-> "abc", f6 |-> "abc", f7 |-> -2147483648, f8 |-> m1, f9 |-> 100, f10 |-> "tab\\there"]	40
+pprtext	SUBSET {FALSE, 7, -2147483648, "x", 0, -2147483648, "x", "abc", 0, "tab\\there", FALSE, 7, "x", "x", "tab\\there", p_a, 2147483647, "a long string value", -2, 1, "x", <<1, 2>>, 100, "abc", "abc", "a long string value", "abc"}	20
+applyargs	$8	$16
+interval	0	-1
+eq	$14	$14
+norm	$3
+deepnorm	$6
+excepts	$13	1	2	$18	$11	$19
+torcd	$15
+kind	$15
+apply	$9	$2
+applyargs	$8	$16

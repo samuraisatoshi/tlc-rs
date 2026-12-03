@@ -1,0 +1,57 @@
+int	0
+int	5
+int	2
+int	3
+int	7
+str	bar
+str	abc
+undef
+set	$5	$5	$5	$6
+set	$5	$5
+set	$5	$9	$5
+interval	0	2
+rec
+except	$9	1	$0	$10
+subseteq	$8	$9
+elemsn	$8
+print	$9
+cup	$11	$8
+tosetenum	$9
+empty	$10
+subseteq	$10	$8
+set
+softuples	$15	$10	$1
+deepnorm	$15
+sofrcds	WF_f	$11	x	$15
+subset	$16
+setn	$0	$1
+set	$11	$15	$18
+unionv	$21
+deepnorm	$15
+set	$1	$2
+elems	$18
+set	$20
+unionv	$24
+cmp	$25	$10
+size	$19
+mem	$4	$11
+subset	$20
+setn
+norm	$17
+sofrcds	x	$11
+hash	$27
+norm	$20
+cup	$17	$23
+norm	$23
+except	$2	0	$4
+set	$16	$24	$21	$27
+hash	$31
+tosetenum	$26
+eq	$16	$17
+subseteq	$24	$10
+tosetenum	$4
+subseteq	$18	$14
+cmp	$22	$15
+softuples	$2	$29
+ppr	$27
+setn

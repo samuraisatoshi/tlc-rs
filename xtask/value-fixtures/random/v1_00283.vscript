@@ -1,0 +1,20 @@
+str	WF_x
+int	3
+mv	r_xy
+mv	m2
+str	WF_x
+int	5
+bool	true
+fcnn	$4	$1
+fcni	0	$2	$3	$3
+setn	$2	$2	$2
+norm	$4
+tuple	$6	$6
+ppr	$6
+except	$10	0	$3
+eq	$3	$2
+totuple	$0
+tofcn	$3
+tuple	$5	$5	$1	$5
+apply	$8	$1
+print	$1

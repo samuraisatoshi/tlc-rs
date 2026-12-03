@@ -1,0 +1,43 @@
+int	-2
+bool	false
+int	4
+int	4
+mv	p_b
+mv	p_b
+fcni	1	$0	$0
+set	$3	$3	$2	$0
+fcni	1
+interval	0	-1
+fcni	1
+setn
+tuple	$8	$8
+eq	$12	$12
+mem	$11	$7
+elems	$0
+tosetenum	$6
+kind	$2
+apply	$12	$2
+print	$7
+torcd	$3
+tofcn	$0
+finite	$0
+except	$10	2	$13	$3	$12
+interval	1	4
+select	$6	$13
+pprtext	{-2, TRUE, -2, "abc", "x", 4, -1, m1, 2147483647, "a long string value", "a long string value", -1, 4, "tab\\there", "a long string value", "abc", TRUE, "x", 10, "tab\\there"}	40
+deepnorm	$0
+except	$10	0	$7
+apply	$6	$16
+tofcn	$4
+tosetenum	$20
+pprtext	[f0 |-> -1, f1 |-> "x", f2 |-> "a long string value", f3 |-> "abc", f4 |-> 100, f5 |-> 7, f6 |-> "a long string value", f7 |-> 1, f8 |-> "tab\\there", f9 |-> "abc", f10 |-> -1, f11 |-> 1, f12 |-> FALSE, f13 |-> 3, f14 |-> 0, f15 |-> -2, f16 |-> 3, f17 |-> FALSE, f18 |-> 2147483647, f19 |-> "tab\\there", f20 |-> m1, f21 |-> 3, f22 |-> "tab\\there", f23 |-> "x", f24 |-> "abc", f25 |-> TRUE]	60
+cmp	$5	$5
+cmp	$9	$1
+fcnn
+size	$4
+except	$12	0	$1
+select	$8	$5
+eq	$2	$2
+tuple
+except	$3	2	$4	$3	$15
+excepts	$24	1	0	$8

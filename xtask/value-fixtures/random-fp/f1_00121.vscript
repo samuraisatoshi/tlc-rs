@@ -1,0 +1,29 @@
+str	a_b
+int	-2147483648
+mv	m1
+str	ab
+int	-1
+str	y
+fcn
+fcn	$1	$2	$1	$4
+setn	$5
+set
+fcni	0	$2
+tuple	$5	$5
+fcnn	$2	$2	$2	$10	$2	$2	$2	$5
+fcn	$6	$12	$10	$12
+fpx	byte	73	f4042b7b371fdf0b
+isnorm	$8
+except	$11	2	$11	$13	$9
+cmp	$5	$5
+fp	$8
+tofcn	$9
+fp	$3
+tosetenum	$15
+except	$11	1	$1	$12
+fp	$6
+eq	$14	$14
+fpstate	$13	$5	$3
+applyargs	$6	$10	$4
+setn	$1	$1
+fp	$9

@@ -1,0 +1,16 @@
+mv	m2
+int	7
+mv	m1
+bool	false
+mv	m2
+interval	3	3
+setn
+set	$0	$4
+excepts	$6	1	1	$0	$6
+fpx	char	35136
+eq	$1	$8
+print	$5
+hash	$7
+isnorm	$8
+except	$1	2	$2	$6	$3
+hash	$1

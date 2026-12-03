@@ -1,0 +1,22 @@
+mv	m4
+mv	m3
+mv	ab
+mv	q_y
+mv	p_a
+int	3
+int	3
+str	bar
+recn	b	$3	val	$6	WF_f	$3
+set
+set	$4	$0	$4
+fcni	2	$2	$4	$1
+permute	$2	5	$0	$1	$1	$4	$2	$0	$3	$3	$4	$2
+set	$1
+set	$2	$1	$0	$1
+deepnorm	$0
+tuple	$2	$0	$4
+fcn	$2	$3	$0	$12	$3	$3
+eq	$2	$12
+set	$4	$3	$4	$3	$2
+permute	$4	5	$0	$2	$1	$0	$2	$1	$3	$4	$4	$3
+deepnorm	$13

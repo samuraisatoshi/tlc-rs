@@ -1,0 +1,20 @@
+int	5
+int	-3
+int	5
+int	2147483647
+int	-2147483648
+cmp	$0	$1
+eq	$0	$1
+cmp	$0	$2
+eq	$0	$2
+cmp	$3	$4
+eq	$3	$4
+cmp	$4	$3
+eq	$4	$3
+print	$4
+size	$0
+finite	$0
+mem	$1	$0
+kind	$0
+isnorm	$0
+defined	$0

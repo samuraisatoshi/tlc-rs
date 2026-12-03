@@ -1,0 +1,33 @@
+bool	false
+int	7
+str	ffhere
+str	ffhere
+mv	m2
+bool	false
+recn	é	$3	b	$5
+interval	0	1
+fcni	0	$5
+setn	$2	$3	$2
+fcn
+rec
+fcn	$3	$4	$2	$9	$2	$0	$2	$3
+set	$3
+tuple
+except	$8	1	$13	$10
+except	$9	1	$8	$11
+fpstate	$2
+fp	$7
+fpstate
+domain	$14
+tosetenum	$0
+print	$12
+fpstate
+totuple	$5
+print	$15
+except	$11	0	$3
+except	$6	1	$13	$7
+fp	$21
+cmp	$15	$19
+apply	$14	$1
+fp	$8
+fpstate	$1	$14	$6	$0

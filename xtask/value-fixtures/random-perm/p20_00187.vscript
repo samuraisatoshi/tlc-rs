@@ -1,0 +1,35 @@
+mv	p_c
+mv	m1
+mv	m4
+mv	p_b
+int	-1
+str	tab\there
+setn	$0	$1
+set	$2	$0	$3
+set
+fcnn	$2	$2	$1	$3
+fcnn	$2	$6
+rec	b	$1	_	$1
+rec
+norm	$11
+permute	$9	3	$0	$2	$2	$0	$3	$1
+deepnorm	$10
+permute	$6	3	$1	$2	$2	$3	$3	$1
+permute	$0	3	$1	$0	$2	$3	$3	$2
+eq	$0	$15
+cmp	$13	$15
+cmp	$0	$15
+permute	$6	4	$0	$2	$1	$0	$2	$3	$3	$1
+eq	$6	$14
+cmp	$0	$15
+permute	$1	3	$0	$2	$1	$3	$3	$0
+cmp	$6	$16
+eq	$9	$13
+cmp	$13	$15
+eq	$1	$17
+fcnn	$1	$0	$0	$1
+permute	$3	3	$1	$1	$2	$3	$3	$2
+permute	$14	4	$0	$0	$1	$2	$2	$1	$3	$3
+eq	$3	$19
+fcn	$1	$2	$2	$2	$10	$19
+isnorm	$14

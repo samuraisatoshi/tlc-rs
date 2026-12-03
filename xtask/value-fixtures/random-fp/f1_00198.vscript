@@ -1,0 +1,41 @@
+mv	ab
+undef
+int	-2147483648
+int	100
+bool	true
+str	ab
+tuple	$1	$1	$1
+fcn	$0	$5	$0	$2	$0	$4
+interval	-2	-2
+norm	$7
+print	$7
+fp	$6
+cmp	$3	$3
+fp	$8
+fpstate	$0	$6	$2
+excepts	$6	0
+norm	$1
+torcd	$9
+fpstate
+except	$2	1	$10	$8
+deepnorm	$7
+fpstate	$7	$8
+deepnorm	$9
+fcni	0	$2	$2	$9
+deepnorm	$4
+norm	$1
+cmp	$2	$3
+fpstate	$2	$3	$0
+cmp	$12	$12
+apply	$7	$5
+fp	$4
+fcn	$0	$8	$0	$5	$0	$12	$0	$10
+fcn	$2	$5
+cmp	$14	$14
+fp	$0
+fp	$14
+torcd	$3
+eq	$14	$15
+eq	$11	$10
+fcn	$0	$7	$0	$12	$0	$9	$0	$8
+torcd	$17

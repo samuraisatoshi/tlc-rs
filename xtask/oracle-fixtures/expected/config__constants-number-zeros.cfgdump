@@ -1,0 +1,11 @@
+constant	N	int:7
+constant	M	int:0
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

@@ -1,0 +1,52 @@
+int	3
+int	4
+int	10
+int	5
+int	1
+int	0
+str	x
+str	ab
+mv	ab
+setn	$6	$6	$7
+setn	$8	$8
+setn	$3	$5	$2
+set	$11	$1	$1
+set	$6
+tuple	$3	$8	$6
+rec	é	$2
+tuple	$9	$10	$2
+diff	$9	$13
+ppr	$10
+kind	$11
+subset	$11
+ppr	$12
+finite	$13
+tosetenum	$18
+softuples	$18	$10	$13
+print	$12
+subset	$12
+tosetenum	$17
+finite	$18
+subseteq	$9	$12
+except	$13	1	$9	$4
+setn	$0
+set	$13	$19
+union	$25
+cap	$11	$13
+deepnorm	$12
+ppr	$8
+cap	$22	$12
+norm	$13
+set	$0	$5
+set	$19	$24
+union	$30
+tosetenum	$31
+set	$7	$7
+diff	$21	$29
+mem	$6	$10
+size	$9
+cup	$32	$25
+mem	$15	$9
+mem	$8	$10
+fp	$17
+set	$8	$12

@@ -1,0 +1,3 @@
+#failed
+#error	***Parse Error***\nProofs nested more than 100deep.\n\nResidual stack trace follows:\nStep starting at line 102, column 199.\nProof starting at line 102, column 199.\nStep starting at line 101, column 197.\nProof starting at line 101, column 197.\nStep starting at line 100, column 195.\n
+#stdout	***Parse Error***\nProofs nested more than 100deep.\n\nResidual stack trace follows:\nStep starting at line 102, column 199.\nProof starting at line 102, column 199.\nStep starting at line 101, column 197.\nProof starting at line 101, column 197.\nStep starting at line 100, column 195.\n\n

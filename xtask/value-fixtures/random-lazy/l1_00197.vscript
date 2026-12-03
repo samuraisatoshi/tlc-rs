@@ -1,0 +1,28 @@
+int	7
+int	5
+int	0
+int	10
+str	foo
+str	z1
+str	ab
+undef
+set
+set	$8	$8	$8
+setn	$8
+interval	0	1
+rec	x	$0	c	$6	name	$0
+fcn	$5	$5	$4	$11
+tosetenum	$0
+subset	$14
+cap	$10	$14
+except	$16	1	$12	$13
+subseteq	$16	$15
+sofrcds	é	$10
+empty	$11
+cmp	$15	$10
+cmp	$10	$10
+sofrcdsn	f_1	$10
+subseteq	$8	$11
+cap	$19	$8
+tosetenum	$8
+cup	$20	$10

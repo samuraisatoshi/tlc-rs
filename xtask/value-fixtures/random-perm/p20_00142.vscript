@@ -1,0 +1,16 @@
+mv	p_c
+mv	m4
+int	-1
+fcni	1	$0
+fcn	$0	$0
+setn	$0	$1	$0	$0
+set	$4	$1
+recn	a	$1
+rec	é	$0	c	$1	y	$0	x	$6
+norm	$6
+deepnorm	$4
+permute	$8	2	$0	$0	$1	$1
+permute	$3	2	$0	$1	$1	$0
+permute	$4	2	$0	$1	$1	$0
+permute	$8	2	$0	$0	$1	$1
+cmp	$4	$11

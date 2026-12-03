@@ -1,0 +1,37 @@
+int	1
+int	2
+int	4
+int	-1
+int	0
+str	c
+str	b
+str	z1
+str	
+mv	r_xy
+set	$6	$8
+set	$8
+set	$10	$11
+set	$3	$4
+rec
+set	$2	$3	$4
+sofcns	$10	$12
+fp	$9
+set	$9	$9	$9
+eq	$11	$12
+tosetenum	$15
+set	$5	$0
+mem	$1	$15
+defined	$17
+print	$12
+empty	$19
+diff	$11	$18
+set	$13
+unionv	$21
+subseteq	$1	$22
+empty	$10
+defined	$19
+cup	$16	$21
+size	$10
+setn
+norm	$10
+cmp	$11	$24

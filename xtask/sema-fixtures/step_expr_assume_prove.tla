@@ -1,0 +1,6 @@
+---- MODULE step_expr_assume_prove ----
+THEOREM T == TRUE
+<1>1. ASSUME TRUE PROVE TRUE OBVIOUS
+<1>2. <1>1 OBVIOUS
+<1>3. QED OBVIOUS
+====

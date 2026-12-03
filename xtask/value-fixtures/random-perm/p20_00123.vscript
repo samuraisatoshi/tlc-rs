@@ -1,0 +1,19 @@
+mv	p_c
+mv	m2
+int	-2147483648
+int	5
+str	y
+set
+fcn	$1	$0
+rec	f_1	$0	é	$3	b	$0	y	$0
+fcn	$0	$1
+set	$8
+fcn	$1	$1	$0	$0
+norm	$1
+deepnorm	$9
+norm	$6
+permute	$7	2	$0	$1	$1	$0
+rec	f_1	$1	a	$0	c	$1
+isnorm	$11
+permute	$5	1	$1	$0
+permute	$12	2	$0	$1	$1	$0

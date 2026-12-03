@@ -1,0 +1,51 @@
+str	foo
+str	b
+str	b
+interval	0	-2
+fcn	$2	$1	$2	$3	$1	$1	$2	$1
+set	$1
+setn
+tuple	$0	$0	$4	$4
+set	$1	$1	$1
+set
+set
+fp	$8
+fp	$9
+fcn	$7	$2	$3	$7	$3	$0	$3	$0
+cmp	$9	$8
+norm	$1
+except	$8	2	$7	$1	$5
+fp	$3
+eq	$9	$6
+totuple	$0
+excepts	$7	2	0	$2	1	$11	$13
+applyargs	$11	$12	$14
+fp	$10
+deepnorm	$4
+except	$9	1	$2	$12
+fpstate	$7	$9	$9
+fp	$1
+fpstate	$15	$6	$13	$0
+interval	3	6
+hash	$11
+interval	0	6
+except	$5	2	$7	$6	$0
+fpstate	$4
+fpstate	$4	$9	$10
+hash	$15
+fpx	int	4
+hash	$8
+isnorm	$14
+fp	$2
+except	$7	0	$6
+fp	$11
+fpstate	$13	$12
+fp	$0
+norm	$18
+excepts	$5	1	0	$18
+eq	$1	$0
+fp	$11
+cmp	$3	$19
+tofcn	$11
+hash	$11
+torcd	$22

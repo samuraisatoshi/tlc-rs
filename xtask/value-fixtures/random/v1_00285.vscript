@@ -1,0 +1,24 @@
+str	é
+bool	true
+mv	p_a
+int	-2
+str	A
+str	A
+fcnn	$2	$5	$2	$3
+set
+fcnn	$5	$5	$5	$4	$5	$5	$4	$0
+tosetenum	$1
+except	$3	0	$1
+interval	5	11
+eq	$10	$4
+pprtext	<<"a long string value", 0, "tab\\there", 10, 0, 3, 2147483647, 5, "a long string value", "abc", "tab\\there", "abc", "a long string value", m1, 2147483647, 7, 2, "abc", 0, 0, 3, "tab\\there", "abc", 1, "a long string value", 0, TRUE, 7>>	40
+mem	$8	$6
+fcni	0	$2	$2
+fcnn	$3	$6
+pprtext	SUBSET {"abc", "x", "x", "tab\\there", 3, "abc", 3, -1, 2, 10, FALSE, "tab\\there", "abc", m1, 10, 4, "a long string value", <<1, 2>>, m1, FALSE, 5, -2, -1, "a long string value", 2, "abc", 10, TRUE, -2147483648}	100
+except	$8	0	$8
+pprtext	{"abc", "abc", -2147483648, "abc", m1, 4, "tab\\there", 10, "x", -1, 4, "a long string value", <<1, 2>>, "x", "abc", <<1, 2>>, 10, "abc", p_a, 1, "tab\\there", -1, 5, <<1, 2>>, 1}	20
+mem	$0	$0
+tosetenum	$0
+finite	$10
+except	$12	0	$14

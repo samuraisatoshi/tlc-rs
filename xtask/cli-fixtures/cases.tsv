@@ -1,0 +1,98 @@
+id	expect	args	files
+no-arguments	same	
+help	agent-help	-help
+help-short	agent-help	-h
+unknown-option	same	-bogus Ok.tla
+config-without-argument	same	Ok.tla -config
+config-missing-file	same	-config {dir}/Nope.cfg Ok.tla
+spec-missing	same	-config {dir}/Ok.cfg Nope.tla
+spec-without-extension	same	-config {dir}/Ok.cfg Ok
+two-specs	same	-config {dir}/Ok.cfg Ok.tla Ok.tla
+option-after-spec	same	Ok.tla -config {dir}/Ok.cfg
+default-config	same	Ok.tla
+no-config-available	same	NoCfg.tla
+config-and-spec-ok	same	-config {dir}/Ok.cfg Ok.tla
+invariant-violation	same	-config {dir}/Violation.cfg Violation.tla
+workers-without-argument	same	-workers
+workers-not-a-number	same	-workers abc -config {dir}/Ok.cfg Ok.tla
+workers-zero	same	-workers 0 -config {dir}/Ok.cfg Ok.tla
+workers-negative	same	-workers -1 -config {dir}/Ok.cfg Ok.tla
+workers-one	same	-workers 1 -config {dir}/Ok.cfg Ok.tla
+workers-two	same	-workers 2 -config {dir}/Ok.cfg Ok.tla
+fp-without-argument	same	-fp
+fp-not-a-number	same	-fp abc -config {dir}/Ok.cfg Ok.tla
+fp-negative	same	-fp -1 -config {dir}/Ok.cfg Ok.tla
+fp-out-of-range	same	-fp 99999 -config {dir}/Ok.cfg Ok.tla
+fp-zero	same	-fp 0 -config {dir}/Ok.cfg Ok.tla
+seed-without-argument	same	-seed
+seed-not-a-number	same	-seed abc -config {dir}/Ok.cfg Ok.tla
+seed-one	same	-seed 1 -config {dir}/Ok.cfg Ok.tla
+metadir-without-argument	same	-metadir
+metadir-given	same	-metadir {dir}/meta -config {dir}/Ok.cfg Ok.tla
+deadlock-option	same	-deadlock -config {dir}/Ok.cfg Ok.tla
+harness-options	same	-workers 1 -fp 0 -seed 1 -metadir {dir}/meta -config {dir}/Ok.cfg Ok.tla
+syntax-error-in-spec	same	-config {dir}/SyntaxError.cfg SyntaxError.tla
+semantic-error-in-spec	same	-config {dir}/SemanticError.cfg SemanticError.tla
+syntax-error-in-config	same	-config {dir}/BadConfig.cfg BadConfig.tla
+config-without-init	same	-config {dir}/NoInit.cfg NoInit.tla
+config-with-undefined-invariant	same	-config {dir}/UndefinedInvariant.cfg UndefinedInvariant.tla
+temporal-property	same	-config {dir}/Live.cfg Live.tla
+dump-option	same	-dump dot,colorize,actionlabels {dir}/states.dot -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	states.dot
+continue-option	same	-continue -config {dir}/ContinueTrace.cfg ContinueTrace.tla
+coverage-option	same	-coverage 1 -config {dir}/Ok.cfg Ok.tla	
+depth-option	same	-depth 5 -config {dir}/Ok.cfg Ok.tla
+simulate-option	same	-simulate num=1 -depth 4 -seed 1 -config {dir}/Simulate.cfg Simulate.tla
+checkpoint-option	same	-checkpoint 1 -config {dir}/Ckpt.cfg Ckpt.tla
+recover-option	same	-recover {dir}/nothing -config {dir}/Ok.cfg Ok.tla
+cleanup-option	same	-cleanup -metadir {dir}/meta -config {dir}/Ok.cfg Ok.tla
+terse-option	same	-terse -config {dir}/Terse.cfg Terse.tla
+nowarning-option	same	-nowarning -config {dir}/Ok.cfg Ok.tla
+gzip-option	same	-gzip -config {dir}/Ok.cfg Ok.tla
+tool-option	same	-tool -config {dir}/Ok.cfg Ok.tla
+lncheck-option	same	-lncheck final -config {dir}/Ok.cfg Ok.tla
+difftrace-option	same	-difftrace -config {dir}/DiffTrace.cfg DiffTrace.tla	
+view-option	same	-view -config {dir}/ViewTrace.cfg ViewTrace.tla
+userfile-option	same	-userFile {dir}/user.out -config {dir}/UserFile.cfg UserFile.tla	user.out
+debug-option	same	-debug -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla
+dfid-option	same	-dfid 10 -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla
+fpbits-option	same	-fpbits 2 -config {dir}/Ok.cfg Ok.tla
+fpmem-option	same	-fpmem 0.5 -config {dir}/Ok.cfg Ok.tla
+maxsetsize-option	same	-maxSetSize 100 -config {dir}/Ok.cfg Ok.tla
+aril-option	same	-aril 3 -config {dir}/Ok.cfg Ok.tla
+generatespecte-option	same	-generateSpecTE -config {dir}/Ok.cfg Ok.tla
+fpmem-absolute	same	-fpmem 100 -config {dir}/Ok.cfg Ok.tla
+fpmem-absolute-then-error	same	-fpmem 100 -bogus Ok.tla
+fpmem-negative	same	-fpmem -1 -config {dir}/Ok.cfg Ok.tla
+fpbits-out-of-range	same	-fpbits 31 -config {dir}/Ok.cfg Ok.tla
+maxsetsize-zero	same	-maxSetSize 0 -config {dir}/Ok.cfg Ok.tla
+workers-many	same	-workers 7 -config {dir}/Ok.cfg Ok.tla
+fingerprint-tuple-apply	same	-config {dir}/FpTupleApply.cfg FpTupleApply.tla
+fingerprint-record-chain	same	-config {dir}/FpRecordChain.cfg FpRecordChain.tla
+fingerprint-lazy-function	same	-config {dir}/FpFcnLazy.cfg FpFcnLazy.tla
+fingerprint-invariant-tuple	same	-config {dir}/FpInvTuple.cfg FpInvTuple.tla
+fingerprint-constant-unmarked	same	-config {dir}/FpConstUnmarked.cfg FpConstUnmarked.tla
+fingerprint-set-predicate	same	-config {dir}/FpSetPredNested.cfg FpSetPredNested.tla
+fingerprint-subseteq	same	-config {dir}/FpSubsetEqMember.cfg FpSubsetEqMember.tla
+fingerprint-except-chain	same	-config {dir}/FpExceptChain.cfg FpExceptChain.tla
+fingerprint-cup-chain	same	-config {dir}/FpCupChain.cfg FpCupChain.tla
+fingerprint-view	same	-config {dir}/FpView.cfg FpView.tla
+fingerprint-two-actions	same	-config {dir}/FpTwoActions.cfg FpTwoActions.tla
+fingerprint-constraint	same	-config {dir}/FpConstraint.cfg FpConstraint.tla
+help-llm-general	agent-help	--help-llm
+help-llm-option	agent-help	--help-llm -workers 4
+help-llm-command	agent-help	--help-llm --tlcrs-runs show --stdout
+help-llm-variable	agent-help	--help-llm TLCRS_MAX_TIME
+help-llm-refused-option	agent-help	--help-llm -simulate
+help-llm-unknown-word	help-refused	--help-llm -bogus
+help-llm-unknown-flag	help-refused	--help-llm -workers -bogus
+help-llm-unknown-first	help-refused	--help-llm Spec.tla
+state-text-fails-at-init	same	-config {dir}/StateTextInit.cfg StateTextInit.tla
+state-text-successor-error	same	-config {dir}/StateTextNext.cfg StateTextNext.tla
+dfid-dump	same	-dfid 10 -dump dot,colorize,actionlabels {dir}/states.dot -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	states.dot
+dfid-coverage	same	-dfid 10 -coverage 1 -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	
+dfid-checkpoint	same	-dfid 10 -checkpoint 1 -fp 0 -seed 1 -config {dir}/Violation.cfg Violation.tla	
+dfid-recover	same	-dfid 10 -recover {dir}/nothing -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	
+dfid-continue	same	-dfid 10 -continue -fp 0 -seed 1 -config {dir}/ContinueTrace.cfg ContinueTrace.tla	
+dfid-tool	same	-dfid 10 -tool -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	
+tool-invariant-violation	same	-tool -fp 0 -seed 1 -config {dir}/Violation.cfg Violation.tla	
+debug-invariant-violation	same	-debug -fp 0 -seed 1 -config {dir}/Violation.cfg Violation.tla	

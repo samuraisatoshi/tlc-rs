@@ -1,0 +1,16 @@
+constant	Procs	set:{model:p1,model:p2,model:p3}
+constant	Max	int:5
+constant	Nil	model:Nil
+constraint	StateBound
+invariant	TypeOK
+invariant	Safety
+property	Liveness
+init	
+next	
+view	
+symmetry	Sym
+spec	Spec
+type	
+type-constraint	
+check-deadlock	false
+#parsed

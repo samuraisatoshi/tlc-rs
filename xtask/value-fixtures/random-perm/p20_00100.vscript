@@ -1,0 +1,38 @@
+mv	p_a
+mv	p_b
+int	1
+str	b
+str	SF_a
+fcni	1
+fcni	0	$1	$0	$1
+rec	_	$0	c	$1	a	$5
+setn	$0	$0	$0
+set	$1	$0	$0	$1
+set	$0	$1
+fcn
+permute	$5	2	$0	$0	$1	$1
+isnorm	$12
+permute	$7	2	$0	$1	$1	$0
+cmp	$5	$12
+print	$11
+permute	$5	2	$0	$0	$1	$1
+permute	$5	2	$0	$1	$1	$0
+permute	$0	2	$0	$0	$1	$1
+set
+fcni	0	$2	$1	$0	$1
+print	$7
+deepnorm	$16
+permute	$11	2	$0	$0	$1	$1
+permute	$5	2	$0	$1	$1	$0
+norm	$19
+isnorm	$12
+hash	$14
+eq	$5	$14
+permute	$10	2	$0	$1	$1	$0
+fcnn	$19	$21	$1	$10	$4	$13
+fcni	2
+norm	$13
+fcni	1	$0
+permute	$9	1	$0	$0
+cmp	$5	$15
+cmp	$15	$12

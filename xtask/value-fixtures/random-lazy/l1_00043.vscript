@@ -1,0 +1,40 @@
+int	7
+int	5
+int	10
+int	4
+int	2
+int	3
+str	c
+str	z1
+str	bar
+str	ab
+mv	r_xy
+set	$7	$9	$7	$7
+setn	$0
+set	$6	$9	$6	$9
+set	$5
+interval	-1	1
+tuple
+eq	$12	$11
+cmp	$15	$11
+except	$15	0	$4
+deepnorm	$15
+tosetenum	$14
+elems	$12
+norm	$12
+deepnorm	$14
+eq	$18	$12
+except	$14	1	$4	$18
+set	$15	$13	$13
+unionv	$20
+eq	$15	$15
+eq	$11	$11
+eq	$18	$18
+eq	$21	$17
+deepnorm	$12
+ppr	$18
+mem	$1	$14
+finite	$21
+cmp	$21	$21
+finite	$14
+deepnorm	$13

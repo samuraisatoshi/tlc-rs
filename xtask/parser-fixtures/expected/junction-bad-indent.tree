@@ -1,0 +1,35 @@
+0	N_Module	N_Module	1:1:5:4	4	-
+1	N_BeginModule	N_BeginModule	1:1:1:18	3	-
+2	_BM1	---- MODULE	1:1:1:11	0	0
+2	IDENTIFIER	M	1:13:1:13	0	0
+2	SEPARATOR	----	1:15:1:18	0	0
+1	N_Extends	N_Extends	2147483647:2147483647:-2147483648:-2147483648	-	-
+1	N_Body	N_Body	2:1:4:7	1	-
+2	N_OperatorDefinition	N_OperatorDefinition	2:1:4:7	-	3
+3	N_IdentLHS	N_IdentLHS	2:1:2:1	1	-
+4	IDENTIFIER	x	2:1:2:1	0	0
+3	DEF	==	2:3:2:4	0	0
+3	N_InfixExpr	N_InfixExpr	2:6:4:7	3	-
+4	N_InfixExpr	N_InfixExpr	2:6:3:6	3	-
+5	N_ConjList	N_ConjList	2:6:2:9	1	-
+6	N_ConjItem	N_ConjItem	2:6:2:9	2	-
+7	AND	/\\	2:6:2:7	0	0
+7	N_GeneralId	N_GeneralId	2:9:2:9	2	-
+8	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+8	IDENTIFIER	a	2:9:2:9	0	0
+5	N_GenInfixOp	N_GenInfixOp	3:3:3:4	2	-
+6	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	-	-
+6	N_InfixOp	/\\	3:3:3:4	0	0
+5	N_GeneralId	N_GeneralId	3:6:3:6	2	-
+6	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+6	IDENTIFIER	b	3:6:3:6	0	0
+4	N_GenInfixOp	N_GenInfixOp	4:4:4:5	2	-
+5	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	-	-
+5	N_InfixOp	/\\	4:4:4:5	0	0
+4	N_GeneralId	N_GeneralId	4:7:4:7	2	-
+5	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+5	IDENTIFIER	c	4:7:4:7	0	0
+1	N_EndModule	N_EndModule	5:1:5:4	1	-
+2	END_MODULE	====	5:1:5:4	0	0
+#dependencies
+#parsed

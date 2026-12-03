@@ -1,0 +1,56 @@
+int	2
+int	7
+int	-1
+int	0
+str	
+str	c
+mv	m2
+set	$6
+setn	$7	$7	$7
+setn	$8
+interval	1	2
+tuple	$0	$5	$5
+tuple	$3	$4	$2
+sofrcds	f_1	$9	y	$8	x	$9
+softuples	$7
+eq	$7	$7
+print	$10
+tosetenum	$6
+hash	$7
+elemsn	$10
+mem	$6	$15
+set	$14
+unionv	$16
+fp	$17
+fp	$13
+hash	$13
+softuples	$15	$14
+cup	$16	$15
+elemsn	$13
+except	$7	0	$9
+tosetenum	$13
+cup	$11	$14
+set	$9
+union	$23
+tosetenum	$15
+set	$17
+softuples	$16	$26	$13
+sofcns	$15	$15
+isnorm	$15
+cmp	$13	$27
+isnorm	$16
+tosetenum	$26
+cmp	$8	$18
+setn	$3	$2	$2
+empty	$30
+softuples	$19	$16	$21
+size	$16
+defined	$21
+set	$25	$10	$24
+unionv	$32
+norm	$11
+mem	$3	$9
+norm	$21
+elems	$21
+isnorm	$27
+print	$27

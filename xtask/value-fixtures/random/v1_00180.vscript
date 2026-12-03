@@ -1,0 +1,37 @@
+int	-1
+str	a b
+mv	x_
+str	ab
+int	4
+undef
+undef
+int	0
+fcni	1	$1	$1	$1
+interval	-2	1
+rec
+excepts	$0	1	0	$4
+mem	$11	$11
+isnorm	$8
+mem	$8	$7
+except	$8	1	$7	$1
+eq	$9	$5
+tofcn	$12
+except	$8	2	$7	$4	$4
+torcd	$8
+selectpath	$8
+pprtext	SUBSET {"a long string value", 1, 10, "x"} extra	40
+applyargs	$8	$14
+elems	$12
+cmp	$8	$8
+torcd	$13
+defined	$17
+size	$4
+mem	$8	$8
+fcnn	$1	$17	$3	$15	$3	$17
+mem	$8	$8
+ppr	$8
+mem	$3	$2
+except	$19	2	$10	$1	$6
+cmp	$17	$14
+deepnorm	$0
+elems	$3

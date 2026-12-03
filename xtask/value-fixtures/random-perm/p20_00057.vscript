@@ -1,0 +1,32 @@
+mv	m2
+mv	p_c
+mv	m1
+mv	ab
+int	-2147483648
+int	-2
+str	b
+str	nl\nhere
+fcnn	$3	$5
+tuple	$0	$1
+tuple
+set	$2
+fcn	$3	$8	$0	$0	$2	$5
+set	$0
+tuple
+setn	$0	$2	$3	$1
+permute	$2	3	$0	$1	$1	$3	$2	$2
+permute	$2	3	$0	$2	$1	$1	$3	$0
+print	$9
+permute	$0	2	$0	$3	$1	$0
+permute	$14	4	$0	$1	$1	$3	$2	$0	$3	$2
+permute	$13	2	$1	$3	$3	$0
+setn	$2	$2	$7
+print	$8
+eq	$14	$19
+permute	$18	3	$0	$3	$1	$0	$2	$1
+permute	$8	3	$0	$2	$2	$1	$3	$0
+cmp	$8	$23
+permute	$3	4	$0	$3	$1	$1	$2	$0	$3	$2
+set	$0	$13	$10
+permute	$15	3	$1	$1	$2	$2	$3	$3
+eq	$0	$18

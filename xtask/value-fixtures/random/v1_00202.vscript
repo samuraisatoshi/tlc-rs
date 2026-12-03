@@ -1,0 +1,45 @@
+str	y
+mv	q_c
+mv	p_a
+undef
+int	0
+int	0
+int	5
+set	$6	$5	$5	$5
+fcnn	$3	$1	$7	$5
+tuple	$5	$5	$4	$4
+recn	y	$2	f_1	$7
+fcni	1
+defined	$6
+select	$8	$4
+rec	f_1	$8	c	$4
+norm	$0
+tuple
+ppr	$9
+mem	$2	$1
+norm	$6
+eq	$10	$13
+except	$5	0	$3
+fcni	-1
+pprtext	"a long string value"	20
+isnorm	$1
+finite	$9
+except	$13	1	$15	$10
+domain	$11
+eq	$2	$8
+tosetenum	$6
+deepnorm	$19
+cmp	$7	$7
+torcd	$18
+cmp	$10	$10
+ppr	$18
+norm	$9
+except	$13	0	$19
+torcd	$19
+select	$8	$5
+totuple	$12
+eq	$0	$1
+pprtext	{<<1, 2>>, 3, 2, p_a, p_a, "x", TRUE, 1, -2147483648, "abc", FALSE, "abc", -1, 7, "x", "tab\\there", "tab\\there", 4, p_a, "tab\\there", "a long string value", "tab\\there", 2, FALSE, "x", 10, "x", 10, "x"}	80
+tofcn	$8
+pprtext	(-2 :> 1..5 @@ 100 :> 7 @@ "tab\\there" :> TRUE @@ "a long string value" :> 10 @@ "a long string value" :> 7 @@ 7 :> "a long string value" @@ 10 :> "a long string value" @@ TRUE :> "tab\\there" @@ 7 :> 100 @@ 1..5 :> -2)	20
+finite	$19

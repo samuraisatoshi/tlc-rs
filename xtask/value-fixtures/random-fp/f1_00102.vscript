@@ -1,0 +1,25 @@
+str	é
+str	q"t
+str	c
+bool	false
+str	foo
+bool	true
+int	2147483647
+tuple	$3	$5	$3	$3
+fcn	$0	$4	$4	$4	$2	$4
+set
+interval	0	0
+fcnn
+tuple	$11	$11	$11	$11
+recn
+fcn	$6	$13	$6	$4
+fpx	str	é
+except	$14	0	$11
+fpstate
+eq	$1	$1
+interval	1	0
+print	$9
+domain	$12
+select	$11	$4
+hash	$14
+eq	$4	$6

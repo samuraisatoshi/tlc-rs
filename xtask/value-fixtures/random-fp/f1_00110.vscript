@@ -1,0 +1,24 @@
+str	
+str	A
+bool	true
+int	3
+int	-2
+undef
+int	-2147483648
+str	z1
+fcnn	$2	$7
+set	$4	$4	$4	$3
+fcnn	$9	$7	$9	$2	$9	$4	$9	$4	$9	$8
+fcnn	$2	$8	$2	$1	$2	$8
+print	$1
+fpstate	$4	$7
+apply	$10	$0
+fp	$3
+totuple	$3
+cmp	$7	$7
+eq	$11	$7
+fp	$9
+hash	$8
+fp	$8
+excepts	$10	1	2	$5	$7	$8
+excepts	$4	1	0	$12

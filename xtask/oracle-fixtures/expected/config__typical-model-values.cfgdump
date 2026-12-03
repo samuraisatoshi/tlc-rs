@@ -1,0 +1,12 @@
+constant	a	model:a
+constant	b	model:b
+constant	Procs	set:{model:a,model:b}
+init	
+next	
+view	
+symmetry	
+spec	Spec
+type	
+type-constraint	
+check-deadlock	true
+#parsed

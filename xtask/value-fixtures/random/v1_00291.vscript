@@ -1,0 +1,43 @@
+str	nl\nhere
+int	-2147483648
+str	tab\there
+str	abc
+fcnn	$2	$0	$0	$0
+tuple	$0	$0	$2
+rec
+tuple	$3	$3
+fcnn
+fcn	$5	$7	$7	$3	$5	$0	$6	$7
+setn	$1	$1
+recn	_	$8	val	$8	y	$8	_	$6
+fcni	2	$0	$4	$8
+elems	$4
+mem	$11	$9
+norm	$9
+excepts	$9	1	2	$5	$2	$4
+cmp	$13	$13
+deepnorm	$1
+deepnorm	$7
+cmp	$0	$3
+mem	$5	$7
+applyargs	$12	$8	$13
+select	$11	$3
+cmp	$15	$13
+selectpath	$6	$4	$15
+apply	$7	$1
+pprtext	FALSE	60
+select	$4	$1
+mem	$12	$8
+mem	$13	$16
+eq	$13	$17
+excepts	$6	1	1	$2	$15
+mem	$8	$9
+mem	$14	$16
+tosetenum	$8
+apply	$9	$5
+print	$0
+fcnn	$7	$20
+excepts	$4	1	1	$1	$7
+eq	$7	$5
+except	$8	2	$1	$1	$16
+ppr	$18

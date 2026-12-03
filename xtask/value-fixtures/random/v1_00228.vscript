@@ -1,0 +1,42 @@
+str	bar
+bool	false
+bool	true
+str	ab
+int	5
+str	foo
+int	-2147483648
+tuple	$2	$2	$1	$3
+rec
+tuple
+recn	a	$9
+select	$8	$3
+rec	x	$9	y	$5	_	$2	b	$5
+apply	$10	$5
+selectpath	$10	$10	$4
+pprtext	-2 extra	80
+mem	$1	$0
+isnorm	$7
+ppr	$10
+except	$9	1	$13	$13
+apply	$10	$0
+interval	3	6
+select	$9	$6
+cmp	$18	$18
+tosetenum	$12
+pprtext	("x" :> 1..5 @@ 4 :> 100 @@ 0 :> FALSE @@ <<1, 2>> :> "x" @@ "x" :> -2147483648 @@ "a long string value" :> "tab\\there" @@ p_a :> -2147483648 @@ "x" :> -2147483648 @@ "abc" :> 100 @@ -2147483648 :> "a long string value" @@ "a long string value" :> 1..5 @@ p_a :> p_a @@ 5 :> m1 @@ "abc" :> m1 @@ 5 :> 5 @@ m1 :> "abc" @@ m1 :> 5 @@ p_a :> p_a @@ 1..5 :> "a long string value" @@ "a long string value" :> -2147483648 @@ 100 :> "abc" @@ -2147483648 :> "x" @@ -2147483648 :> p_a @@ "tab\\there" :> "a long string value" @@ -2147483648 :> "x" @@ "x" :> <<1, 2>> @@ FALSE :> 0 @@ 100 :> 4 @@ 1..5 :> "x")	100
+eq	$10	$8
+excepts	$8	2	2	$0	$0	$17	1	$5	$16
+defined	$3
+eq	$14	$2
+domain	$12
+totuple	$11
+selectpath	$9
+torcd	$0
+norm	$24
+mem	$0	$5
+tofcn	$9
+fcni	-1	$2	$2	$1	$19
+pprtext	<<"x", -2147483648, "x", "tab\\there", 10, "a long string value", m1, m1, 5, "abc", 5, "a long string value", 0, m1, "abc">>	80
+defined	$6
+cmp	$22	$0
+except	$10	1	$5	$11

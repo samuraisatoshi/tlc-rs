@@ -1,0 +1,30 @@
+int	7
+int	0
+int	10
+int	5
+int	3
+int	1
+str	y
+str	z1
+str	c
+mv	m2
+set
+set	$9	$9	$9
+set	$4	$9	$1	$6
+set	$3	$4
+set	$4	$9	$13	$8
+interval	0	2
+fcn
+tuple
+cup	$12	$10
+sofrcds	WF_f	$10	WF_f	$13
+tosetenum	$19
+except	$10	1	$15	$17
+tosetenum	$19
+subseteq	$13	$13
+sofrcdsn	c	$12	val	$13
+cmp	$10	$10
+cap	$23	$12
+cmp	$12	$24
+subset	$15
+softuples	$10	$11

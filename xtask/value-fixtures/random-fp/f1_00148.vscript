@@ -1,0 +1,36 @@
+int	-2147483648
+str	y
+int	4
+mv	m1
+str	a_b
+int	-2
+int	7
+tuple	$1	$1
+tuple
+rec	f_1	$7	x	$3	b	$2
+fcni	-1
+recn	f_1	$1	val	$4
+setn	$4
+fcni	2	$4	$4
+recn
+fpx	long	0
+torcd	$10
+domain	$13
+fp	$11
+fp	$5
+apply	$13	$4
+eq	$14	$14
+fp	$14
+hash	$0
+eq	$3	$5
+fp	$2
+tosetenum	$3
+isnorm	$3
+except	$12	1	$14	$5
+fp	$8
+fp	$14
+print	$3
+fpstate	$1
+hash	$1
+set	$8	$7	$7	$7
+fp	$12

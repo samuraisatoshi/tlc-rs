@@ -1,0 +1,26 @@
+mv	ab
+str	foo
+str	tab\there
+str	c
+bool	true
+fcnn
+recn	a	$3	val	$1
+fcn	$3	$6	$3	$4	$3	$4	$3	$5
+fcni	1	$5	$5	$5
+interval	0	1
+tofcn	$6
+hash	$1
+fp	$3
+fpstate	$4	$6	$7	$2
+cmp	$3	$9
+except	$7	2	$4	$2	$7
+torcd	$5
+fpstate
+hash	$5
+fp	$7
+tofcn	$7
+eq	$1	$8
+fcn	$10	$6
+fpx	str	q"t
+tofcn	$6
+set	$2	$2	$2	$3

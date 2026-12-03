@@ -1,0 +1,28 @@
+str	back\\slash
+mv	p_b
+str	x
+bool	true
+int	10
+str	a_b
+int	1
+str	é
+fcni	2	$1	$5
+fcni	0	$2	$7
+tuple	$8	$9
+except	$4	1	$0	$7
+pprtext	[f0 |-> 4, f1 |-> "x", f2 |-> "a long string value", f3 |-> 10, f4 |-> 0, f5 |-> "abc", f6 |-> 2, f7 |-> FALSE, f8 |-> 100, f9 |-> "abc", f10 |-> m1, f11 |-> 2, f12 |-> "tab\\there", f13 |-> "x", f14 |-> -1, f15 |-> -2, f16 |-> "x", f17 |-> "abc", f18 |-> "a long string value", f19 |-> FALSE]	100
+totuple	$11
+totuple	$12
+except	$10	0	$3
+set	$5	$5	$0	$7	$5
+excepts	$15	2	2	$12	$11	$12	2	$10	$11	$9
+torcd	$9
+print	$5
+print	$4
+ppr	$13
+torcd	$16
+pprtext	{1..5, "x", "tab\\there", FALSE, -2147483648, "abc", 10, "a long string value", 1..5, m1, 4, "x", "x", -2, "abc", "x", p_a, <<1, 2>>, "tab\\there", 4, "tab\\there", "tab\\there", -2147483648, "a long string value", -2, TRUE, 4, "a long string value", 1..5, 7}	100
+cmp	$2	$13
+except	$6	0	$2
+tosetenum	$5
+cmp	$15	$15

@@ -1,0 +1,22 @@
+mv	m1
+mv	p_b
+mv	q_y
+mv	m3
+mv	p_a
+int	3
+int	3
+int	-2
+recn	c	$2	name	$4	y	$0	b	$4
+set
+tuple	$0	$2
+tuple
+fcnn	$8	$2	$0	$0	$7	$3
+rec
+permute	$4	2	$3	$4	$4	$0
+cmp	$4	$14
+permute	$3	4	$0	$1	$1	$0	$2	$2	$3	$3
+permute	$10	4	$1	$0	$2	$4	$3	$2	$4	$3
+set	$0	$4
+fp	$14
+eq	$16	$14
+print	$14

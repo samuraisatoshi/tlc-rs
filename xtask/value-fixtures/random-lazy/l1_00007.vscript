@@ -1,0 +1,40 @@
+int	2
+int	10
+int	-1
+int	4
+int	3
+str	abc
+str	ab
+str	foo
+mv	m3
+set
+set	$6
+set
+interval	1	4
+rec
+eq	$9	$9
+cup	$11	$10
+subset	$12
+ppr	$14
+except	$14	0	$6
+softuples	$15
+subset	$9
+subseteq	$11	$11
+mem	$5	$14
+deepnorm	$12
+defined	$12
+subseteq	$15	$17
+fp	$12
+set	$12	$9
+union	$19
+isnorm	$19
+eq	$10	$12
+set	$15	$9
+union	$21
+cup	$7	$10
+eq	$12	$14
+tosetenum	$21
+deepnorm	$12
+diff	$19	$20
+set	$25	$25
+union	$26

@@ -1,0 +1,64 @@
+int	4
+int	5
+int	10
+int	2
+str	bar
+str	abc
+str	A
+mv	ab
+set	$7
+set	$6	$4
+setn	$9
+setn	$8	$8	$9
+set	$10	$11	$11
+interval	-1	2
+rec	x	$12	_	$0
+fcn	$6	$3
+eq	$12	$11
+mem	$7	$10
+set	$3	$0
+tosetenum	$13
+norm	$16
+ppr	$4
+hash	$16
+cap	$13	$17
+set	$7	$7	$7	$7
+cap	$12	$19
+tosetenum	$13
+finite	$8
+set
+unionv	$22
+hash	$23
+elems	$19
+setn	$7	$7	$7
+hash	$12
+diff	$20	$20
+tosetenum	$19
+subseteq	$10	$23
+print	$21
+ppr	$10
+eq	$20	$26
+diff	$19	$24
+set	$12
+union	$28
+mem	$2	$22
+subseteq	$27	$9
+set	$15	$10
+sofcns	$12	$9
+softuples	$23
+diff	$19	$10
+setn	$6	$5
+cup	$16	$17
+finite	$21
+set	$35	$17	$11
+union	$36
+except	$36	0	$2
+defined	$2
+set	$21	$29	$27
+unionv	$39
+set	$4	$4	$4	$6
+hash	$27
+cup	$39	$27
+except	$32	1	$23	$32
+cup	$17	$21
+sofrcds	x	$23	b	$19

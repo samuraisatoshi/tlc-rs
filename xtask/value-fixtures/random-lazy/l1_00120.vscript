@@ -1,0 +1,43 @@
+int	1
+int	2
+int	3
+int	5
+int	10
+str	z1
+str	y
+str	c
+mv	q_c
+set	$4	$2	$0
+setn	$7	$7	$6	$5
+set	$3	$1
+rec
+print	$9
+deepnorm	$9
+cmp	$9	$9
+softuples	$9	$10
+eq	$11	$13
+tosetenum	$11
+deepnorm	$10
+except	$9	1	$12	$5
+sofcns	$11	$11
+sofrcds	name	$11
+fp	$9
+set
+union	$18
+kind	$15
+set	$16
+unionv	$20
+subseteq	$17	$17
+tosetenum	$16
+norm	$13
+tosetenum	$21
+cmp	$21	$21
+subset	$14
+defined	$11
+print	$13
+subseteq	$18	$21
+sofrcds	_	$20	name	$19
+eq	$14	$9
+set	$23
+unionv	$26
+ppr	$20

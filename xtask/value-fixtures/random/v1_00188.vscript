@@ -1,0 +1,36 @@
+int	1
+bool	false
+str	back\\slash
+int	100
+str	_
+fcn	$2	$1	$4	$4	$4	$0	$2	$4
+interval	3	2
+fcn
+fcn	$2	$2
+fcni	0	$1	$1	$4	$2
+set
+interval	-2	-4
+set
+isnorm	$7
+print	$11
+interval	0	-2
+interval	0	1
+ppr	$11
+totuple	$11
+eq	$15	$7
+apply	$9	$4
+excepts	$5	0
+except	$12	2	$12	$9	$6
+mem	$18	$17
+norm	$16
+mem	$17	$1
+select	$5	$4
+tuple
+eq	$20	$13
+mem	$20	$20
+tuple
+except	$7	2	$3	$9	$3
+excepts	$9	0
+except	$22	0	$18
+mem	$15	$15
+deepnorm	$4

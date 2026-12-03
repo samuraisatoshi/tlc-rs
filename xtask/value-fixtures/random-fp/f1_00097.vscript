@@ -1,0 +1,28 @@
+mv	p_b
+int	7
+int	2147483647
+str	x
+int	100
+fcni	1
+tuple	$3	$3
+tuple	$0
+fcn	$3	$5	$3	$5	$3	$4	$3	$3
+fp	$8
+fpstate	$0
+hash	$1
+deepnorm	$2
+norm	$7
+fpstate	$1
+fp	$5
+hash	$0
+excepts	$4	1	2	$2	$5	$5
+fp	$4
+isnorm	$4
+tosetenum	$5
+fp	$0
+eq	$5	$10
+fp	$4
+cmp	$0	$1
+fp	$1
+except	$8	1	$2	$5
+hash	$7

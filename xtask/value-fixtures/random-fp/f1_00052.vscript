@@ -1,0 +1,27 @@
+undef
+undef
+int	10
+int	1
+str	a b
+str	A
+int	-1
+int	4
+setn	$4
+rec
+set	$9	$9
+tuple	$3	$6	$6
+fcn	$3	$5	$2	$1
+fcn	$10	$6	$10	$4
+rec	f_1	$9	c	$10	y	$13
+fp	$3
+setn	$4	$5	$5	$5
+fcni	1	$6	$12
+excepts	$13	2	2	$12	$5	$6	2	$14	$11	$6
+apply	$16	$11
+fpstate	$6	$12	$2	$6
+fpx	long	-1
+fp	$7
+fp	$4
+isnorm	$2
+fp	$15
+fp	$8

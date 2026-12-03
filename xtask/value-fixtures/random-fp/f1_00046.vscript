@@ -1,0 +1,26 @@
+int	5
+int	10
+str	WF_x
+int	2147483647
+int	4
+str	y
+str	c
+rec	é	$0	val	$3	x	$6	c	$3
+interval	-2	-2
+set	$6	$5	$5	$2	$6	$6
+fcnn
+fcnn	$2	$3	$5	$7
+setn	$9	$9	$9	$9	$9	$9
+fcn
+interval	1	0
+interval	5	4
+fpx	long	-1
+except	$7	0	$7
+interval	3	6
+fcn	$2	$2	$5	$11
+isnorm	$6
+eq	$17	$14
+tosetenum	$8
+fpx	char	39973	df2deceb309f7ffa
+print	$19
+norm	$14

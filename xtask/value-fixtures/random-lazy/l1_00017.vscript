@@ -1,0 +1,41 @@
+int	4
+int	5
+int	-1
+int	2
+int	7
+int	10
+str	b
+str	x
+str	
+str	z1
+mv	ab
+set	$1	$4	$2
+set
+setn	$2
+setn
+fcni	0	$11
+fcni	1	$13	$5	$5
+mem	$10	$11
+fp	$14
+eq	$13	$14
+deepnorm	$13
+cmp	$14	$13
+sofcns	$12	$12
+finite	$12
+set	$2	$0	$2
+tosetenum	$14
+mem	$4	$13
+subseteq	$0	$19
+kind	$19
+isnorm	$18
+subset	$12
+defined	$6
+fp	$20
+isnorm	$4
+eq	$20	$12
+ppr	$11
+setn	$5	$2	$14
+deepnorm	$14
+cmp	$14	$18
+mem	$2	$17
+fp	$17

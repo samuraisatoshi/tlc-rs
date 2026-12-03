@@ -1,0 +1,38 @@
+int	1
+int	0
+int	3
+int	2
+int	10
+int	5
+str	b
+str	
+str	A
+mv	m1
+setn
+set	$9	$9	$9	$9
+set	$10	$10	$10	$10
+set
+interval	0	1
+rec
+fcn
+tuple
+sofcns	$12	$14
+diff	$14	$13
+softuples	$18	$11
+set	$12	$12	$13
+union	$21
+set
+union	$23
+tosetenum	$10
+setn	$3	$3	$0	$3
+sofrcds	a	$8	_	$25
+norm	$13
+eq	$12	$21
+size	$18
+isnorm	$10
+tosetenum	$25
+fp	$25
+tosetenum	$24
+except	$24	0	$17
+mem	$28	$28
+cmp	$19	$18

@@ -1,0 +1,20 @@
+mv	q_x
+mv	m4
+int	4
+str	ab
+fcnn	$0	$0	$1	$0
+tuple	$1
+tuple	$1	$2	$0	$1
+set	$1
+fcnn	$0	$2
+set	$1	$0	$1	$1
+print	$8
+norm	$0
+deepnorm	$8
+deepnorm	$7
+permute	$8	1	$1	$0
+permute	$9	2	$0	$0	$1	$1
+eq	$10	$10
+eq	$8	$10
+permute	$10	2	$0	$1	$1	$0
+permute	$6	1	$0	$1

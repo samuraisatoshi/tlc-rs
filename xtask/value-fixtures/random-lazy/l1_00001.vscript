@@ -1,0 +1,48 @@
+int	5
+int	10
+int	7
+int	1
+int	3
+str	abc
+str	z1
+mv	m3
+set
+set	$1
+setn	$3
+setn	$5	$5	$5	$6
+tuple	$8	$2	$4
+fcni	0
+fcn
+mem	$12	$10
+ppr	$8
+sofrcdsn	é	$10	name	$11	_	$11
+mem	$2	$15
+subset	$9
+mem	$10	$16
+set	$5	$6	$6	$6
+set
+empty	$15
+cap	$8	$14
+elemsn	$8
+empty	$9
+set	$3	$3	$0
+isnorm	$15
+set
+unionv	$21
+norm	$8
+cup	$10	$21
+cmp	$11	$15
+print	$20
+kind	$11
+tosetenum	$7
+tosetenum	$23
+subset	$23
+eq	$12	$18
+cmp	$19	$19
+softuples	$21	$22
+diff	$16	$9
+set	$1	$2
+tosetenum	$8
+defined	$12
+mem	$2	$29
+mem	$20	$25

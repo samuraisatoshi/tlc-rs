@@ -1,0 +1,10 @@
+str	ab
+str	a
+str	b
+tuple	$1	$2
+eq	$3	$0
+eq	$0	$3
+cmp	$3	$0
+totuple	$0
+str	
+totuple	$5

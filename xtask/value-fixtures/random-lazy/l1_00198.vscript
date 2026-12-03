@@ -1,0 +1,52 @@
+int	7
+int	5
+int	2
+int	10
+str	a
+str	
+str	c
+str	b
+mv	q_c
+setn
+setn	$5
+setn	$3	$0	$1
+set
+set	$1	$3	$2	$0
+interval	1	2
+tuple	$3	$11
+set	$11	$1	$15
+tosetenum	$9
+cap	$10	$12
+cmp	$17	$18
+fp	$10
+eq	$12	$9
+eq	$17	$17
+diff	$13	$8
+cap	$16	$13
+fp	$0
+print	$12
+set	$10	$19	$13
+unionv	$21
+set	$16	$11	$11	$17
+tosetenum	$9
+sofrcdsn	val	$24
+cap	$20	$20
+subseteq	$19	$0
+sofrcdsn	WF_f	$24	val	$19	name	$3
+eq	$16	$23
+kind	$14
+eq	$9	$10
+cmp	$18	$10
+eq	$13	$21
+except	$19	0	$19
+elemsn	$20
+cmp	$26	$9
+cmp	$19	$24
+subset	$20
+elemsn	$1
+elems	$17
+elems	$29
+deepnorm	$24
+cap	$18	$25
+deepnorm	$12
+defined	$30

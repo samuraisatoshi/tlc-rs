@@ -1,0 +1,28 @@
+int	-2
+str	foo
+bool	false
+fcnn	$0	$1	$0	$1	$1	$1	$0	$2
+fcn	$1	$3
+setn
+tuple
+eq	$1	$1
+totuple	$1
+pprtext	{"tab\\there", 1, 2, 1..5, -2147483648, "tab\\there", 2147483647, TRUE, "tab\\there", TRUE, 1, "tab\\there", TRUE, 3}	20
+cmp	$7	$1
+norm	$6
+eq	$6	$6
+eq	$3	$4
+mem	$2	$2
+deepnorm	$7
+cmp	$4	$4
+tosetenum	$5
+print	$3
+cmp	$1	$3
+cmp	$8	$7
+eq	$8	$8
+eq	$5	$5
+select	$6	$0
+pprtext	<<0, "abc", FALSE, -2147483648, 2147483647, 1, "x">>	20
+ppr	$9
+mem	$7	$5
+defined	$8

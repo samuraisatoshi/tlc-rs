@@ -1,0 +1,40 @@
+str	y
+mv	m1
+str	x
+mv	ab
+int	1
+str	A
+interval	-2	4
+fcn	$4	$2	$4	$2
+rec	a	$7	f_1	$7	x	$0	c	$6
+fcn	$2	$7	$7	$3	$7	$4
+tuple	$6	$8
+excepts	$10	1	0	$5
+except	$7	0	$8
+elems	$1
+cmp	$1	$3
+print	$2
+print	$0
+tuple	$12	$12	$12
+excepts	$8	2	2	$8	$2	$8	1	$0	$11
+tuple	$0	$0	$11
+tofcn	$3
+norm	$11
+eq	$7	$7
+eq	$6	$6
+isnorm	$2
+except	$13	2	$2	$4	$4
+except	$4	1	$6	$8
+except	$9	0	$13
+eq	$5	$0
+defined	$11
+norm	$8
+interval	3	2
+pprtext	[f0 |-> 10, f1 |-> 3, f2 |-> 1, f3 |-> "x", f4 |-> m1, f5 |-> TRUE, f6 |-> 2147483647, f7 |-> 4, f8 |-> "a long string value", f9 |-> TRUE, f10 |-> -1, f11 |-> 1, f12 |-> p_a, f13 |-> 1, f14 |-> "abc", f15 |-> "tab\\there", f16 |-> 2, f17 |-> "tab\\there", f18 |-> "x", f19 |-> "tab\\there", f20 |-> -2, f21 |-> p_a, f22 |-> TRUE, f23 |-> p_a, f24 |-> "x"]	60
+elems	$5
+pprtext	{"tab\\there", 2, 1..5, "x", 7, "x", 1, FALSE, "tab\\there", <<1, 2>>, "a long string value"}	80
+pprtext	[f0 |-> -1, f1 |-> "abc", f2 |-> "tab\\there", f3 |-> TRUE, f4 |-> 0, f5 |-> 5, f6 |-> "tab\\there", f7 |-> TRUE, f8 |-> -1, f9 |-> "abc", f10 |-> p_a, f11 |-> 1, f12 |-> 4, f13 |-> FALSE, f14 |-> 7, f15 |-> "tab\\there", f16 |-> p_a, f17 |-> 1, f18 |-> "x", f19 |-> 1, f20 |-> "abc"]	80
+apply	$8	$5
+except	$8	2	$5	$0	$0
+domain	$8
+mem	$6	$7

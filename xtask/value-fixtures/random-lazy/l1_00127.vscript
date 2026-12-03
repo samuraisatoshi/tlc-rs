@@ -1,0 +1,44 @@
+int	10
+int	5
+int	3
+int	4
+int	0
+int	1
+str	A
+str	foo
+undef
+setn	$3	$1	$2	$4
+set
+setn	$10
+interval	2	2
+tuple	$0	$5	$4
+tuple	$13	$12	$1
+sofrcds	b	$12	_	$12
+deepnorm	$2
+diff	$12	$10
+empty	$11
+sofcns	$11	$10
+cup	$15	$17
+cap	$11	$17
+elems	$10
+deepnorm	$9
+except	$9	0	$8
+setn
+cmp	$16	$10
+sofrcdsn	y	$12	_	$19	WF_f	$21
+softuples	$15	$15	$22
+elemsn	$21
+deepnorm	$15
+eq	$19	$12
+setn	$1	$5	$1	$4
+tosetenum	$12
+set
+subset	$10
+tosetenum	$22
+deepnorm	$18
+set
+union	$29
+setn
+set
+unionv	$32
+set	$6

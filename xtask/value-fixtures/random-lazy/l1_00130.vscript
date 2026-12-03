@@ -1,0 +1,36 @@
+int	0
+int	10
+int	2
+int	-1
+str	
+str	y
+str	c
+str	b
+set	$7	$5
+set	$7
+setn	$2	$3	$3
+set	$10	$5	$7
+interval	2	2
+fcn	$3	$2	$2	$10
+finite	$11
+print	$10
+softuples	$9	$9
+subset	$9
+subseteq	$12	$12
+print	$12
+deepnorm	$9
+tosetenum	$14
+mem	$3	$9
+print	$8
+empty	$12
+set
+isnorm	$9
+cmp	$17	$6
+subset	$8
+defined	$8
+set	$15	$18	$15
+union	$19
+subset	$18
+cap	$11	$11
+softuples	$11	$12
+subseteq	$14	$11

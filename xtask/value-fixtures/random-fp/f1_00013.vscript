@@ -1,0 +1,24 @@
+mv	x_
+int	5
+int	0
+mv	p_b
+int	0
+int	4
+tuple	$2	$4
+tuple	$5	$1	$4
+fcni	0	$5
+deepnorm	$7
+rec
+select	$8	$8
+print	$7
+setn
+except	$8	0	$2
+apply	$8	$3
+cmp	$3	$3
+fcnn	$5	$10	$4	$11	$5	$12	$1	$5
+fpstate	$0	$10	$9
+hash	$8
+fcn	$1	$1
+fpx	str	a_b	873bcddc67450b89
+select	$15	$0
+print	$15

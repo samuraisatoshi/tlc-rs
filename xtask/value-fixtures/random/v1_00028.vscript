@@ -1,0 +1,22 @@
+str	b
+str	a
+int	2
+fcni	2	$0	$2	$0	$1
+interval	5	6
+setn
+rec
+interval	0	6
+fcnn	$1	$1
+tuple	$5	$5	$5	$1
+tuple	$0
+fcnn	$2	$3	$2	$0	$2	$1	$2	$6	$2	$2
+totuple	$9
+except	$6	0	$10
+elems	$8
+domain	$6
+mem	$5	$5
+torcd	$10
+selectpath	$9
+excepts	$6	2	0	$6	0	$3
+elems	$1
+pprtext	[f0 |-> p_a, f1 |-> <<1, 2>>, f2 |-> "abc", f3 |-> "a long string value", f4 |-> "tab\\there", f5 |-> <<1, 2>>, f6 |-> "abc", f7 |-> TRUE, f8 |-> FALSE, f9 |-> 3, f10 |-> 10, f11 |-> "tab\\there", f12 |-> 1..5, f13 |-> "x", f14 |-> "tab\\there", f15 |-> "x", f16 |-> 1..5]	60

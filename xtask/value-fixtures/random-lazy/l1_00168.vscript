@@ -1,0 +1,51 @@
+int	1
+int	7
+int	4
+int	-1
+str	
+str	y
+set	$3	$2	$1	$2
+setn
+set
+setn	$5	$4
+set	$3	$1	$2
+interval	0	0
+tuple	$1
+rec	b	$10	a	$11	y	$7
+rec	name	$7
+hash	$11
+defined	$11
+setn
+set	$15	$7	$15
+union	$16
+norm	$16
+size	$10
+size	$10
+set	$7	$17
+union	$18
+mem	$6	$10
+norm	$19
+kind	$11
+size	$18
+empty	$14
+except	$7	0	$15
+set	$11	$6	$19
+set	$9
+union	$22
+subseteq	$18	$18
+tosetenum	$7
+mem	$6	$7
+print	$6
+cmp	$9	$16
+mem	$17	$9
+tosetenum	$17
+mem	$24	$17
+hash	$17
+set	$18	$18
+kind	$15
+setn	$10	$18	$8
+empty	$9
+mem	$14	$26
+isnorm	$11
+norm	$16
+deepnorm	$17

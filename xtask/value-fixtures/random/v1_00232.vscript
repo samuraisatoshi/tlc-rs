@@ -1,0 +1,22 @@
+str	b
+mv	p_b
+bool	true
+str	back\\slash
+str	tab\there
+mv	m3
+int	2
+tuple	$3	$4
+fcn	$6	$2	$6	$3	$6	$0	$3	$2
+set
+except	$9	1	$8	$5
+eq	$6	$6
+isnorm	$5
+set	$6
+isnorm	$11
+excepts	$8	2	0	$1	1	$0	$2
+fcnn	$1	$12
+except	$13	0	$5
+totuple	$12
+cmp	$1	$1
+pprtext	{"x", -2147483648, "tab\\there", "tab\\there", "abc", 4, 2, -2147483648, -1, p_a, TRUE, "x", "abc", "x", "abc"}	40
+excepts	$6	1	1	$6	$14

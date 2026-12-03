@@ -1,0 +1,36 @@
+mv	m3
+mv	p_b
+int	-1
+int	2
+str	ab
+str	cr\rhere
+fcn	$0	$0
+fcni	1	$6	$1	$1	$1
+tuple	$0
+fcn	$1	$1
+set	$0	$0	$1	$1
+fcn	$0	$4	$1	$1
+fcni	1	$0	$2	$1	$1
+set	$0
+permute	$9	1	$0	$0
+fcn	$3	$0	$0	$1	$9	$8	$1	$1
+fp	$14
+cmp	$14	$14
+permute	$7	2	$0	$0	$1	$1
+fp	$14
+cmp	$9	$14
+cmp	$14	$14
+eq	$7	$16
+permute	$12	1	$1	$0
+print	$13
+eq	$12	$17
+permute	$11	2	$0	$0	$1	$1
+permute	$1	2	$0	$0	$1	$1
+setn	$0	$1
+recn	val	$6	WF_f	$1
+setn	$0	$1	$1	$1
+permute	$6	2	$0	$0	$1	$1
+permute	$12	2	$0	$1	$1	$0
+permute	$1	2	$0	$0	$1	$1
+cmp	$17	$19
+permute	$6	2	$0	$1	$1	$0

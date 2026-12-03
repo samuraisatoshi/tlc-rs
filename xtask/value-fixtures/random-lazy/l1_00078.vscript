@@ -1,0 +1,35 @@
+int	2
+int	4
+int	3
+int	10
+int	7
+int	-1
+str	x
+str	b
+str	a
+str	abc
+setn	$6	$7	$8
+setn	$8
+setn
+interval	-1	2
+tuple	$1	$7
+eq	$10	$12
+mem	$12	$13
+empty	$12
+sofcns	$10	$12
+hash	$15
+softuples	$12	$10
+except	$16	1	$8	$9
+ppr	$12
+print	$15
+set
+union	$18
+cap	$16	$18
+softuples	$12	$10
+cup	$18	$16
+norm	$8
+subset	$15
+set
+union	$24
+mem	$24	$24
+cap	$25	$23

@@ -1,0 +1,33 @@
+int	2
+int	1
+int	7
+int	0
+int	10
+int	5
+str	c
+str	
+str	y
+mv	r_xy
+set	$0	$7	$0	$2
+set	$2	$5	$4	$0
+set
+fcn	$5	$5	$7	$1	$6	$11
+fcni	2
+deepnorm	$12
+set	$4	$1	$0	$1
+diff	$10	$11
+mem	$2	$16
+except	$12	1	$3	$12
+kind	$16
+set	$10
+unionv	$18
+softuples	$19
+sofcns	$15	$18
+cup	$12	$19
+set	$10
+set
+union	$24
+fp	$15
+cup	$20	$23
+subset	$12
+print	$12

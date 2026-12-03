@@ -1,0 +1,36 @@
+undef
+str	ffhere
+str	x
+mv	ab
+str	
+set
+interval	5	5
+set
+fcnn
+fcn	$2	$1	$4	$7	$2	$5	$1	$8
+fcn	$0	$1	$0	$5
+recn
+tuple	$9	$8	$1	$4
+tuple	$12	$12
+except	$11	0	$2
+totuple	$12
+recn	WF_f	$12	b	$11	é	$15	c	$13
+isnorm	$2
+elems	$5
+elems	$16
+selectpath	$11	$5
+totuple	$6
+selectpath	$10
+tosetenum	$8
+mem	$15	$10
+select	$13	$16
+select	$10	$3
+mem	$3	$3
+interval	1	1
+eq	$14	$21
+excepts	$9	1	0	$17
+apply	$10	$3
+mem	$9	$9
+tofcn	$17
+pprtext	<<"x", 2147483647, FALSE, "a long string value", 1..5, "abc", TRUE, "a long string value", m1, m1>>	60
+defined	$11

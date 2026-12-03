@@ -1,0 +1,25 @@
+bool	false
+undef
+str	z1
+int	4
+fcni	1
+fcn
+tuple
+tuple
+set
+interval	0	1
+fpx	str	€
+fpstate	$0	$4	$2	$1
+excepts	$6	0
+fpx	byte	57
+cmp	$5	$4
+fp	$9
+fp	$9
+cmp	$0	$7
+fp	$10
+interval	5	6
+hash	$2
+fpstate	$6
+cmp	$9	$9
+fp	$10
+cmp	$9	$11

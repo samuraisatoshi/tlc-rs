@@ -1,0 +1,42 @@
+mv	p_b
+mv	r_xy
+int	1
+fcn	$2	$1	$2	$0
+rec	é	$2	b	$2	WF_f	$1	val	$0
+tuple	$3
+fcn	$0	$2	$1	$1
+fcni	0	$1	$4	$4	$4
+fcni	1	$2	$5
+setn	$0	$1
+tuple
+cmp	$4	$4
+kind	$3
+except	$6	2	$2	$10	$7
+defined	$8
+select	$3	$0
+apply	$3	$7
+defined	$3
+totuple	$3
+mem	$8	$8
+cmp	$0	$0
+cmp	$10	$13
+applyargs	$8	$3
+defined	$12
+applyargs	$8	$11	$0
+excepts	$8	2	1	$1	$5	0	$3
+select	$7	$8
+kind	$10
+excepts	$2	2	1	$7	$15	2	$14	$12	$8
+pprtext	{10, 0, <<1, 2>>, 2147483647}	100
+fcni	1
+ppr	$12
+print	$10
+torcd	$20
+tofcn	$14
+interval	5	3
+cmp	$13	$16
+except	$4	1	$19	$22
+eq	$10	$5
+select	$4	$0
+select	$3	$25
+eq	$16	$13

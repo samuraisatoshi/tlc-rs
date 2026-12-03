@@ -1,0 +1,31 @@
+int	4
+int	2
+int	10
+int	1
+int	0
+str	ab
+str	bar
+str	foo
+str	x
+mv	x_
+setn	$3	$8	$0	$0
+set	$3	$4	$1
+set	$2	$4	$2	$1
+tuple	$11	$1
+tuple	$9
+rec	WF_f	$2
+subset	$10
+eq	$11	$11
+fp	$16
+set
+except	$5	0	$11
+tosetenum	$11
+sofcns	$19	$17
+set
+unionv	$21
+diff	$12	$11
+norm	$22
+softuples	$12
+set	$22	$20	$23
+union	$25
+elems	$9

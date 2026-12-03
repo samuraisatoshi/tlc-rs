@@ -1,0 +1,39 @@
+int	3
+int	1
+int	-1
+int	7
+int	4
+str	A
+str	foo
+str	a
+set	$5	$5	$6
+set	$5	$7
+set	$3	$1	$1	$0
+set	$1	$0
+fcni	2	$6
+cap	$8	$8
+fp	$12
+subseteq	$13	$8
+subseteq	$3	$11
+fp	$11
+mem	$7	$11
+defined	$8
+defined	$3
+eq	$8	$10
+softuples	$11
+ppr	$9
+set	$7
+setn
+empty	$12
+set	$8	$11
+unionv	$17
+hash	$8
+tosetenum	$13
+size	$13
+tosetenum	$15
+sofcns	$14	$18
+tosetenum	$13
+except	$16	1	$10	$21
+set
+union	$24
+size	$10

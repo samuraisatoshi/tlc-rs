@@ -1,0 +1,43 @@
+int	5
+mv	q_c
+mv	x_
+set	$1	$1	$2	$1	$2	$2
+interval	-2	-1
+set
+fpx	char	35267	6423d05e01783c28
+torcd	$1
+eq	$0	$1
+print	$4
+eq	$2	$2
+fp	$4
+fp	$6
+norm	$0
+fpstate	$5	$1	$0	$3
+fcni	1	$0
+fpstate	$1	$0
+apply	$7	$2
+eq	$7	$5
+hash	$7
+fpstate	$5	$5
+fp	$5
+fpstate
+fp	$4
+applyargs	$7	$4
+set	$3	$5
+norm	$10
+fp	$0
+fpx	int	0
+tofcn	$2
+deepnorm	$11
+fp	$3
+except	$10	2	$2	$11	$11
+deepnorm	$9
+domain	$7
+fpx	char	408
+fp	$3
+except	$3	1	$6	$7
+isnorm	$3
+fpx	byte	168
+eq	$13	$6
+domain	$7
+hash	$4

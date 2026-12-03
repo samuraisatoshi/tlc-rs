@@ -1,0 +1,45 @@
+int	4
+int	-1
+int	7
+int	10
+str	abc
+str	a
+str	
+setn	$5	$4	$4	$6
+set	$0	$0
+set	$0
+set
+setn	$9	$7	$9	$10
+interval	2	5
+fcn
+fcni	2
+set
+cup	$9	$9
+cap	$11	$8
+fp	$10
+sofrcds	c	$12	é	$17	f_1	$12
+softuples	$18	$10	$11
+tosetenum	$7
+setn	$5	$6
+sofrcds	y	$10
+cup	$8	$18
+cap	$10	$6
+set	$20
+unionv	$25
+sofcns	$19	$19
+except	$11	0	$26
+cup	$19	$9
+tosetenum	$24
+sofrcds	b	$30	val	$23
+cup	$24	$23
+sofcns	$12	$17
+empty	$32
+hash	$17
+set	$6	$4
+cap	$27	$23
+defined	$10
+kind	$23
+cmp	$8	$8
+finite	$34
+subseteq	$10	$18
+size	$32

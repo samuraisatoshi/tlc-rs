@@ -1,0 +1,3 @@
+#failed
+#error	Lexical {error: EOF reached, possibly open comment starting around line 3
+#stdout	Lexical {error: EOF reached, possibly open comment starting around line 3\n

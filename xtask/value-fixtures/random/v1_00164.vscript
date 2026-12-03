@@ -1,0 +1,27 @@
+bool	false
+int	-2147483648
+undef
+int	2147483647
+str	SF_a
+bool	true
+int	-2147483648
+str	a b
+tuple
+recn	WF_f	$3	b	$0	name	$6
+set	$2	$2
+fcn	$3	$3	$3	$5	$1	$2	$3	$10
+interval	1	0
+set	$9	$9	$9	$9	$9	$9
+pprtext	<<"x", "tab\\there", FALSE, "tab\\there", "a long string value", -2147483648, p_a, 7, -2147483648, 5, "tab\\there", 1, 3, FALSE, -2, FALSE, 10, <<1, 2>>, "tab\\there", p_a, 2147483647, 100, 10>>	20
+excepts	$10	0
+cmp	$12	$5
+setn	$3	$6	$6
+excepts	$6	1	1	$5	$4
+deepnorm	$1
+finite	$2
+eq	$5	$0
+tosetenum	$14
+pprtext	3	40
+elems	$1
+excepts	$11	2	2	$16	$1	$9	2	$9	$4	$3
+pprtext	{5, "tab\\there", -2147483648, TRUE, "a long string value", 4, "a long string value", "a long string value", 1, "abc", "tab\\there", "x", 1, 7, "tab\\there", -1, -2, "tab\\there", -1, "abc", 0, "tab\\there", "a long string value", "x", 5, "tab\\there", "x", 10, "a long string value"}	60

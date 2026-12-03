@@ -1,0 +1,58 @@
+int	5
+int	1
+int	10
+int	2
+str	bar
+str	foo
+str	x
+setn	$5	$6	$5
+setn	$3	$3	$0	$1
+set	$8
+set	$1
+fcn	$3	$10	$5	$5
+diff	$7	$9
+set	$12
+unionv	$13
+ppr	$7
+except	$7	0	$5
+defined	$4
+tosetenum	$8
+sofcns	$16	$1
+eq	$8	$17
+cap	$14	$14
+norm	$8
+norm	$8
+tosetenum	$8
+ppr	$17
+deepnorm	$14
+set	$16
+empty	$17
+size	$4
+deepnorm	$10
+set	$16
+unionv	$21
+set
+union	$23
+set
+union	$25
+tosetenum	$7
+mem	$5	$27
+setn	$18	$24
+set	$21	$9	$8
+unionv	$29
+set	$13	$7	$27
+union	$31
+hash	$18
+cup	$29	$26
+mem	$33	$25
+mem	$10	$28
+set
+cmp	$9	$33
+subseteq	$14	$33
+cap	$9	$9
+mem	$3	$25
+set	$8
+union	$36
+tosetenum	$25
+sofrcds	name	$27	_	$17	WF_f	$22
+cup	$34	$24

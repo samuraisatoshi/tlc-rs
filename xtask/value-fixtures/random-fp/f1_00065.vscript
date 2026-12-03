@@ -1,0 +1,38 @@
+int	7
+mv	x_
+int	10
+tuple	$1	$1	$1	$1
+tuple
+set	$1
+fcn	$1	$2	$1	$1
+fcni	1	$1	$1	$1
+fcn
+fcn	$3	$0	$8	$4	$3	$7
+fcn	$6	$9	$6	$6
+interval	5	6
+except	$4	0	$6
+fp	$2
+fpstate	$6	$9	$7
+domain	$9
+excepts	$7	0
+excepts	$3	0
+fp	$2
+totuple	$2
+fpstate
+hash	$14
+fp	$8
+fp	$11
+fpstate	$3	$9
+except	$3	1	$0	$2
+hash	$8
+hash	$7
+fpx	byte	14
+tosetenum	$4
+fpstate
+fpstate	$2	$2	$1	$17
+except	$3	2	$0	$1	$10
+torcd	$9
+fpx	byte	139
+fp	$3
+print	$1
+cmp	$5	$5

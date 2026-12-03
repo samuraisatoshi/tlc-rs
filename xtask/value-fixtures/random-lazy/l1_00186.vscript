@@ -1,0 +1,29 @@
+int	2
+int	3
+int	4
+int	10
+str	b
+str	z1
+str	A
+setn	$5	$4	$4	$5
+set	$7
+set	$6	$5
+set	$1	$0	$0
+interval	2	3
+tuple	$10
+set	$3	$3	$3
+tosetenum	$12
+cmp	$9	$12
+mem	$12	$13
+elemsn	$10
+eq	$8	$9
+set	$9
+unionv	$15
+set
+union	$17
+cap	$8	$10
+norm	$13
+softuples	$17	$10	$13
+set
+eq	$20	$7
+cmp	$8	$18

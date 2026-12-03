@@ -1,0 +1,31 @@
+mv	m1
+bool	false
+bool	true
+fcn	$0	$1	$0	$0	$0	$1
+set
+rec	y	$2
+cmp	$1	$2
+eq	$3	$3
+kind	$5
+pprtext	[f0 |-> m1, f1 |-> "a long string value", f2 |-> "a long string value", f3 |-> -2, f4 |-> "x", f5 |-> "a long string value", f6 |-> "a long string value", f7 |-> 4, f8 |-> m1, f9 |-> "tab\\there", f10 |-> 0, f11 |-> "a long string value", f12 |-> m1, f13 |-> "tab\\there", f14 |-> -2, f15 |-> 4, f16 |-> "tab\\there", f17 |-> 3, f18 |-> 5, f19 |-> "x", f20 |-> 5, f21 |-> <<1, 2>>, f22 |-> m1, f23 |-> "abc", f24 |-> 2]	60
+domain	$5
+domain	$3
+mem	$2	$2
+print	$1
+cmp	$3	$3
+fcni	1	$0	$0
+size	$4
+recn	_	$8	val	$3
+tuple	$1
+deepnorm	$8
+defined	$7
+print	$3
+deepnorm	$0
+applyargs	$10	$0	$2
+tofcn	$7
+excepts	$4	1	0	$7
+totuple	$12
+print	$10
+except	$8	0	$13
+pprtext	[f0 |-> 10, f1 |-> "abc", f2 |-> 100, f3 |-> "tab\\there", f4 |-> "tab\\there", f5 |-> "x", f6 |-> 100, f7 |-> "tab\\there", f8 |-> -1, f9 |-> 7, f10 |-> 0, f11 |-> 100, f12 |-> "abc", f13 |-> -2, f14 |-> 0, f15 |-> -2147483648, f16 |-> 100, f17 |-> m1, f18 |-> 10, f19 |-> <<1, 2>>, f20 |-> 1..5, f21 |-> 100, f22 |-> 100, f23 |-> "abc", f24 |-> "x"]}	40
+applyargs	$5	$15	$6

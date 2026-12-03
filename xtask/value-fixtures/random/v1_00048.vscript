@@ -1,0 +1,42 @@
+str	z1
+int	7
+int	10
+str	SF_a
+interval	0	0
+setn	$2	$2	$2	$2	$1
+rec	x	$1	val	$3	a	$4
+interval	5	8
+fcni	1	$0	$0	$3
+ppr	$7
+pprtext	<<"abc", 3, 1..5, "abc", "tab\\there", "x", 2147483647, "a long string value", "abc", m1, "x", "x", "x", 2, "abc", 100, -1, "abc", TRUE, 100, 2, 100, 0, 5>>	40
+excepts	$2	2	2	$0	$0	$2	2	$6	$1	$0
+eq	$0	$0
+tosetenum	$5
+torcd	$7
+pprtext	[f0 |-> 0, f1 |-> "x", f2 |-> "a long string value", f3 |-> 1..5, f4 |-> p_a, f5 |-> "x", f6 |-> "abc", f7 |-> "abc", f8 |-> m1, f9 |-> 2147483647, f10 |-> "x", f11 |-> "x", f12 |-> "tab\\there", f13 |-> 1, f14 |-> 1..5, f15 |-> "a long string value", f16 |-> 10, f17 |-> "abc", f18 |-> FALSE, f19 |-> 5, f20 |-> 1..5, f21 |-> "x", f22 |-> "a long string value", f23 |-> 1..5, f24 |-> "abc", f25 |-> "x", f26 |-> m1, f27 |-> "x", f28 |-> 1]}	100
+applyargs	$6	$3	$7
+finite	$8
+except	$2	1	$2	$2
+excepts	$1	1	2	$6	$5	$4
+tofcn	$13
+cmp	$14	$13
+cmp	$9	$7
+cmp	$8	$8
+kind	$12
+cmp	$9	$8
+deepnorm	$0
+tofcn	$13
+elems	$4
+deepnorm	$12
+defined	$13
+tosetenum	$1
+finite	$2
+size	$16
+kind	$0
+apply	$6	$0
+finite	$11
+excepts	$8	1	2	$12	$1	$3
+select	$6	$0
+defined	$9
+apply	$8	$2
+domain	$6

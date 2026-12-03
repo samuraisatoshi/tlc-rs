@@ -1,0 +1,18 @@
+mv	q_c
+int	2
+str	back\\slash
+tuple	$2
+rec
+tuple	$2	$4	$4
+except	$5	0	$0
+fp	$5
+print	$6
+fpx	str	ffhere	47c95bc075b032db
+fp	$5
+tofcn	$2
+fp	$1
+fpstate	$2	$5
+cmp	$3	$3
+fpx	char	122
+fp	$1
+apply	$3	$1

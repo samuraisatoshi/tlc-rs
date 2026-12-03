@@ -1,0 +1,31 @@
+mv	ab
+mv	m4
+int	1
+int	-2147483648
+int	-2
+str	A
+str	cr\rhere
+tuple
+set	$1	$1	$0	$0	$1
+setn	$0	$7	$0	$0
+fcn	$1	$0
+rec	c	$0	é	$1	WF_f	$10
+permute	$1	2	$0	$1	$1	$0
+eq	$1	$12
+rec	y	$1	_	$7	val	$1
+permute	$8	2	$0	$1	$1	$0
+permute	$13	2	$0	$1	$1	$0
+cmp	$8	$14
+cmp	$14	$12
+cmp	$14	$15
+eq	$8	$14
+cmp	$14	$12
+permute	$1	2	$0	$1	$1	$0
+print	$15
+norm	$13
+norm	$16
+fp	$14
+cmp	$8	$14
+norm	$16
+rec	é	$13
+permute	$17	2	$0	$1	$1	$0

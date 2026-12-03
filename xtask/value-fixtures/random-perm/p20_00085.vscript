@@ -1,0 +1,22 @@
+mv	q_y
+mv	m3
+mv	p_b
+mv	m1
+int	-2147483648
+int	-1
+int	2147483647
+str	WF_x
+str	z1
+fcn	$2	$5	$1	$0
+rec
+set	$3	$0	$1
+set	$11	$2	$0
+rec	_	$2
+fcn	$2	$0
+rec	f_1	$3	a	$3	b	$1
+print	$14
+permute	$14	1	$0	$0
+fcnn	$3	$1	$13	$14	$2	$3	$0	$12
+eq	$14	$16
+permute	$2	4	$0	$1	$1	$0	$2	$2	$3	$3
+cmp	$14	$16

@@ -1,0 +1,9 @@
+init	Init
+next	Next
+view	V
+symmetry	Sym
+spec	Spec
+type	T
+type-constraint	TC
+check-deadlock	true
+#parsed

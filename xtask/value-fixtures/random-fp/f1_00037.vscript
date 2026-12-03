@@ -1,0 +1,24 @@
+str	nl\nhere
+str	
+int	2147483647
+int	2147483647
+undef
+str	c
+str	c
+fcni	1	$2	$3	$2	$0
+tuple	$0	$6	$1
+rec
+set	$6	$1	$5	$6	$5	$1
+interval	1	2
+interval	1	-1
+fcn	$5	$0	$1	$10	$5	$10
+fp	$10
+fp	$10
+excepts	$9	0
+select	$13	$1
+excepts	$7	1	1	$0	$9
+fpstate	$1
+fpstate	$11	$1	$4	$8
+isnorm	$11
+tofcn	$11
+hash	$0

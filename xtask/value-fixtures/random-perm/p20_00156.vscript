@@ -1,0 +1,32 @@
+mv	m1
+mv	q_x
+int	10
+str	foo
+str	c
+fcn	$0	$0	$1	$1
+setn	$1	$1
+fcni	1	$0	$0
+rec	a	$0	c	$0	_	$1	b	$1
+tuple
+set	$0	$0
+set	$1	$0
+fcn	$0	$0	$1	$1
+norm	$7
+permute	$1	1	$0	$1
+eq	$13	$13
+permute	$8	2	$0	$1	$1	$0
+deepnorm	$10
+permute	$14	2	$0	$0	$1	$1
+setn
+eq	$8	$14
+permute	$13	1	$1	$0
+cmp	$15	$13
+permute	$6	2	$0	$0	$1	$1
+permute	$0	1	$1	$1
+rec
+eq	$0	$19
+permute	$0	2	$0	$0	$1	$1
+permute	$9	2	$0	$1	$1	$0
+permute	$16	2	$0	$1	$1	$0
+cmp	$1	$17
+cmp	$21	$14

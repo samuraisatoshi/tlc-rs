@@ -1,0 +1,28 @@
+int	3
+int	4
+int	2147483647
+int	-2
+int	100
+str	_
+int	1
+int	1
+set
+fcn	$0	$7
+fcnn	$2	$8	$0	$8	$1	$0
+norm	$7
+cmp	$7	$8
+eq	$9	$9
+selectpath	$10	$8	$6
+elems	$10
+tofcn	$2
+eq	$12	$12
+elems	$11
+apply	$10	$6
+mem	$0	$3
+cmp	$5	$5
+mem	$4	$8
+set	$1
+cmp	$8	$14
+mem	$3	$4
+select	$10	$5
+mem	$4	$4

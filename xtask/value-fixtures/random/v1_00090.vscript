@@ -1,0 +1,39 @@
+str	foo
+str	
+int	7
+str	cr\rhere
+undef
+setn	$1	$0	$1
+interval	-2	-3
+fcnn	$2	$5	$2	$3	$2	$4
+fcn	$2	$0	$2	$0	$2	$4
+interval	-2	-1
+pprtext	<<"a long string value", 2147483647, "abc", -2147483648, p_a, 2, "tab\\there", -2, "abc", "a long string value", TRUE, m1, <<1, 2>>, -2147483648, 5, 1..5, 1..5, "x">>	20
+cmp	$4	$8
+deepnorm	$1
+eq	$2	$2
+apply	$8	$3
+torcd	$4
+applyargs	$7	$11
+selectpath	$7
+size	$0
+finite	$7
+isnorm	$4
+pprtext	[f0 |-> "a long string value", f1 |-> 2, f2 |-> 1, f3 |-> "tab\\there", f4 |-> 2147483647, f5 |-> "x", f6 |-> -2147483648, f7 |-> FALSE, f8 |-> FALSE, f9 |-> m1, f10 |-> -2147483648, f11 |-> "a long string value"]	40
+torcd	$2
+excepts	$2	0
+pprtext	(3 :> m1 @@ m1 :> 3)	60
+except	$2	2	$10	$13	$0
+cmp	$3	$14
+excepts	$7	0
+eq	$10	$17
+select	$8	$0
+mem	$9	$9
+set	$4	$4	$4	$4
+mem	$0	$13
+excepts	$2	1	2	$18	$8	$16
+ppr	$20
+norm	$7
+setn	$2	$2	$2	$2	$2
+totuple	$9
+print	$12

@@ -1,0 +1,44 @@
+str	cr\rhere
+bool	true
+str	ffhere
+int	0
+bool	false
+str	bar
+str	é
+tuple
+rec	y	$1	c	$4	x	$1	f_1	$6
+rec	name	$0	val	$8	_	$1
+set
+eq	$8	$9
+setn
+elems	$10
+mem	$8	$8
+excepts	$11	2	0	$9	0	$10
+except	$3	0	$5
+mem	$0	$5
+pprtext	{3, 7}	60
+totuple	$4
+torcd	$6
+tofcn	$7
+select	$8	$0
+applyargs	$7	$1	$2
+mem	$7	$4
+fcni	-1	$1	$2	$2
+tosetenum	$16
+apply	$9	$2
+mem	$10	$13
+pprtext	SUBSET {"x", -1, 0, "tab\\there", "abc", "a long string value", 3, "x", 2, "a long string value"}	60
+torcd	$6
+pprtext	"tab\\there" extra	60
+fcni	1	$8	$8	$9	$16
+applyargs	$9	$21	$1
+defined	$21
+except	$19	1	$7	$18
+fcnn	$0	$1	$6	$21
+apply	$26	$1
+excepts	$10	1	0	$16
+torcd	$22
+tuple	$27	$14	$22	$17
+interval	5	4
+eq	$28	$23
+deepnorm	$28

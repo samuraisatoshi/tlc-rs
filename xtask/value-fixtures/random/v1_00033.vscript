@@ -1,0 +1,48 @@
+str	SF_a
+str	bar
+str	ab
+int	-1
+str	ab
+undef
+str	ffhere
+str	
+fcn	$2	$7	$7	$5	$7	$6	$2	$6
+tuple	$1
+set	$3	$3	$3
+rec	name	$9
+setn	$10	$10	$11	$11
+tuple	$3	$4	$0	$2
+recn
+mem	$13	$13
+cmp	$12	$10
+tosetenum	$5
+cmp	$3	$3
+apply	$8	$8
+except	$12	2	$1	$12	$5
+apply	$11	$1
+tuple
+select	$11	$2
+print	$14
+excepts	$11	2	0	$11	1	$12	$4
+cmp	$20	$21
+totuple	$17
+set	$22	$22	$21
+cmp	$21	$22
+size	$16
+applyargs	$8	$21	$5
+isnorm	$14
+ppr	$17
+eq	$6	$6
+defined	$0
+tosetenum	$6
+totuple	$9
+excepts	$10	0
+torcd	$15
+tofcn	$12
+defined	$2
+size	$20
+eq	$16	$17
+tuple	$29	$17
+eq	$12	$12
+ppr	$13
+mem	$21	$17

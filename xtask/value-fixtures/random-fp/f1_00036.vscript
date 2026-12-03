@@ -1,0 +1,42 @@
+str	bar
+str	foo
+str	y
+str	é
+int	-1
+int	7
+str	nl\nhere
+interval	1	2
+fcni	1	$7	$7	$2
+fcn
+hash	$2
+fcn	$9	$2	$8	$3	$5	$7
+excepts	$10	0
+fp	$2
+applyargs	$8	$11	$0
+setn	$4	$4	$5
+eq	$3	$6
+fp	$4
+totuple	$9
+except	$8	0	$6
+totuple	$13
+tofcn	$5
+torcd	$7
+setn
+hash	$8
+isnorm	$3
+fp	$8
+fpstate	$19
+interval	0	-1
+fpstate	$2	$6	$10	$11
+except	$13	0	$19
+eq	$6	$3
+tuple	$15
+interval	5	11
+fp	$11
+fpstate	$22
+excepts	$9	2	2	$3	$2	$21	1	$11	$3
+eq	$7	$7
+fp	$10
+fpstate	$11
+torcd	$8
+torcd	$17

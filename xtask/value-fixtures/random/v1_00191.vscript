@@ -1,0 +1,22 @@
+str	Name
+int	2147483647
+int	2
+bool	false
+interval	-2	-4
+fcni	-1	$3	$3	$3	$4
+fcn	$0	$0
+rec
+fcni	-1	$1	$1
+fcnn
+fcn	$2	$8	$2	$0	$2	$9
+isnorm	$5
+finite	$5
+deepnorm	$8
+isnorm	$10
+norm	$0
+ppr	$10
+except	$6	1	$6	$7
+pprtext	(0 :> -2 @@ FALSE :> 1 @@ "x" :> 4 @@ 0 :> -2147483648 @@ 1..5 :> 2147483647 @@ 2 :> 5 @@ 2147483647 :> -2 @@ 0 :> 2 @@ FALSE :> 2 @@ FALSE :> 7 @@ 2 :> -2 @@ "tab\\there" :> <<1, 2>> @@ TRUE :> TRUE @@ <<1, 2>> :> "tab\\there" @@ -2 :> 2 @@ 7 :> FALSE @@ 2 :> FALSE @@ 2 :> 0 @@ -2 :> 2147483647 @@ 5 :> 2 @@ 2147483647 :> 1..5 @@ -2147483648 :> 0 @@ 4 :> "x" @@ 1 :> FALSE @@ -2 :> 0)}	80
+kind	$2
+set
+domain	$10

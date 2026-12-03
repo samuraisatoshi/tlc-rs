@@ -1,0 +1,51 @@
+int	2
+int	3
+int	10
+int	7
+str	ab
+str	x
+mv	x_
+set	$1	$3	$1
+set	$2	$1	$0
+set	$1	$3
+set	$5
+setn	$10	$10	$10
+tuple
+tuple	$6	$6	$8
+fcni	1	$6	$12	$2
+print	$9
+ppr	$11
+subseteq	$10	$7
+ppr	$11
+ppr	$9
+subseteq	$7	$8
+set	$11	$7
+union	$15
+softuples	$16	$9
+eq	$17	$8
+except	$17	1	$12	$10
+set
+union	$19
+set	$9	$19	$11
+unionv	$21
+tosetenum	$15
+set	$8	$19
+hash	$17
+cmp	$10	$5
+size	$16
+tosetenum	$15
+sofrcds	name	$15
+finite	$16
+hash	$16
+subseteq	$7	$25
+elemsn	$20
+cap	$26	$19
+cmp	$8	$26
+softuples	$15	$24
+except	$16	1	$14	$20
+kind	$17
+cup	$26	$9
+set	$5	$5	$4	$5
+hash	$16
+tosetenum	$27
+elems	$15

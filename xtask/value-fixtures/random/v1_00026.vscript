@@ -1,0 +1,28 @@
+mv	p_b
+int	100
+str	z1
+int	4
+str	a b
+tuple	$1	$2
+fcni	0
+fcn	$1	$3
+recn	y	$3	name	$1	_	$4
+fcni	1	$3	$1	$1
+set	$1	$1	$1	$3
+interval	5	6
+fcn	$0	$9
+tuple
+norm	$13
+pprtext	[f0 |-> "abc", f1 |-> TRUE, f2 |-> "a long string value", f3 |-> "abc", f4 |-> "x", f5 |-> -2147483648, f6 |-> p_a, f7 |-> p_a, f8 |-> 4, f9 |-> "x", f10 |-> 100, f11 |-> 100, f12 |-> TRUE, f13 |-> -1, f14 |-> <<1, 2>>, f15 |-> "tab\\there", f16 |-> 2147483647, f17 |-> "tab\\there", f18 |-> 1..5, f19 |-> 4, f20 |-> -2, f21 |-> "a long string value", f22 |-> -2147483648, f23 |-> "abc", f24 |-> "a long string value", f25 |-> 4, f26 |-> "tab\\there"]	80
+pprtext	SUBSET {10, 1, <<1, 2>>, 3, FALSE, 1..5, "a long string value", "a long string value", 3, 4, 2147483647, -2147483648, "tab\\there", 7, "a long string value", "abc", p_a, 2147483647, 1, p_a, "a long string value"}	60
+mem	$8	$11
+applyargs	$8	$13	$4
+mem	$14	$14
+isnorm	$4
+deepnorm	$2
+apply	$8	$2
+pprtext	SUBSET {1..5, "x", -1, TRUE, 3, "abc", "x"}	20
+size	$12
+elems	$14
+excepts	$7	1	1	$14	$15
+except	$5	1	$13	$14

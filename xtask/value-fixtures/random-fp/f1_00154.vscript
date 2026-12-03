@@ -1,0 +1,19 @@
+str	cr\rhere
+int	4
+int	0
+fcnn
+setn
+fcn
+fcnn	$0	$0	$0	$0	$0	$3	$0	$0
+set	$0
+totuple	$1
+excepts	$6	2	2	$2	$2	$5	2	$0	$2	$6
+totuple	$7
+except	$2	0	$7
+except	$7	2	$6	$3	$1
+fp	$5
+fp	$7
+fpstate
+eq	$12	$9
+tosetenum	$11
+except	$6	2	$2	$1	$10

@@ -1,0 +1,44 @@
+int	10
+int	2
+int	5
+int	7
+str	
+str	a
+str	abc
+str	b
+mv	r_xy
+set
+set
+set	$4	$7
+fcni	2
+fcn	$2	$2	$0	$9
+fcn	$0	$9	$3	$13
+mem	$3	$11
+hash	$11
+tosetenum	$9
+cup	$0	$10
+sofcns	$10	$9
+fp	$11
+eq	$16	$10
+deepnorm	$15
+tosetenum	$9
+deepnorm	$17
+empty	$16
+elems	$18
+deepnorm	$9
+mem	$7	$15
+set	$8	$8	$8	$8
+sofrcds	_	$10	y	$18
+mem	$20	$18
+finite	$20
+eq	$17	$10
+deepnorm	$17
+set	$20
+unionv	$21
+kind	$19
+set	$19
+unionv	$23
+eq	$17	$9
+mem	$8	$15
+sofcns	$19	$21
+empty	$7

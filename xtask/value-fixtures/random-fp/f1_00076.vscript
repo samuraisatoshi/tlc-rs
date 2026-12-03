@@ -1,0 +1,22 @@
+int	10
+int	10
+int	7
+bool	true
+str	b
+str	
+bool	true
+mv	q_c
+setn	$5	$4
+set	$0	$0	$1
+interval	3	3
+fpx	long	0
+fpx	str	z1	c9dd09c8fb419f39
+fp	$8
+fp	$9
+set
+fcni	0	$7	$7	$7
+deepnorm	$0
+except	$12	1	$5	$4
+fpstate	$12	$0	$2
+select	$12	$7
+set

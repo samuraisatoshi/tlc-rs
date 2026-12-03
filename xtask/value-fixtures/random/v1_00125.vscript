@@ -1,0 +1,40 @@
+str	back\\slash
+str	cr\rhere
+str	z1
+int	5
+undef
+int	-2147483648
+int	2
+fcn	$1	$5	$0	$1	$1	$1	$0	$5	$1	$5
+fcni	2	$1	$1	$5
+fcn	$1	$7
+fcn
+interval	1	2
+rec	c	$3	é	$8	a	$2	x	$7
+fcnn
+recn
+setn	$13	$11	$11	$2	$1	$11
+apply	$12	$1
+set
+cmp	$15	$17
+size	$14
+excepts	$13	0
+interval	1	-1
+apply	$8	$11
+tofcn	$1
+recn
+pprtext	{"a long string value", 1, 1..5, "tab\\there", "abc", -1, "x", 2147483647, 7, "abc", 2147483647, 7, 2147483647, 0, 1..5, "a long string value", 0, "tab\\there", <<1, 2>>, 1..5, <<1, 2>>, "a long string value", 3, "tab\\there", "abc", m1, "x", 10, <<1, 2>>, 1}	80
+mem	$14	$14
+excepts	$3	0
+ppr	$22
+norm	$4
+selectpath	$9
+cmp	$10	$10
+eq	$8	$10
+applyargs	$10	$2	$10
+applyargs	$10	$2
+except	$8	2	$6	$2	$0
+kind	$14
+eq	$27	$4
+excepts	$3	1	2	$2	$18	$22
+tofcn	$13

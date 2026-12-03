@@ -1,0 +1,42 @@
+------ MODULE AST -------
+EXTENDS TLC
+fairness == ""
+ 
+ast == 
+[type     |-> "uniprocess", 
+ name  |-> "NoLoop", 
+ decls  |-> <<[var |-> "x", eqOrIn |-> "=", val |-> << "0" >>], 
+              [var |-> "y", eqOrIn |-> "=", val |-> << "0" >>]>>,
+ defs   |-> <<  >>,
+ prcds  |-> <<>>,
+ body  |-> <<[label |-> "a",
+              stmts |-> <<[type   |-> "with", 
+                           var    |-> "i",
+                           eqOrIn |-> "=",
+                           exp    |-> << "3" >>,
+                           do     |-> <<[type |-> "assignment",
+                                         ass  |-> <<[lhs |-> [var |-> "x", sub |-> <<  >>],
+                                                     rhs |-> << "i" >>]>>]>>]>>], 
+             [label |-> "b",
+              stmts |-> <<[type   |-> "with", 
+                           var    |-> "j",
+                           eqOrIn |-> "\\in",
+                           exp    |-> << "{", "1", ",", "2", "}" >>,
+                           do     |-> <<[type |-> "assignment",
+                                         ass  |-> <<[lhs |-> [var |-> "y", sub |-> <<  >>],
+                                                     rhs |-> << "j" >>]>>], 
+                                        [type |-> "assignment",
+                                         ass  |-> <<[lhs |-> [var |-> "x", sub |-> <<  >>],
+                                                     rhs |-> << "x", "+", "y" >>]>>]>>]>>], 
+             [label |-> "c",
+              stmts |-> <<[type    |-> "if", 
+                           test    |-> << "y", "=", "1" >>,
+                           then |-> <<[type |-> "assignment",
+                                       ass  |-> <<[lhs |-> [var |-> "x", sub |-> <<  >>],
+                                                   rhs |-> << "x", "+", "1" >>]>>]>>,
+                           else |-> <<[type |-> "assignment",
+                                       ass  |-> <<[lhs |-> [var |-> "x", sub |-> <<  >>],
+                                                   rhs |-> << "x", "+", "y" >>]>>]>>], 
+                          [type |-> "when", 
+                           exp |-> << "Print", "(", "x", ",", "TRUE", ")" >>]>>]>>]
+==========================

@@ -1,0 +1,18 @@
+mv	m1
+mv	m4
+mv	m3
+mv	p_a
+int	2
+int	7
+int	7
+set
+rec	y	$2
+rec	name	$3	b	$0	_	$5
+deepnorm	$1
+permute	$0	4	$0	$2	$1	$1	$2	$3	$3	$0
+eq	$10	$10
+eq	$10	$10
+fcn
+norm	$10
+print	$1
+print	$10

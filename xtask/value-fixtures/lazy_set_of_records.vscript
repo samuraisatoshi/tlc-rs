@@ -1,0 +1,62 @@
+int	1
+int	2
+int	3
+str	a
+str	b
+set	$0	$1
+set	$3	$4
+sofrcds	z	$5	k	$6
+print	$7
+size	$7
+finite	$7
+isnorm	$7
+defined	$7
+kind	$7
+empty	$7
+fp	$7
+hash	$7
+elems	$7
+elemsn	$7
+tosetenum	$7
+set	$0
+set	$3
+sofrcdsn	z	$9	k	$10
+elems	$11
+rec	z	$0	k	$3
+mem	$12	$7
+rec	k	$3	z	$0
+mem	$13	$7
+rec	z	$2	k	$3
+mem	$14	$7
+rec	z	$0
+mem	$15	$7
+str	z
+str	k
+fcn	$16	$0	$17	$3
+mem	$18	$7
+tuple
+mem	$19	$7
+mem	$0	$7
+mv	m
+mem	$20	$7
+set	$0
+set	$1
+sofrcds	x	$21	x	$22
+print	$23
+tuple	$0	$1
+set	$0
+int	3
+sofrcds	p	$24
+elems	$27
+size	$27
+print	$27
+sofrcds	p	$25	q	$26
+elems	$28
+size	$28
+print	$28
+interval	1	50000
+interval	1	50000
+sofrcds	u	$29	v	$30
+size	$31
+print	$31
+finite	$31

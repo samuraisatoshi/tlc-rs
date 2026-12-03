@@ -1,0 +1,24 @@
+str	tab\there
+bool	false
+int	3
+str	b
+fcn	$2	$0	$2	$3	$2	$1	$2	$2
+setn	$2
+fcn	$0	$1	$0	$4	$3	$0	$0	$0
+rec
+tuple	$3	$1	$1
+fcn	$3	$6	$3	$3
+fcni	2	$9
+selectpath	$9	$9	$9
+except	$7	2	$0	$3	$2
+tosetenum	$2
+pprtext	(100 :> 100)	20
+mem	$7	$11
+tosetenum	$5
+kind	$0
+set
+deepnorm	$11
+mem	$14	$5
+tuple	$9	$4
+pprtext	<<"tab\\there", -2, -2147483648, "a long string value", "tab\\there", "abc", "x", "x", FALSE, "a long string value", 3, TRUE, "tab\\there", "a long string value">>}	60
+totuple	$11

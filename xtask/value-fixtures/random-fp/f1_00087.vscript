@@ -1,0 +1,29 @@
+str	A
+int	4
+int	-1
+interval	0	-2
+interval	-2	-1
+setn	$2	$1	$1	$2	$2	$1
+set	$0	$0	$0
+recn	f_1	$6	c	$0	b	$5
+setn	$6	$6	$5	$5	$5
+fp	$3
+fp	$1
+tofcn	$0
+eq	$2	$9
+fcni	1	$1	$2
+fp	$5
+fpstate
+apply	$7	$0
+apply	$7	$0
+fp	$7
+tofcn	$8
+cmp	$6	$5
+fpstate
+fp	$0
+print	$0
+applyargs	$7	$3
+deepnorm	$9
+fpx	char	436
+set
+fpstate	$6

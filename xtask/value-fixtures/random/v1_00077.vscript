@@ -1,0 +1,33 @@
+str	_
+str	abc
+bool	true
+mv	x_
+int	-1
+bool	true
+bool	true
+set	$3	$3	$3
+tuple
+interval	1	0
+interval	-2	1
+recn
+except	$11	2	$1	$1	$2
+cmp	$0	$1
+excepts	$8	2	1	$2	$4	2	$10	$11	$7
+pprtext	[f0 |-> 1, f1 |-> -2, f2 |-> 1..5, f3 |-> -2147483648, f4 |-> "abc", f5 |-> m1]	60
+eq	$1	$1
+except	$11	0	$6
+applyargs	$11	$0	$7
+mem	$11	$0
+mem	$6	$13
+apply	$8	$4
+except	$8	0	$1
+finite	$5
+domain	$8
+domain	$8
+deepnorm	$11
+except	$11	2	$8	$6	$0
+selectpath	$8	$19
+finite	$20
+domain	$11
+totuple	$20
+finite	$12

@@ -1,0 +1,31 @@
+int	1
+int	4
+int	0
+int	5
+str	z1
+str	a
+set	$0
+set
+set	$1
+interval	2	4
+rec	b	$9
+fcn	$4	$10
+set	$8	$8	$6	$8
+set	$7	$6
+union	$13
+set	$9	$9	$13
+unionv	$15
+set	$12	$8
+unionv	$17
+subseteq	$13	$17
+subseteq	$8	$6
+cup	$14	$17
+deepnorm	$8
+empty	$19
+hash	$19
+cup	$15	$14
+sofcns	$14	$19
+norm	$1
+mem	$21	$9
+subset	$13
+size	$19

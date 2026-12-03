@@ -1,0 +1,24 @@
+mv	m4
+mv	p_a
+int	2147483647
+int	-2147483648
+int	1
+str	é
+str	foo
+setn	$1
+setn	$1	$5
+tuple	$0	$1	$1	$0
+setn	$0
+fcnn	$0	$10	$1	$0
+fcnn	$0	$1
+fcn	$1	$1	$0	$0
+fcn	$1	$13	$11	$4
+deepnorm	$0
+permute	$14	2	$0	$0	$1	$1
+permute	$7	2	$0	$0	$1	$1
+permute	$10	2	$0	$1	$1	$0
+permute	$0	2	$0	$0	$1	$1
+print	$15
+norm	$17
+permute	$0	1	$1	$1
+cmp	$15	$16

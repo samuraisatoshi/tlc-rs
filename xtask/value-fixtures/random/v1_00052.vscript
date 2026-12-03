@@ -1,0 +1,25 @@
+str	nl\nhere
+int	5
+str	cr\rhere
+int	10
+mv	p_b
+bool	true
+fcn
+fcni	-1
+tuple	$4
+tuple	$6
+domain	$7
+apply	$6	$3
+eq	$3	$6
+tosetenum	$7
+pprtext	("abc" :> "tab\\there" @@ "abc" :> "tab\\there" @@ 100 :> "x" @@ 4 :> 100 @@ 2147483647 :> 4 @@ 1..5 :> 1..5 @@ 4 :> 2147483647 @@ 100 :> 4 @@ "x" :> 100 @@ "tab\\there" :> "abc" @@ "tab\\there" :> "abc")	100
+excepts	$6	2	2	$2	$5	$5	0	$0
+eq	$0	$11
+tofcn	$12
+pprtext	<<"x", "a long string value", 0, "x", "abc", 4, "abc", 10, 1..5, 5, "abc", 0, 2, "tab\\there", 2>>	40
+apply	$9	$1
+excepts	$7	0
+torcd	$0
+cmp	$4	$4
+excepts	$6	1	0	$2
+selectpath	$9	$1	$5

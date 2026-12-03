@@ -1,0 +1,13 @@
+constant	S	string:a\\nb
+constant	T	string:
+constant	U	string:x y
+constant	V	string:q\\"r
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

@@ -1,0 +1,52 @@
+int	4
+int	2
+int	0
+int	7
+str	c
+str	
+str	x
+str	b
+mv	x_
+set	$0	$3	$2
+setn
+set	$8
+rec	a	$10	é	$3	f_1	$3
+fcni	1	$9	$6	$12
+fcn	$6	$9	$7	$3	$1	$5
+except	$8	1	$10	$7
+tosetenum	$9
+subseteq	$7	$11
+tosetenum	$16
+deepnorm	$5
+subseteq	$10	$10
+kind	$6
+subseteq	$9	$0
+set	$10
+union	$18
+eq	$15	$9
+cmp	$16	$16
+eq	$17	$19
+empty	$17
+subset	$19
+set	$11	$16
+union	$21
+softuples	$10
+fp	$20
+mem	$10	$3
+norm	$11
+subset	$11
+set	$8	$8	$8	$8
+diff	$24	$12
+sofrcds	y	$13
+eq	$16	$25
+size	$15
+empty	$19
+mem	$26	$16
+set	$8
+diff	$20	$9
+fp	$19
+finite	$9
+set	$19	$24	$11
+union	$30
+softuples	$26	$23
+ppr	$19

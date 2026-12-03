@@ -1,0 +1,50 @@
+undef
+str	é
+int	3
+int	5
+int	2
+int	-2
+fcn	$1	$0	$1	$5
+fcn	$1	$2	$1	$6	$1	$6	$1	$2
+interval	-2	4
+setn	$3	$3	$2	$5	$2
+fcn	$1	$2	$1	$1
+fcni	1	$7	$10	$8
+set
+fcni	1	$1	$1	$1	$9
+fcnn	$1	$12
+fpstate	$2	$12
+except	$13	2	$4	$1	$4
+except	$5	0	$2
+hash	$2
+fp	$4
+fp	$1
+totuple	$5
+fpx	str	c
+fpx	byte	-300
+excepts	$5	2	1	$9	$13	0	$2
+fpx	char	30194
+norm	$14
+fp	$7
+torcd	$16
+except	$4	1	$9	$2
+fpstate	$9	$0
+fp	$8
+fp	$10
+fp	$12
+tofcn	$10
+fpx	str	ab
+excepts	$4	2	2	$20	$4	$17	0	$0
+applyargs	$13	$12	$20
+hash	$4
+fp	$11
+fp	$13
+excepts	$6	2	2	$14	$5	$3	0	$14
+hash	$10
+fpstate	$7
+isnorm	$5
+fp	$13
+torcd	$21
+applyargs	$11	$0	$13
+print	$0
+totuple	$16

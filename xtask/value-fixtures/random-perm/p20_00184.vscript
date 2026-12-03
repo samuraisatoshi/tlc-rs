@@ -1,0 +1,18 @@
+mv	m3
+mv	p_a
+int	100
+int	-2147483648
+str	abc
+str	WF_x
+tuple
+tuple	$1	$0
+fcni	1	$0	$1	$0
+setn	$8	$6	$0	$1
+rec	WF_f	$0	_	$1	c	$1
+fcni	2	$9	$4	$0	$0
+deepnorm	$9
+norm	$4
+permute	$11	2	$0	$1	$1	$0
+fcni	2	$1	$0	$0	$4
+eq	$12	$12
+permute	$0	1	$1	$1

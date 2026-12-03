@@ -1,0 +1,24 @@
+mv	r_xy
+str	x
+str	é
+interval	-2	-4
+interval	0	-1
+tuple
+interval	3	3
+fcni	2	$2	$1
+fcn
+interval	1	1
+fp	$1
+fpx	char	13610
+fpstate	$1	$8	$3	$7
+cmp	$4	$2
+fp	$4
+excepts	$8	1	1	$9	$5
+fpx	long	-7881747177566831310
+fp	$0
+fpx	int	7
+select	$8	$7
+except	$7	1	$11	$6
+fp	$2
+fp	$0
+fpstate	$7

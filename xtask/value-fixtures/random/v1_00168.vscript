@@ -1,0 +1,37 @@
+str	x
+mv	ab
+str	x
+int	-2147483648
+bool	true
+str	é
+undef
+interval	1	0
+set	$1	$1	$1	$1	$1
+fcni	-1	$2	$0	$2	$5
+fcn	$3	$4
+fcni	1	$2
+tuple	$11
+set	$12	$12	$4	$3	$3
+except	$13	1	$4	$7
+totuple	$0
+tosetenum	$8
+tosetenum	$2
+except	$9	0	$10
+except	$11	1	$15	$2
+cmp	$8	$2
+cmp	$18	$6
+fcn	$1	$7	$1	$17
+defined	$0
+except	$8	1	$14	$18
+apply	$10	$5
+elems	$9
+eq	$7	$7
+mem	$2	$5
+except	$20	1	$5	$17
+pprtext	1..5	40
+recn	b	$19	x	$0	_	$2
+pprtext	4 extra	60
+deepnorm	$1
+pprtext	2147483647  	60
+except	$20	1	$20	$11
+domain	$11

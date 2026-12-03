@@ -1,0 +1,49 @@
+int	-2
+str	a b
+int	5
+bool	false
+str	
+int	-1
+fcnn
+fcn	$1	$5	$4	$4	$1	$6
+recn	_	$7	c	$3	x	$0	name	$7
+set
+fcn	$1	$1	$4	$7	$4	$2
+setn	$4	$1	$0	$8	$8	$9
+fcn	$11	$0
+fcnn	$5	$4	$2	$8	$2	$1	$5	$1
+fcni	1
+except	$8	1	$1	$12
+eq	$4	$4
+tosetenum	$9
+ppr	$7
+eq	$2	$5
+kind	$5
+mem	$14	$3
+fcnn	$8	$7	$8	$11
+pprtext	10	80
+select	$13	$1
+eq	$3	$6
+size	$15
+finite	$4
+norm	$17
+norm	$14
+cmp	$2	$5
+except	$2	0	$13
+except	$9	1	$10	$14
+print	$1
+except	$12	0	$14
+pprtext	{2, -2, 5, -2, "abc", 2, "a long string value", FALSE, "tab\\there", -2147483648, "tab\\there", "tab\\there", -2}	20
+norm	$7
+applyargs	$7	$16	$14
+defined	$21
+select	$8	$1
+kind	$18
+selectpath	$7	$4
+apply	$7	$0
+isnorm	$9
+deepnorm	$15
+totuple	$9
+kind	$7
+cmp	$6	$12
+apply	$8	$1

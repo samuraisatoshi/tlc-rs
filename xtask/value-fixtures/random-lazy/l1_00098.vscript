@@ -1,0 +1,60 @@
+int	1
+int	4
+int	-1
+int	5
+str	bar
+str	abc
+str	A
+str	foo
+set	$5	$4	$5
+set	$3	$3
+set	$5
+setn
+set
+interval	2	2
+rec	WF_f	$9	name	$3	é	$10
+tuple	$8
+rec	c	$0	x	$4
+sofcns	$9	$13
+cmp	$12	$17
+tosetenum	$11
+finite	$17
+softuples	$8
+mem	$10	$18
+softuples	$8	$19
+size	$20
+defined	$8
+sofrcdsn	b	$19	name	$8
+cmp	$19	$20
+elemsn	$9
+mem	$4	$18
+elems	$13
+cmp	$5	$18
+hash	$10
+tosetenum	$9
+eq	$21	$8
+fp	$11
+defined	$18
+cup	$10	$22
+set	$10	$11	$11
+set	$10	$23	$11
+unionv	$25
+finite	$18
+subseteq	$25	$20
+subseteq	$19	$13
+isnorm	$11
+cup	$25	$24
+tosetenum	$23
+eq	$12	$27
+norm	$13
+softuples	$28	$13
+empty	$10
+norm	$26
+mem	$26	$10
+ppr	$23
+norm	$23
+size	$26
+defined	$28
+set	$26	$22
+unionv	$30
+subseteq	$17	$30

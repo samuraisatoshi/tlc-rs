@@ -1,0 +1,37 @@
+mv	x_
+bool	false
+int	7
+undef
+int	2147483647
+tuple	$4	$2	$2
+set	$0	$0	$0	$0	$0	$0
+setn	$4	$2
+fcni	0
+set	$0	$0	$0	$0	$0
+fcn	$2	$3	$2	$9
+tuple	$2
+torcd	$11
+rec	WF_f	$3
+excepts	$13	2	1	$2	$7	0	$7
+except	$10	0	$9
+norm	$10
+selectpath	$5	$4	$4
+except	$10	1	$0	$15
+print	$14
+mem	$11	$11
+size	$4
+selectpath	$5	$3
+except	$8	0	$16
+torcd	$4
+cmp	$3	$3
+isnorm	$6
+fcn
+ppr	$16
+mem	$7	$9
+applyargs	$8	$4	$16
+mem	$2	$2
+norm	$15
+mem	$12	$15
+ppr	$15
+torcd	$7
+set

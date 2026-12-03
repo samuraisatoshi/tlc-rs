@@ -1,0 +1,40 @@
+mv	p_a
+str	z1
+int	0
+int	2
+int	0
+mv	m2
+int	2
+fcni	2	$3	$2
+setn	$2	$6	$6
+set	$5	$5
+recn	a	$3	x	$3	a	$1
+rec	é	$5
+setn	$6	$3	$2	$2
+tuple	$9
+fcn	$1	$10
+fcni	1	$6
+except	$15	1	$1	$2
+excepts	$10	0
+elems	$0
+excepts	$9	0
+apply	$7	$1
+pprtext	<<1, 2>>	80
+torcd	$19
+defined	$16
+mem	$20	$19
+excepts	$12	1	2	$8	$13	$9
+apply	$7	$5
+isnorm	$8
+except	$15	2	$11	$22	$6
+apply	$11	$1
+mem	$24	$19
+defined	$15
+selectpath	$7
+except	$2	2	$23	$2	$0
+torcd	$4
+pprtext	(-1 :> 7 @@ <<1, 2>> :> m1 @@ "abc" :> m1 @@ "x" :> 5 @@ 2 :> 1..5 @@ "abc" :> "a long string value" @@ "a long string value" :> "abc" @@ 1..5 :> 2 @@ 5 :> "x" @@ m1 :> "abc" @@ m1 :> <<1, 2>> @@ 7 :> -1)	80
+eq	$27	$23
+eq	$25	$21
+except	$13	0	$10
+applyargs	$14	$24

@@ -1,0 +1,27 @@
+str	A
+int	10
+int	-2
+int	-2
+str	
+mv	m3
+fcni	1
+set
+interval	-2	1
+fcn	$5	$4	$5	$0	$5	$7
+interval	-2	-1
+fcni	0	$10	$8	$8	$10
+fp	$7
+except	$1	0	$2
+fcnn	$1	$12
+fpstate	$8	$10
+fpstate	$3
+set	$4
+cmp	$13	$3
+fpx	str	WF_x
+hash	$6
+except	$11	1	$1	$13
+recn	f_1	$10	b	$4	val	$8
+cmp	$14	$7
+tosetenum	$10
+fpx	int	2
+fpstate	$10

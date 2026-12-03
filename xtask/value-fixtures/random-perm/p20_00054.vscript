@@ -1,0 +1,35 @@
+mv	p_b
+mv	q_y
+int	2
+int	-1
+int	7
+str	SF_a
+recn	é	$1
+setn	$0	$1
+rec
+set	$0	$0	$1
+rec	WF_f	$1	_	$9	y	$0	f_1	$0
+print	$8
+permute	$0	2	$0	$0	$1	$1
+permute	$9	2	$0	$1	$1	$0
+tuple	$1
+permute	$8	2	$0	$1	$1	$0
+rec
+permute	$14	2	$0	$1	$1	$0
+isnorm	$12
+eq	$11	$14
+eq	$8	$14
+cmp	$8	$16
+permute	$16	1	$0	$1
+cmp	$17	$16
+fp	$17
+print	$6
+permute	$9	2	$0	$0	$1	$1
+permute	$18	2	$0	$1	$1	$0
+eq	$12	$14
+permute	$9	2	$0	$0	$1	$1
+cmp	$11	$12
+deepnorm	$1
+fcnn	$0	$0
+permute	$15	2	$0	$1	$1	$0
+print	$11

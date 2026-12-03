@@ -1,0 +1,30 @@
+str	b
+str	q"t
+int	10
+mv	m2
+str	foo
+str	tab\there
+str	a_b
+fcn	$2	$4	$2	$3	$2	$1
+tuple	$4
+rec	c	$0	name	$7	WF_f	$6	f_1	$7
+rec	x	$5
+apply	$7	$4
+set	$5	$5	$5	$5
+mem	$8	$3
+mem	$2	$2
+elems	$8
+eq	$7	$8
+mem	$1	$0
+except	$8	2	$6	$2	$0
+setn	$4	$0	$0	$1	$0
+totuple	$9
+pprtext	(p_a :> 4 @@ "x" :> "abc" @@ FALSE :> -1 @@ 10 :> p_a @@ -2147483648 :> -2147483648 @@ p_a :> 10 @@ -1 :> FALSE @@ "abc" :> "x" @@ 4 :> p_a)	80
+eq	$9	$9
+applyargs	$8	$6	$5
+isnorm	$8
+pprtext	SUBSET {2147483647, "tab\\there", "tab\\there", <<1, 2>>, m1, "abc", "a long string value", 3, 4, "a long string value", 100, p_a, 5, -2147483648, 10, "a long string value", "abc", "x", "x", 0, "a long string value", "tab\\there", 2, "tab\\there", "a long string value", m1, -1, "tab\\there", 100, 1..5}	40
+rec	WF_f	$13	b	$15	name	$1	x	$10
+fcni	0	$16	$12	$12
+norm	$17
+pprtext	<<TRUE, 3, <<1, 2>>, 1..5, 5, "abc", "tab\\there", 5, 1, m1, "tab\\there", 2, -1, TRUE, -2, 10, -2147483648, "tab\\there", 2, m1, p_a, FALSE, -1, 3, 100, TRUE, "abc", 1, 2, p_a>>	60

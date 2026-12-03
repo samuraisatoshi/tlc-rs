@@ -1,0 +1,43 @@
+bool	false
+int	-1
+int	4
+mv	m3
+int	-2
+str	WF_x
+rec	WF_f	$5	é	$3	b	$2	x	$4
+fcn	$3	$6	$3	$0	$3	$5	$3	$4
+recn	a	$1	f_1	$3	name	$2
+set	$6	$1	$4
+interval	5	5
+fcni	1
+interval	0	1
+elems	$12
+size	$2
+rec	val	$0	c	$5	f_1	$6
+norm	$6
+eq	$12	$2
+pprtext	[f0 |-> FALSE, f1 |-> TRUE, f2 |-> <<1, 2>>, f3 |-> 2, f4 |-> m1, f5 |-> -2, f6 |-> 2, f7 |-> p_a, f8 |-> -1, f9 |-> "a long string value", f10 |-> "tab\\there", f11 |-> 7, f12 |-> 7, f13 |-> TRUE, f14 |-> "x", f15 |-> 100, f16 |-> 1, f17 |-> "x", f18 |-> 3, f19 |-> 3]	40
+pprtext	{-1, 2, <<1, 2>>, "a long string value", -2147483648, TRUE, 100, <<1, 2>>, 2, -2147483648, 2, "tab\\there", "abc", 4, -2147483648, 7, "x", "a long string value"}	40
+mem	$12	$10
+mem	$3	$3
+pprtext	[f0 |-> "abc", f1 |-> 1, f2 |-> <<1, 2>>, f3 |-> "a long string value", f4 |-> 5, f5 |-> -2147483648, f6 |-> "x"]	20
+applyargs	$8	$6
+elems	$10
+pprtext	[f0 |-> <<1, 2>>, f1 |-> 7, f2 |-> "x", f3 |-> 0, f4 |-> 100, f5 |-> -1, f6 |-> "a long string value", f7 |-> 4, f8 |-> <<1, 2>>, f9 |-> "a long string value", f10 |-> "abc", f11 |-> "x", f12 |-> "tab\\there", f13 |-> "abc", f14 |-> -2, f15 |-> "tab\\there", f16 |-> -2147483648, f17 |-> TRUE, f18 |-> "a long string value", f19 |-> 1]  	40
+except	$8	2	$5	$5	$6
+except	$11	0	$5
+selectpath	$11
+fcni	1	$10	$10	$14
+eq	$1	$2
+applyargs	$13	$8	$0
+tosetenum	$15
+deepnorm	$10
+isnorm	$9
+eq	$17	$20
+pprtext	<<100, "a long string value", FALSE, "tab\\there", TRUE, "tab\\there", 4, m1, "x", FALSE, 1, m1, m1, "x", "x", 1..5, 4, 1..5, "a long string value", "tab\\there", 4, "abc", <<1, 2>>, 2147483647, 0, -1, "a long string value", 5>>	80
+eq	$4	$14
+deepnorm	$14
+mem	$5	$5
+eq	$0	$0
+apply	$8	$5
+eq	$1	$9

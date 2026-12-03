@@ -1,0 +1,63 @@
+int	1
+int	2
+int	3
+set	$1	$0
+set	$2	$1
+set
+set	$3	$4	$5
+union	$6
+print	$7
+kind	$7
+isnorm	$7
+unionv	$6
+print	$8
+size	$8
+finite	$8
+isnorm	$8
+defined	$8
+kind	$8
+empty	$8
+fp	$8
+hash	$8
+elems	$8
+elemsn	$8
+mem	$2	$8
+int	9
+mem	$9	$8
+tosetenum	$8
+interval	1	2
+set	$2
+set	$11	$12
+union	$13
+print	$14
+size	$14
+finite	$14
+isnorm	$14
+defined	$14
+kind	$14
+empty	$14
+fp	$14
+hash	$14
+elems	$14
+set
+union	$15
+print	$16
+set
+unionv	$17
+elems	$18
+set
+set
+set	$19	$20
+unionv	$21
+elems	$22
+set	$0	$1
+subset	$23
+union	$24
+elems	$25
+set	$0
+set	$26
+set	$1
+set	$28
+cup	$27	$29
+union	$30
+elems	$31

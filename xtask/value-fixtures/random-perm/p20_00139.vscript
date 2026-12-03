@@ -1,0 +1,32 @@
+mv	m3
+mv	m4
+mv	p_a
+int	0
+int	-1
+int	0
+str	tab\there
+fcn	$0	$1	$2	$0
+set	$2	$1
+set	$1
+set	$2
+print	$3
+deepnorm	$0
+fcni	1	$2	$0	$9	$4
+setn	$2	$0	$1
+deepnorm	$4
+deepnorm	$1
+permute	$10	3	$0	$0	$1	$2	$2	$1
+setn	$0	$2
+permute	$8	3	$0	$1	$1	$2	$2	$0
+permute	$11	3	$0	$2	$1	$1	$2	$0
+permute	$8	3	$0	$1	$1	$0	$2	$2
+permute	$10	2	$0	$1	$1	$0
+deepnorm	$14
+fcni	1	$2	$1	$0
+eq	$16	$16
+cmp	$18	$15
+eq	$10	$18
+permute	$7	3	$0	$2	$1	$0	$2	$1
+cmp	$8	$17
+permute	$9	2	$1	$0	$2	$2
+permute	$11	3	$0	$2	$1	$0	$2	$1

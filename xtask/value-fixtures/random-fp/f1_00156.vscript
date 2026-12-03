@@ -1,0 +1,49 @@
+str	_
+mv	p_a
+str	A
+str	_
+str	cr\rhere
+str	abc
+fcn	$5	$2	$3	$2	$2	$1
+fcnn	$0	$5	$0	$2	$4	$2
+fcn	$7	$6	$6	$1	$7	$7
+fcn
+set
+fcnn	$10	$9	$10	$3
+fcn	$4	$3	$9	$8	$10	$6	$10	$5
+interval	-2	-3
+fpx	int	-2
+tosetenum	$8
+except	$9	0	$7
+fp	$6
+eq	$2	$4
+except	$9	0	$7
+tuple
+torcd	$5
+excepts	$6	1	1	$10	$3
+hash	$1
+hash	$2
+setn	$4	$3	$5	$3
+hash	$3
+fpstate	$7	$13
+fp	$10
+eq	$1	$8
+apply	$9	$16
+cmp	$13	$7
+fp	$5
+fpx	byte	-166
+except	$17	0	$15
+fpx	str	_
+eq	$12	$8
+cmp	$3	$5
+eq	$2	$2
+totuple	$15
+hash	$5
+fpstate	$5	$12	$9
+excepts	$17	1	2	$19	$8	$6
+fpstate
+except	$8	0	$13
+fpx	int	3	1b2304edf3bb37ec
+fcni	0	$12	$12
+norm	$0
+torcd	$17

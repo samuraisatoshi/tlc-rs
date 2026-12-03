@@ -1,0 +1,44 @@
+str	é
+bool	true
+int	2
+bool	false
+mv	p_a
+bool	true
+str	Name
+fcnn	$1	$4	$3	$6	$1	$6
+fcn	$0	$0	$6	$7	$6	$0
+rec	a	$7	b	$1
+interval	-2	1
+fcni	1
+interval	-2	-4
+tuple	$4	$4	$4	$4
+fpx	int	2
+totuple	$11
+except	$11	2	$12	$9	$5
+fpstate
+fcn	$2	$13	$2	$15	$2	$12	$2	$12
+fp	$11
+fpstate	$4	$16
+cmp	$3	$3
+fp	$9
+isnorm	$7
+fpstate	$9	$12
+fp	$2
+applyargs	$11	$0	$12
+hash	$16
+eq	$4	$15
+deepnorm	$6
+fpstate	$12	$4	$6
+totuple	$4
+deepnorm	$5
+except	$11	1	$6	$11
+tosetenum	$2
+fp	$3
+hash	$3
+interval	3	6
+set
+tosetenum	$4
+fpx	byte	111
+except	$7	1	$6	$1
+except	$22	1	$6	$18
+fpstate

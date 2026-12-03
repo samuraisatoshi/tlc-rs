@@ -1,0 +1,33 @@
+mv	m2
+mv	p_c
+mv	p_b
+mv	m4
+mv	ab
+int	7
+str	b
+str	b
+set	$3	$0	$6	$0	$4
+rec
+rec	f_1	$1	x	$4
+print	$9
+permute	$2	5	$0	$4	$1	$1	$2	$2	$3	$0	$4	$3
+permute	$2	5	$0	$2	$1	$1	$2	$3	$3	$4	$4	$0
+permute	$10	4	$0	$1	$2	$0	$3	$4	$4	$2
+permute	$4	4	$0	$4	$1	$3	$3	$0	$4	$1
+permute	$9	3	$0	$3	$3	$4	$4	$0
+permute	$1	4	$0	$2	$1	$1	$2	$3	$3	$0
+cmp	$12	$13
+permute	$1	4	$0	$4	$1	$3	$2	$0	$4	$1
+cmp	$12	$12
+cmp	$4	$14
+fcni	1	$3
+eq	$9	$15
+tuple	$2
+permute	$9	5	$0	$3	$1	$4	$2	$1	$3	$0	$4	$2
+eq	$16	$11
+norm	$16
+permute	$18	5	$0	$2	$1	$1	$2	$0	$3	$3	$4	$4
+permute	$1	5	$0	$0	$1	$3	$2	$1	$3	$2	$4	$4
+permute	$20	4	$1	$0	$2	$2	$3	$3	$4	$1
+eq	$23	$20
+eq	$9	$20

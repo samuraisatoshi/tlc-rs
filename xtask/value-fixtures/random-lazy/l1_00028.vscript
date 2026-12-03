@@ -1,0 +1,36 @@
+int	4
+int	5
+int	3
+int	10
+int	7
+int	1
+str	ab
+str	A
+str	foo
+str	x
+mv	m3
+setn
+set	$5	$3	$2	$3
+set
+set	$2	$5	$0
+set	$12	$14	$13
+tuple	$8	$3
+fcn	$7	$8
+except	$3	0	$1
+norm	$14
+cup	$15	$13
+norm	$19
+deepnorm	$13
+set	$11	$14	$15
+unionv	$20
+softuples	$19	$14	$14
+diff	$11	$15
+tosetenum	$8
+set	$10	$10	$10	$10
+set	$1	$0
+mem	$7	$19
+norm	$24
+softuples	$13	$23	$15
+fp	$27
+cup	$19	$25
+setn	$17	$4	$5

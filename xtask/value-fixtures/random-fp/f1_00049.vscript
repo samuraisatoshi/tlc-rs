@@ -1,0 +1,29 @@
+undef
+int	4
+str	a
+int	4
+bool	true
+int	2147483647
+int	5
+set	$6	$3	$1
+fcn	$2	$2	$2	$2
+recn	é	$8
+rec	é	$2	b	$1	a	$0
+set	$10	$1	$6	$3	$7
+set
+setn	$3	$5	$1	$1
+tuple	$2
+fp	$0
+fcni	1	$7	$14	$4	$4
+selectpath	$10
+fp	$10
+torcd	$12
+norm	$9
+fpx	int	-2
+except	$15	1	$6	$13
+fpstate
+fp	$14
+selectpath	$8	$0	$3
+fpstate	$6	$5	$6	$12
+fpstate	$10
+cmp	$4	$4

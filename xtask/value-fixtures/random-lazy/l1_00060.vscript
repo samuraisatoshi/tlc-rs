@@ -1,0 +1,43 @@
+int	0
+int	7
+int	5
+int	2
+str	A
+str	x
+str	foo
+set	$6	$6
+setn	$6	$4
+set	$2
+setn	$0	$2	$1
+interval	1	1
+fcn	$6	$8
+norm	$8
+cmp	$4	$9
+subseteq	$7	$11
+eq	$7	$7
+tosetenum	$11
+ppr	$11
+except	$2	1	$10	$5
+defined	$8
+set	$9	$7	$7
+union	$15
+size	$8
+subseteq	$10	$8
+sofcns	$10	$15
+mem	$5	$16
+tosetenum	$16
+subseteq	$11	$13
+deepnorm	$7
+set	$9	$18
+union	$19
+subseteq	$18	$19
+cmp	$18	$5
+kind	$8
+diff	$15	$20
+setn
+subset	$16
+tosetenum	$1
+diff	$10	$22
+norm	$11
+subseteq	$10	$22
+cmp	$13	$22

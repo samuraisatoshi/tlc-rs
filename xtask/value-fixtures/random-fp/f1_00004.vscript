@@ -1,0 +1,22 @@
+str	A
+int	-1
+str	foo
+set	$0	$2	$2	$2	$0
+interval	1	7
+set	$0	$2	$2	$2	$2
+fcn	$3	$1	$5	$0	$3	$5
+tuple	$5	$3
+fcnn	$6	$4
+set
+excepts	$9	0
+fp	$6
+cmp	$2	$0
+fp	$3
+hash	$9
+cmp	$4	$4
+fpx	byte	276
+fpstate	$8	$1	$2	$3
+deepnorm	$0
+deepnorm	$4
+isnorm	$1
+tuple	$9	$5

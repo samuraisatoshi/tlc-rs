@@ -1,0 +1,38 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/FpTupleApply.tla
+Parsing file <STDLIB>/Integers.tla
+Parsing file <STDLIB>/FiniteSets.tla
+Parsing file <STDLIB>/Naturals.tla
+Parsing file <STDLIB>/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module FpTupleApply
+Starting... (<DATETIME>)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at <DATETIME>.
+Error: TLC threw an unexpected exception.
+This was probably caused by an error in the spec or model.
+See the User Output or TLC Console for clues to what happened.
+The exception was a java.lang.RuntimeException
+: Attempted to apply tuple
+<<1, 2>>
+to integer 3 which is out of domain.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+x = 0
+
+Error: TLC was unable to fingerprint.
+
+Fingerprint Stack Trace:
+0) line 5, col 15 to line 5, col 22 of module FpTupleApply
+
+Reason:
+Attempted to apply tuple
+<<1, 2>>
+to integer 3 which is out of domain.
+1 states generated, 1 distinct states found, 0 states left on queue.
+Finished in <DURATION> at (<DATETIME>)
+status exit:75

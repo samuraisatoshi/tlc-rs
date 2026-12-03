@@ -1,0 +1,49 @@
+int	3
+int	10
+int	5
+int	2
+int	0
+int	4
+str	A
+str	c
+set	$1
+setn	$8	$8
+set	$7	$6
+set	$4
+interval	-1	0
+fcni	2
+mem	$2	$9
+tosetenum	$11
+set	$9	$8
+set
+print	$10
+set	$5	$5	$2	$1
+tosetenum	$12
+hash	$15
+subseteq	$14	$14
+empty	$16
+subseteq	$13	$7
+set	$11	$14
+fp	$11
+tosetenum	$16
+set	$10	$12	$9
+unionv	$21
+elemsn	$19
+sofrcds	name	$8	é	$10
+tosetenum	$8
+set	$17	$15
+union	$25
+setn	$20	$18
+setn	$3	$5
+deepnorm	$20
+sofrcds	y	$25	b	$17	_	$12
+eq	$29	$22
+subset	$23
+tosetenum	$10
+eq	$20	$29
+kind	$12
+tosetenum	$20
+kind	$25
+isnorm	$30
+eq	$26	$24
+eq	$14	$12

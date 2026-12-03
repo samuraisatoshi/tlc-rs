@@ -1,0 +1,7 @@
+pcal.trans Version 1.11 of 31 December 2020
+Parsing completed.
+
+Unrecoverable error:
+ -- Call of non-existent procedure IsVarDecl
+    at line 21, column 31.
+

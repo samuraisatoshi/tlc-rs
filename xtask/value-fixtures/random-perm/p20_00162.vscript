@@ -1,0 +1,36 @@
+mv	p_c
+mv	ab
+int	-1
+int	-1
+str	back\\slash
+fcnn	$0	$0
+recn	c	$0	name	$1	val	$0	_	$0
+setn	$1
+rec
+set	$0	$1	$1	$0	$1
+print	$9
+tuple	$1	$0	$1
+norm	$9
+recn
+permute	$10	2	$0	$0	$1	$1
+norm	$12
+hash	$12
+eq	$12	$12
+eq	$10	$12
+rec	é	$0	x	$0	a	$11	WF_f	$0
+permute	$5	2	$0	$0	$1	$1
+permute	$7	1	$0	$0
+permute	$11	2	$0	$1	$1	$0
+permute	$9	2	$0	$1	$1	$0
+permute	$12	2	$0	$0	$1	$1
+cmp	$15	$14
+permute	$6	2	$0	$0	$1	$1
+cmp	$6	$19
+permute	$1	2	$0	$0	$1	$1
+permute	$5	2	$0	$0	$1	$1
+permute	$7	2	$0	$0	$1	$1
+set	$1	$0
+permute	$23	1	$0	$0
+permute	$5	2	$0	$0	$1	$1
+cmp	$9	$17
+eq	$7	$22

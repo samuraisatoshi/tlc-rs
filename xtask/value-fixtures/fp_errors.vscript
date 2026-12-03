@@ -1,0 +1,39 @@
+int	1
+int	2
+str	a
+mv	m
+undef
+set	$4
+fp	$5
+tuple	$0	$4
+fp	$6
+rec	a	$4
+fp	$7
+fcn	$0	$4
+fp	$8
+fcn	$4	$0
+fp	$9
+fpstate	$0	$4
+set	$0	$2
+fp	$10
+isnorm	$10
+set	$3	$0
+fp	$11
+set	$2	$2
+fp	$12
+fcn	$0	$2	$0	$1
+fp	$13
+rec	a	$0	a	$1
+fp	$14
+fcn	$0	$2	$2	$0
+fp	$15
+interval	-2147483648	2147483647
+fp	$16
+interval	-1	2147483647
+hash	$17
+except	$0	1	$0	$2
+fp	$18
+tuple	$0	$18
+fp	$19
+fpstate	$0	$18
+hash	$18

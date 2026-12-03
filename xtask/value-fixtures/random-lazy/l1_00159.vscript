@@ -1,0 +1,27 @@
+int	4
+int	0
+int	7
+int	10
+int	2
+int	3
+str	A
+str	y
+set
+setn
+setn	$0	$5	$3
+set	$2
+set	$6
+interval	2	4
+rec
+elems	$11
+norm	$12
+softuples	$9	$7
+fp	$8
+except	$12	1	$12	$3
+except	$13	0	$0
+diff	$11	$11
+sofcns	$11	$9
+setn	$15	$11	$19
+except	$5	1	$16	$16
+sofcns	$15	$10
+fp	$10

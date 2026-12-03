@@ -1,0 +1,7 @@
+int	1
+int	2
+fcn	$0	$1	$0	$1	$0	$0
+print	$2
+size	$2
+norm	$2
+eq	$2	$2

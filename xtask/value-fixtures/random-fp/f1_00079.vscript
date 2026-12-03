@@ -1,0 +1,18 @@
+int	1
+mv	p_a
+int	-1
+rec	f_1	$2	c	$0	_	$0	name	$2
+interval	3	9
+rec	b	$2	f_1	$2	x	$3	c	$4	b	$0
+tuple	$4	$0	$0
+setn	$1	$1	$1	$1	$4
+fcn	$1	$2	$1	$2	$1	$4
+tuple	$6	$7	$7	$7
+tuple	$9	$1
+norm	$3
+cmp	$3	$5
+tofcn	$4
+tofcn	$9
+fpstate	$7	$1	$7	$0
+applyargs	$5	$8
+fp	$4

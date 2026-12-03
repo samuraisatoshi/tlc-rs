@@ -1,0 +1,40 @@
+mv	m3
+str	q"t
+str	y
+tuple
+tuple	$3	$0	$0
+interval	1	1
+set	$3	$3	$3
+interval	3	2
+interval	5	4
+tuple	$7
+rec
+set	$0	$0	$0
+except	$9	0	$8
+selectpath	$9	$12
+mem	$4	$3
+finite	$13
+norm	$5
+mem	$11	$8
+torcd	$10
+except	$6	2	$4	$1	$2
+eq	$6	$6
+excepts	$6	0
+except	$6	2	$16	$8	$6
+finite	$5
+deepnorm	$7
+mem	$7	$5
+print	$5
+totuple	$7
+totuple	$12
+totuple	$1
+cmp	$16	$13
+excepts	$6	2	0	$20	1	$10	$7
+norm	$7
+selectpath	$4	$15	$20
+applyargs	$4	$4
+pprtext	"x"	100
+excepts	$10	0
+except	$10	1	$2	$4
+except	$11	0	$20
+selectpath	$3	$24

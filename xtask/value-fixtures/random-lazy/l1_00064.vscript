@@ -1,0 +1,35 @@
+int	7
+int	3
+int	0
+int	10
+str	b
+str	A
+str	x
+mv	q_c
+set
+setn
+set	$6	$7	$0
+set	$0	$1	$0
+setn	$0
+fcni	1	$6	$3
+tuple
+finite	$6
+cap	$10	$9
+except	$12	1	$0	$15
+eq	$10	$9
+empty	$12
+softuples	$15	$10
+softuples	$0	$12
+set	$9
+union	$19
+tosetenum	$9
+mem	$13	$20
+set	$18	$1	$17
+softuples	$20
+tosetenum	$20
+eq	$9	$10
+elems	$20
+sofcns	$8	$20
+subseteq	$15	$11
+set
+union	$26

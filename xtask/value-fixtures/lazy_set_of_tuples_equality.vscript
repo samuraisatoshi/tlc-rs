@@ -1,0 +1,28 @@
+int	1
+int	2
+str	a
+set	$0	$1
+set	$2
+softuples	$3	$4
+set	$1	$0
+set	$2
+softuples	$6	$7
+set	$0
+set	$2
+softuples	$9	$10
+eq	$5	$8
+eq	$5	$11
+cmp	$5	$8
+cmp	$5	$11
+set
+set	$2
+softuples	$12	$13
+set	$0
+set
+softuples	$15	$16
+eq	$14	$17
+tosetenum	$8
+eq	$5	$18
+set	$0	$1
+softuples	$19
+eq	$5	$20

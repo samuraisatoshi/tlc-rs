@@ -1,0 +1,21 @@
+bool	true
+int	2147483647
+str	é
+setn	$2	$2
+fcn
+interval	0	6
+fcn
+setn	$1
+eq	$4	$6
+fp	$2
+selectpath	$6	$0
+fp	$7
+fpstate	$5	$4	$2	$3
+fpx	str	SF_a	f9d4485adadf0a61
+hash	$6
+fcn
+fp	$4
+isnorm	$9
+except	$6	1	$2	$1
+fp	$10
+eq	$5	$5

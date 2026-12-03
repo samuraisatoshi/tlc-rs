@@ -1,0 +1,38 @@
+bool	true
+bool	true
+int	3
+int	2
+mv	m1
+int	10
+int	-2
+int	4
+interval	-2	-1
+set	$2	$7
+interval	3	4
+set
+set	$11	$11
+set	$4
+fcni	1
+setn	$5	$3
+fcnn
+fp	$12
+print	$3
+hash	$2
+fpstate
+fpstate	$15	$11	$14	$11
+fpstate	$13
+applyargs	$14	$3	$0
+cmp	$16	$8
+fpx	char	579	e9095562d6f38e20
+isnorm	$15
+hash	$15
+hash	$16
+torcd	$9
+fpstate	$3	$4
+fpstate	$16	$3
+tofcn	$8
+fp	$4
+selectpath	$16	$17	$12
+norm	$4
+applyargs	$14	$6	$7
+setn	$4	$4

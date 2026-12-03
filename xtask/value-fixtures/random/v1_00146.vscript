@@ -1,0 +1,32 @@
+str	foo
+int	-1
+mv	m3
+str	x
+int	-1
+str	cr\rhere
+int	10
+fcni	-1	$0	$0	$3
+fcnn	$3	$1	$5	$3	$5	$1	$0	$4
+fcni	2	$3	$3	$5	$3
+set	$2
+setn
+interval	1	0
+recn
+except	$13	1	$5	$4
+print	$10
+excepts	$7	2	0	$12	0	$9
+except	$1	0	$11
+applyargs	$7	$1
+excepts	$13	2	0	$1	0	$12
+cmp	$2	$2
+tofcn	$13
+tofcn	$11
+tofcn	$17
+fcni	-1
+size	$21
+defined	$22
+interval	3	2
+ppr	$18
+mem	$9	$13
+eq	$15	$21
+pprtext	[f0 |-> "x", f1 |-> 0, f2 |-> 1, f3 |-> "tab\\there", f4 |-> -2, f5 |-> "tab\\there", f6 |-> "x", f7 |-> "x", f8 |-> 1..5, f9 |-> "tab\\there", f10 |-> TRUE, f11 |-> 3, f12 |-> TRUE, f13 |-> 0, f14 |-> 1..5]	40

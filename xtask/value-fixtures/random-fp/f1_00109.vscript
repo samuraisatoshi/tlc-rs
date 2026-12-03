@@ -1,0 +1,36 @@
+mv	x_
+bool	false
+str	WF_x
+str	WF_x
+int	-1
+int	100
+fcn	$0	$3	$0	$3	$0	$4
+tuple	$1	$1	$3
+fcn	$0	$3	$0	$0	$5	$0	$2	$5
+deepnorm	$0
+hash	$3
+deepnorm	$8
+totuple	$2
+fp	$4
+tofcn	$9
+setn	$3	$3	$3	$3	$2	$3
+apply	$6	$0
+fpx	char	7604	3524a755e2ab13fa
+tuple	$3	$10
+fp	$1
+excepts	$6	0
+cmp	$2	$3
+except	$13	2	$3	$4	$3
+fp	$7
+excepts	$6	0
+hash	$2
+fp	$11
+eq	$13	$13
+fp	$5
+hash	$1
+hash	$2
+fp	$7
+tosetenum	$2
+fpx	long	-4565435443028748091
+fp	$2
+fcnn	$3	$12	$3	$2

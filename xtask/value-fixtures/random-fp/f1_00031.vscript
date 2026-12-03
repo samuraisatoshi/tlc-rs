@@ -1,0 +1,40 @@
+mv	q_c
+str	ab
+int	0
+str	
+int	3
+str	cr\rhere
+recn	val	$5	_	$2	y	$0	é	$3
+rec	name	$2	val	$1
+recn	name	$7	a	$2	_	$4
+set	$1	$3	$5	$1	$3	$1
+fcn	$0	$7	$0	$4	$0	$7	$0	$5
+norm	$5
+hash	$2
+fp	$9
+selectpath	$10
+excepts	$7	1	1	$5	$4
+print	$9
+set	$4	$2	$2
+cmp	$12	$12
+fp	$8
+fpx	long	6800422588654572102
+torcd	$8
+fp	$3
+hash	$7
+except	$10	0	$13
+fp	$2
+fp	$13
+cmp	$13	$9
+eq	$4	$4
+fpx	long	0	651490c61eeb1d59
+except	$9	1	$8	$10
+except	$8	1	$12	$3
+select	$6	$1
+fpstate
+eq	$14	$17
+fcni	1	$0	$18	$15	$2
+excepts	$19	1	2	$1	$5	$7
+fp	$3
+totuple	$16
+tofcn	$6

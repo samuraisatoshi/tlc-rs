@@ -1,0 +1,49 @@
+str	A
+bool	false
+int	2
+bool	false
+int	5
+rec	c	$3	x	$2
+interval	5	11
+set	$4	$2	$4
+interval	-2	4
+fcn
+tuple	$0	$8	$8
+set	$4	$2	$4	$4
+tuple
+excepts	$4	0
+norm	$3
+mem	$8	$6
+apply	$10	$2
+fcn	$0	$2	$0	$13	$0	$13
+excepts	$10	2	1	$4	$8	0	$1
+mem	$6	$8
+domain	$9
+kind	$3
+apply	$10	$4
+except	$15	0	$14
+applyargs	$15	$0	$19
+eq	$20	$19
+cmp	$6	$2
+cmp	$0	$0
+applyargs	$12	$3
+defined	$6
+excepts	$4	0
+cmp	$3	$3
+except	$5	0	$9
+isnorm	$23
+eq	$10	$0
+cmp	$23	$14
+fcn
+fcn	$4	$21	$4	$10
+except	$4	2	$19	$8	$4
+interval	1	0
+kind	$20
+eq	$13	$14
+fcn	$0	$10
+eq	$7	$11
+mem	$28	$25
+except	$4	0	$3
+select	$5	$0
+eq	$26	$18
+ppr	$24

@@ -1,0 +1,42 @@
+int	1
+int	2
+int	3
+set	$2	$0
+set	$1
+cup	$3	$4
+isnorm	$5
+mem	$1	$5
+isnorm	$5
+size	$5
+isnorm	$5
+print	$5
+set	$2	$0
+set	$1	$0
+cup	$6	$7
+norm	$8
+isnorm	$8
+fp	$8
+isnorm	$8
+set	$2	$1	$0
+set	$1	$2
+cap	$9	$10
+deepnorm	$11
+isnorm	$11
+size	$11
+isnorm	$11
+print	$11
+set	$2	$0	$1
+set	$0
+diff	$12	$13
+isnorm	$14
+elems	$14
+isnorm	$14
+tosetenum	$14
+isnorm	$15
+print	$15
+setn	$0	$1	$2
+set	$1
+diff	$16	$17
+isnorm	$18
+tosetenum	$18
+isnorm	$19

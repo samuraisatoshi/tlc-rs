@@ -1,0 +1,32 @@
+int	10
+bool	true
+mv	x_
+str	é
+fcni	0	$2	$2	$2	$3
+fcnn	$2	$0	$2	$1	$2	$0
+set	$0	$0	$0	$0
+fcn	$2	$6	$2	$0	$2	$1	$2	$3
+set	$4	$4	$5	$7
+fcn	$7	$1
+fcnn	$0	$0
+set	$2	$2	$2	$2	$2	$2
+fcni	2	$5	$7	$3
+cmp	$9	$10
+fpstate
+fp	$5
+fp	$12
+tofcn	$9
+fpstate
+deepnorm	$3
+fpstate	$5
+set	$2	$2	$2	$2
+norm	$13
+fcn	$14	$6
+hash	$12
+eq	$6	$11
+apply	$4	$3
+isnorm	$6
+fp	$2
+setn
+fp	$3
+domain	$9

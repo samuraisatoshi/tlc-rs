@@ -1,0 +1,25 @@
+mv	m1
+mv	q_x
+mv	p_b
+int	2147483647
+int	7
+int	1
+str	y
+str	ab
+fcnn	$0	$0	$2	$0	$7	$2
+fcn
+fcni	1	$5	$2	$4	$0
+tuple	$0	$0	$1
+permute	$10	3	$0	$2	$1	$1	$2	$0
+permute	$2	3	$0	$2	$1	$1	$2	$0
+set	$0	$2	$1
+eq	$2	$13
+permute	$11	3	$0	$2	$1	$1	$2	$0
+cmp	$2	$13
+fp	$12
+eq	$15	$15
+set
+fcni	0	$1	$1
+cmp	$2	$13
+print	$2
+cmp	$10	$12

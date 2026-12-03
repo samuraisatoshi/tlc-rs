@@ -1,0 +1,34 @@
+str	a_b
+int	0
+mv	m3
+bool	false
+int	2
+fcn	$4	$4	$4	$0	$4	$0	$1	$2
+fcni	1	$3
+fcnn	$2	$5	$2	$1	$2	$6	$2	$3
+fcni	-1	$4
+tuple	$2	$2	$2
+excepts	$7	2	1	$8	$9	1	$0	$2
+set	$4	$1	$4	$4	$4
+hash	$8
+fpstate	$3	$4	$0	$9
+fp	$1
+hash	$0
+excepts	$9	2	1	$1	$5	0	$6
+cmp	$8	$9
+eq	$10	$5
+fpx	long	3708230838758946096
+tosetenum	$1
+set
+hash	$8
+fp	$0
+fpstate	$5	$10
+cmp	$13	$12
+fp	$2
+fpstate
+except	$5	2	$8	$0	$3
+hash	$0
+tofcn	$0
+except	$5	2	$4	$0	$15
+excepts	$14	2	0	$6	1	$14	$3
+fpstate	$2	$11

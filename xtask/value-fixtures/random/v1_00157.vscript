@@ -1,0 +1,50 @@
+str	cr\rhere
+int	10
+int	10
+str	_
+set	$3
+tuple	$2	$1
+fcni	2	$2
+fcn
+setn	$0	$0	$0
+fcn	$3	$4	$3	$6	$0	$5	$3	$8
+norm	$2
+tofcn	$2
+print	$3
+pprtext	"x"	60
+norm	$0
+eq	$5	$5
+eq	$1	$2
+deepnorm	$5
+elems	$7
+excepts	$4	2	1	$10	$10	2	$10	$4	$0
+apply	$5	$1
+apply	$7	$3
+torcd	$12
+deepnorm	$13
+mem	$1	$12
+cmp	$10	$12
+except	$6	2	$2	$1	$12
+applyargs	$7	$13	$10
+norm	$2
+excepts	$7	0
+excepts	$2	2	2	$10	$17	$13	0	$12
+size	$12
+finite	$14
+mem	$7	$9
+tofcn	$7
+apply	$7	$6
+fcn	$3	$19	$15	$14	$10	$13	$19	$18
+applyargs	$7	$13
+except	$21	1	$8	$12
+eq	$17	$12
+cmp	$15	$18
+excepts	$6	2	1	$2	$12	2	$14	$3	$1
+excepts	$5	1	1	$1	$7
+torcd	$5
+mem	$0	$3
+mem	$17	$26
+excepts	$1	2	2	$7	$16	$21	2	$7	$8	$5
+except	$21	0	$20
+size	$21
+cmp	$0	$12

@@ -1,0 +1,31 @@
+int	3
+int	5
+int	2
+int	-1
+str	A
+str	bar
+mv	x_
+setn
+set	$3	$1	$3	$0
+set	$4
+set	$6	$6	$6	$6
+setn	$3
+rec	x	$9	name	$7
+tuple	$1	$1
+norm	$9
+norm	$8
+defined	$9
+kind	$9
+setn	$0
+mem	$6	$7
+cmp	$7	$4
+diff	$14	$14
+cap	$14	$14
+sofrcds	name	$8	x	$10
+set
+union	$18
+subset	$14
+mem	$5	$20
+kind	$19
+print	$14
+sofrcds	a	$8	b	$10

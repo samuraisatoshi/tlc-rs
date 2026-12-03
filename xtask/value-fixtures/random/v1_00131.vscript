@@ -1,0 +1,53 @@
+int	-1
+int	-2147483648
+int	5
+str	foo
+mv	ab
+str	a_b
+str	z1
+int	7
+setn	$2	$0
+fcn	$7	$5	$1	$0	$2	$8	$0	$3
+setn	$3	$3	$3	$5	$6
+fcn	$3	$7
+fcn
+rec	c	$6
+fcn	$2	$13	$1	$2	$2	$12	$2	$7
+fcn	$7	$8	$7	$13	$2	$13
+setn	$6	$3	$3	$14
+cmp	$6	$5
+excepts	$11	1	0	$12
+except	$13	0	$0
+cmp	$5	$3
+mem	$9	$11
+except	$15	2	$3	$1	$17
+pprtext	{100, -1, 100, "x", "a long string value", "abc", 5, TRUE, "tab\\there", 2, 100, -1, -2, "abc", 1..5, "tab\\there", p_a}	80
+eq	$8	$8
+applyargs	$9	$11	$8
+except	$7	2	$3	$0	$8
+print	$10
+excepts	$10	2	1	$10	$2	2	$15	$15	$11
+cmp	$14	$12
+cmp	$21	$14
+tosetenum	$11
+except	$16	0	$14
+domain	$14
+mem	$11	$12
+eq	$0	$1
+except	$12	2	$1	$16	$23
+except	$16	1	$8	$7
+select	$13	$6
+totuple	$4
+eq	$6	$5
+except	$1	2	$22	$7	$10
+except	$1	2	$27	$30	$9
+domain	$14
+domain	$13
+except	$1	1	$9	$32
+except	$7	2	$3	$28	$34
+cmp	$21	$35
+pprtext	0	40
+recn	_	$2	a	$27
+size	$0
+except	$11	2	$33	$0	$20
+except	$12	2	$3	$35	$14

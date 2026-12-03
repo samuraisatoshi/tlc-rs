@@ -1,0 +1,49 @@
+int	0
+undef
+int	-1
+bool	true
+str	y
+mv	r_xy
+fcn	$4	$0	$4	$4
+interval	-2	-4
+fcnn	$5	$3	$5	$2	$5	$0	$5	$7
+fcni	1	$0	$2	$0	$4
+rec	a	$2
+fp	$6
+fpstate	$7	$9	$0
+fp	$8
+fpx	char	43814
+eq	$2	$0
+fp	$5
+fp	$1
+except	$6	2	$1	$4	$6
+except	$9	2	$4	$2	$0
+print	$1
+fp	$9
+tofcn	$12
+hash	$6
+cmp	$1	$1
+torcd	$13
+fpstate
+fp	$13
+fp	$10
+cmp	$11	$14
+fp	$9
+deepnorm	$14
+tosetenum	$14
+hash	$6
+fp	$14
+eq	$6	$8
+fp	$6
+fpstate	$9	$6
+fp	$9
+totuple	$11
+except	$9	0	$1
+fp	$9
+torcd	$14
+deepnorm	$16
+cmp	$4	$1
+set	$2	$4	$4
+set
+norm	$1
+fp	$3

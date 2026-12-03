@@ -1,0 +1,32 @@
+str	a_b
+bool	true
+str	SF_a
+bool	false
+mv	p_a
+str	back\\slash
+mv	q_c
+int	100
+fcni	-1	$7	$2	$0	$2
+tuple	$0
+tuple	$3	$1	$3
+tuple	$10	$10	$9	$9
+set
+set	$6	$4	$10	$9	$2	$0
+tuple	$13	$12
+mem	$2	$2
+cmp	$12	$12
+print	$14
+deepnorm	$3
+tosetenum	$9
+cmp	$7	$11
+cmp	$9	$13
+cmp	$15	$15
+except	$8	0	$0
+interval	3	1
+rec	y	$9	x	$2	f_1	$15	name	$14
+domain	$9
+torcd	$15
+mem	$11	$11
+mem	$15	$19
+norm	$10
+tuple	$9	$11

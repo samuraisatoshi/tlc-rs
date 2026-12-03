@@ -1,0 +1,38 @@
+int	3
+int	2
+int	-1
+int	5
+int	10
+int	0
+str	foo
+str	a
+str	
+set	$8
+set	$8	$6	$7	$7
+set
+set	$2	$4
+tuple	$5	$2
+rec
+fcni	1	$10	$7	$14
+subset	$10
+isnorm	$0
+deepnorm	$13
+cap	$11	$7
+sofrcds	_	$9
+softuples	$14	$9
+fp	$10
+cmp	$3	$18
+print	$10
+mem	$13	$17
+cap	$10	$17
+elems	$19
+set	$4	$3	$4	$0
+eq	$12	$21
+hash	$19
+cmp	$18	$18
+subset	$17
+set	$12	$21
+unionv	$23
+cup	$9	$16
+set	$11	$17
+union	$26

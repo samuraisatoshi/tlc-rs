@@ -1,0 +1,31 @@
+mv	x_
+bool	true
+str	abc
+undef
+mv	p_a
+rec
+tuple	$1	$1
+interval	1	7
+set
+fcni	0	$2	$2	$2	$0
+select	$6	$4
+kind	$8
+excepts	$9	0
+tofcn	$8
+isnorm	$5
+pprtext	[f0 |-> 7, f1 |-> "tab\\there", f2 |-> -2147483648, f3 |-> m1, f4 |-> "abc", f5 |-> TRUE, f6 |-> "x", f7 |-> "x", f8 |-> "abc", f9 |-> -2, f10 |-> m1, f11 |-> p_a, f12 |-> 100, f13 |-> "x", f14 |-> 4, f15 |-> "a long string value", f16 |-> 100]	80
+except	$9	1	$2	$3
+excepts	$6	2	0	$11	0	$3
+print	$13
+print	$11
+excepts	$8	2	2	$10	$2	$2	1	$7	$1
+norm	$1
+eq	$9	$9
+apply	$5	$2
+cmp	$15	$10
+fcn	$2	$7	$2	$5	$2	$0
+except	$8	2	$4	$7	$14
+eq	$13	$11
+mem	$3	$3
+apply	$9	$9
+excepts	$8	0

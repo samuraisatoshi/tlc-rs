@@ -1,0 +1,33 @@
+str	tab\there
+int	-2
+mv	m3
+int	2147483647
+undef
+int	-1
+int	100
+str	x
+recn	a	$0	c	$2	WF_f	$2	f_1	$6
+set	$7
+fcn	$7	$9	$7	$6
+fcnn	$9	$5	$9	$5
+mem	$9	$9
+cmp	$0	$7
+eq	$2	$2
+print	$9
+fcni	0
+isnorm	$5
+torcd	$9
+excepts	$8	0
+mem	$6	$6
+selectpath	$11
+except	$10	1	$1	$7
+pprtext	<<"a long string value", TRUE, -2, 5, 1..5, "x", "abc", "x", FALSE, -1, "tab\\there", <<1, 2>>, m1, 4, 3, 2147483647, TRUE, "abc", "a long string value", "a long string value", "x", m1, 3, "abc", FALSE, "x", "abc", "a long string value">>	60
+except	$12	0	$1
+cmp	$2	$2
+set	$6	$3	$3	$5	$6
+mem	$2	$2
+except	$12	2	$10	$8	$4
+applyargs	$12	$14
+eq	$5	$2
+norm	$2
+eq	$2	$2

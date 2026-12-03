@@ -1,0 +1,39 @@
+int	2
+int	1
+int	4
+int	10
+int	3
+str	b
+str	x
+str	
+str	ab
+mv	q_c
+set	$9
+setn	$2	$1	$3	$4
+set	$8	$8	$5
+setn	$8	$5	$7	$5
+set	$0	$4	$3	$3
+tuple	$11
+fcn
+rec	y	$13	_	$5
+eq	$13	$14
+mem	$16	$11
+ppr	$3
+subset	$14
+eq	$12	$2
+softuples	$18	$12
+cap	$13	$14
+set	$11	$10	$12
+union	$21
+ppr	$16
+cmp	$18	$20
+mem	$11	$18
+set	$20	$22	$20
+unionv	$23
+except	$12	1	$5	$14
+cup	$11	$12
+print	$18
+ppr	$20
+set	$26	$21	$20
+union	$27
+deepnorm	$26

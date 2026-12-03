@@ -1,0 +1,36 @@
+int	-2
+bool	false
+str	cr\rhere
+str	a b
+bool	true
+mv	q_c
+str	z1
+int	2
+tuple	$4	$4
+set	$8	$8	$8	$8
+set	$3	$3
+set	$6	$3	$2	$3	$2	$6
+fcn	$5	$2
+interval	5	11
+fpstate	$9	$13	$12
+eq	$5	$5
+fpx	byte	-149	d877b5a522f311b1
+fcn	$7	$7	$0	$6	$7	$6	$7	$10
+interval	1	2
+fp	$11
+fcnn
+fp	$0
+fp	$3
+fp	$2
+fp	$8
+hash	$7
+fp	$13
+fpstate	$0	$11
+eq	$2	$13
+norm	$4
+fp	$8
+norm	$16
+domain	$8
+print	$0
+applyargs	$16	$5
+eq	$5	$5

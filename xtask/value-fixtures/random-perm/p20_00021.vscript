@@ -1,0 +1,17 @@
+mv	p_c
+mv	q_y
+int	3
+int	100
+int	4
+fcn	$1	$0
+set	$1	$0	$1	$0	$1
+rec
+permute	$1	1	$1	$0
+cmp	$8	$8
+setn	$0	$1	$1
+norm	$4
+eq	$1	$8
+cmp	$8	$8
+hash	$8
+permute	$1	0
+permute	$9	1	$0	$0

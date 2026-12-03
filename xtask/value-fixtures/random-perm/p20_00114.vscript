@@ -1,0 +1,32 @@
+mv	p_c
+mv	q_x
+int	-2147483648
+int	7
+str	x
+setn	$0
+fcn	$1	$0
+tuple
+recn	y	$0
+deepnorm	$0
+set	$0	$1	$1	$1
+norm	$1
+print	$8
+print	$2
+print	$0
+permute	$5	2	$0	$0	$1	$1
+norm	$10
+deepnorm	$1
+cmp	$10	$10
+deepnorm	$4
+cmp	$10	$10
+fcnn	$1	$0
+permute	$0	2	$0	$1	$1	$0
+eq	$12	$10
+eq	$12	$10
+fcnn	$1	$2
+print	$10
+permute	$6	2	$0	$1	$1	$0
+norm	$7
+permute	$1	1	$1	$0
+print	$2
+hash	$10

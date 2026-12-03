@@ -1,0 +1,48 @@
+str	A
+bool	true
+str	c
+int	2147483647
+interval	3	9
+set	$2	$2	$2	$2	$2	$2
+fcni	0	$5	$2	$5
+tuple	$2	$6	$6
+rec	x	$2
+fcn	$7	$3
+fcn	$0	$8
+fcni	-1	$10
+excepts	$6	0
+apply	$7	$3
+applyargs	$6	$2
+cmp	$3	$3
+setn
+torcd	$8
+domain	$7
+apply	$10	$2
+pprtext	SUBSET {"tab\\there", <<1, 2>>, "tab\\there"}	60
+excepts	$6	2	0	$8	0	$12
+excepts	$10	2	0	$3	1	$7	$13
+isnorm	$6
+pprtext	<<2, 5, <<1, 2>>>>	40
+totuple	$18
+except	$11	1	$3	$1
+except	$6	2	$4	$3	$10
+totuple	$13
+except	$3	0	$16
+mem	$10	$10
+applyargs	$10	$4
+ppr	$7
+mem	$6	$10
+pprtext	(m1 :> "abc" @@ -2147483648 :> -2147483648 @@ "abc" :> m1)	80
+ppr	$14
+mem	$3	$22
+totuple	$16
+mem	$1	$1
+applyargs	$10	$7	$2
+pprtext	[f0 |-> "abc", f1 |-> "a long string value", f2 |-> "tab\\there", f3 |-> 7, f4 |-> "a long string value"]	40
+pprtext	(5 :> <<1, 2>> @@ "tab\\there" :> -2147483648 @@ m1 :> "tab\\there" @@ "abc" :> 2147483647 @@ p_a :> m1 @@ 2 :> "tab\\there" @@ "abc" :> -2147483648 @@ 1 :> "x" @@ "tab\\there" :> "a long string value" @@ "a long string value" :> "tab\\there" @@ "x" :> 1 @@ -2147483648 :> "abc" @@ "tab\\there" :> 2 @@ m1 :> p_a @@ 2147483647 :> "abc" @@ "tab\\there" :> m1 @@ -2147483648 :> "tab\\there" @@ <<1, 2>> :> 5)	60
+mem	$15	$15
+cmp	$23	$8
+elems	$15
+cmp	$16	$14
+applyargs	$6	$14
+excepts	$15	1	2	$22	$17	$9

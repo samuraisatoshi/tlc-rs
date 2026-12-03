@@ -1,0 +1,24 @@
+str	back\\slash
+int	100
+int	0
+str	
+int	3
+int	3
+bool	true
+str	back\\slash
+fcn
+interval	-2	-3
+interval	5	4
+isnorm	$5
+except	$4	1	$1	$7
+cmp	$10	$1
+rec	x	$1	y	$3	f_1	$11	é	$5
+norm	$11
+deepnorm	$6
+apply	$8	$9
+applyargs	$12	$2	$11
+print	$5
+cmp	$0	$4
+eq	$8	$8
+fpx	char	313
+applyargs	$8	$0

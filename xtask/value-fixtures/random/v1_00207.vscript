@@ -1,0 +1,40 @@
+str	SF_a
+undef
+int	100
+mv	x_
+int	1
+str	y
+bool	false
+set	$2	$4	$2	$4
+setn	$4	$4
+fcn	$5	$3
+cmp	$5	$5
+norm	$5
+elems	$7
+tofcn	$0
+except	$2	1	$10	$8
+cmp	$3	$6
+eq	$11	$7
+kind	$5
+elems	$9
+tosetenum	$5
+apply	$9	$10
+excepts	$7	0
+excepts	$7	1	1	$14	$6
+pprtext	(3 :> "a long string value" @@ "tab\\there" :> p_a @@ m1 :> "a long string value" @@ -2 :> "x" @@ 3 :> -2147483648 @@ 0 :> "a long string value" @@ "a long string value" :> 0 @@ -2147483648 :> 3 @@ "x" :> -2 @@ "a long string value" :> m1 @@ p_a :> "tab\\there" @@ "a long string value" :> 3) extra	80
+norm	$4
+deepnorm	$9
+ppr	$9
+kind	$4
+cmp	$5	$0
+tosetenum	$2
+cmp	$7	$8
+pprtext	SUBSET {10, "abc", "tab\\there", 0, 10, TRUE, "abc", 5, "tab\\there", 3, 2147483647, 2147483647, "tab\\there", 4, 4, "tab\\there", 0, 10, -2147483648, 3, 2}	20
+mem	$11	$16
+kind	$6
+except	$2	0	$5
+cmp	$7	$8
+recn	é	$10	a	$4
+excepts	$7	2	1	$1	$0	0	$7
+eq	$9	$3
+eq	$8	$7

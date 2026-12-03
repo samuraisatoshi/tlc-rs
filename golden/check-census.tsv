@@ -1,0 +1,299 @@
+id	class	reason
+AS/AS	compare	
+AssertExpressionStack	compare	
+AssignmentInit	compare	
+AssignmentInitExpensive	compare	
+AssignmentInitNeg	compare	
+AssignmentNext	compare	
+AssignmentNext2	compare	
+AssignmentNext3	compare	
+BagsTest	compare	
+BidirectionalTransitions1	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+BidirectionalTransitions1Bx	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+BidirectionalTransitions1By	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+BidirectionalTransitions2	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+BidirectionalTransitions2Cx	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+BidirectionalTransitions2Cy	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+Bug156/TE	compare	
+Bug279/InitStateBug	compare	
+CodePlexBug21	compare	
+Continue	compare	
+DepthFirstErrorTrace	compare	
+DepthFirstTerminate	compare	
+DieHard	compare	
+DieHardTLA	compare	
+DistributedTrace	compare	
+DoInitFunctor/DoInitFunctorEvalException	compare	
+DoInitFunctor/DoInitFunctorInvariant	compare	
+DoInitFunctor/DoInitFunctorInvariantContinue	compare	
+DoInitFunctor/DoInitFunctorMinimalErrorStack	compare	
+DoInitFunctor/DoInitFunctorProperty	compare	
+EWD840/MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+EWD840/MC06	compare	
+Empty	compare	
+EmptyOrderOfSolutions	excluded:liveness-evaluation-failure	o veredito do jar é falha de avaliação na liveness (card 009)
+EmptySubsetEq	compare	
+EvalOrder/InitEvalOrder1	compare	
+EvalOrder/InitEvalOrder2	compare	
+EvalOrder/InitEvalOrder3	compare	
+EvalOrder/InitEvalOrder4	compare	
+EvalOrder/InitEvalOrderBasic	compare	
+EvaluatingValueTest	compare	
+FingerprintExceptionInit	compare	
+FingerprintExceptionNext	compare	
+Github179a	compare	
+Github179b	compare	
+Github179c	compare	
+Github361	compare	
+Github362	compare	
+Github391	compare	
+Github407	compare	
+Github432	compare	
+Github461	compare	
+IncompleteNext	compare	
+IncompleteNextMultipleActions	compare	
+LivenessConstraintWarning	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+Loop/SystemLoop	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+Loop/SystemLoopWeakFair	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+MinimalSetOfInitStates	compare	
+MinimalSetOfNextStates	compare	
+MinimumDiameter	compare	
+ModuleOverwrites/ModuleOverwrites	compare	
+PlusCalOptions	compare	
+PrintTraceRace/MC	compare	
+RandomElement	compare	
+RandomElementXandY	compare	
+RandomSubset	compare	
+RandomSubsetNext	compare	
+RandomSubsetSetOfFcns	compare	
+SetPredValue	compare	
+StandardModules	compare	
+SubsetEq	compare	
+TLCGetLevel	compare	
+TLCGetNamedUndefined	compare	
+TLCGetNonDeterminism	compare	
+TLCSet	compare	
+TLCSetInit	compare	
+TSnapShot/MC	compare	
+Test2	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+Test2a	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+Test3	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+Test4	compare	
+TraceWithLargeSetOfInitialStatesTest	compare	
+UserModuleOverride	excluded:user-java-override	o jar carregou uma classe Java do usuário, que o verificador novo não carrega
+UserModuleOverrideAnnotation	compare	
+UserModuleOverrideBase	compare	
+ViewMap	compare	
+VoteProof/MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+checkpoint/InfiniteStateSpace	excluded:timeout	o jar passou do prazo ou foi morto por sinal
+coverage/A	compare	
+coverage/B	compare	
+coverage/C	compare	
+coverage/CoverageStatistics	compare	
+coverage/D	compare	
+coverage/E	compare	
+coverage/F	compare	
+coverage/G	compare	
+coverage/Github314	compare	
+coverage/Github377	compare	
+coverage/H	compare	
+coverage/I	compare	
+coverage/J	compare	
+coverage/K	compare	
+coverage/L	compare	
+pcal/Bakery	compare	
+pcal/CBakery	compare	
+pcal/CDiningPhilosophers	compare	
+pcal/DetlefSpec	compare	
+pcal/DetlefTest	compare	
+pcal/Detlefs	compare	
+pcal/Dijkstra1	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/DiningPhilosophers	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/Euclid	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/Euclid3	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/EvenOdd	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/FairSeq	compare	
+pcal/FastMutex	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/FastMutex2	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/FastMutex3	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/FastMutexWithGoto	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/FastMutexWithGoto2	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/Fischer	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/MacroQuicksort	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/MacroRealQuicksort	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/MergeSort	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/PcalPaxos	compare	
+pcal/Peterson	compare	
+pcal/Quicksort	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/Quicksort2Procs	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/QuicksortMacro	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/RAB	compare	
+pcal/RealQuicksort	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/RealQuicksort2	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/SBB	compare	
+pcal/SemaphoreMutex	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/StarkMutex	compare	
+pcal/SyncCons	compare	
+pcal/TreeBarrier	compare	
+pcal/ULEuclid	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/ULEvenOdd	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+pcal/ULQuicksortMacro	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+simulation/BasicMultiTrace/MC	compare	
+simulation/BasicMultiTrace/MCActionProp	compare	
+simulation/BasicMultiTrace/MCActionPropBadEval	compare	
+simulation/BasicMultiTrace/MCBadInvInitState	compare	
+simulation/BasicMultiTrace/MCBadInvNonInitState	compare	
+simulation/BasicMultiTrace/MCInv	compare	
+simulation/BasicMultiTrace/MCInvInitState	compare	
+simulation/BasicMultiTrace/MCLivenessProp	compare	
+simulation/BasicMultiTrace/MCUnderspecInit	compare	
+simulation/BasicMultiTrace/MCUnderspecNext	compare	
+simulation/BasicMultiTrace/MCWithActionConstraint	compare	
+simulation/BasicMultiTrace/MCWithConstraint	compare	
+simulation/BenchmarkSpec/MCInv	compare	
+simulation/Example1	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+simulation/Example2	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+simulation/NQSpec/MC	compare	
+suite/etest1	compare	
+suite/etest10	compare	
+suite/etest11	compare	
+suite/etest12	compare	
+suite/etest13	compare	
+suite/etest14	compare	
+suite/etest15	compare	
+suite/etest16	compare	
+suite/etest2	compare	
+suite/etest3	compare	
+suite/etest4	compare	
+suite/etest5	compare	
+suite/etest6	compare	
+suite/etest7	compare	
+suite/etest8	compare	
+suite/etest9	compare	
+suite/test	compare	
+suite/test1	compare	
+suite/test10	compare	
+suite/test11	compare	
+suite/test12	compare	
+suite/test13	compare	
+suite/test14	compare	
+suite/test15	compare	
+suite/test16	compare	
+suite/test17	compare	
+suite/test18	compare	
+suite/test19	compare	
+suite/test2	compare	
+suite/test20	compare	
+suite/test201	compare	
+suite/test201a	compare	
+suite/test202	compare	
+suite/test203	compare	
+suite/test203a	compare	
+suite/test204	compare	
+suite/test205	compare	
+suite/test206	compare	
+suite/test206a	compare	
+suite/test207	compare	
+suite/test208	compare	
+suite/test209	compare	
+suite/test21	compare	
+suite/test210	compare	
+suite/test212	compare	
+suite/test213	compare	
+suite/test214	compare	
+suite/test215	compare	
+suite/test216	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+suite/test217	compare	
+suite/test219	compare	
+suite/test219a	compare	
+suite/test22	compare	
+suite/test220	compare	
+suite/test23	compare	
+suite/test23bis	compare	
+suite/test24	compare	
+suite/test25	compare	
+suite/test26	compare	
+suite/test27	compare	
+suite/test28	compare	
+suite/test29	compare	
+suite/test3	compare	
+suite/test30	compare	
+suite/test30-true	compare	
+suite/test31	compare	
+suite/test32	compare	
+suite/test33	compare	
+suite/test34	compare	
+suite/test35	compare	
+suite/test36	compare	
+suite/test37	compare	
+suite/test38	compare	
+suite/test39	compare	
+suite/test4	compare	
+suite/test40	compare	
+suite/test41	compare	
+suite/test42	compare	
+suite/test43	compare	
+suite/test44	compare	
+suite/test45	compare	
+suite/test46	compare	
+suite/test47	compare	
+suite/test48	compare	
+suite/test49	compare	
+suite/test49a	compare	
+suite/test49b	compare	
+suite/test49c	compare	
+suite/test5	compare	
+suite/test50	compare	
+suite/test51	compare	
+suite/test52	compare	
+suite/test53	compare	
+suite/test54	compare	
+suite/test55	compare	
+suite/test56	compare	
+suite/test57	compare	
+suite/test58	compare	
+suite/test59	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+suite/test6	compare	
+suite/test60	compare	
+suite/test61	compare	
+suite/test62	compare	
+suite/test63	compare	
+suite/test63a	compare	
+suite/test64	compare	
+suite/test64a	compare	
+suite/test65	compare	
+suite/test65a	compare	
+suite/test7	compare	
+suite/test8	compare	
+suite/test9	compare	
+suite/test99	compare	
+suite/test999	compare	
+suite/testa	compare	
+suite/testfoo	compare	
+symmetry/April20aMC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/April20bMC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/April21MC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/April22MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/April25MC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/April29MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/April29dMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/ChooseTableauSymmetryMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/ChooseTableauSymmetryMCa	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/ErrorTraceConstructionMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/LongMC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/LongMCa	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/MC	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+symmetry/MCa	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/May09MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/May09dMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/NQ/MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/NQ/MCa	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/NoSymmetryLivenessTableauMC	compare	
+symmetry/OneBitMutex/OneBitMutexMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/OneBitMutex/OneBitMutexNoSymmetryMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/SymmetryLivenessTableauMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/TableauSymmetryMC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/TwoPhaseCommit/MC	compare	
+symmetry/UnsymmetricMCA	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+symmetry/UnsymmetricMCB	compare-safety-side	o jar checou propriedades temporais; o verificador novo só checa segurança
+testinvalidinvariant	compare	

@@ -1,0 +1,23 @@
+mv	q_x
+mv	q_y
+mv	p_c
+mv	m2
+mv	m3
+int	-1
+int	2
+str	nl\nhere
+str	é
+fcni	1	$2	$1
+rec	WF_f	$3	_	$4
+tuple	$3
+permute	$4	5	$0	$1	$1	$3	$2	$4	$3	$0	$4	$2
+tuple	$3	$3	$4	$2
+permute	$10	5	$0	$1	$1	$2	$2	$0	$3	$3	$4	$4
+print	$7
+fcni	2	$3	$1	$2	$3
+print	$14
+permute	$2	5	$0	$0	$1	$3	$2	$4	$3	$1	$4	$2
+cmp	$14	$12
+permute	$10	3	$0	$2	$2	$4	$3	$3
+cmp	$10	$17
+permute	$14	4	$0	$0	$1	$4	$3	$2	$4	$3

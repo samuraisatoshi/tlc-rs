@@ -1,0 +1,39 @@
+int	10
+int	3
+int	2
+int	7
+int	5
+int	0
+str	b
+str	z1
+mv	m2
+set
+set
+set
+interval	1	2
+rec
+tuple
+fcni	0	$10
+except	$11	0	$5
+sofrcds	c	$10	WF_f	$9	name	$10
+tosetenum	$13
+mem	$3	$3
+mem	$18	$9
+fp	$10
+tosetenum	$12
+sofcns	$10	$14
+cup	$12	$17
+set	$10	$12	$17
+unionv	$22
+defined	$23
+softuples	$21	$17	$11
+subset	$21
+subseteq	$8	$19
+setn	$0
+setn	$3	$0
+tosetenum	$23
+subseteq	$26	$23
+diff	$26	$21
+print	$24
+ppr	$7
+fp	$19

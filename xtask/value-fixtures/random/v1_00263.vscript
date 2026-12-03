@@ -1,0 +1,52 @@
+str	y
+mv	p_a
+int	100
+mv	x_
+undef
+undef
+int	1
+str	x
+fcnn	$2	$4
+recn	WF_f	$6	a	$1	c	$4
+setn	$6	$6	$6
+setn	$0	$7	$0	$0	$7	$0
+apply	$9	$0
+mem	$12	$2
+selectpath	$8	$12
+selectpath	$8	$12
+domain	$9
+cmp	$12	$15
+size	$14
+apply	$8	$6
+defined	$9
+except	$8	0	$15
+apply	$9	$0
+except	$6	0	$17
+eq	$8	$8
+apply	$8	$6
+isnorm	$8
+elems	$18
+fcn
+print	$14
+excepts	$10	1	0	$2
+cmp	$15	$10
+eq	$22	$15
+except	$9	2	$6	$16	$20
+tosetenum	$20
+cmp	$15	$17
+selectpath	$21
+mem	$7	$7
+cmp	$5	$5
+except	$6	0	$4
+applyargs	$21	$21	$16
+select	$8	$2
+cmp	$18	$13
+norm	$13
+ppr	$25
+apply	$9	$0
+except	$10	1	$11	$18
+finite	$20
+apply	$8	$0
+except	$2	1	$9	$9
+excepts	$9	1	2	$23	$0	$25
+apply	$8	$14

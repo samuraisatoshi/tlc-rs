@@ -1,0 +1,29 @@
+int	100
+int	7
+str	WF_x
+int	-1
+interval	0	-2
+fcn
+interval	1	0
+recn	b	$5
+domain	$5
+except	$5	1	$8	$8
+fpstate	$6
+fp	$7
+select	$7	$2
+fpx	str	foo
+fp	$1
+domain	$5
+excepts	$5	0
+eq	$3	$3
+hash	$6
+fp	$0
+fp	$3
+fpx	long	3185914534501591174
+totuple	$7
+setn
+fp	$6
+except	$3	1	$11	$6
+isnorm	$6
+fp	$1
+fp	$3

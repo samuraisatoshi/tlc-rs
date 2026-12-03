@@ -1,0 +1,23 @@
+mv	m2
+mv	p_a
+mv	ab
+int	3
+int	-1
+str	foo
+tuple	$1
+fcni	2	$2	$2
+set	$0
+print	$7
+norm	$5
+deepnorm	$1
+norm	$4
+permute	$2	2	$0	$2	$2	$1
+permute	$0	3	$0	$1	$1	$0	$2	$2
+permute	$7	3	$0	$2	$1	$1	$2	$0
+fp	$11
+eq	$7	$11
+permute	$0	3	$0	$1	$1	$2	$2	$0
+cmp	$2	$9
+norm	$8
+permute	$7	2	$0	$1	$1	$0
+cmp	$2	$9

@@ -1,0 +1,26 @@
+bool	true
+int	-2
+int	4
+mv	x_
+int	2
+set
+fcn	$3	$2
+interval	5	5
+recn	_	$3
+setn
+fcn
+norm	$5
+finite	$1
+except	$1	0	$9
+tosetenum	$10
+pprtext	SUBSET {10, p_a, 100, 2, "x", "abc", -2, 10, FALSE, p_a, 0, <<1, 2>>, "abc", 5, TRUE, 100, "tab\\there", "abc", "tab\\there", "tab\\there", "a long string value", "abc", "abc", "tab\\there", TRUE, -2, "a long string value", "tab\\there", 1..5, m1}	40
+tosetenum	$2
+cmp	$1	$1
+setn	$3	$3	$3
+excepts	$2	0
+cmp	$7	$7
+except	$1	0	$7
+eq	$10	$4
+eq	$6	$6
+eq	$7	$7
+interval	1	1

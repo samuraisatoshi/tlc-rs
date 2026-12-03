@@ -1,0 +1,23 @@
+int	4
+str	abc
+mv	x_
+str	
+int	0
+interval	-2	-4
+fcni	2	$5	$5	$5
+fcn	$3	$6	$1	$4	$3	$1	$1	$1	$3	$4
+fcn	$2	$1	$2	$1	$2	$1
+fcnn	$2	$0	$2	$5
+except	$8	2	$3	$4	$9
+interval	1	1
+selectpath	$7	$6
+pprtext	"a long string value" extra	60
+kind	$1
+eq	$2	$6
+cmp	$12	$0
+except	$6	2	$3	$6	$12
+tofcn	$8
+eq	$3	$1
+excepts	$7	0
+kind	$4
+ppr	$8

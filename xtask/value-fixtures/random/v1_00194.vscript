@@ -1,0 +1,24 @@
+int	7
+int	-2147483648
+str	
+tuple	$0	$0	$1	$2
+rec	f_1	$0
+recn	x	$4	val	$2	b	$2
+interval	-2	-2
+interval	5	5
+fcnn
+pprtext	{4, 10}	20
+elems	$6
+excepts	$4	2	0	$1	0	$0
+norm	$2
+applyargs	$4	$6
+norm	$6
+torcd	$7
+totuple	$1
+elems	$8
+applyargs	$5	$10
+defined	$12
+cmp	$2	$2
+apply	$5	$2
+applyargs	$4	$10
+eq	$11	$12

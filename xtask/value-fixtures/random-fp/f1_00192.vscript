@@ -1,0 +1,28 @@
+int	-1
+int	7
+int	2147483647
+bool	false
+str	b
+str	back\\slash
+fcn	$0	$3	$1	$0	$1	$0	$1	$4
+set	$4	$5
+rec	a	$7	name	$6
+fcn
+rec	é	$6
+fcni	0	$7
+fcn	$0	$10	$2	$0
+interval	0	3
+rec	b	$1	WF_f	$10	val	$2
+fpstate	$12	$2	$9	$7
+fp	$11
+hash	$5
+apply	$8	$5
+except	$2	0	$5
+fpstate
+fp	$8
+fpstate
+excepts	$12	1	2	$4	$5	$8
+set
+isnorm	$0
+fpstate	$3	$0	$11	$10
+deepnorm	$14

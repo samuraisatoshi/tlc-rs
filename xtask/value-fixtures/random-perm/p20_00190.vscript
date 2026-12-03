@@ -1,0 +1,26 @@
+mv	q_x
+mv	q_y
+mv	p_c
+int	5
+int	-2147483648
+int	-1
+str	a
+str	é
+tuple	$1
+fcn	$2	$2
+rec	name	$0	x	$1	b	$1
+fcn	$2	$1
+setn	$2	$0	$2
+set
+fcn
+fcni	1
+set	$0
+deepnorm	$0
+set	$2
+permute	$11	3	$0	$0	$1	$1	$2	$2
+eq	$11	$18
+permute	$10	3	$0	$0	$1	$1	$2	$2
+tuple	$2	$1
+cmp	$18	$18
+rec	c	$1
+permute	$10	3	$0	$1	$1	$2	$2	$0

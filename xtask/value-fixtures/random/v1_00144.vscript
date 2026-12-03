@@ -1,0 +1,30 @@
+int	3
+undef
+str	c
+int	2147483647
+rec	é	$0	f_1	$0
+fcnn	$0	$4	$0	$0	$3	$3	$3	$4
+interval	0	0
+tuple	$4	$4	$4
+fcn
+rec	name	$8
+set
+interval	3	6
+except	$4	1	$0	$3
+fcni	1
+selectpath	$8	$12
+eq	$3	$3
+pprtext	[f0 |-> TRUE, f1 |-> FALSE, f2 |-> 1..5, f3 |-> p_a, f4 |-> "a long string value", f5 |-> -2, f6 |-> 1, f7 |-> "tab\\there", f8 |-> 2147483647, f9 |-> -2, f10 |-> 100, f11 |-> "abc", f12 |-> "abc", f13 |-> 1, f14 |-> 100, f15 |-> 1..5] extra	20
+fcni	-1	$9
+totuple	$9
+excepts	$15	2	1	$14	$5	0	$6
+mem	$8	$15
+elems	$2
+except	$10	2	$1	$17	$3
+deepnorm	$5
+except	$4	0	$5
+except	$5	0	$15
+totuple	$10
+mem	$13	$16
+pprtext	-1	40
+eq	$19	$8

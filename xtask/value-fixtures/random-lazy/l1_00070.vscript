@@ -1,0 +1,49 @@
+int	4
+int	1
+int	-1
+int	2
+str	abc
+str	z1
+str	c
+str	
+setn
+set	$2	$3	$3	$0
+setn
+setn	$4
+interval	1	3
+rec	f_1	$0	b	$9
+fcni	2	$5	$7	$9
+size	$11
+size	$8
+elemsn	$9
+deepnorm	$8
+subseteq	$12	$8
+subseteq	$11	$12
+tosetenum	$8
+print	$10
+cup	$11	$11
+mem	$13	$12
+set	$16	$10
+union	$17
+defined	$10
+softuples	$15
+cap	$16	$8
+cap	$18	$11
+subset	$10
+sofcns	$18	$15
+mem	$1	$23
+cmp	$12	$18
+subseteq	$9	$12
+print	$18
+set	$23
+unionv	$24
+elems	$15
+fp	$16
+tosetenum	$18
+subset	$10
+elems	$17
+tosetenum	$10
+isnorm	$15
+eq	$13	$28
+elemsn	$16
+elems	$8

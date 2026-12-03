@@ -1,0 +1,32 @@
+bool	true
+int	-2147483648
+str	ab
+str	a_b
+int	-2147483648
+int	7
+int	4
+fcn	$6	$2	$1	$3	$5	$4
+fcni	0
+fcni	-1	$8	$8	$7
+rec	a	$0	val	$7	f_1	$0	x	$3
+tuple	$3	$3	$2
+fcnn	$6	$8
+recn	y	$7	é	$8
+setn
+fcni	1	$9	$3	$2
+except	$8	1	$11	$12
+isnorm	$13
+pprtext	[f0 |-> "x", f1 |-> 0, f2 |-> FALSE, f3 |-> 1, f4 |-> p_a, f5 |-> "a long string value", f6 |-> 2147483647]	40
+pprtext	10	60
+domain	$15
+fcn	$5	$0
+excepts	$9	1	2	$3	$6	$13
+defined	$9
+kind	$9
+elems	$1
+kind	$15
+except	$4	0	$19
+except	$9	1	$6	$7
+norm	$2
+mem	$16	$21
+tofcn	$4

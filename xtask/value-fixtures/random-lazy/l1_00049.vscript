@@ -1,0 +1,29 @@
+int	10
+int	5
+int	0
+int	3
+int	4
+str	x
+str	ab
+mv	m1
+set	$6
+set	$6	$5
+set	$6	$6
+set	$2	$5	$4
+set	$3	$3
+interval	1	4
+tuple	$11	$4	$5
+fcni	1	$7	$5
+subseteq	$10	$8
+subseteq	$9	$9
+cap	$9	$9
+elems	$10
+mem	$7	$13
+size	$10
+subseteq	$4	$11
+sofrcds	_	$11	a	$11	val	$11
+sofrcdsn	f_1	$16	b	$12
+norm	$8
+cmp	$8	$18
+tosetenum	$17
+set

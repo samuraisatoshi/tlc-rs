@@ -1,0 +1,43 @@
+int	3
+int	10
+int	0
+int	4
+str	a
+str	bar
+mv	p_b
+set	$6	$6
+setn	$2
+set	$3	$0
+set	$7	$9	$7
+interval	1	2
+fcn	$3	$8	$5	$11
+tosetenum	$7
+except	$10	1	$0	$13
+finite	$8
+mem	$1	$9
+size	$10
+hash	$2
+tosetenum	$9
+cup	$15	$13
+empty	$4
+tosetenum	$6
+norm	$13
+size	$15
+subset	$15
+cap	$13	$11
+tosetenum	$13
+mem	$19	$11
+except	$19	1	$20	$13
+empty	$13
+diff	$7	$15
+subseteq	$18	$15
+diff	$11	$9
+norm	$17
+set	$11
+unionv	$24
+ppr	$25
+ppr	$13
+diff	$10	$13
+elemsn	$25
+print	$11
+mem	$23	$16

@@ -1,0 +1,24 @@
+int	7
+bool	true
+str	a_b
+str	_
+int	-1
+fcn
+set	$3	$2	$2	$3	$2	$2
+fcn	$1	$1	$1	$2	$1	$2	$1	$5
+fcni	2	$6	$6
+interval	-2	4
+rec
+fcnn
+set	$9
+tuple	$8	$6	$6	$12
+deepnorm	$4
+elems	$12
+set
+excepts	$11	1	0	$8
+except	$7	1	$11	$1
+except	$8	1	$8	$0
+except	$12	1	$11	$12
+elems	$17
+ppr	$0
+cmp	$15	$13

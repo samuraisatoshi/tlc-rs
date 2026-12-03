@@ -1,0 +1,30 @@
+bool	false
+int	-2147483648
+int	-2147483648
+int	-2147483648
+int	1
+int	-2147483648
+str	WF_x
+fcni	1
+rec
+set
+except	$1	2	$0	$2	$3
+fp	$4
+fpx	long	0
+except	$5	2	$5	$7	$4
+rec	y	$4
+fpx	byte	217
+fp	$12
+tosetenum	$6
+fp	$5
+fpx	str	Name
+fp	$11
+set	$6	$6	$6	$6	$6
+fp	$9
+hash	$12
+tuple	$5	$10	$11	$13
+fp	$13
+fp	$10
+eq	$0	$0
+rec	_	$14	c	$5	WF_f	$3	x	$15
+fp	$13

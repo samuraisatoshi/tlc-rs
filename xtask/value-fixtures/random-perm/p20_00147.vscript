@@ -1,0 +1,27 @@
+mv	m2
+mv	p_a
+int	-2147483648
+int	2147483647
+int	5
+rec	b	$0	é	$0
+fcni	2	$1
+rec	a	$0
+set
+setn	$1	$1	$0	$1
+tuple
+fcn	$1	$0
+rec	a	$1
+norm	$6
+print	$12
+fcn	$0	$1	$1	$0
+permute	$5	1	$0	$0
+cmp	$5	$14
+set	$0
+cmp	$5	$14
+norm	$13
+eq	$5	$14
+setn	$1	$1
+norm	$1
+permute	$9	1	$0	$0
+cmp	$14	$17
+permute	$9	2	$0	$0	$1	$1

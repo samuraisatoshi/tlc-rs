@@ -1,0 +1,47 @@
+bool	false
+bool	false
+int	4
+mv	p_b
+setn	$3	$3
+fcni	0	$0
+setn	$5	$5	$1	$0	$4
+torcd	$4
+fp	$0
+norm	$0
+print	$3
+norm	$6
+hash	$5
+fp	$1
+hash	$1
+fp	$2
+except	$2	0	$1
+fpstate
+eq	$8	$8
+tofcn	$6
+interval	1	7
+deepnorm	$0
+fpstate	$1
+fp	$4
+fp	$6
+fp	$10
+fp	$4
+fp	$4
+except	$6	1	$3	$4
+fp	$6
+fp	$5
+fpx	char	4518
+deepnorm	$0
+fp	$3
+cmp	$6	$4
+fp	$5
+fp	$3
+fpstate	$10	$3	$3	$4
+norm	$5
+norm	$1
+fp	$3
+except	$6	2	$8	$6	$6
+fp	$5
+fp	$6
+rec
+torcd	$1
+hash	$4

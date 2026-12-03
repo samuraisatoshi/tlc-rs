@@ -1,0 +1,50 @@
+int	10
+str	y
+int	5
+str	a
+mv	x_
+tuple	$1	$3	$3	$3
+set	$0
+fcni	1	$6	$1	$1
+interval	5	6
+fcni	1
+fcn	$5	$4
+setn	$4	$4	$4	$4	$4	$4
+fcn	$2	$6	$2	$0
+fcn	$1	$1	$3	$6	$1	$6	$1	$4
+norm	$13
+mem	$0	$5
+pprtext	[f0 |-> "x", f1 |-> "tab\\there", f2 |-> -1, f3 |-> "tab\\there", f4 |-> p_a, f5 |-> p_a, f6 |-> "x", f7 |-> 100, f8 |-> 10, f9 |-> 2147483647, f10 |-> "a long string value", f11 |-> 2, f12 |-> <<1, 2>>, f13 |-> 1..5, f14 |-> 0, f15 |-> 7, f16 |-> 7, f17 |-> m1, f18 |-> -1, f19 |-> "tab\\there", f20 |-> "tab\\there", f21 |-> TRUE, f22 |-> "a long string value", f23 |-> -2, f24 |-> "tab\\there", f25 |-> <<1, 2>>, f26 |-> 1, f27 |-> "a long string value", f28 |-> "abc", f29 |-> "x"]	40
+mem	$2	$0
+except	$7	0	$3
+setn
+except	$10	1	$3	$13
+finite	$8
+except	$2	2	$15	$5	$5
+apply	$9	$2
+tofcn	$16
+elems	$4
+fcni	1	$0	$10	$13	$13
+setn	$4	$4	$4
+deepnorm	$20
+fcn	$3	$14
+select	$9	$4
+apply	$22	$2
+mem	$16	$16
+tofcn	$2
+fcni	2	$5	$5	$5
+except	$12	0	$14
+ppr	$18
+excepts	$26	1	0	$2
+tuple	$14	$28	$28
+print	$24
+deepnorm	$24
+mem	$29	$5
+print	$26
+pprtext	{TRUE, "abc", 10, "abc", "tab\\there", "abc", 5, 5, TRUE}	40
+fcn
+except	$10	1	$0	$15
+except	$7	1	$1	$13
+mem	$11	$20
+deepnorm	$22
+deepnorm	$5

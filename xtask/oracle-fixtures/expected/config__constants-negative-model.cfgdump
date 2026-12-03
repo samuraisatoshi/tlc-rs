@@ -1,0 +1,11 @@
+constant	N	model:-
+constant	M	int:3
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

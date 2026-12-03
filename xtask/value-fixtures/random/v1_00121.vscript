@@ -1,0 +1,20 @@
+str	_
+str	a
+str	SF_a
+str	c
+str	bar
+mv	m2
+int	-2
+int	-2
+fcn
+fcn	$5	$3	$5	$8	$5	$1	$5	$1
+fcni	1	$4	$0	$1	$4
+tuple	$2	$8
+except	$8	2	$7	$7	$6
+set	$4	$4	$12	$12
+kind	$2
+cmp	$10	$10
+pprtext	SUBSET {4}	60
+finite	$13
+totuple	$12
+apply	$10	$3

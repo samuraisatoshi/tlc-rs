@@ -1,0 +1,55 @@
+int	10
+int	0
+int	5
+int	3
+int	2
+str	A
+str	foo
+str	ab
+set	$2	$3	$0	$3
+setn	$3	$3	$3
+setn	$7	$6	$5
+interval	2	3
+fcni	0	$5	$2
+fcn	$4	$9
+fcni	2	$6	$5	$10
+isnorm	$9
+set
+fp	$11
+subset	$15
+cmp	$11	$9
+ppr	$8
+elemsn	$10
+cmp	$16	$10
+set
+mem	$16	$16
+subseteq	$9	$15
+sofrcdsn	f_1	$17
+sofcns	$11	$10
+cmp	$17	$17
+set	$17
+hash	$10
+cmp	$17	$15
+except	$16	1	$19	$11
+ppr	$18
+except	$20	1	$18	$2
+defined	$17
+empty	$10
+mem	$5	$19
+cup	$12	$8
+subset	$11
+set	$5
+setn
+mem	$25	$24
+softuples	$17
+except	$19	0	$27
+except	$15	0	$15
+set	$25	$27	$10
+unionv	$30
+mem	$14	$31
+isnorm	$10
+tosetenum	$26
+hash	$25
+except	$11	0	$7
+sofrcdsn	x	$31	WF_f	$23	c	$17
+softuples	$26

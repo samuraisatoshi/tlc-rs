@@ -1,0 +1,40 @@
+int	4
+int	7
+mv	p_b
+bool	false
+mv	m3
+undef
+interval	5	8
+set
+fcn	$0	$3
+deepnorm	$3
+interval	-2	1
+defined	$5
+select	$8	$9
+isnorm	$10
+eq	$8	$8
+norm	$9
+set	$4	$4	$2	$2
+totuple	$4
+except	$8	2	$0	$1	$2
+eq	$11	$7
+eq	$4	$7
+selectpath	$8	$11	$7
+cmp	$3	$4
+mem	$2	$2
+defined	$5
+fcn	$1	$9	$0	$2
+apply	$8	$9
+except	$7	2	$2	$12	$12
+pprtext	SUBSET {"x", 2, 2, 4, "x", FALSE, 5, 5, 2, "a long string value", p_a, "a long string value", 4, "abc", FALSE, 7, 10, 2, -2147483648, "a long string value", 7, "abc", p_a, "x", "a long string value"}	20
+excepts	$8	1	0	$11
+pprtext	{10}	60
+size	$4
+pprtext	{"a long string value", -1, 10, TRUE, 4, 10, "tab\\there", "tab\\there", m1, <<1, 2>>, 10, 2, FALSE, "a long string value", "a long string value", 4, 2147483647, <<1, 2>>, FALSE, "a long string value", 4}	20
+elems	$11
+excepts	$10	1	0	$17
+torcd	$18
+print	$15
+eq	$6	$6
+set
+pprtext	"a long string value"	80

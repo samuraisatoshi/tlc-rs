@@ -1,0 +1,66 @@
+int	1
+int	2
+undef
+set	$1	$0
+set	$2
+set	$2
+set	$2
+set	$2
+set	$7
+set	$2
+set	$2
+set	$2
+set	$2
+cup	$3	$4
+defined	$13
+deepnorm	$13
+isnorm	$13
+print	$13
+fp	$13
+cap	$5	$3
+defined	$14
+deepnorm	$14
+isnorm	$14
+print	$14
+fp	$14
+diff	$3	$6
+defined	$15
+deepnorm	$15
+isnorm	$15
+print	$15
+fp	$15
+unionv	$8
+defined	$16
+deepnorm	$16
+isnorm	$16
+print	$16
+fp	$16
+subset	$9
+defined	$17
+deepnorm	$17
+isnorm	$17
+print	$17
+fp	$17
+sofcns	$10	$3
+defined	$18
+deepnorm	$18
+isnorm	$18
+print	$18
+fp	$18
+sofrcds	a	$11
+defined	$19
+deepnorm	$19
+isnorm	$19
+print	$19
+fp	$19
+softuples	$3	$12
+defined	$20
+deepnorm	$20
+isnorm	$20
+print	$20
+fp	$20
+cup	$3	$3
+deepnorm	$21
+isnorm	$21
+isnorm	$3
+elems	$21

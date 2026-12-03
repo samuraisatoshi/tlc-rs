@@ -1,0 +1,34 @@
+int	2147483647
+int	2147483647
+str	foo
+set
+fcn
+fcni	1	$4	$4	$4
+set	$2	$2	$2	$2	$2	$2
+recn	b	$1	name	$4	x	$5
+fcn	$2	$1	$7	$5	$7	$5	$7	$2
+fcn
+fcn	$8	$6	$7	$5	$7	$1
+deepnorm	$4
+except	$3	1	$3	$3
+cmp	$11	$7
+tuple	$2	$1	$4
+except	$7	2	$2	$2	$6
+cmp	$11	$5
+defined	$3
+excepts	$10	2	2	$6	$9	$4	0	$3
+mem	$14	$6
+excepts	$10	1	0	$9
+except	$3	2	$1	$15	$15
+excepts	$9	0
+selectpath	$9	$3
+rec	b	$11	f_1	$7
+except	$9	2	$16	$0	$17
+domain	$5
+except	$7	0	$15
+pprtext	(1..5 :> 0 @@ m1 :> 0 @@ 0 :> 0 @@ 0 :> m1 @@ 0 :> 1..5)	60
+eq	$18	$15
+cmp	$9	$4
+selectpath	$12	$7
+domain	$5
+print	$24

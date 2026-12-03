@@ -1,0 +1,22 @@
+str	_
+str	q"t
+int	100
+int	10
+str	ab
+interval	1	0
+fcn	$4	$0	$4	$1	$1	$5
+setn	$3	$2	$2	$2	$2
+deepnorm	$0
+tuple	$1	$1	$3	$2
+pprtext	SUBSET {10, 1, 1, -2, "x", <<1, 2>>, "tab\\there", -1, "abc", "a long string value", "tab\\there", 1..5, "a long string value", FALSE, "abc", 4, "abc", -2, "a long string value", 1, 2147483647, FALSE, 5, m1, 2, -2147483648, 1..5, TRUE}	40
+mem	$2	$3
+domain	$8
+tosetenum	$6
+defined	$4
+domain	$8
+applyargs	$6	$8	$7
+apply	$6	$11
+except	$8	0	$6
+apply	$6	$2
+except	$6	2	$13	$4	$5
+cmp	$5	$5

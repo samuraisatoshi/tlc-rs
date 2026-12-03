@@ -1,0 +1,30 @@
+str	
+bool	true
+int	-2147483648
+bool	true
+str	tab\there
+str	A
+mv	r_xy
+int	1
+fcn	$1	$2	$3	$2	$3	$0	$1	$6
+recn	WF_f	$1
+fcnn
+fp	$7
+deepnorm	$0
+fpx	byte	-283
+apply	$8	$2
+select	$8	$6
+fpstate
+isnorm	$10
+isnorm	$5
+fp	$1
+fp	$1
+cmp	$12	$5
+applyargs	$8	$5	$8
+tuple	$12
+fp	$2
+fpx	str	foo
+apply	$9	$4
+fcn	$0	$15	$5	$5	$0	$4	$0	$12
+fp	$16
+fp	$1

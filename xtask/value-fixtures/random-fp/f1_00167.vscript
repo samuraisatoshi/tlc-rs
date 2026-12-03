@@ -1,0 +1,25 @@
+int	10
+mv	r_xy
+int	2
+bool	true
+mv	m1
+str	a_b
+tuple
+set	$6	$6	$6
+tuple	$0	$2	$0	$2
+recn
+set	$1	$4	$4	$4
+tuple	$8	$6	$6
+tuple	$3
+fcni	1	$0	$0	$2
+fpstate	$4	$1	$11
+cmp	$13	$13
+fpx	char	54660
+hash	$1
+fp	$10
+torcd	$12
+fpstate	$3	$9
+domain	$6
+fpx	str	foo
+hash	$7
+fp	$14

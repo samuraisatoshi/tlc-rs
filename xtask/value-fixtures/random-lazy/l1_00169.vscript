@@ -1,0 +1,43 @@
+int	2
+int	4
+int	1
+int	-1
+int	5
+str	foo
+str	b
+str	abc
+str	x
+mv	x_
+set	$0	$2
+set	$10	$10	$10
+set	$3	$1
+set	$6	$8
+interval	-1	-1
+rec	y	$4	é	$6	b	$4
+mem	$2	$3
+cap	$14	$14
+set	$0
+set	$9	$13	$10	$15
+subseteq	$17	$18
+sofcns	$12	$10
+ppr	$11
+diff	$12	$0
+set	$5
+mem	$8	$0
+cup	$10	$17
+elemsn	$18
+elemsn	$18
+set	$20	$20	$20
+union	$23
+elems	$13
+empty	$18
+size	$20
+except	$11	1	$1	$9
+cap	$22	$10
+cmp	$16	$20
+defined	$18
+isnorm	$26
+finite	$11
+set	$8
+mem	$5	$13
+mem	$9	$12

@@ -1,0 +1,26 @@
+int	4
+mv	p_b
+int	5
+int	2
+rec	x	$2
+recn	_	$4	y	$4	f_1	$1
+tuple	$2	$4	$5	$4
+set	$0	$3	$2	$3	$0	$3
+rec	é	$7	c	$6	WF_f	$3
+fcn
+interval	1	7
+interval	3	4
+tuple	$8	$8	$8
+fpx	int	-2147483648	ec52a7bf9a706040
+fp	$1
+fp	$1
+hash	$2
+isnorm	$0
+print	$8
+fp	$11
+fp	$6
+fpstate	$0	$6	$3
+fpstate	$11	$0
+domain	$6
+fcnn
+tosetenum	$6

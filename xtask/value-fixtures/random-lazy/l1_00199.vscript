@@ -1,0 +1,43 @@
+int	1
+int	2
+int	0
+int	4
+int	-1
+str	a
+str	A
+str	abc
+str	z1
+undef
+set	$4	$4	$2
+setn
+setn	$8	$7
+set	$8
+interval	1	2
+rec	x	$3
+fcn	$6	$4	$3	$9
+fcni	2	$3	$14	$4
+set
+tosetenum	$12
+subseteq	$13	$14
+diff	$13	$14
+norm	$15
+except	$13	1	$12	$4
+set	$13	$4
+cup	$10	$13
+set
+unionv	$24
+sofcns	$18	$13
+except	$13	0	$1
+tosetenum	$10
+set	$3	$10	$2
+cap	$29	$14
+cmp	$29	$12
+norm	$11
+subseteq	$10	$19
+except	$12	0	$23
+cap	$10	$11
+mem	$8	$26
+softuples	$11	$10	$18
+sofrcds	c	$24
+elems	$19
+except	$18	1	$32	$33

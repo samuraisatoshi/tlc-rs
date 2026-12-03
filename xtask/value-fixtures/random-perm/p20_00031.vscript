@@ -1,0 +1,28 @@
+mv	p_c
+mv	m3
+mv	q_y
+mv	m1
+mv	p_b
+int	-2
+int	3
+fcni	0	$3
+set	$3
+fcn
+tuple	$2	$1	$3
+fcnn	$2	$0	$0	$4
+fcni	0	$0	$0	$1
+tuple
+permute	$0	5	$0	$2	$1	$0	$2	$3	$3	$4	$4	$1
+rec	val	$3	c	$4
+permute	$15	4	$0	$4	$1	$3	$2	$2	$3	$0
+permute	$12	5	$0	$0	$1	$1	$2	$3	$3	$4	$4	$2
+cmp	$12	$17
+print	$16
+permute	$4	5	$0	$0	$1	$2	$2	$3	$3	$4	$4	$1
+cmp	$17	$18
+permute	$10	5	$0	$4	$1	$1	$2	$2	$3	$3	$4	$0
+permute	$0	5	$0	$4	$1	$1	$2	$3	$3	$2	$4	$0
+fcni	1	$3	$1	$2	$0
+cmp	$20	$18
+eq	$0	$20
+set	$1	$0

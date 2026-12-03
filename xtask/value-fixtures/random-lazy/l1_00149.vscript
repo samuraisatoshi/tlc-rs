@@ -1,0 +1,55 @@
+int	0
+int	-1
+int	7
+int	2
+str	foo
+str	abc
+mv	x_
+set	$5	$5	$4	$5
+setn	$3	$0	$0	$1
+set	$4	$4	$4	$4
+set	$7
+fcni	1
+tuple	$4	$1
+cup	$10	$9
+subseteq	$4	$13
+set	$0	$0
+print	$8
+set	$9
+subset	$14
+subseteq	$14	$15
+softuples	$8
+sofrcdsn	c	$17	b	$9	val	$16
+tosetenum	$10
+ppr	$8
+subset	$14
+eq	$14	$15
+size	$13
+eq	$18	$15
+except	$4	0	$11
+set	$20	$17
+unionv	$22
+fp	$17
+tosetenum	$13
+cmp	$18	$9
+size	$23
+cmp	$13	$17
+sofrcds	f_1	$16	WF_f	$13
+eq	$0	$16
+cap	$22	$24
+hash	$26
+cap	$8	$18
+except	$18	1	$24	$20
+set
+cup	$10	$16
+set	$5	$5	$4	$4
+kind	$23
+subseteq	$10	$27
+except	$10	1	$15	$28
+isnorm	$29
+mem	$22	$26
+eq	$14	$31
+subseteq	$22	$16
+set	$29	$25	$17
+unionv	$33
+print	$30

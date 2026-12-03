@@ -1,0 +1,46 @@
+//! As opções `--tlcrs-*` (recursos do tla-rs que o jar não tem, decisão D22): os limites de execução (card 019) e o histórico de execuções (card 020). Cada uma aceita o valor separado ou depois de `=`; `--tlcrs-history` sozinha liga o histórico.
+
+use super::{usage, Reader, Stop};
+use crate::history::request as history_request;
+use crate::limits;
+use crate::priority;
+
+impl Reader<'_> {
+    /// Uma opção que começa com `--tlcrs-`.
+    pub(super) fn tlcrs(&mut self, option: &str) -> Result<(), Stop> {
+        let (name, inline) = match option.split_once('=') {
+            Some((name, value)) => (name, Some(value.to_string())),
+            None => (option, None),
+        };
+        if name == "--tlcrs-runs" {
+            return usage("Error: --tlcrs-runs must be the first argument on the line.");
+        }
+        if name == priority::OPTION {
+            let Some(text) = inline.or_else(|| self.value()) else {
+                return usage(priority::missing_value());
+            };
+            self.priority = Some(priority::parse(&text, priority::OPTION).map_err(Stop::Usage)?);
+            return Ok(());
+        }
+        if let Some(kind) = limits::kind_of_option(name) {
+            let Some(text) = inline.or_else(|| self.value()) else {
+                return usage(limits::missing_value(kind));
+            };
+            return limits::apply(&mut self.limits, kind, &text, limits::Source::Option)
+                .map_err(Stop::Usage);
+        }
+        if let Some(item) = history_request::item_of_option(name) {
+            let text = match inline {
+                Some(text) => Some(text),
+                None if history_request::takes_value(item) => match self.value() {
+                    Some(text) => Some(text),
+                    None => return usage(history_request::missing_value(item)),
+                },
+                None => None,
+            };
+            return history_request::apply(&mut self.history, item, text.as_deref(), name, true)
+                .map_err(Stop::Usage);
+        }
+        usage(format!("Error: unrecognized option: {option}"))
+    }
+}

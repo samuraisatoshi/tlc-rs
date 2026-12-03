@@ -1,0 +1,39 @@
+int	4
+int	5
+int	3
+int	2
+str	foo
+str	abc
+mv	r_xy
+undef
+setn	$4	$5	$5
+set	$0	$0	$1	$1
+setn
+set	$4	$5
+setn	$2	$0	$1
+fcn	$3	$6
+rec
+fcni	2	$6	$8	$3
+diff	$9	$12
+subset	$8
+mem	$1	$2
+except	$14	1	$5	$1
+eq	$8	$9
+tosetenum	$8
+tosetenum	$19
+elems	$6
+diff	$8	$20
+softuples	$16
+subseteq	$17	$8
+deepnorm	$17
+eq	$22	$9
+cap	$17	$16
+tosetenum	$17
+softuples	$20
+tosetenum	$24
+eq	$21	$25
+mem	$3	$20
+isnorm	$11
+norm	$10
+diff	$21	$20
+except	$17	1	$23	$17

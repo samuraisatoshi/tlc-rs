@@ -1,0 +1,17 @@
+mv	q_y
+mv	m1
+int	-2
+int	3
+int	2147483647
+str	z1
+str	back\\slash
+rec	WF_f	$0
+fcn	$1	$4
+fcn	$0	$1	$1	$0
+fcni	2	$1
+deepnorm	$0
+print	$3
+norm	$8
+print	$5
+fcni	2	$1	$9	$0
+permute	$1	1	$0	$0

@@ -1,0 +1,26 @@
+str	ffhere
+str	c
+mv	q_c
+fcni	1	$2	$2	$2
+interval	0	-1
+tuple	$0	$0	$0
+interval	5	8
+interval	0	-2
+set	$0	$0	$0
+fcni	1
+fcni	2
+fcn	$8	$0	$8	$6
+totuple	$0
+applyargs	$5	$9	$10
+isnorm	$2
+norm	$1
+fpx	char	540
+fp	$4
+deepnorm	$5
+interval	5	5
+fpx	long	3541649715358461873
+fcni	1	$1	$0	$1	$0
+eq	$0	$5
+eq	$7	$14
+except	$15	0	$4
+fcni	1	$8	$8	$0	$0

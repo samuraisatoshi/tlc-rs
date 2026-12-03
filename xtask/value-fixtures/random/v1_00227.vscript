@@ -1,0 +1,48 @@
+int	3
+undef
+str	ffhere
+int	2
+str	bar
+str	y
+mv	m3
+int	3
+interval	-2	4
+fcn	$4	$1	$5	$8	$4	$7
+fcni	1
+interval	0	-2
+setn	$9	$10	$10	$9	$10
+excepts	$10	0
+except	$13	2	$11	$11	$10
+cmp	$7	$11
+apply	$10	$6
+print	$15
+select	$10	$6
+norm	$6
+apply	$10	$2
+tosetenum	$7
+selectpath	$10	$3
+mem	$1	$1
+isnorm	$10
+select	$10	$6
+fcni	1	$2	$13	$14
+selectpath	$21
+domain	$9
+selectpath	$21	$1
+defined	$12
+excepts	$21	1	0	$13
+except	$21	2	$4	$7	$3
+print	$11
+cmp	$4	$2
+selectpath	$21
+fcni	1	$11	$8	$11	$11
+mem	$24	$27
+size	$14
+except	$28	1	$5	$25
+domain	$9
+mem	$28	$9
+mem	$8	$15
+eq	$18	$29
+totuple	$9
+apply	$21	$2
+apply	$21	$0
+except	$32	1	$1	$30

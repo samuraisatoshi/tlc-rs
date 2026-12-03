@@ -1,0 +1,31 @@
+int	2
+str	cr\rhere
+str	a_b
+str	a b
+mv	m1
+set	$0	$0
+set	$3	$1	$1	$2
+fcni	-1	$4	$4	$2	$5
+fcn	$0	$5	$0	$7
+tuple	$2
+set	$2	$2	$2	$2	$2	$3
+cmp	$3	$10
+kind	$10
+domain	$7
+finite	$10
+pprtext	4	20
+apply	$9	$0
+selectpath	$9
+setn
+set	$0	$0	$0
+selectpath	$7	$5	$5
+except	$5	2	$0	$12	$13
+pprtext	<<3, -2147483648, 5, 2147483647, -2, TRUE, -2147483648, 1..5, 4, FALSE, 100, "a long string value", 10, <<1, 2>>, m1, m1, "tab\\there", <<1, 2>>, FALSE, 5>>	100
+kind	$0
+ppr	$7
+cmp	$15	$5
+deepnorm	$9
+cmp	$11	$16
+finite	$2
+defined	$4
+apply	$7	$4

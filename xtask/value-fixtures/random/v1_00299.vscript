@@ -1,0 +1,44 @@
+int	10
+int	0
+str	_
+str	a_b
+tuple	$2	$3	$2	$3
+setn	$4
+fcn	$2	$0	$3	$3
+set
+tofcn	$6
+excepts	$6	0
+select	$4	$0
+defined	$2
+torcd	$10
+pprtext	<<1..5, "abc", 100, 5, 1, 4, -2, 0, "tab\\there", "a long string value", p_a, p_a, "x", <<1, 2>>, -1, 10, "a long string value", p_a, 2, 4, "abc", 3, 2, "tab\\there", <<1, 2>>, "abc", "a long string value", -2, "x", p_a>> extra	100
+cmp	$6	$11
+select	$6	$3
+apply	$6	$6
+cmp	$1	$0
+tofcn	$11
+except	$4	2	$9	$0	$8
+setn	$6
+rec	val	$6	x	$6	c	$7	_	$10
+except	$10	0	$7
+elems	$4
+apply	$17	$2
+eq	$5	$5
+apply	$6	$0
+domain	$6
+eq	$19	$21
+deepnorm	$4
+except	$1	0	$0
+isnorm	$20
+kind	$4
+mem	$3	$0
+totuple	$19
+except	$4	0	$16
+finite	$11
+interval	-2	-4
+deepnorm	$2
+tosetenum	$18
+selectpath	$4	$6
+eq	$2	$3
+apply	$4	$1
+isnorm	$13

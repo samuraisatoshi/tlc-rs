@@ -1,0 +1,24 @@
+undef
+bool	false
+str	ffhere
+int	10
+int	-2147483648
+fcn
+rec	val	$1	_	$0	f_1	$3
+rec
+fcn
+fcni	-1	$5	$8
+setn	$2	$2	$2
+defined	$2
+cmp	$10	$10
+except	$8	2	$2	$1	$9
+kind	$0
+selectpath	$5	$11	$2
+eq	$8	$8
+tofcn	$7
+isnorm	$6
+apply	$9	$9
+excepts	$9	0
+norm	$13
+apply	$6	$2
+rec	WF_f	$10	x	$7	_	$13	val	$13

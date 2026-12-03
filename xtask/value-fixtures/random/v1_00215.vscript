@@ -1,0 +1,26 @@
+str	A
+int	-2
+int	5
+bool	false
+mv	r_xy
+str	back\\slash
+int	4
+bool	false
+set	$1	$6	$1
+setn	$5	$0
+interval	1	4
+set	$4	$4	$4	$4
+set	$4
+setn	$4
+set	$4	$4	$4	$4	$4	$4
+fcni	2	$7	$7
+rec	val	$0	f_1	$3
+finite	$14
+apply	$16	$5
+pprtext	<<1, 2>>	100
+torcd	$17
+applyargs	$16	$3
+elems	$14
+fcni	1
+excepts	$16	1	1	$11	$7
+applyargs	$16	$4

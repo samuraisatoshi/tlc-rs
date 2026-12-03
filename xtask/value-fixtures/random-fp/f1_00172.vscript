@@ -1,0 +1,37 @@
+str	ffhere
+mv	p_b
+int	3
+str	q"t
+set	$3
+fcni	0	$1	$1
+interval	3	2
+fpstate	$4
+setn	$5	$6	$6	$6	$6	$6
+except	$7	2	$6	$1	$1
+totuple	$0
+isnorm	$3
+isnorm	$4
+hash	$2
+fpx	long	6211289280050922926
+fpstate	$4	$5	$7
+deepnorm	$2
+hash	$5
+tofcn	$7
+norm	$4
+deepnorm	$7
+fpstate	$9
+applyargs	$5	$4	$4
+setn	$1	$1
+fcni	-1	$6	$6	$6	$6
+eq	$13	$13
+excepts	$12	1	0	$7
+hash	$13
+fpx	str	a_b	bf95bbfc122a5229
+hash	$13
+selectpath	$13	$8	$4
+interval	-2	-3
+hash	$2
+except	$13	1	$16	$9
+fpx	char	53447
+excepts	$4	2	0	$13	2	$9	$7	$3
+excepts	$12	2	2	$11	$10	$10	1	$0	$8

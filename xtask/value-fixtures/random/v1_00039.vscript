@@ -1,0 +1,29 @@
+mv	p_b
+int	0
+bool	true
+str	ffhere
+int	-1
+undef
+mv	p_b
+int	10
+fcnn	$3	$3	$3	$0
+fcni	1
+interval	0	-2
+tuple	$0	$4	$9
+setn	$3	$3	$3
+interval	5	11
+fcni	-1	$12	$13	$10
+set
+isnorm	$14
+except	$7	1	$5	$11
+tofcn	$12
+set	$12	$12	$15	$15
+selectpath	$11	$11	$16
+fcn
+totuple	$13
+tuple
+applyargs	$11	$14
+cmp	$14	$8
+select	$11	$1
+eq	$1	$5
+eq	$11	$9

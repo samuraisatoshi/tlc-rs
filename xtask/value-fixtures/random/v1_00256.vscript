@@ -1,0 +1,35 @@
+str	y
+str	WF_x
+str	b
+str	c
+int	2
+bool	true
+str	
+rec	b	$1
+fcn	$3	$7	$1	$0	$0	$5	$2	$0
+tuple	$1	$3	$0
+eq	$4	$4
+tofcn	$7
+apply	$7	$0
+excepts	$7	2	2	$2	$0	$5	2	$0	$2	$9
+mem	$6	$7
+interval	3	2
+norm	$7
+fcn	$0	$7	$0	$2	$3	$5	$2	$5
+finite	$7
+excepts	$9	0
+apply	$9	$4
+apply	$9	$4
+finite	$1
+print	$5
+select	$14	$14
+defined	$11
+mem	$2	$2
+except	$7	1	$0	$11
+selectpath	$8
+tofcn	$1
+apply	$7	$0
+eq	$4	$10
+norm	$7
+norm	$20
+print	$13

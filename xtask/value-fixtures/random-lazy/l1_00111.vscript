@@ -1,0 +1,24 @@
+int	2
+int	1
+int	-1
+int	0
+int	3
+str	abc
+str	bar
+str	
+undef
+set
+setn	$9	$9
+set	$0
+set	$1	$1
+tuple
+softuples	$12	$12	$9
+set	$12	$12	$9
+tosetenum	$11
+except	$12	1	$0	$6
+ppr	$11
+print	$12
+cmp	$10	$12
+sofrcds	f_1	$4	é	$15	val	$9	f_1	$9
+except	$14	1	$2	$10
+set

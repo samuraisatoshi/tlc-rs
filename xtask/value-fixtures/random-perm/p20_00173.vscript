@@ -1,0 +1,36 @@
+mv	m2
+mv	m4
+mv	m3
+int	3
+int	5
+str	cr\rhere
+str	y
+recn	WF_f	$5
+fcn	$2	$1
+rec	name	$4	c	$3	x	$2
+fcni	2
+fcni	1	$0	$2	$10	$2
+permute	$8	2	$0	$2	$2	$0
+permute	$8	3	$0	$0	$1	$2	$2	$1
+permute	$8	2	$0	$0	$2	$2
+cmp	$8	$14
+permute	$0	2	$0	$0	$2	$2
+fcn
+cmp	$8	$12
+permute	$15	3	$0	$1	$1	$0	$2	$2
+permute	$2	3	$0	$2	$1	$1	$2	$0
+permute	$1	3	$0	$0	$1	$2	$2	$1
+eq	$12	$17
+permute	$18	1	$1	$1
+permute	$16	2	$0	$2	$2	$1
+permute	$7	2	$0	$0	$1	$2
+cmp	$0	$15
+norm	$9
+permute	$17	3	$0	$1	$1	$2	$2	$0
+norm	$4
+permute	$7	2	$0	$0	$1	$2
+fp	$19
+cmp	$0	$23
+cmp	$13	$14
+permute	$11	2	$0	$2	$1	$1
+print	$8

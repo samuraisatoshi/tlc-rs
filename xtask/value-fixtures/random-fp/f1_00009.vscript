@@ -1,0 +1,37 @@
+mv	p_a
+int	100
+int	100
+int	-2147483648
+str	abc
+str	back\\slash
+interval	-2	-2
+fcn	$1	$3	$2	$1	$2	$3	$2	$3
+fcni	-1	$3	$2	$2	$1
+tuple	$6	$4
+setn	$0	$0
+rec	WF_f	$3	c	$8	y	$8	b	$1
+rec	b	$0	y	$11	x	$11	é	$10
+fcni	1	$2	$3
+setn	$0	$0	$0
+fp	$3
+fpstate	$7	$14
+fp	$5
+hash	$11
+fp	$10
+fpx	byte	109	a9c3bcf8a8d9bd6a
+cmp	$5	$4
+selectpath	$12
+tosetenum	$8
+norm	$5
+fpx	str	ab	9554493a0a593fd
+fpx	int	1
+cmp	$14	$16
+tuple	$3	$3	$12
+recn	name	$1	c	$16	y	$2
+fpx	str	c
+except	$9	1	$18	$17
+eq	$0	$0
+torcd	$16
+hash	$14
+excepts	$13	2	2	$1	$4	$5	1	$5	$4
+except	$11	1	$5	$2

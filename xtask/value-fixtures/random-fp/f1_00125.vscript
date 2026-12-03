@@ -1,0 +1,14 @@
+int	-2
+int	-1
+bool	false
+tuple	$0
+set
+fcni	-1	$1	$0	$2
+torcd	$1
+deepnorm	$2
+fp	$5
+cmp	$5	$5
+totuple	$4
+hash	$3
+fpx	char	11577
+interval	1	2

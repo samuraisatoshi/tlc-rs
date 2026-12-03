@@ -1,0 +1,36 @@
+int	1
+str	foo
+mv	r_xy
+str	x
+int	10
+set	$2	$0	$0	$0
+rec	val	$2	b	$0	name	$4	é	$5
+fcn	$2	$6
+set	$2
+tuple	$3	$1	$4	$4
+fcni	1	$0	$1	$1
+fpx	int	-2
+interval	-2	-3
+deepnorm	$5
+fpstate	$3	$9	$3
+eq	$7	$4
+totuple	$3
+applyargs	$7	$1	$1
+fcn	$4	$11	$0	$4
+fp	$7
+recn	x	$3	x	$13
+hash	$7
+tuple	$10
+except	$6	2	$1	$6	$15
+totuple	$13
+cmp	$3	$3
+except	$7	2	$1	$4	$4
+apply	$16	$4
+tofcn	$8
+domain	$16
+domain	$6
+fp	$15
+fcn	$2	$14	$2	$19	$2	$1	$2	$0
+selectpath	$7	$24
+selectpath	$24
+tuple

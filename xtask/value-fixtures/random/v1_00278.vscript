@@ -1,0 +1,46 @@
+str	a
+mv	x_
+int	7
+mv	m1
+str	z1
+fcn	$2	$1	$2	$4
+fcn	$2	$3
+tuple	$6	$6	$5	$6
+fcni	0
+fcn	$0	$6
+set	$0	$4
+norm	$1
+fcn
+applyargs	$5	$7	$9
+domain	$6
+totuple	$6
+tofcn	$11
+fcn	$2	$9
+tosetenum	$12
+except	$2	0	$1
+torcd	$4
+except	$11	2	$4	$2	$13
+elems	$19
+pprtext	<<-2147483648, "a long string value", "abc", "tab\\there", "x", "abc", "x", FALSE, "x", 10, m1, 4, "x", p_a, 1, "abc", "abc", "abc", 5, TRUE, -2>>}	60
+cmp	$17	$0
+tosetenum	$13
+totuple	$7
+pprtext	(-2 :> -2)  	60
+tosetenum	$12
+domain	$6
+pprtext	<<7, "tab\\there">>	80
+selectpath	$8	$1
+kind	$11
+except	$10	2	$22	$23	$22
+except	$6	0	$2
+kind	$2
+tofcn	$13
+except	$16	1	$4	$20
+apply	$8	$0
+isnorm	$22
+except	$7	0	$28
+cmp	$0	$0
+excepts	$16	2	1	$21	$3	2	$7	$2	$29
+norm	$0
+fcnn	$0	$16	$4	$22	$4	$23
+except	$2	0	$17

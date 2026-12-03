@@ -1,0 +1,39 @@
+int	2
+int	7
+int	0
+int	5
+int	4
+str	ab
+str	a
+str	foo
+str	A
+setn	$2	$2	$1	$6
+set	$4	$4
+set	$2	$4	$3
+interval	0	3
+tuple
+cup	$9	$12
+set	$6
+isnorm	$14
+tosetenum	$14
+hash	$15
+fp	$15
+set	$8	$7
+eq	$15	$12
+sofrcds	y	$12	WF_f	$16	val	$11
+empty	$12
+eq	$11	$18
+except	$9	0	$4
+set	$16	$17
+unionv	$20
+hash	$11
+elems	$12
+ppr	$16
+subseteq	$11	$15
+cap	$16	$16
+setn	$7	$7	$7
+cmp	$15	$1
+norm	$15
+sofcns	$20	$14
+set	$21
+unionv	$25

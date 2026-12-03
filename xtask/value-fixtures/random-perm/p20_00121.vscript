@@ -1,0 +1,21 @@
+mv	ab
+mv	m4
+mv	m1
+mv	q_y
+int	-1
+str	Name
+set	$0	$2	$1
+fcn	$0	$2	$1	$0	$3	$3
+tuple	$2	$3	$1	$3
+fcn
+set
+norm	$0
+norm	$0
+norm	$6
+print	$3
+norm	$4
+norm	$8
+permute	$3	4	$0	$1	$1	$2	$2	$3	$3	$0
+fcn
+set	$3	$3	$1	$1	$2
+fcn	$0	$1	$1	$3

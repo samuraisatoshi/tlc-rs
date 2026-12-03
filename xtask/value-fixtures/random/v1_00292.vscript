@@ -1,0 +1,43 @@
+undef
+int	2
+str	a
+interval	5	5
+rec	val	$1
+tuple
+interval	-2	4
+set	$2
+interval	1	-1
+interval	3	6
+set	$1
+fcni	1	$2	$2	$2	$2
+print	$0
+applyargs	$5	$7
+totuple	$3
+pprtext	("abc" :> <<1, 2>> @@ "abc" :> FALSE @@ "a long string value" :> 0 @@ 2 :> -1 @@ -2147483648 :> -2 @@ p_a :> -2 @@ 1..5 :> 3 @@ 7 :> 7 @@ 3 :> 1..5 @@ -2 :> p_a @@ -2 :> -2147483648 @@ -1 :> 2 @@ 0 :> "a long string value" @@ FALSE :> "abc" @@ <<1, 2>> :> "abc")	20
+pprtext	<<3, <<1, 2>>, -1, 4, 4, -2, "abc", -2147483648, 1, "a long string value", m1, "abc", "x", 100, "tab\\there", <<1, 2>>, "a long string value", m1, 7, "tab\\there", "abc", 100, 1, 2, "abc", 5, "x", 5, p_a, "abc">>	40
+cmp	$4	$8
+eq	$6	$12
+isnorm	$0
+tuple	$13	$13
+norm	$1
+totuple	$3
+eq	$11	$11
+excepts	$7	2	2	$2	$8	$15	2	$0	$9	$8
+deepnorm	$16
+tosetenum	$4
+eq	$6	$3
+fcn	$2	$0	$2	$10	$2	$10
+tofcn	$3
+select	$14	$1
+ppr	$2
+size	$8
+except	$11	2	$10	$1	$10
+set	$2
+excepts	$10	0
+pprtext	(-2 :> 1..5 @@ "tab\\there" :> TRUE @@ TRUE :> <<1, 2>> @@ -1 :> 0 @@ 4 :> 0 @@ "a long string value" :> "x" @@ "a long string value" :> "tab\\there" @@ -1 :> 2147483647 @@ 5 :> "a long string value" @@ 4 :> 1 @@ 10 :> <<1, 2>> @@ "a long string value" :> "tab\\there" @@ "tab\\there" :> "a long string value" @@ <<1, 2>> :> 10 @@ 1 :> 4 @@ "a long string value" :> 5 @@ 2147483647 :> -1 @@ "tab\\there" :> "a long string value" @@ "x" :> "a long string value" @@ 0 :> 4 @@ 0 :> -1 @@ <<1, 2>> :> TRUE @@ TRUE :> "tab\\there" @@ 1..5 :> -2)	60
+cmp	$19	$23
+kind	$5
+eq	$2	$9
+applyargs	$14	$7
+norm	$22
+except	$7	1	$8	$2

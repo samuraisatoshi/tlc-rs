@@ -1,0 +1,21 @@
+str	cr\rhere
+int	3
+bool	false
+mv	p_b
+str	a
+set	$4	$4	$4	$0	$4	$0
+interval	1	7
+set	$1	$1	$1	$1
+setn	$0	$0
+fcnn	$4	$8
+recn	name	$2	c	$7
+setn	$1	$1	$1
+rec	val	$8	y	$8	name	$9	é	$2
+except	$9	0	$0
+except	$12	1	$0	$13
+fpstate	$10
+isnorm	$13
+fpstate	$3
+setn	$3	$3	$3
+cmp	$10	$12
+tosetenum	$13

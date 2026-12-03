@@ -1,0 +1,38 @@
+mv	q_y
+mv	p_b
+mv	m1
+mv	m4
+int	7
+int	-1
+int	2
+str	
+fcni	0	$0
+fcn	$2	$7
+setn	$3	$0	$2	$0	$0
+fcni	1
+fcn	$3	$10	$1	$3
+fcn	$2	$0
+fcnn	$0	$2
+fcn
+set	$1	$0	$0	$2	$0
+print	$10
+norm	$15
+fcnn	$2	$12
+fcni	2	$3	$3	$3
+deepnorm	$12
+deepnorm	$18
+norm	$0
+permute	$17	4	$0	$1	$1	$2	$2	$0	$3	$3
+permute	$2	3	$0	$0	$1	$1	$2	$3
+print	$18
+eq	$17	$19
+norm	$19
+eq	$2	$20
+cmp	$2	$20
+cmp	$20	$19
+cmp	$19	$20
+fcni	1	$2
+fcnn	$3	$2	$2	$1	$1	$13
+eq	$2	$20
+fcn	$0	$0	$2	$2
+permute	$23	2	$1	$2	$3	$0

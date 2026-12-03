@@ -1,0 +1,28 @@
+undef
+int	-1
+str	back\\slash
+set
+setn
+fcn
+tuple
+pprtext	"a long string value"	20
+set	$2	$2	$2	$2
+mem	$3	$4
+mem	$4	$3
+mem	$5	$5
+except	$7	1	$2	$5
+except	$4	0	$3
+deepnorm	$9
+mem	$0	$0
+mem	$7	$0
+isnorm	$9
+cmp	$7	$4
+excepts	$5	1	0	$8
+pprtext	{"x", -2147483648, "a long string value", 1..5, 0, 7, "tab\\there", "a long string value", 1..5, 1, "a long string value", 2, "x", m1, "x", "tab\\there", "abc", <<1, 2>>, 2, 100, 7, 5, 4, "a long string value", "x"}	80
+apply	$6	$1
+excepts	$4	0
+tofcn	$3
+except	$6	0	$11
+defined	$1
+excepts	$1	0
+excepts	$7	1	1	$8	$8

@@ -1,0 +1,24 @@
+str	b
+bool	true
+mv	m1
+int	3
+str	é
+mv	m2
+setn	$4	$4	$4	$0
+tuple
+interval	5	5
+set
+fcn
+set	$3
+fcn
+set	$3	$3	$3	$3
+deepnorm	$7
+print	$10
+except	$7	2	$10	$10	$4
+size	$2
+eq	$10	$1
+eq	$6	$13
+elems	$11
+isnorm	$0
+select	$10	$4
+torcd	$11

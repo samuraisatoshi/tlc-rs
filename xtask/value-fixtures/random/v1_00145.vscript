@@ -1,0 +1,27 @@
+mv	r_xy
+str	b
+int	2
+undef
+str	nl\nhere
+int	100
+str	Name
+fcni	-1
+rec	b	$0	c	$0	val	$3
+tuple
+fcn	$0	$9	$0	$7	$0	$7	$0	$3
+tuple	$5
+setn	$0	$9	$11
+interval	1	4
+totuple	$4
+applyargs	$8	$2
+kind	$9
+size	$12
+except	$8	0	$10
+defined	$15
+select	$11	$2
+set
+tuple	$6	$13	$13	$17
+print	$8
+except	$18	2	$16	$16	$5
+norm	$14
+kind	$13

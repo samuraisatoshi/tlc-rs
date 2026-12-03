@@ -1,0 +1,37 @@
+mv	p_c
+mv	q_y
+mv	p_b
+int	-2
+str	q"t
+rec	_	$4
+fcn
+fcn
+fcni	0	$0	$1
+set	$2	$2
+fcn	$2	$2	$1	$7
+fcn	$2	$3	$3	$6	$1	$1
+norm	$11
+permute	$11	2	$0	$2	$1	$0
+eq	$11	$12
+cmp	$11	$12
+norm	$3
+eq	$12	$12
+print	$11
+norm	$12
+deepnorm	$12
+eq	$12	$12
+permute	$9	3	$0	$2	$1	$1	$2	$0
+rec	_	$4	x	$1	val	$2	c	$1
+permute	$1	2	$0	$2	$2	$0
+eq	$11	$12
+permute	$5	1	$2	$0
+cmp	$5	$16
+fcnn
+cmp	$5	$16
+permute	$5	3	$0	$0	$1	$2	$2	$1
+permute	$16	2	$1	$2	$2	$0
+eq	$19	$16
+permute	$17	2	$0	$0	$1	$2
+cmp	$1	$15
+permute	$5	3	$0	$1	$1	$0	$2	$2
+fp	$12

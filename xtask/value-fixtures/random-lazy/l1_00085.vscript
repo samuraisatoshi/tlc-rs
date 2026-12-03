@@ -1,0 +1,29 @@
+int	4
+int	1
+int	10
+int	-1
+str	z1
+str	ab
+str	x
+mv	q_c
+set	$2
+set	$7
+set	$5	$4	$4
+rec	name	$6	é	$3
+tuple	$11
+rec
+isnorm	$1
+eq	$10	$10
+elems	$10
+set	$10	$10	$10
+unionv	$14
+empty	$10
+norm	$9
+eq	$8	$8
+mem	$6	$9
+except	$14	1	$1	$12
+diff	$10	$15
+subseteq	$9	$14
+deepnorm	$10
+cmp	$17	$10
+deepnorm	$10

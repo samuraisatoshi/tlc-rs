@@ -1,0 +1,26 @@
+mv	p_c
+mv	m1
+mv	q_x
+mv	m2
+mv	m4
+int	4
+int	4
+str	
+str	Name
+tuple
+fcni	1	$4
+fcnn	$3	$3
+tuple	$0	$2
+set	$4	$3	$4	$0	$2
+setn	$2	$0	$0	$2
+set	$4	$4	$1	$1	$2
+deepnorm	$6
+permute	$9	4	$0	$4	$1	$1	$2	$2	$4	$0
+set	$4	$0
+cmp	$9	$16
+eq	$9	$16
+cmp	$9	$16
+permute	$9	4	$0	$3	$1	$2	$3	$1	$4	$0
+print	$6
+cmp	$9	$18
+cmp	$9	$18

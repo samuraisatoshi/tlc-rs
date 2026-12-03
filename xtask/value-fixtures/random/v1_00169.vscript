@@ -1,0 +1,54 @@
+str	a b
+mv	ab
+int	0
+undef
+int	2
+str	ffhere
+int	5
+recn	f_1	$5	val	$1	name	$6	c	$4
+setn	$7	$7	$5	$3	$3
+interval	3	3
+rec	val	$8	WF_f	$8	a	$2
+set	$1	$1	$1	$1	$1
+setn	$4	$6	$4	$2	$2
+interval	5	3
+interval	-2	4
+eq	$5	$0
+apply	$10	$0
+except	$11	0	$6
+mem	$8	$5
+select	$10	$5
+size	$6
+except	$7	2	$5	$5	$6
+pprtext	{1..5, "x", TRUE, "abc", "abc", "tab\\there", 4, 100, FALSE, "abc", 3, FALSE, -2, <<1, 2>>, m1, 3, "abc", m1, "abc", -2147483648, "x", 1..5, 0, 4, "a long string value"}	40
+fcn	$5	$6
+eq	$4	$2
+deepnorm	$10
+tosetenum	$12
+cmp	$4	$4
+torcd	$9
+except	$2	0	$8
+except	$7	1	$0	$22
+except	$10	1	$0	$22
+pprtext	[f0 |-> "tab\\there", f1 |-> "a long string value", f2 |-> m1, f3 |-> TRUE, f4 |-> "x", f5 |-> 1..5, f6 |-> "x", f7 |-> TRUE, f8 |-> 4, f9 |-> 5, f10 |-> "a long string value", f11 |-> 2147483647, f12 |-> "tab\\there"]	60
+totuple	$18
+pprtext	("a long string value" :> TRUE @@ 3 :> 3 @@ TRUE :> "a long string value")	20
+set	$18	$18	$20	$15	$22	$18
+excepts	$8	0
+eq	$1	$24
+pprtext	0	20
+kind	$9
+eq	$22	$17
+pprtext	(100 :> 100)  	20
+except	$19	0	$21
+fcnn	$18	$5	$12	$7	$12	$16
+except	$11	0	$6
+totuple	$8
+cmp	$25	$21
+applyargs	$7	$20
+excepts	$8	1	1	$8	$26
+kind	$9
+norm	$6
+domain	$29
+except	$10	2	$0	$5	$24
+tosetenum	$35

@@ -1,0 +1,45 @@
+0	N_Module	N_Module	1:1:3:4	4	-
+1	N_BeginModule	N_BeginModule	1:1:1:18	3	-
+2	_BM1	---- MODULE	1:1:1:11	0	0
+2	IDENTIFIER	M	1:13:1:13	0	0
+2	SEPARATOR	----	1:15:1:18	0	0
+1	N_Extends	N_Extends	2147483647:2147483647:-2147483648:-2147483648	-	-
+1	N_Body	N_Body	2:1:2:23	1	-
+2	N_OperatorDefinition	N_OperatorDefinition	2:1:2:23	-	3
+3	N_IdentLHS	N_IdentLHS	2:1:2:1	1	-
+4	IDENTIFIER	x	2:1:2:1	0	0
+3	DEF	==	2:3:2:4	0	0
+3	N_InfixExpr	N_InfixExpr	2:6:2:23	3	-
+4	N_FcnAppl	N_FcnAppl	2:6:2:12	1	3
+5	N_FcnAppl	N_FcnAppl	2:6:2:9	1	3
+6	N_GeneralId	N_GeneralId	2:6:2:6	2	-
+7	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+7	IDENTIFIER	f	2:6:2:6	0	0
+6	LSB	[	2:7:2:7	0	0
+6	N_Number	N_Number	2:8:2:8	1	-
+7	NUMBER_LITERAL	1	2:8:2:8	0	0
+6	RSB	]	2:9:2:9	0	0
+5	LSB	[	2:10:2:10	0	0
+5	N_Number	N_Number	2:11:2:11	1	-
+6	NUMBER_LITERAL	2	2:11:2:11	0	0
+5	RSB	]	2:12:2:12	0	0
+4	N_GenInfixOp	N_GenInfixOp	2:14:2:15	2	-
+5	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	-	-
+5	N_InfixOp	/\\	2:14:2:15	0	0
+4	N_FcnAppl	N_FcnAppl	2:17:2:23	1	5
+5	N_GeneralId	N_GeneralId	2:17:2:17	2	-
+6	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+6	IDENTIFIER	g	2:17:2:17	0	0
+5	LSB	[	2:18:2:18	0	0
+5	N_GeneralId	N_GeneralId	2:19:2:19	2	-
+6	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+6	IDENTIFIER	a	2:19:2:19	0	0
+5	COMMA	,	2:20:2:20	0	0
+5	N_GeneralId	N_GeneralId	2:22:2:22	2	-
+6	N_IdPrefix	N_IdPrefix	2147483647:2147483647:-2147483648:-2147483648	0	-
+6	IDENTIFIER	b	2:22:2:22	0	0
+5	RSB	]	2:23:2:23	0	0
+1	N_EndModule	N_EndModule	3:1:3:4	1	-
+2	END_MODULE	====	3:1:3:4	0	0
+#dependencies
+#parsed

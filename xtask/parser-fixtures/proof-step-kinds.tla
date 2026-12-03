@@ -1,0 +1,11 @@
+---- MODULE M ----
+THEOREM T == \A x : TRUE
+<1> SUFFICES ASSUME NEW y PROVE TRUE OBVIOUS
+<1>a. TAKE z \in S
+<1>b. PICK w : TRUE OBVIOUS
+<1>c. WITNESS 1 \in S
+<1>d. CASE p OBVIOUS
+<1>e. HAVE TRUE
+<1>f. DEFINE k == 1
+<1>g. QED OBVIOUS
+====

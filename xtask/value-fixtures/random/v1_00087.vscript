@@ -1,0 +1,23 @@
+str	Name
+str	
+int	100
+int	2147483647
+mv	r_xy
+str	foo
+undef
+mv	ab
+setn	$1	$0	$5	$0
+rec	name	$6	b	$6
+interval	1	4
+setn	$4	$4	$4	$4	$4	$7
+except	$8	1	$10	$11
+applyargs	$9	$0	$11
+kind	$6
+selectpath	$9	$3	$1
+except	$11	1	$2	$3
+except	$9	1	$5	$1
+except	$2	2	$10	$1	$0
+except	$9	0	$8
+applyargs	$9	$12	$9
+size	$11
+print	$12

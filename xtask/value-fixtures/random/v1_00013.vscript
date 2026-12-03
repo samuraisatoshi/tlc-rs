@@ -1,0 +1,40 @@
+undef
+int	2
+str	y
+fcni	0	$2	$2	$2
+tuple	$0	$0
+fcni	0
+fcn	$0	$1	$0	$3	$2	$2
+interval	3	4
+recn	é	$3	name	$6
+fcni	1	$6	$3	$5	$6
+kind	$6
+defined	$3
+except	$3	1	$4	$5
+select	$6	$4
+selectpath	$5	$11	$4
+kind	$9
+eq	$3	$3
+except	$4	2	$1	$4	$12
+domain	$5
+pprtext	[f0 |-> "tab\\there", f1 |-> "tab\\there", f2 |-> m1, f3 |-> "abc", f4 |-> "abc", f5 |-> 10, f6 |-> "x", f7 |-> 1..5, f8 |-> 2, f9 |-> 3, f10 |-> -2147483648, f11 |-> "x", f12 |-> -2, f13 |-> "x", f14 |-> m1, f15 |-> 3, f16 |-> "x", f17 |-> 100, f18 |-> "tab\\there", f19 |-> "abc", f20 |-> 2147483647, f21 |-> "abc", f22 |-> 7, f23 |-> m1, f24 |-> "a long string value", f25 |-> p_a, f26 |-> 1, f27 |-> 2147483647, f28 |-> "abc"]	20
+excepts	$6	2	0	$13	2	$2	$2	$8
+finite	$8
+excepts	$6	1	2	$2	$12	$11
+tuple
+mem	$11	$15
+domain	$6
+except	$1	0	$13
+print	$6
+size	$6
+print	$12
+finite	$1
+defined	$15
+eq	$13	$15
+domain	$6
+except	$4	1	$17	$18
+pprtext	<<"tab\\there", 0, "abc", 100, TRUE, <<1, 2>>, 2147483647, "x", "a long string value", 7, m1>>	60
+mem	$4	$18
+eq	$20	$14
+cmp	$16	$10
+ppr	$2

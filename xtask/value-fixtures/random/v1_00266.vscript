@@ -1,0 +1,28 @@
+str	bar
+int	-2
+int	10
+int	100
+mv	m1
+int	1
+str	y
+fcnn	$2	$3
+fcn	$4	$7	$4	$3	$4	$6	$4	$5
+fcni	1	$4	$4	$4	$4
+set	$5	$5	$2	$2	$2
+fcnn
+rec	f_1	$11	f_1	$0
+fcni	1
+excepts	$2	1	0	$6
+mem	$1	$5
+except	$2	0	$6
+selectpath	$8
+mem	$4	$4
+deepnorm	$3
+excepts	$9	0
+deepnorm	$16
+norm	$6
+cmp	$3	$1
+except	$3	1	$0	$2
+fcnn
+finite	$14
+cmp	$4	$4

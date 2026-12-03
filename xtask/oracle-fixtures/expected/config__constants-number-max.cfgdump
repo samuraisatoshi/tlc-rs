@@ -1,0 +1,10 @@
+constant	N	int:2147483647
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

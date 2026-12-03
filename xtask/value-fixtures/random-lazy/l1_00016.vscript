@@ -1,0 +1,50 @@
+int	7
+int	1
+int	4
+int	0
+str	ab
+str	c
+str	foo
+set	$2	$1
+set	$7	$6
+set	$1	$2	$0
+set	$6	$5	$6
+setn	$3
+fcn	$0	$6	$3	$2
+fcni	0	$11	$11	$0
+tuple	$12	$2	$7
+elemsn	$9
+finite	$9
+fp	$11
+set	$10	$10	$9
+unionv	$15
+softuples	$9	$15	$16
+elems	$16
+subseteq	$11	$8
+setn
+sofrcds	x	$15	f_1	$8	name	$16
+ppr	$10
+cap	$11	$16
+elemsn	$18
+sofcns	$18	$7
+tosetenum	$21
+subset	$20
+size	$11
+ppr	$8
+tosetenum	$20
+except	$10	0	$4
+cmp	$10	$2
+ppr	$20
+norm	$22
+mem	$2	$7
+kind	$16
+softuples	$22	$21	$12
+cmp	$11	$18
+elems	$14
+mem	$0	$19
+set	$0	$1	$0
+mem	$11	$11
+mem	$11	$17
+diff	$24	$23
+mem	$21	$21
+diff	$7	$7

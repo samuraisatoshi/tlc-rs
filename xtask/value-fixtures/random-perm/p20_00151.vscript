@@ -1,0 +1,25 @@
+mv	p_a
+mv	m1
+mv	q_x
+int	4
+str	bar
+setn	$2
+set	$2
+fcn	$5	$0
+fcni	2
+setn	$1	$2	$2
+fcni	1
+tuple
+print	$4
+norm	$11
+permute	$9	3	$0	$2	$1	$1	$2	$0
+tuple	$0	$6	$7	$1
+eq	$9	$12
+print	$12
+hash	$12
+permute	$5	1	$1	$0
+fcni	0	$9	$2	$0	$0
+permute	$9	3	$0	$2	$1	$1	$2	$0
+isnorm	$14
+cmp	$9	$16
+eq	$5	$14

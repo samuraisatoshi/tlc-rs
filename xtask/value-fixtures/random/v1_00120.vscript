@@ -1,0 +1,53 @@
+int	0
+str	x
+mv	m3
+int	7
+str	ffhere
+int	1
+str	a
+undef
+tuple	$5
+set	$4	$1	$6	$4
+fcnn	$5	$8
+tuple	$8	$8	$10
+fcn
+fcn
+set	$3	$0	$0	$0	$3
+interval	3	9
+tuple	$14
+apply	$12	$1
+apply	$8	$0
+except	$10	0	$8
+selectpath	$16	$18
+kind	$15
+selectpath	$11	$13	$14
+rec	x	$16	c	$17	y	$12	a	$5
+setn	$4
+tofcn	$23
+norm	$22
+applyargs	$8	$9
+apply	$22	$4
+tosetenum	$13
+except	$8	1	$26	$4
+cmp	$12	$7
+except	$10	1	$4	$1
+print	$8
+excepts	$5	1	0	$14
+eq	$16	$28
+deepnorm	$26
+except	$13	1	$7	$15
+apply	$13	$0
+except	$11	1	$7	$11
+setn	$5	$0	$3	$5
+totuple	$27
+eq	$18	$32
+kind	$26
+totuple	$29
+eq	$30	$20
+pprtext	[f0 |-> TRUE, f1 |-> m1, f2 |-> 10]	100
+excepts	$23	2	2	$16	$3	$2	2	$17	$3	$10
+print	$37
+size	$26
+deepnorm	$8
+select	$10	$3
+tosetenum	$5

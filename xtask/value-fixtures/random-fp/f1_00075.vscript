@@ -1,0 +1,43 @@
+int	100
+int	-2
+mv	p_a
+set	$1
+set	$0
+tuple	$0
+set	$2	$2	$2
+fcn	$1	$2
+fcn	$2	$2	$2	$2
+rec	a	$4	val	$3
+rec	é	$5	name	$7	y	$4	b	$5
+fcni	1	$5	$5
+interval	5	11
+fp	$2
+cmp	$2	$7
+fp	$8
+cmp	$12	$12
+hash	$12
+cmp	$8	$8
+excepts	$11	0
+applyargs	$5	$13	$12
+fcnn
+eq	$1	$6
+fp	$4
+fp	$15
+fp	$3
+hash	$15
+excepts	$9	0
+fpstate	$15
+fp	$6
+fp	$4
+fp	$12
+cmp	$4	$8
+apply	$15	$2
+fp	$2
+selectpath	$10	$12	$1
+eq	$12	$12
+fpstate	$8	$0
+except	$4	1	$11	$0
+deepnorm	$4
+print	$10
+fp	$5
+deepnorm	$17

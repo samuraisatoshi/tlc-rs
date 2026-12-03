@@ -1,0 +1,27 @@
+int	3
+int	4
+int	-1
+int	0
+str	A
+str	z1
+str	
+str	bar
+mv	p_a
+setn	$8	$8
+set	$2	$0
+set	$4	$7	$6
+set
+setn	$9
+rec	name	$0	WF_f	$11	y	$4
+cup	$10	$10
+kind	$9
+tosetenum	$11
+set	$7	$6
+except	$9	0	$11
+cap	$9	$12
+cup	$10	$15
+softuples	$19	$17
+set	$20	$9
+unionv	$22
+diff	$15	$15
+eq	$15	$10

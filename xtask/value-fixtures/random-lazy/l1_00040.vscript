@@ -1,0 +1,47 @@
+int	7
+int	10
+int	2
+int	1
+str	
+str	abc
+str	x
+str	z1
+mv	q_c
+undef
+setn	$0
+set	$10
+set
+setn	$7	$5
+interval	1	1
+tuple	$1	$8	$4
+elemsn	$10
+norm	$12
+subseteq	$13	$8
+elemsn	$11
+norm	$12
+elems	$12
+defined	$12
+hash	$13
+elems	$10
+sofcns	$14	$10
+ppr	$10
+mem	$10	$16
+kind	$10
+set
+unionv	$17
+cmp	$13	$17
+except	$16	0	$7
+mem	$15	$11
+softuples	$15	$17	$13
+ppr	$14
+diff	$17	$11
+cup	$13	$11
+cmp	$18	$18
+except	$22	0	$16
+cmp	$5	$13
+cap	$14	$14
+set	$10
+union	$25
+isnorm	$14
+isnorm	$11
+cap	$21	$14

@@ -1,0 +1,41 @@
+mv	m2
+mv	ab
+int	2147483647
+str	é
+fcn	$0	$1
+fcni	1	$0	$0	$2	$4
+fcni	1	$0	$4	$2	$1
+rec	name	$4	b	$1	x	$1	val	$0
+tuple	$0	$1	$4
+tuple
+fcn	$1	$9	$0	$3
+permute	$9	1	$0	$1
+cmp	$9	$11
+eq	$9	$11
+permute	$8	2	$0	$1	$1	$0
+cmp	$8	$12
+permute	$7	2	$0	$0	$1	$1
+fcni	1
+eq	$9	$11
+print	$13
+permute	$6	1	$1	$1
+cmp	$8	$12
+permute	$5	1	$0	$0
+permute	$7	1	$1	$0
+set	$0	$0	$1
+permute	$1	1	$0	$1
+eq	$6	$15
+eq	$5	$16
+permute	$8	2	$0	$1	$1	$0
+permute	$18	2	$0	$0	$1	$1
+fcnn	$1	$0	$0	$10
+isnorm	$20
+set	$13	$1	$21	$0
+cmp	$17	$19
+cmp	$8	$20
+cmp	$15	$11
+fp	$16
+eq	$21	$19
+hash	$19
+norm	$16
+eq	$5	$16

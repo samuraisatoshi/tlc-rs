@@ -1,0 +1,27 @@
+str	a b
+int	3
+undef
+int	100
+bool	false
+mv	r_xy
+int	-2
+fcni	1	$5	$5	$5
+fcnn	$5	$5	$5	$2
+tuple	$7	$0
+setn
+recn
+print	$7
+fp	$9
+totuple	$5
+fpstate	$4	$11
+set	$5	$5
+fpstate	$8	$10	$1
+totuple	$12
+fp	$10
+fp	$6
+print	$9
+torcd	$7
+setn	$5	$5
+excepts	$3	2	2	$10	$14	$7	0	$11
+fpstate	$6	$6	$3
+fp	$6

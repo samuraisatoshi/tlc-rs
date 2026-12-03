@@ -1,0 +1,25 @@
+str	A
+mv	p_a
+str	é
+str	Name
+bool	true
+mv	p_a
+fcnn
+fcni	2	$3	$0	$0	$3
+fcni	0	$2	$3
+fcni	0	$3	$0
+interval	3	3
+rec
+set	$10	$10	$10	$10	$10	$10
+recn
+fcn	$13	$8	$13	$13	$11	$10	$11	$5
+except	$9	2	$12	$8	$1
+mem	$3	$15
+isnorm	$10
+apply	$7	$1
+finite	$13
+mem	$2	$2
+selectpath	$13	$0	$4
+pprtext	SUBSET {"tab\\there", 7, <<1, 2>>, 5}	80
+finite	$8
+cmp	$6	$6

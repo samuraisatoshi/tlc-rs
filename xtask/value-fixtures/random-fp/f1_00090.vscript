@@ -1,0 +1,44 @@
+str	z1
+str	c
+str	x
+bool	true
+mv	r_xy
+bool	false
+str	abc
+fcn
+set	$7	$7	$7	$7
+fcn	$4	$3	$4	$3
+eq	$8	$8
+fpstate	$0	$3	$9	$1
+fpx	long	4130704437204898816	ba65080bf3f933e4
+deepnorm	$9
+fpx	long	0
+fp	$4
+selectpath	$9
+fpx	char	102
+deepnorm	$4
+fp	$3
+selectpath	$9
+print	$3
+hash	$9
+fp	$1
+tuple	$9	$9
+tuple
+cmp	$1	$11
+apply	$9	$6
+fpstate	$6
+fpstate	$4	$5	$8
+fpstate	$13	$2	$9	$10
+torcd	$12
+fp	$15
+excepts	$12	1	0	$9
+eq	$0	$0
+excepts	$9	2	0	$2	1	$2	$3
+hash	$6
+fpx	str	back\\slash
+cmp	$0	$10
+hash	$12
+fpx	char	467
+fcni	1	$8	$8	$8	$8
+cmp	$16	$15
+fpx	char	448

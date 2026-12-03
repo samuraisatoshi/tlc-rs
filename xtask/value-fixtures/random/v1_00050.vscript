@@ -1,0 +1,45 @@
+int	-2147483648
+mv	x_
+str	c
+str	tab\there
+str	a_b
+mv	ab
+int	10
+interval	3	9
+recn	y	$2	WF_f	$2	é	$1
+fcni	1	$1	$5
+setn	$3	$2
+fcn	$6	$10	$0	$9	$6	$9	$0	$5
+fcn	$7	$3	$7	$4	$7	$5	$3	$0
+elems	$1
+mem	$5	$1
+select	$12	$4
+pprtext	(4 :> 5 @@ 2 :> 0 @@ 3 :> 0 @@ 7 :> <<1, 2>> @@ "x" :> FALSE @@ "abc" :> "abc" @@ 10 :> "abc" @@ 100 :> -2147483648 @@ 4 :> 3 @@ "x" :> m1 @@ 1 :> "a long string value" @@ "a long string value" :> "a long string value" @@ "a long string value" :> 1 @@ m1 :> "x" @@ 3 :> 4 @@ -2147483648 :> 100 @@ "abc" :> 10 @@ "abc" :> "abc" @@ FALSE :> "x" @@ <<1, 2>> :> 7 @@ 0 :> 3 @@ 0 :> 2 @@ 5 :> 4)	20
+elems	$10
+eq	$4	$2
+cmp	$1	$5
+selectpath	$9	$4	$10
+cmp	$13	$14
+eq	$11	$6
+excepts	$11	0
+except	$10	0	$8
+eq	$11	$1
+except	$11	0	$1
+excepts	$3	1	0	$8
+domain	$9
+except	$9	1	$5	$19
+tuple	$19	$16
+tosetenum	$10
+size	$3
+norm	$7
+elems	$14
+except	$11	2	$2	$12	$9
+domain	$21
+excepts	$10	2	1	$8	$15	1	$9	$12
+pprtext	[f0 |-> 1..5, f1 |-> -1, f2 |-> "tab\\there", f3 |-> p_a, f4 |-> -2147483648, f5 |-> <<1, 2>>, f6 |-> 2, f7 |-> 1, f8 |-> p_a]	100
+norm	$20
+pprtext	{"abc", "tab\\there", 100, "tab\\there", -1, "x", "x", TRUE}	40
+applyargs	$9	$4
+except	$12	0	$10
+eq	$2	$16
+cmp	$1	$26

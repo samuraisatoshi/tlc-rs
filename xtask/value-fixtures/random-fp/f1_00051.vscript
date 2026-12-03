@@ -1,0 +1,38 @@
+int	-2147483648
+undef
+str	abc
+fcni	0	$2	$2	$2
+set	$0	$0	$0	$0	$0	$0
+interval	0	-1
+fcn	$0	$0
+fpstate	$3	$2	$1	$4
+tofcn	$2
+hash	$7
+fpstate	$1	$6	$4	$1
+fp	$1
+totuple	$6
+fpx	char	16062
+fp	$5
+fcn	$2	$2	$2	$5	$2	$5
+eq	$3	$9
+fcnn	$2	$0
+cmp	$8	$8
+fp	$4
+fcni	0	$8	$0	$0	$0
+eq	$1	$9
+fp	$9
+eq	$5	$9
+fp	$11
+totuple	$9
+except	$3	0	$12
+deepnorm	$1
+fp	$10
+fcnn
+fp	$0
+cmp	$11	$3
+fp	$0
+eq	$7	$9
+fp	$7
+eq	$0	$9
+fpstate	$14
+fp	$11

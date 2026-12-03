@@ -1,0 +1,47 @@
+int	0
+mv	ab
+str	y
+int	10
+int	5
+int	-1
+undef
+tuple	$2	$2	$2	$2
+fcni	0	$3	$5	$2
+fcn	$0	$3	$0	$4	$3	$3	$5	$8
+hash	$0
+eq	$4	$9
+fp	$0
+apply	$8	$3
+except	$4	1	$2	$3
+fpstate	$2	$4
+isnorm	$6
+fp	$9
+recn	a	$7	f_1	$11	WF_f	$1	y	$8
+fp	$6
+hash	$9
+deepnorm	$4
+except	$9	0	$1
+eq	$12	$12
+hash	$5
+hash	$4
+fp	$1
+isnorm	$4
+fp	$11
+totuple	$11
+fcn	$1	$9	$1	$10	$1	$0
+fp	$6
+fpx	str	abc
+tosetenum	$11
+rec	b	$3	y	$8
+fp	$5
+interval	3	1
+fcn	$7	$5	$7	$9	$7	$3	$7	$12
+fp	$12
+fpstate
+fp	$9
+tosetenum	$6
+except	$3	0	$0
+fp	$4
+fpstate
+rec	é	$12	f_1	$17	a	$20	WF_f	$13
+except	$22	2	$2	$2	$6

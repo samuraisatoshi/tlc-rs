@@ -1,0 +1,41 @@
+int	5
+int	10
+int	-1
+int	7
+int	3
+int	2
+str	z1
+str	x
+str	a
+str	A
+mv	p_b
+setn	$10	$10	$10
+set	$7	$9	$9
+setn	$10
+interval	1	4
+fcn	$7	$1	$6	$6
+fcn	$2	$1	$7	$15	$3	$14
+rec	val	$5
+set	$13	$12
+unionv	$18
+mem	$5	$11
+ppr	$9
+setn	$13
+cmp	$13	$18
+subseteq	$19	$14
+sofcns	$12	$12
+ppr	$18
+size	$12
+deepnorm	$11
+size	$19
+defined	$3
+mem	$18	$14
+eq	$13	$19
+except	$7	0	$16
+hash	$18
+tosetenum	$19
+cmp	$23	$23
+kind	$12
+ppr	$10
+cmp	$19	$12
+tosetenum	$19

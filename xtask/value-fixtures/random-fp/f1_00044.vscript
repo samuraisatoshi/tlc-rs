@@ -1,0 +1,30 @@
+int	100
+bool	false
+bool	false
+mv	m3
+int	0
+int	2
+set	$0	$5	$0	$5	$0
+tuple
+recn	c	$2	name	$7
+fcni	1	$1	$1	$1	$2
+setn	$3	$3	$3	$3
+fcnn	$3	$3	$3	$5	$3	$2
+set
+set	$3	$3	$3
+hash	$7
+fp	$8
+fpstate
+hash	$2
+setn	$3	$3	$3	$3	$3
+hash	$6
+eq	$14	$6
+fp	$7
+hash	$1
+hash	$2
+fpstate	$6	$12	$4
+fpx	str	a b
+fp	$9
+fp	$12
+fp	$12
+except	$9	0	$0

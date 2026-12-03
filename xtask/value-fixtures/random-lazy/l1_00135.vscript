@@ -1,0 +1,49 @@
+int	1
+int	5
+int	-1
+int	3
+str	c
+str	z1
+str	bar
+str	ab
+mv	p_a
+set
+set	$8	$8	$4
+set	$6	$4	$4
+interval	-1	-1
+tuple	$4	$12	$11
+tuple
+subset	$10
+subseteq	$11	$10
+softuples	$15	$5	$12
+set	$7
+defined	$10
+cmp	$8	$17
+set	$9	$9	$12
+union	$18
+eq	$11	$15
+kind	$19
+deepnorm	$11
+mem	$1	$10
+ppr	$18
+elems	$18
+diff	$17	$17
+print	$11
+set
+union	$21
+sofrcds	_	$21	x	$9	f_1	$9
+cmp	$10	$15
+finite	$22
+mem	$13	$16
+softuples	$9	$15
+elems	$17
+empty	$19
+diff	$21	$23
+hash	$12
+softuples	$9	$17	$12
+except	$23	1	$11	$2
+mem	$14	$24
+norm	$15
+mem	$9	$24
+elems	$19
+except	$19	1	$7	$10

@@ -1,0 +1,11 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/UndefinedInvariant.tla
+Parsing file <STDLIB>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module UndefinedInvariant
+Starting... (<DATETIME>)
+Error: The invariant Missing specified in the configuration file
+is not defined in the specification.
+Finished in <DURATION> at (<DATETIME>)
+status exit:151

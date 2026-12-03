@@ -1,0 +1,45 @@
+bool	false
+str	SF_a
+str	foo
+bool	true
+int	-2
+tuple
+interval	0	1
+setn	$1
+setn	$1	$1	$1	$2
+interval	3	6
+tofcn	$7
+fpx	str	q"t	3b9ee821256abd3a
+fpstate	$1	$4	$6	$3
+fcnn	$8	$2	$8	$3	$8	$10	$8	$10
+fp	$3
+cmp	$10	$10
+rec
+fpstate	$3
+except	$7	2	$9	$10	$0
+eq	$11	$4
+deepnorm	$7
+except	$7	1	$11	$4
+eq	$8	$8
+fp	$6
+isnorm	$6
+fp	$5
+fpstate	$12	$0
+tosetenum	$6
+fpstate	$8	$2	$6
+isnorm	$10
+fp	$3
+fpstate	$2	$12
+print	$8
+fp	$9
+isnorm	$13
+cmp	$10	$14
+hash	$11
+print	$15
+setn
+print	$5
+fpstate	$3	$2	$7
+apply	$5	$4
+fp	$12
+except	$12	2	$2	$1	$12
+fp	$15

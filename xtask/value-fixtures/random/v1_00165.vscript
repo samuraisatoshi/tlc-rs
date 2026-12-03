@@ -1,0 +1,25 @@
+int	1
+bool	true
+str	abc
+mv	p_b
+int	2
+bool	false
+tuple	$2	$2	$2
+recn	y	$3	é	$0	y	$2
+recn	x	$5	name	$6	b	$4	f_1	$0
+tuple	$6
+tuple	$3	$3
+fcni	0	$0	$4
+norm	$1
+eq	$3	$3
+applyargs	$7	$3	$8
+pprtext	"abc"	100
+selectpath	$8	$6
+norm	$6
+defined	$1
+excepts	$9	0
+selectpath	$11	$8	$7
+except	$7	1	$2	$15
+elems	$0
+apply	$10	$4
+size	$15

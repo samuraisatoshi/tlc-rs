@@ -1,0 +1,43 @@
+bool	false
+int	2
+str	q"t
+str	tab\there
+bool	false
+str	ffhere
+int	100
+fcni	2	$0	$4	$5
+tuple	$4
+set
+set	$5
+interval	0	1
+tuple	$2
+interval	0	3
+mem	$9	$9
+eq	$5	$5
+setn	$1	$1	$1	$6
+eq	$7	$9
+applyargs	$7	$4	$5
+finite	$1
+applyargs	$8	$13
+tosetenum	$11
+cmp	$12	$8
+print	$6
+rec	_	$12	é	$0	WF_f	$5	y	$7
+elems	$1
+pprtext	<<3, 1..5, m1, "abc", "x", "tab\\there", 3, -2147483648, -2147483648, -1, -1, 1>>	20
+fcni	1	$12	$12
+domain	$7
+except	$18	0	$9
+mem	$5	$2
+pprtext	{TRUE, m1, -2147483648, "a long string value", 5, "tab\\there", "a long string value", "a long string value", 3, "abc", 1, p_a, 2147483647}	100
+setn	$6	$1
+torcd	$19
+domain	$18
+elems	$19
+mem	$24	$23
+applyargs	$8	$1
+mem	$0	$0
+totuple	$3
+pprtext	{1..5, -1}	20
+except	$10	0	$0
+eq	$25	$21

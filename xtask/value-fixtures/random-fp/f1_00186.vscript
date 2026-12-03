@@ -1,0 +1,45 @@
+mv	m1
+int	7
+str	b
+mv	p_a
+str	nl\nhere
+str	nl\nhere
+str	a_b
+int	7
+rec	x	$2
+fcn
+interval	1	-1
+fcn	$7	$6	$7	$1
+print	$7
+fp	$10
+eq	$6	$8
+except	$7	0	$2
+fcn	$1	$11	$1	$0
+hash	$6
+rec
+fpstate	$2
+except	$8	0	$2
+fpx	int	949548967	5cb2ddd7e47f1053
+fpstate	$5	$7	$4
+fpstate	$13
+fp	$7
+cmp	$2	$4
+excepts	$7	1	0	$10
+fpstate
+fpstate	$4	$11
+fcn
+interval	-2	-3
+cmp	$9	$11
+fp	$5
+tosetenum	$14
+except	$17	1	$2	$4
+isnorm	$11
+eq	$1	$1
+fp	$7
+set	$7	$1	$7	$7	$1
+fpstate	$6	$1	$10
+norm	$11
+set	$4	$4
+hash	$10
+tofcn	$16
+fpstate	$2	$17	$18

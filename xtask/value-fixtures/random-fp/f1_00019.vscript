@@ -1,0 +1,45 @@
+mv	r_xy
+int	-1
+str	cr\rhere
+int	5
+int	2147483647
+int	1
+str	back\\slash
+rec	y	$1
+tuple	$2
+setn	$5	$4	$5	$5
+fcn	$0	$0	$0	$9	$0	$2
+rec	f_1	$6	c	$6
+fpx	str	a b
+setn	$11	$7	$11
+except	$9	0	$5
+fp	$1
+hash	$6
+fp	$4
+fp	$9
+set	$1
+selectpath	$11
+tosetenum	$3
+fp	$14
+fpx	str	A
+fpx	long	-1
+fpx	str	_
+fp	$6
+isnorm	$16
+fp	$3
+cmp	$9	$12
+fp	$11
+norm	$13
+tofcn	$1
+fpx	int	-1
+fpx	str	y
+fp	$0
+fp	$1
+fpstate	$11	$1
+interval	1	1
+fpstate	$3	$6	$7
+domain	$7
+except	$5	0	$16
+norm	$15
+tofcn	$4
+fp	$10

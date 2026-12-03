@@ -1,0 +1,19 @@
+str	SF_a
+undef
+str	SF_a
+str	a_b
+bool	false
+bool	true
+int	4
+set
+set	$2
+fcn	$6	$3	$6	$1	$6	$7
+isnorm	$4
+fp	$7
+fp	$9
+cmp	$3	$0
+fpx	char	60922
+deepnorm	$2
+fpstate	$0
+fp	$2
+hash	$4

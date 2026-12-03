@@ -1,0 +1,44 @@
+mv	m1
+mv	m2
+mv	p_a
+int	4
+int	5
+int	-2147483648
+str	a
+str	a b
+set	$2	$6	$2	$6
+fcni	1	$1	$2	$2
+tuple	$0	$0	$0	$2
+fcni	2	$1
+fcni	2	$10
+fcni	1	$1
+fcni	1	$0	$0	$6
+recn	é	$2	_	$2
+permute	$2	3	$0	$0	$1	$2	$2	$1
+norm	$3
+norm	$16
+permute	$0	0
+deepnorm	$17
+cmp	$0	$17
+tuple
+eq	$0	$17
+permute	$1	2	$0	$2	$2	$0
+setn	$2	$1	$1	$1	$2
+tuple	$3
+permute	$9	3	$0	$1	$1	$0	$2	$2
+permute	$11	2	$0	$0	$1	$1
+permute	$16	3	$0	$0	$1	$1	$2	$2
+permute	$2	3	$0	$0	$1	$2	$2	$1
+cmp	$24	$16
+cmp	$9	$22
+permute	$14	2	$0	$2	$1	$0
+permute	$13	3	$0	$0	$1	$1	$2	$2
+set	$0	$1	$1
+permute	$8	3	$0	$1	$1	$0	$2	$2
+permute	$25	2	$1	$1	$2	$0
+set
+permute	$12	2	$1	$2	$2	$0
+fcn	$0	$1
+permute	$8	3	$0	$1	$1	$0	$2	$2
+fcn	$0	$10
+cmp	$2	$25

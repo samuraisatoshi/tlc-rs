@@ -1,0 +1,25 @@
+str	foo
+bool	true
+str	foo
+interval	0	6
+fcnn
+tuple	$3	$3	$3	$3
+fcni	1	$2
+pprtext	[f0 |-> "abc", f1 |-> 100, f2 |-> "x", f3 |-> 100, f4 |-> 1..5, f5 |-> FALSE, f6 |-> 4, f7 |-> "abc", f8 |-> "abc", f9 |-> "abc", f10 |-> 7, f11 |-> "tab\\there", f12 |-> "abc", f13 |-> "tab\\there", f14 |-> 1..5, f15 |-> "tab\\there", f16 |-> 2147483647, f17 |-> -2, f18 |-> "a long string value", f19 |-> 2, f20 |-> p_a, f21 |-> "x", f22 |-> "tab\\there", f23 |-> "a long string value", f24 |-> 3, f25 |-> "x", f26 |-> 100, f27 |-> "tab\\there"]	20
+kind	$6
+norm	$5
+kind	$5
+tosetenum	$0
+torcd	$1
+torcd	$5
+domain	$4
+tosetenum	$0
+selectpath	$4	$6	$8
+eq	$6	$6
+cmp	$3	$3
+domain	$5
+print	$13
+tuple	$11	$5	$10	$8
+eq	$10	$9
+applyargs	$6	$8	$10
+tosetenum	$12

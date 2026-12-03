@@ -1,0 +1,42 @@
+mv	m3
+int	0
+undef
+int	-2
+int	0
+int	-2
+fcni	1	$1
+fcni	2	$6	$6	$6
+setn	$3	$1	$1
+fcn	$4	$5	$1	$0	$6	$1	$2	$4
+tuple	$2	$4
+interval	-2	-1
+fcn	$9	$0	$4	$3	$3	$3	$3	$3
+tosetenum	$10
+tosetenum	$10
+select	$6	$0
+fp	$8
+except	$3	0	$0
+fp	$5
+fcnn	$0	$12
+cmp	$3	$3
+fpx	byte	-199
+tuple	$17
+torcd	$14
+fcn	$0	$7
+setn	$0	$0	$0	$0	$0
+hash	$11
+cmp	$11	$19
+except	$18	1	$16	$4
+fp	$1
+fp	$8
+fp	$0
+eq	$1	$1
+eq	$10	$18
+fp	$10
+fpx	str	bar
+except	$12	0	$12
+fp	$12
+select	$9	$3
+fpstate	$12	$18
+hash	$13
+tofcn	$6

@@ -1,0 +1,40 @@
+mv	q_y
+mv	m4
+mv	p_c
+mv	m1
+mv	p_b
+int	5
+int	3
+int	5
+fcnn	$0	$4	$1	$4
+tuple	$8	$3
+recn	val	$1	_	$2
+fcnn
+fcnn	$2	$2	$0	$2	$4	$3	$1	$1
+setn
+setn
+permute	$13	4	$0	$2	$1	$1	$2	$4	$3	$3
+set	$3	$2	$0
+fcni	2	$2	$1	$10	$4
+cmp	$13	$15
+eq	$13	$15
+isnorm	$15
+cmp	$13	$15
+eq	$13	$15
+isnorm	$15
+permute	$8	3	$1	$3	$2	$0	$4	$2
+fcnn	$14	$1	$3	$1
+permute	$12	5	$0	$0	$1	$4	$2	$2	$3	$1	$4	$3
+permute	$17	3	$2	$3	$3	$4	$4	$0
+eq	$18	$15
+hash	$20
+tuple
+set
+eq	$15	$21
+fcn
+fcn
+permute	$18	4	$0	$2	$1	$4	$2	$0	$3	$1
+permute	$11	4	$0	$1	$1	$4	$2	$2	$3	$0
+cmp	$12	$20
+eq	$17	$21
+fcn

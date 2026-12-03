@@ -1,0 +1,13 @@
+[package]
+name = "tla-sema"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Análise semântica de TLA+ para o tla-rs: carga de módulos, símbolos, níveis e grafo semântico"
+
+# Só o tla-syntax do próprio projeto; sem dependências externas (decisão D9).
+[dependencies]
+tla-intern = { path = "../tla-intern" }
+tla-msg = { path = "../tla-msg" }
+tla-pcal = { path = "../tla-pcal" }
+tla-syntax = { path = "../tla-syntax" }

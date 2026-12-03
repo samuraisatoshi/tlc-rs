@@ -1,0 +1,39 @@
+int	-1
+int	3
+int	0
+fcn	$2	$1
+set	$2	$1
+recn	_	$1	c	$3
+set
+recn	a	$5
+select	$5	$1
+fp	$6
+tosetenum	$5
+excepts	$7	2	1	$8	$9	0	$5
+print	$5
+fp	$10
+cmp	$4	$0
+cmp	$10	$0
+fp	$2
+hash	$10
+fpstate
+hash	$7
+fp	$7
+fpstate	$6	$3	$3
+recn	y	$6	x	$8	WF_f	$7
+totuple	$7
+fp	$1
+fp	$0
+tosetenum	$11
+fp	$8
+apply	$3	$10
+hash	$6
+hash	$11
+isnorm	$12
+interval	5	3
+cmp	$7	$9
+fp	$7
+except	$1	0	$6
+tofcn	$4
+domain	$3
+fpstate	$2	$14	$2

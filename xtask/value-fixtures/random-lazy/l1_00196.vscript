@@ -1,0 +1,42 @@
+int	-1
+int	3
+int	2
+int	5
+int	4
+int	10
+str	y
+str	a
+set
+set
+set
+set	$6	$6	$6
+set
+interval	2	2
+fcni	2	$4	$11
+tuple	$1	$12	$6
+isnorm	$10
+hash	$11
+mem	$1	$13
+finite	$10
+tosetenum	$9
+tosetenum	$12
+except	$8	0	$2
+except	$11	0	$17
+elems	$10
+tosetenum	$12
+ppr	$16
+norm	$9
+isnorm	$13
+tosetenum	$9
+except	$16	1	$18	$9
+softuples	$8	$4	$9
+eq	$13	$21
+except	$17	1	$2	$7
+subset	$23
+cmp	$8	$10
+ppr	$8
+isnorm	$11
+kind	$21
+finite	$23
+ppr	$8
+subset	$16

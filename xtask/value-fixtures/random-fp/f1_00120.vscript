@@ -1,0 +1,48 @@
+int	2
+str	_
+str	y
+str	WF_x
+bool	false
+str	A
+recn
+fcnn
+fcnn	$0	$0	$0	$3
+hash	$0
+apply	$6	$3
+interval	3	6
+hash	$8
+fpstate	$3	$6	$5
+fp	$0
+fp	$7
+fcn	$0	$2	$0	$7
+except	$11	1	$9	$3
+fp	$9
+fp	$7
+cmp	$1	$7
+fpx	byte	201	f796c2963e8267e4
+fp	$10
+interval	5	8
+fp	$6
+tofcn	$10
+fp	$8
+tofcn	$1
+fp	$10
+fp	$11
+tofcn	$9
+apply	$6	$3
+cmp	$7	$2
+norm	$7
+eq	$13	$15
+fp	$11
+fp	$8
+cmp	$6	$17
+fpx	byte	-255
+hash	$8
+fp	$6
+hash	$13
+totuple	$13
+hash	$4
+fp	$3
+rec
+fp	$4
+selectpath	$7

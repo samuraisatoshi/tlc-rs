@@ -1,0 +1,40 @@
+mv	q_y
+mv	m2
+mv	p_c
+int	7
+str	a_b
+str	WF_x
+rec	a	$2	name	$0	y	$0	_	$2
+tuple	$1	$0	$3
+fcn
+fcni	1	$8	$2	$2	$6
+fcn	$0	$0
+set	$2	$0	$0
+norm	$4
+fcnn	$0	$0	$1	$0
+set	$1	$0
+print	$12
+permute	$7	3	$0	$0	$1	$1	$2	$2
+eq	$14	$14
+fcn	$1	$2	$0	$1
+rec	_	$14
+cmp	$14	$14
+rec	y	$2	x	$2
+setn	$1
+eq	$7	$14
+print	$15
+cmp	$7	$14
+eq	$7	$14
+fcni	0
+permute	$6	3	$0	$0	$1	$1	$2	$2
+setn
+permute	$1	3	$0	$1	$1	$0	$2	$2
+eq	$1	$22
+cmp	$6	$20
+cmp	$6	$20
+permute	$13	2	$0	$0	$1	$2
+eq	$20	$23
+eq	$22	$20
+permute	$19	3	$0	$1	$1	$0	$2	$2
+permute	$18	3	$0	$0	$1	$2	$2	$1
+eq	$6	$20

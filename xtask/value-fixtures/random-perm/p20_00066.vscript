@@ -1,0 +1,22 @@
+mv	m4
+mv	p_c
+mv	p_b
+int	10
+int	3
+int	-1
+str	Name
+set	$1
+fcn
+fcnn	$0	$1
+fcni	1	$8
+norm	$1
+permute	$7	2	$1	$1	$2	$2
+norm	$6
+eq	$11	$11
+permute	$7	1	$0	$2
+norm	$9
+eq	$7	$12
+permute	$2	3	$0	$1	$1	$2	$2	$0
+permute	$7	2	$0	$2	$2	$1
+eq	$7	$14
+tuple	$5	$1

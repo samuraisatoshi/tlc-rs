@@ -1,0 +1,46 @@
+int	-1
+int	0
+int	7
+int	10
+int	4
+str	a
+str	A
+str	
+set
+setn	$5
+setn	$3	$1	$0	$0
+set	$2
+set	$6	$7
+interval	-1	-1
+rec	f_1	$2	é	$12
+sofcns	$13	$10
+mem	$14	$13
+print	$10
+mem	$7	$15
+softuples	$15
+set	$12	$8	$10
+union	$17
+subseteq	$16	$10
+setn
+elemsn	$19
+eq	$13	$11
+set	$4	$0	$2
+subset	$9
+set	$7	$6	$6
+eq	$22	$22
+except	$9	1	$16	$1
+sofcns	$20	$9
+eq	$19	$17
+eq	$15	$18
+mem	$8	$9
+setn	$11	$20	$8
+deepnorm	$6
+set
+kind	$21
+sofrcds	f_1	$13	val	$21	x	$20
+tosetenum	$19
+sofcns	$16	$12
+setn
+deepnorm	$27
+tosetenum	$15
+elemsn	$30

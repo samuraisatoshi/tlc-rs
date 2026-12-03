@@ -1,0 +1,13 @@
+mv	q_y
+mv	m3
+int	7
+set	$1	$0	$1
+set	$1	$1	$0
+fcn	$1	$4	$2	$3
+setn	$1
+norm	$5
+fcn	$1	$1	$5	$1
+permute	$3	1	$1	$1
+permute	$4	2	$0	$0	$1	$1
+permute	$4	2	$0	$0	$1	$1
+permute	$6	2	$0	$1	$1	$0

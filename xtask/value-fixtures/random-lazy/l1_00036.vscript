@@ -1,0 +1,27 @@
+int	1
+int	5
+int	0
+int	-1
+str	abc
+str	c
+str	ab
+mv	ab
+setn	$2	$0	$1
+set	$6	$4	$4
+set
+set	$7	$7	$7
+fcn	$2	$7	$6	$1
+rec	WF_f	$6	f_1	$4
+except	$10	0	$5
+cap	$11	$8
+set	$4
+cmp	$14	$16
+cmp	$9	$9
+size	$9
+except	$8	1	$4	$6
+diff	$15	$10
+mem	$13	$9
+ppr	$15
+sofrcdsn	val	$15	y	$15	name	$10
+except	$19	0	$5
+deepnorm	$18

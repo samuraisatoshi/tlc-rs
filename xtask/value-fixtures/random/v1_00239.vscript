@@ -1,0 +1,45 @@
+int	-1
+int	2147483647
+str	b
+set
+fcnn
+fcnn
+set	$1	$1	$0
+interval	0	0
+fcnn
+tuple
+tuple	$3	$6	$5	$8
+setn
+torcd	$2
+tuple	$10	$9
+except	$8	1	$10	$0
+print	$12
+excepts	$3	0
+totuple	$4
+applyargs	$9	$3	$15
+tosetenum	$9
+cmp	$7	$7
+excepts	$3	1	1	$2	$11
+totuple	$7
+totuple	$0
+kind	$6
+tofcn	$3
+mem	$19	$1
+totuple	$14
+tosetenum	$15
+mem	$10	$6
+mem	$3	$6
+except	$13	0	$17
+pprtext	SUBSET {2, 2, "abc", "tab\\there", 1, 1, TRUE, FALSE, -2, -1, <<1, 2>>, 2, 5, -2, 1..5, m1, "abc", "a long string value", <<1, 2>>, "tab\\there", -2}	100
+interval	5	6
+excepts	$5	0
+deepnorm	$11
+excepts	$1	1	0	$15
+totuple	$13
+domain	$13
+totuple	$4
+excepts	$1	2	1	$12	$4	1	$0	$30
+excepts	$14	2	0	$28	2	$21	$14	$1
+apply	$13	$0
+applyargs	$9	$26
+tofcn	$27

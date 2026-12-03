@@ -1,0 +1,54 @@
+int	5
+int	10
+int	7
+int	-1
+int	0
+str	ab
+str	A
+str	abc
+set
+setn
+set	$5
+setn	$10	$5
+interval	2	3
+tuple	$5	$0	$2
+sofrcdsn	val	$8	name	$11	y	$8
+isnorm	$14
+sofcns	$11	$14
+softuples	$9	$14	$10
+cap	$15	$11
+mem	$13	$16
+deepnorm	$8
+deepnorm	$17
+set	$14
+unionv	$18
+kind	$15
+size	$15
+finite	$9
+ppr	$12
+elemsn	$14
+softuples	$9	$14
+isnorm	$8
+set	$1	$2	$2
+deepnorm	$11
+set	$9	$19
+unionv	$22
+size	$8
+empty	$18
+except	$17	1	$12	$13
+empty	$22
+cup	$3	$18
+mem	$25	$24
+elems	$16
+eq	$18	$2
+mem	$1	$11
+hash	$6
+size	$25
+subseteq	$8	$8
+set	$21
+cup	$17	$23
+empty	$16
+set
+tosetenum	$10
+norm	$20
+set	$23

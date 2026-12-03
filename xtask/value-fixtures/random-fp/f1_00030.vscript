@@ -1,0 +1,39 @@
+str	q"t
+int	1
+str	back\\slash
+int	-2147483648
+interval	3	6
+fcn
+setn	$2	$2	$2	$0	$0	$0
+rec	f_1	$5
+interval	3	3
+eq	$2	$2
+hash	$8
+norm	$4
+fp	$5
+fp	$5
+tuple
+eq	$7	$2
+totuple	$3
+fp	$8
+except	$3	1	$1	$0
+fcn
+hash	$12
+tosetenum	$3
+fp	$7
+eq	$1	$3
+fp	$0
+tosetenum	$2
+fcnn	$1	$0	$3	$3	$3	$3
+fpx	char	58	fbf833208fbe1394
+set
+interval	-2	4
+cmp	$2	$0
+hash	$7
+fcni	0
+except	$15	2	$2	$1	$8
+isnorm	$18
+except	$1	0	$0
+norm	$10
+fpstate	$2	$2
+apply	$12	$20

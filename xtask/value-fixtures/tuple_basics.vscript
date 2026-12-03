@@ -1,0 +1,29 @@
+int	1
+str	x
+tuple	$0	$1
+print	$2
+size	$2
+kind	$2
+apply	$2	$0
+int	2
+apply	$2	$4
+int	3
+apply	$2	$6
+apply	$2	$1
+int	3
+select	$2	$9
+select	$2	$1
+applyargs	$2	$0	$0
+applyargs	$2	$0
+domain	$2
+mem	$0	$2
+tuple	$0
+cmp	$2	$15
+tuple	$0	$1
+eq	$2	$16
+tuple
+rec
+eq	$17	$18
+tuple
+fcn
+eq	$19	$20

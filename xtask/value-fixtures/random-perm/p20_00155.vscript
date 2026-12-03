@@ -1,0 +1,19 @@
+mv	p_c
+mv	ab
+mv	m1
+mv	q_x
+mv	p_a
+int	0
+int	2147483647
+int	2
+str	nl\nhere
+str	x
+tuple	$0	$2
+fcnn	$3	$0
+fcnn	$8	$8	$1	$4	$3	$1
+norm	$2
+print	$2
+print	$1
+deepnorm	$3
+norm	$4
+print	$10

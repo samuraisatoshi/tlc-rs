@@ -1,0 +1,28 @@
+undef
+str	
+mv	m1
+tuple	$2	$1	$1
+rec	_	$3	_	$3
+fcni	1	$4	$3	$3	$0
+setn	$0	$1	$1	$5
+fcni	1	$0	$0
+fcnn	$1	$0	$1	$1	$1	$2	$1	$5
+norm	$1
+totuple	$7
+cmp	$3	$0
+eq	$4	$4
+fpstate	$8
+norm	$1
+fcn	$9	$1
+except	$6	0	$4
+fpstate	$6	$1	$7
+fp	$6
+fcnn
+print	$5
+excepts	$3	0
+fp	$11
+fp	$6
+totuple	$5
+isnorm	$12
+fp	$4
+fp	$5

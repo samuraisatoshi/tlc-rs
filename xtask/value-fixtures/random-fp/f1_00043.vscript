@@ -1,0 +1,45 @@
+int	4
+mv	m3
+int	7
+undef
+mv	m2
+int	3
+bool	false
+rec	WF_f	$3	c	$6	name	$5	a	$6
+interval	0	6
+recn	_	$1	val	$2	WF_f	$7	x	$2
+setn
+recn	WF_f	$10	x	$0	y	$6
+fcn	$2	$5
+setn	$10
+fp	$10
+fp	$6
+except	$2	0	$13
+fp	$9
+print	$13
+fp	$14
+fp	$8
+eq	$7	$11
+fp	$2
+except	$7	0	$8
+fpx	int	2147483647
+fp	$5
+isnorm	$4
+fpstate	$4
+fpstate	$6	$8	$2
+fpx	int	3
+print	$7
+norm	$13
+fpstate	$1	$1	$0	$6
+torcd	$3
+torcd	$9
+fp	$7
+fpx	byte	215
+fp	$4
+hash	$13
+fp	$10
+select	$9	$6
+fp	$7
+except	$2	0	$10
+fp	$15
+fp	$3

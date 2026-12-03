@@ -1,0 +1,49 @@
+str	
+undef
+int	-2147483648
+bool	true
+int	-2147483648
+int	-1
+int	2147483647
+fcn	$5	$3	$6	$5	$5	$5
+rec	name	$1	f_1	$6	WF_f	$3
+recn	é	$8	y	$6	b	$0	c	$7
+tuple
+interval	5	4
+norm	$1
+deepnorm	$2
+except	$7	2	$4	$0	$2
+deepnorm	$11
+tosetenum	$7
+ppr	$0
+except	$7	1	$5	$3
+cmp	$3	$3
+apply	$10	$5
+excepts	$4	1	1	$6	$13
+fcn	$5	$5	$2	$13	$4	$7	$5	$0	$5	$9
+select	$10	$6
+apply	$17	$0
+except	$5	1	$8	$17
+apply	$7	$20
+except	$17	1	$21	$9
+except	$8	0	$9
+cmp	$4	$2
+cmp	$16	$14
+mem	$8	$8
+pprtext	(FALSE :> "a long string value" @@ 10 :> p_a @@ "a long string value" :> 5 @@ "tab\\there" :> "tab\\there" @@ 1..5 :> p_a @@ -1 :> "abc" @@ "tab\\there" :> 7 @@ -1 :> "tab\\there" @@ 4 :> <<1, 2>> @@ "x" :> TRUE @@ "a long string value" :> "x" @@ 7 :> "tab\\there" @@ "x" :> <<1, 2>> @@ <<1, 2>> :> "x" @@ "tab\\there" :> 7 @@ "x" :> "a long string value" @@ TRUE :> "x" @@ <<1, 2>> :> 4 @@ "tab\\there" :> -1 @@ 7 :> "tab\\there" @@ "abc" :> -1 @@ p_a :> 1..5 @@ "tab\\there" :> "tab\\there" @@ 5 :> "a long string value" @@ p_a :> 10 @@ "a long string value" :> FALSE)	60
+mem	$21	$14
+tosetenum	$5
+pprtext	SUBSET {"x", m1, 1, "tab\\there", "abc", 3, "a long string value", TRUE, 1..5, 4, 1, m1, "tab\\there", "a long string value", 2147483647, -2, 2, 0, "a long string value", m1, FALSE, "abc", 1, 4, 2, 2, 100}	100
+elems	$24
+cmp	$9	$9
+norm	$3
+pprtext	{2, "x", 2, "tab\\there", -2, 100, 1..5, "a long string value", 5, m1, 1..5, "x", 10, FALSE, "abc", 2147483647, 7, 10, 1..5, 4, 3, "a long string value", 10, TRUE, m1, "abc", "tab\\there", "tab\\there", 10, 2}	100
+rec	name	$24	é	$3	a	$21	b	$10
+tuple	$9	$5	$4	$4
+cmp	$24	$8
+eq	$5	$25
+rec	é	$12	f_1	$10	y	$16	val	$23
+except	$7	1	$0	$18
+elems	$17
+cmp	$8	$8
+mem	$24	$16

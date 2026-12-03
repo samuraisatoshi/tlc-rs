@@ -1,0 +1,39 @@
+mv	m4
+mv	q_x
+int	2
+str	x
+fcni	2	$1	$2
+fcn	$1	$1	$0	$2
+fcn
+fcnn	$1	$1
+set
+set
+fcnn	$1	$0	$0	$3
+permute	$7	2	$0	$0	$1	$1
+isnorm	$11
+eq	$7	$11
+tuple	$0	$1	$4
+permute	$1	2	$0	$1	$1	$0
+permute	$7	1	$1	$0
+fcn	$0	$3
+rec	f_1	$1	y	$1	a	$3
+permute	$5	2	$0	$1	$1	$0
+permute	$11	2	$0	$1	$1	$0
+cmp	$11	$13
+eq	$1	$13
+permute	$8	2	$0	$1	$1	$0
+deepnorm	$9
+eq	$7	$18
+permute	$7	1	$1	$1
+deepnorm	$13
+permute	$0	2	$0	$1	$1	$0
+cmp	$11	$17
+permute	$17	0
+cmp	$11	$22
+cmp	$7	$20
+print	$19
+hash	$17
+permute	$4	1	$0	$1
+permute	$0	1	$0	$0
+cmp	$21	$11
+tuple	$1	$8

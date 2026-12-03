@@ -1,0 +1,48 @@
+int	10
+mv	m2
+int	5
+undef
+fcni	1	$0	$2	$2	$2
+fcn	$1	$4	$1	$2	$1	$0
+tuple
+interval	1	4
+eq	$6	$6
+apply	$5	$3
+selectpath	$5	$8
+size	$6
+set	$1	$6	$6	$6	$6
+defined	$7
+apply	$4	$6
+pprtext	[f0 |-> TRUE, f1 |-> 0, f2 |-> 0, f3 |-> 4, f4 |-> FALSE, f5 |-> 100, f6 |-> "abc", f7 |-> FALSE, f8 |-> -2, f9 |-> "tab\\there", f10 |-> 100, f11 |-> 7, f12 |-> 2147483647, f13 |-> p_a, f14 |-> m1, f15 |-> "x", f16 |-> "tab\\there"]	60
+selectpath	$5	$5
+tosetenum	$2
+except	$9	0	$10
+pprtext	[f0 |-> "abc", f1 |-> "x", f2 |-> "abc", f3 |-> "a long string value", f4 |-> 100, f5 |-> "a long string value", f6 |-> "tab\\there", f7 |-> p_a, f8 |-> "a long string value", f9 |-> 1, f10 |-> "x", f11 |-> -2147483648, f12 |-> 1, f13 |-> 7, f14 |-> 4]	100
+deepnorm	$3
+print	$0
+except	$5	2	$12	$2	$6
+tuple	$14	$6
+interval	3	2
+apply	$16	$0
+torcd	$15
+except	$5	2	$18	$14	$8
+excepts	$7	0
+norm	$21
+apply	$4	$1
+selectpath	$6	$10	$18
+tuple	$16	$6
+pprtext	"abc"	20
+apply	$6	$0
+cmp	$15	$23
+apply	$4	$7
+interval	0	1
+cmp	$4	$5
+eq	$27	$17
+eq	$15	$1
+pprtext	<<1, 5, 0, 10, "x", 4, 2, p_a, 3, "x", "tab\\there">>	60
+set
+tofcn	$17
+size	$5
+cmp	$27	$4
+apply	$24	$2
+elems	$6

@@ -1,0 +1,27 @@
+int	-2
+str	nl\nhere
+int	2147483647
+set
+interval	0	3
+tuple	$1	$1	$1	$1
+apply	$5	$2
+eq	$3	$6
+mem	$6	$6
+selectpath	$5	$1	$1
+fcni	1	$5	$7	$7
+tofcn	$5
+eq	$5	$5
+setn	$9	$0
+mem	$2	$0
+pprtext	{1, "a long string value", 2, 2, "abc", "x", "abc", 0, "tab\\there", 7, "a long string value", m1, "abc", 0, 1..5, p_a, 2147483647, "a long string value", 2, "abc", "x"}	20
+kind	$8
+selectpath	$5
+apply	$5	$0
+print	$6
+cmp	$1	$9
+finite	$1
+select	$5	$2
+apply	$5	$2
+finite	$5
+deepnorm	$12
+applyargs	$5	$1

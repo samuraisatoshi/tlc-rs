@@ -1,0 +1,25 @@
+str	q"t
+int	10
+bool	false
+mv	m3
+fcn	$1	$0	$1	$0
+fcn	$0	$0	$0	$4	$0	$2
+rec	x	$0
+tuple
+set	$3	$3	$3	$3	$3	$3
+set	$0	$0	$0	$0	$0	$0
+tuple	$5	$3	$3
+rec	x	$0	name	$0	y	$6	é	$1
+except	$5	2	$0	$11	$7
+tosetenum	$5
+excepts	$4	0
+excepts	$6	2	1	$0	$14	0	$1
+except	$8	0	$1
+mem	$2	$2
+except	$9	0	$16
+except	$6	0	$15
+cmp	$18	$17
+cmp	$16	$14
+deepnorm	$12
+defined	$12
+except	$7	2	$13	$1	$4

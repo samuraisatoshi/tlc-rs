@@ -1,0 +1,27 @@
+int	-2147483648
+str	
+int	-2147483648
+mv	p_a
+mv	m1
+bool	true
+int	3
+fcnn	$2	$6	$0	$3	$2	$4
+interval	0	0
+fcni	-1	$8	$5	$0	$7
+fcn
+setn	$6	$0	$0	$0
+fcni	2	$1	$1	$1
+set	$4
+fcni	2	$12
+fcn	$2	$10	$0	$8	$2	$10
+deepnorm	$6
+interval	1	-1
+fcnn	$0	$14
+cmp	$8	$8
+except	$12	1	$16	$1
+cmp	$14	$17
+kind	$12
+select	$9	$2
+except	$7	1	$6	$14
+defined	$16
+mem	$20	$16

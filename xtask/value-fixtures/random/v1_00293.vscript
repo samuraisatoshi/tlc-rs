@@ -1,0 +1,42 @@
+str	y
+int	3
+int	1
+undef
+mv	m1
+rec	_	$1	name	$4
+fcn	$4	$1	$4	$0	$4	$4	$4	$5
+fcni	1	$3	$3
+tuple	$1
+fcni	1
+tuple	$8	$8
+apply	$9	$1
+deepnorm	$11
+rec	é	$7	x	$5	b	$9
+selectpath	$5	$0	$1
+apply	$6	$5
+elems	$8
+pprtext	5	40
+deepnorm	$10
+apply	$6	$4
+finite	$9
+excepts	$7	0
+interval	1	0
+excepts	$12	1	1	$16	$6
+select	$6	$17
+rec	val	$11	_	$9	val	$9
+kind	$11
+select	$7	$4
+pprtext	"tab\\there"	100
+elems	$6
+cmp	$17	$17
+except	$10	1	$9	$15
+apply	$7	$4
+totuple	$9
+cmp	$0	$0
+deepnorm	$12
+tuple	$3	$14	$4
+pprtext	<<100, "a long string value", "a long string value", "a long string value", 3, "abc", 3, "abc", "abc", "tab\\there">>	80
+mem	$18	$24
+eq	$6	$9
+domain	$25
+print	$3

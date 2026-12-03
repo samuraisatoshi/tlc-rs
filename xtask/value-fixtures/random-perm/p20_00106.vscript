@@ -1,0 +1,26 @@
+mv	q_y
+mv	p_c
+mv	ab
+mv	m4
+mv	m3
+int	5
+str	c
+setn	$4	$0	$4	$2	$3
+tuple	$6
+fcni	1	$7
+recn	a	$2	val	$1	é	$1	f_1	$0
+recn	c	$2	val	$2
+permute	$9	5	$0	$3	$1	$2	$2	$1	$3	$4	$4	$0
+permute	$1	4	$1	$4	$2	$2	$3	$1	$4	$0
+eq	$13	$12
+permute	$1	5	$0	$3	$1	$4	$2	$0	$3	$2	$4	$1
+eq	$9	$12
+print	$14
+eq	$12	$12
+set	$0	$2
+permute	$15	4	$0	$1	$1	$0	$2	$4	$4	$2
+print	$13
+permute	$2	4	$0	$4	$1	$2	$2	$1	$4	$0
+eq	$15	$16
+tuple	$9	$15	$14
+deepnorm	$13

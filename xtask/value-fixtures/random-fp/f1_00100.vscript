@@ -1,0 +1,46 @@
+mv	ab
+int	-2
+mv	m3
+int	2
+int	4
+interval	3	4
+interval	-2	-2
+rec
+tuple
+setn	$3	$3
+fcn	$1	$2	$1	$6
+fcni	1	$0	$0
+excepts	$11	2	0	$0	0	$1
+norm	$1
+applyargs	$8	$12
+hash	$1
+cmp	$11	$10
+excepts	$7	1	0	$8
+fp	$7
+set	$3	$4	$1
+apply	$10	$0
+print	$11
+fpstate	$4
+apply	$10	$2
+fp	$5
+deepnorm	$5
+except	$7	0	$6
+cmp	$13	$12
+fpx	byte	-220	bbd2f0ac85cd16d5
+excepts	$15	1	1	$11	$17
+isnorm	$0
+fp	$11
+domain	$11
+fp	$14
+fp	$1
+fp	$20
+fpx	str	foo
+fpstate	$11	$0	$8
+domain	$8
+norm	$4
+except	$8	1	$5	$0
+fcn	$0	$19	$0	$17	$0	$15
+cmp	$13	$14
+fp	$8
+tosetenum	$14
+fp	$0

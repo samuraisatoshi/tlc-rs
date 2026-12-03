@@ -1,0 +1,33 @@
+undef
+mv	m1
+str	cr\rhere
+mv	m1
+fcn	$1	$3	$1	$0
+fcn	$2	$2	$2	$2	$2	$4	$2	$4	$2	$2
+fcn
+fcnn	$3	$6	$3	$4	$3	$6	$1	$3
+setn	$3
+fcn
+tuple
+interval	-2	4
+fcni	1	$9	$9	$6
+fcn	$1	$9
+apply	$6	$2
+pprtext	<<"abc", 2, 4, "a long string value", "abc", 3, 3, "a long string value", -2, "a long string value", FALSE, 1..5, 1, -2, 1..5, -2147483648>>	20
+except	$8	1	$9	$14
+excepts	$4	1	2	$2	$2	$11
+mem	$3	$1
+except	$8	0	$5
+selectpath	$10	$16	$15
+mem	$4	$9
+tuple
+norm	$3
+domain	$10
+cmp	$2	$11
+domain	$12
+fcni	0	$13	$20
+except	$4	0	$10
+defined	$20
+select	$6	$1
+totuple	$16
+apply	$19	$13

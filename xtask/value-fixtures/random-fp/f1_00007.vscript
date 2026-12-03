@@ -1,0 +1,27 @@
+str	foo
+bool	false
+str	a_b
+str	ab
+str	a_b
+fcn
+recn	é	$2	f_1	$3	c	$0
+tuple
+fcn
+except	$8	0	$5
+except	$5	0	$9
+norm	$8
+fpx	char	53	81e8fce2f4ebc7f7
+torcd	$1
+tosetenum	$5
+tuple	$9	$10
+eq	$12	$2
+tofcn	$8
+fp	$6
+fpx	long	0
+excepts	$6	2	0	$4	1	$0	$12
+fp	$3
+domain	$8
+selectpath	$8	$0
+fcn	$8	$3
+fcni	1
+torcd	$0

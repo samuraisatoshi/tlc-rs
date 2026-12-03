@@ -1,0 +1,9 @@
+str	b
+str	a
+str	c
+cmp	$1	$0
+cmp	$0	$1
+set	$1	$0	$2
+print	$3
+elems	$3
+size	$3

@@ -1,0 +1,38 @@
+undef
+bool	false
+str	q"t
+str	c
+int	10
+int	7
+str	a
+int	2147483647
+tuple	$4	$0	$0
+rec	é	$3	_	$4	y	$7	a	$6
+fcn
+fcnn
+interval	3	4
+setn
+tuple	$10	$10
+tuple
+fpstate	$6	$2	$12
+torcd	$14
+eq	$14	$15
+hash	$6
+except	$5	1	$10	$14
+fpstate	$13	$4	$3
+totuple	$7
+tofcn	$5
+fcn	$4	$15	$5	$15	$5	$1	$4	$5
+fp	$6
+fpx	int	1955920415	652ad93f4a549137
+fpx	long	-1	db7ab2e11405f5c0
+fcn
+fp	$8
+fpstate	$13	$14	$13	$7
+hash	$20
+fp	$15
+fpstate	$9	$1	$18
+apply	$20	$8
+fp	$13
+eq	$15	$22
+norm	$19

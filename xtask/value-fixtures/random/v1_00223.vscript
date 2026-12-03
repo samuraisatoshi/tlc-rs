@@ -1,0 +1,43 @@
+int	2
+mv	ab
+int	100
+recn
+interval	3	4
+fcni	2	$2	$3	$2
+fcn
+interval	1	0
+cmp	$7	$7
+mem	$1	$1
+elems	$2
+elems	$0
+select	$6	$2
+norm	$2
+torcd	$0
+tofcn	$9
+eq	$0	$2
+except	$3	0	$8
+elems	$5
+totuple	$9
+apply	$5	$2
+torcd	$3
+apply	$6	$2
+pprtext	(-2147483648 :> 100 @@ -2147483648 :> m1 @@ "tab\\there" :> 3 @@ "a long string value" :> 3 @@ "abc" :> 2 @@ 4 :> 0 @@ TRUE :> "abc" @@ 7 :> "x" @@ "tab\\there" :> "tab\\there" @@ -2 :> 2 @@ -1 :> "a long string value" @@ "a long string value" :> -1 @@ 2 :> -2 @@ "tab\\there" :> "tab\\there" @@ "x" :> 7 @@ "abc" :> TRUE @@ 0 :> 4 @@ 2 :> "abc" @@ 3 :> "a long string value" @@ 3 :> "tab\\there" @@ m1 :> -2147483648 @@ 100 :> -2147483648)	20
+selectpath	$6	$11
+interval	-2	1
+print	$17
+isnorm	$9
+apply	$5	$12
+norm	$5
+tofcn	$6
+except	$0	2	$12	$18	$15
+select	$3	$4
+apply	$6	$0
+tuple	$14	$22	$10
+selectpath	$3	$23	$18
+eq	$21	$21
+applyargs	$6	$18	$24
+tofcn	$5
+pprtext	SUBSET {"a long string value", 2, p_a, "abc", -2, "x", "abc", "tab\\there", m1, 4, "abc", "tab\\there"}  	80
+apply	$5	$8
+mem	$12	$21
+set	$1	$1	$1

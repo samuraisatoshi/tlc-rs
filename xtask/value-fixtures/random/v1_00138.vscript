@@ -1,0 +1,47 @@
+int	-2147483648
+str	a_b
+int	-1
+bool	false
+str	Name
+tuple	$1	$4	$4	$1
+setn
+fcni	1	$2	$0
+fcni	1	$5	$6	$6	$6
+fcnn	$0	$3	$3	$3	$7	$4
+selectpath	$5
+eq	$7	$7
+pprtext	FALSE	100
+mem	$8	$8
+eq	$6	$6
+pprtext	SUBSET {3, <<1, 2>>, TRUE}}	20
+tofcn	$7
+kind	$2
+domain	$9
+ppr	$7
+eq	$10	$11
+ppr	$6
+kind	$2
+tofcn	$0
+except	$9	1	$4	$11
+except	$5	1	$7	$9
+mem	$9	$8
+select	$8	$2
+pprtext	("x" :> 4 @@ "a long string value" :> -2 @@ "a long string value" :> "a long string value" @@ m1 :> "tab\\there" @@ 1 :> "a long string value" @@ 1..5 :> 100 @@ TRUE :> "x" @@ 1 :> "abc" @@ "tab\\there" :> FALSE @@ 3 :> 5 @@ 1 :> 2 @@ 2 :> 1 @@ 5 :> 3 @@ FALSE :> "tab\\there" @@ "abc" :> 1 @@ "x" :> TRUE @@ 100 :> 1..5 @@ "a long string value" :> 1 @@ "tab\\there" :> m1 @@ "a long string value" :> "a long string value" @@ -2 :> "a long string value" @@ 4 :> "x")	100
+mem	$12	$9
+kind	$16
+fcni	1	$14
+mem	$2	$0
+except	$9	1	$4	$16
+elems	$4
+except	$8	0	$4
+fcni	1	$19
+apply	$7	$15
+domain	$8
+selectpath	$7	$20
+finite	$6
+applyargs	$20	$4	$15
+except	$2	0	$20
+tosetenum	$21
+elems	$6
+tofcn	$25
+eq	$25	$3

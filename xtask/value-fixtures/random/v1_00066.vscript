@@ -1,0 +1,38 @@
+int	0
+int	5
+str	A
+int	0
+mv	m2
+int	1
+str	q"t
+str	c
+rec	name	$2	val	$7	WF_f	$4	f_1	$7
+tuple	$4	$4	$1
+interval	-2	-1
+interval	1	7
+fcn	$5	$2	$0	$4	$5	$0	$5	$1
+setn	$4	$4	$4	$4	$4	$4
+fcn	$4	$3	$4	$12
+fcnn	$4	$10	$4	$3	$4	$1	$4	$4
+select	$8	$2
+except	$15	0	$1
+mem	$1	$0
+cmp	$10	$11
+deepnorm	$4
+tofcn	$14
+pprtext	SUBSET {2, 1..5, 1, 2, "a long string value", "tab\\there", "a long string value", 2147483647, -2, "abc", -2147483648, TRUE, "abc", 2147483647}}	100
+mem	$12	$16
+tuple
+applyargs	$9	$0
+norm	$6
+pprtext	"x"	40
+tofcn	$3
+mem	$8	$8
+select	$9	$0
+eq	$18	$9
+elems	$20
+except	$1	0	$14
+selectpath	$9
+eq	$19	$19
+excepts	$15	2	1	$0	$20	1	$2	$8
+mem	$18	$21

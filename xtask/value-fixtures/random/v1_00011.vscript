@@ -1,0 +1,43 @@
+str	WF_x
+int	5
+mv	ab
+str	q"t
+str	Name
+mv	r_xy
+int	0
+int	10
+set	$7	$6	$0
+fcn	$2	$6
+set
+set	$8	$10	$10	$4
+mem	$10	$1
+size	$3
+mem	$1	$6
+pprtext	[f0 |-> <<1, 2>>, f1 |-> "abc", f2 |-> "x", f3 |-> 2147483647, f4 |-> "x", f5 |-> 1..5, f6 |-> "abc", f7 |-> "a long string value", f8 |-> "x", f9 |-> "tab\\there", f10 |-> 10, f11 |-> "abc", f12 |-> 3, f13 |-> 2147483647, f14 |-> "abc"]}	60
+set	$3	$4	$0
+tuple	$7	$10
+select	$9	$7
+except	$12	1	$10	$11
+pprtext	p_a	80
+fcnn	$5	$1	$5	$0	$5	$14	$2	$0
+except	$16	2	$10	$3	$1
+except	$16	0	$2
+select	$13	$6
+defined	$6
+fcnn
+elems	$18
+cmp	$20	$16
+pprtext	SUBSET {1, -2, "x", "tab\\there", <<1, 2>>, p_a, 10, "a long string value", 2147483647, 1..5, "tab\\there", "abc", 4, "tab\\there", 2, "x", "abc", -2147483648}	80
+pprtext	SUBSET {3, "tab\\there", -2147483648, <<1, 2>>, "tab\\there", "a long string value", <<1, 2>>}	40
+elems	$11
+cmp	$17	$18
+domain	$16
+pprtext	[f0 |-> "abc", f1 |-> "x", f2 |-> "x", f3 |-> FALSE, f4 |-> "a long string value", f5 |-> "x", f6 |-> "tab\\there", f7 |-> "a long string value", f8 |-> "a long string value", f9 |-> "a long string value", f10 |-> 100, f11 |-> "x", f12 |-> "abc", f13 |-> 5, f14 |-> "abc", f15 |-> FALSE, f16 |-> "abc", f17 |-> "tab\\there", f18 |-> 0, f19 |-> -2, f20 |-> 2, f21 |-> 100, f22 |-> 7, f23 |-> "tab\\there", f24 |-> "tab\\there", f25 |-> "x", f26 |-> "a long string value", f27 |-> "x"]	40
+excepts	$10	1	1	$2	$20
+pprtext	<<m1, 1..5, 10, <<1, 2>>, -2, 1, TRUE, -2147483648, <<1, 2>>, 1..5, 100, "tab\\there", "tab\\there", 10, 3, "x", 0, "x", -2147483648, "tab\\there", 2, "x", <<1, 2>>, 5, FALSE, m1, "a long string value", -2, "x">>}	80
+excepts	$8	2	1	$2	$15	1	$1	$15
+torcd	$7
+selectpath	$9	$21	$19
+except	$7	1	$1	$25
+eq	$12	$26
+pprtext	<<"x", 1, "tab\\there", 1, "x", "a long string value", "a long string value", p_a, FALSE, "x", "x", 5, 100, "abc", 10>>	40

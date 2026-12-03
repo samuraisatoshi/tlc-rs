@@ -1,0 +1,36 @@
+mv	m4
+mv	p_b
+int	3
+str	ab
+tuple
+recn	é	$3	a	$0	f_1	$1
+rec	y	$0	WF_f	$1	b	$1	a	$1
+rec	b	$1	val	$1	c	$1	x	$1
+fcn	$1	$1	$0	$0
+rec	y	$1	é	$0
+rec	x	$6	c	$1
+permute	$6	2	$0	$1	$1	$0
+cmp	$11	$11
+eq	$6	$11
+cmp	$6	$11
+eq	$11	$11
+rec	a	$9	x	$3
+cmp	$6	$11
+hash	$11
+norm	$8
+permute	$12	2	$0	$1	$1	$0
+cmp	$11	$13
+permute	$6	1	$0	$0
+deepnorm	$11
+permute	$4	2	$0	$1	$1	$0
+cmp	$12	$13
+permute	$0	2	$0	$1	$1	$0
+fcn	$1	$1	$0	$3
+eq	$13	$15
+fcn
+permute	$8	1	$1	$0
+eq	$4	$15
+cmp	$8	$19
+fcn
+cmp	$12	$13
+eq	$0	$16

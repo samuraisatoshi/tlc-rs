@@ -1,0 +1,12 @@
+mod-override	Mod	A	B
+mod-override	Mod	E	F
+mod-override	Other	C	D
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

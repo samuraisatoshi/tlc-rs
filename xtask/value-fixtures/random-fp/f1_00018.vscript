@@ -1,0 +1,48 @@
+bool	false
+str	SF_a
+undef
+str	WF_x
+int	-1
+str	b
+fcni	-1	$4
+fcni	1	$5	$1
+fcn
+fcni	1	$2	$2
+interval	5	11
+interval	-2	-4
+rec
+fcni	2	$5
+tofcn	$1
+fcni	0	$10
+fpstate	$10	$7	$15
+apply	$12	$5
+fp	$15
+totuple	$14
+interval	0	6
+fcnn	$4	$14	$4	$5	$4	$0
+isnorm	$11
+tuple	$14	$14	$17
+setn	$6	$19	$13	$6	$8	$13
+isnorm	$20
+except	$15	0	$17
+cmp	$6	$8
+fp	$2
+recn	b	$3	name	$5	WF_f	$10	y	$4
+eq	$10	$18
+hash	$7
+fp	$21
+hash	$4
+except	$19	0	$10
+fp	$15
+apply	$6	$11
+fp	$7
+fp	$2
+totuple	$25
+tosetenum	$6
+fpstate
+setn	$5	$3	$1	$1	$5	$5
+hash	$18
+fp	$3
+fp	$0
+except	$19	0	$16
+fp	$0

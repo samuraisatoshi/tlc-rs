@@ -1,0 +1,27 @@
+str	a
+str	foo
+str	a b
+int	5
+fcnn
+recn	é	$0	b	$1
+fcn	$1	$4
+interval	5	3
+setn	$1	$2
+fcn
+pprtext	{FALSE, 2, 1, <<1, 2>>, p_a, 0, "abc", 0, "x", -2, "abc", 2, 2147483647, 100, 4, "x", FALSE, FALSE, "a long string value", TRUE}	60
+domain	$9
+print	$10
+pprtext	"x"	40
+select	$9	$1
+elems	$8
+applyargs	$4	$7	$6
+totuple	$11
+excepts	$5	1	1	$6	$13
+norm	$9
+domain	$9
+elems	$3
+tofcn	$8
+pprtext	4	80
+except	$3	0	$10
+domain	$6
+excepts	$6	2	2	$18	$13	$4	2	$8	$3	$11

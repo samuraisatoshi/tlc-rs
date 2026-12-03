@@ -1,0 +1,47 @@
+int	3
+str	a
+undef
+int	2
+mv	x_
+int	0
+bool	false
+set	$6	$6	$6	$4	$2
+rec
+fcni	0
+select	$8	$1
+totuple	$10
+pprtext	(100 :> "abc" @@ 2147483647 :> "x" @@ "x" :> 3 @@ "x" :> TRUE @@ "tab\\there" :> 10 @@ 10 :> "a long string value" @@ 100 :> -2147483648 @@ "a long string value" :> m1 @@ -2147483648 :> 3 @@ "a long string value" :> TRUE @@ 5 :> <<1, 2>> @@ 3 :> "abc" @@ FALSE :> 10 @@ 10 :> FALSE @@ "abc" :> 3 @@ <<1, 2>> :> 5 @@ TRUE :> "a long string value" @@ 3 :> -2147483648 @@ m1 :> "a long string value" @@ -2147483648 :> 100 @@ "a long string value" :> 10 @@ 10 :> "tab\\there" @@ TRUE :> "x" @@ 3 :> "x" @@ "x" :> 2147483647 @@ "abc" :> 100)	80
+pprtext	<<1, 2>>	60
+cmp	$9	$3
+selectpath	$9
+deepnorm	$5
+mem	$7	$7
+except	$9	2	$0	$5	$0
+elems	$4
+domain	$9
+selectpath	$9	$11
+eq	$11	$13
+excepts	$5	0
+eq	$11	$14
+pprtext	<<p_a, "x", 3, "abc", m1, 0>>	20
+eq	$6	$6
+rec	b	$6	c	$7	a	$6
+except	$3	2	$11	$17	$1
+eq	$17	$10
+kind	$1
+select	$9	$12
+defined	$11
+excepts	$3	0
+eq	$14	$11
+tosetenum	$6
+set	$5	$3	$3	$3	$0	$5
+print	$4
+finite	$2
+rec	y	$0	name	$8
+elems	$16
+domain	$23
+pprtext	<<TRUE, "a long string value", FALSE, "x", 0>>	40
+isnorm	$3
+apply	$8	$1
+apply	$8	$1
+select	$8	$1

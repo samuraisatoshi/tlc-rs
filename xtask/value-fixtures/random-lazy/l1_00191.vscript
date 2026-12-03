@@ -1,0 +1,32 @@
+int	3
+int	0
+int	5
+int	4
+str	abc
+str	
+mv	m3
+set	$6
+setn	$6	$6	$6
+set	$6	$6	$6
+setn
+tuple	$7	$10
+tuple	$4	$3
+defined	$8
+except	$7	0	$0
+set	$8
+unionv	$14
+empty	$10
+deepnorm	$8
+mem	$13	$15
+defined	$7
+sofrcds	val	$15
+elems	$15
+kind	$10
+sofcns	$7	$9
+print	$17
+isnorm	$12
+subseteq	$10	$9
+tosetenum	$9
+set	$14	$9
+unionv	$19
+print	$14

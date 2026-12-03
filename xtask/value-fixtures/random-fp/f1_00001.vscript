@@ -1,0 +1,45 @@
+str	x
+str	cr\rhere
+int	-1
+mv	q_c
+str	ffhere
+str	back\\slash
+int	7
+undef
+fcn	$7	$2
+set	$2	$2	$2	$2	$2	$2
+rec	f_1	$7	_	$3	y	$6	b	$8
+rec	_	$7	b	$3
+hash	$4
+print	$2
+fpstate	$1
+eq	$10	$11
+apply	$11	$0
+applyargs	$8	$2
+cmp	$9	$9
+hash	$8
+hash	$3
+torcd	$12
+fp	$3
+interval	-2	1
+tosetenum	$7
+tuple	$8	$4	$0	$3
+print	$0
+print	$0
+fp	$1
+eq	$11	$11
+fp	$3
+fpstate	$2	$13	$5	$17
+eq	$10	$11
+fp	$1
+except	$10	2	$8	$13	$13
+fp	$3
+fp	$3
+excepts	$10	1	1	$1	$2
+totuple	$10
+fcnn	$0	$17	$0	$19	$4	$0
+deepnorm	$10
+tofcn	$14
+tosetenum	$6
+fpstate	$4	$18
+apply	$8	$8

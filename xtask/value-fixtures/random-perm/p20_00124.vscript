@@ -1,0 +1,19 @@
+mv	p_b
+mv	m3
+int	10
+int	0
+str	a
+str	cr\rhere
+fcnn	$4	$4	$1	$4	$0	$1
+fcni	2	$5	$1	$1	$0
+set	$1
+rec
+print	$5
+norm	$6
+norm	$6
+deepnorm	$0
+deepnorm	$3
+fcn
+norm	$10
+norm	$9
+fcnn	$0	$2	$5	$2

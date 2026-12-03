@@ -1,0 +1,48 @@
+int	-1
+undef
+int	10
+str	x
+int	0
+undef
+str	WF_x
+bool	true
+tuple	$7	$1	$5
+setn
+interval	0	-2
+fcni	1	$0	$2	$0	$0
+rec	val	$7	_	$4	c	$4
+tuple	$6
+fcn
+setn	$13	$8	$8	$8	$1
+rec	b	$8	f_1	$4
+except	$11	0	$10
+domain	$13
+print	$3
+except	$8	1	$3	$16
+mem	$3	$6
+eq	$4	$2
+pprtext	[f0 |-> <<1, 2>>]  	80
+totuple	$6
+apply	$11	$0
+tosetenum	$5
+deepnorm	$10
+elems	$17
+kind	$2
+excepts	$11	1	1	$22	$1
+mem	$5	$21
+mem	$16	$12
+size	$3
+apply	$13	$0
+tosetenum	$1
+excepts	$9	2	2	$22	$18	$5	1	$23	$16
+finite	$13
+eq	$19	$10
+tosetenum	$23
+torcd	$6
+except	$16	2	$19	$6	$14
+eq	$7	$22
+tosetenum	$6
+except	$4	0	$1
+mem	$18	$24
+ppr	$18
+defined	$18

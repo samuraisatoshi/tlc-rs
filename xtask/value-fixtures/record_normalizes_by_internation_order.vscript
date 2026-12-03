@@ -1,0 +1,16 @@
+int	1
+int	2
+rec	zeta	$0	alpha	$1	mid	$0
+isnorm	$2
+print	$2
+isnorm	$2
+size	$2
+domain	$2
+str	alpha
+apply	$2	$4
+str	nope
+apply	$2	$6
+apply	$2	$0
+str	nope
+select	$2	$9
+select	$2	$0

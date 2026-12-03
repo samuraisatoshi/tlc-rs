@@ -1,0 +1,45 @@
+mv	p_b
+mv	x_
+str	bar
+fcni	1	$1	$0
+set	$2	$2
+fcni	-1	$4	$4
+fcnn	$0	$5	$0	$5	$1	$5	$5	$0
+fcn
+fcn	$2	$5	$6	$3	$6	$1	$5	$3	$2	$1
+except	$7	2	$5	$5	$3
+fcnn
+eq	$7	$5
+mem	$5	$10
+tuple	$0	$0	$0
+excepts	$10	0
+interval	5	8
+cmp	$7	$8
+except	$3	1	$2	$11
+size	$6
+except	$10	1	$0	$13
+deepnorm	$9
+print	$8
+domain	$6
+finite	$12
+torcd	$11
+fcni	1
+selectpath	$11	$0
+torcd	$5
+select	$7	$4
+pprtext	<<2147483647, "a long string value", 100, -2, 2147483647, 2147483647, -2147483648, "abc", -2, "x", 2147483647, -1, 10>>	100
+select	$5	$2
+tosetenum	$22
+torcd	$10
+except	$5	0	$6
+isnorm	$19
+selectpath	$6	$7
+interval	3	4
+totuple	$17
+apply	$6	$1
+isnorm	$27
+torcd	$9
+print	$21
+except	$4	0	$6
+except	$10	2	$26	$27	$9
+applyargs	$18	$28	$24

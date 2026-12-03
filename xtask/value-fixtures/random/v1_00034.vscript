@@ -1,0 +1,51 @@
+mv	x_
+bool	false
+int	-1
+recn	y	$2
+tuple
+fcn	$0	$0	$0	$1	$0	$4	$0	$0
+fcnn
+tuple
+interval	1	1
+set	$0	$0
+set	$2	$2	$2	$2	$2	$2
+tuple	$4	$5	$6
+kind	$1
+finite	$4
+isnorm	$2
+selectpath	$7
+deepnorm	$2
+pprtext	[f0 |-> -2, f1 |-> 0, f2 |-> 7, f3 |-> 7, f4 |-> 7, f5 |-> p_a]	100
+except	$4	0	$10
+tuple
+except	$14	0	$14
+pprtext	{"x", 10, 7, 2, 2, "abc"}	20
+domain	$7
+tuple	$12
+except	$2	0	$3
+totuple	$6
+cmp	$17	$14
+cmp	$16	$10
+mem	$18	$19
+cmp	$16	$16
+mem	$18	$1
+applyargs	$5	$7
+except	$6	0	$16
+tosetenum	$21
+cmp	$8	$5
+selectpath	$14	$11	$21
+fcnn	$2	$9	$2	$10	$2	$2	$2	$23
+except	$11	2	$0	$9	$20
+select	$6	$2
+except	$10	2	$12	$18	$22
+print	$1
+domain	$17
+fcni	0	$20	$25	$2	$2
+excepts	$4	0
+eq	$17	$4
+set	$2
+eq	$1	$1
+rec	WF_f	$2	_	$1	x	$0	WF_f	$2
+print	$15
+domain	$6
+tofcn	$3

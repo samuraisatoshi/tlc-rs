@@ -1,0 +1,44 @@
+mv	q_y
+mv	p_a
+mv	m2
+mv	p_c
+int	5
+int	100
+int	4
+str	A
+str	z1
+tuple
+fcni	2
+recn	x	$3
+fcnn	$2	$8	$3	$2
+set	$1	$0	$3	$1	$2
+setn	$3	$3	$1	$3	$3
+print	$4
+permute	$1	4	$0	$0	$1	$2	$2	$1	$3	$3
+cmp	$1	$15
+permute	$14	4	$0	$3	$1	$2	$2	$1	$3	$0
+permute	$12	3	$0	$1	$1	$3	$3	$0
+permute	$10	4	$0	$2	$1	$0	$2	$3	$3	$1
+permute	$0	4	$0	$1	$1	$3	$2	$2	$3	$0
+fcn	$1	$18	$0	$2
+permute	$13	4	$0	$0	$1	$3	$2	$1	$3	$2
+permute	$3	4	$0	$2	$1	$1	$2	$0	$3	$3
+tuple
+cmp	$14	$16
+eq	$0	$19
+permute	$12	3	$0	$2	$2	$3	$3	$0
+cmp	$12	$24
+set	$1	$2	$0	$0
+eq	$22	$19
+cmp	$19	$19
+fcn	$3	$0
+cmp	$13	$21
+fcni	1	$2
+print	$15
+permute	$23	2	$1	$0	$2	$1
+permute	$27	4	$0	$3	$1	$0	$2	$1	$3	$2
+permute	$18	2	$0	$3	$3	$2
+permute	$12	4	$0	$1	$1	$3	$2	$2	$3	$0
+permute	$29	4	$0	$2	$1	$3	$2	$0	$3	$1
+eq	$3	$22
+eq	$3	$22

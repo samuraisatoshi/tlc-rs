@@ -1,0 +1,81 @@
+------ MODULE AST -------
+EXTENDS TLC
+fairness == ""
+ 
+ast == 
+[type     |-> "uniprocess", 
+ name  |-> "Quicksort", 
+ decls  |-> <<[var |-> "Ainit", eqOrIn |-> "\\in", val |-> << "[", "1", "..", "ArrayLen", "->", "1", "..", "ArrayLen", "]" >>], 
+              [var |-> "A", eqOrIn |-> "=", val |-> << "Ainit" >>], 
+              [var |-> "returnVal", eqOrIn |-> "=", val |-> << "1" >>]>>,
+ defs   |-> <<  >>,
+ prcds  |-> <<[name   |-> "Partition", 
+              minusLabels |-> <<>>, plusLabels |-><<>>, proceduresCalled |-><<>>,
+               params |-> <<[var |-> "lo", eqOrIn |-> "=", val |-> << "defaultInitValue" >>], 
+                            [var |-> "hi", eqOrIn |-> "=", val |-> << "defaultInitValue" >>]>>,
+               decls  |-> <<>>,
+               body   |-> <<[label |-> "pt1",
+                             stmts |-> <<[type   |-> "with", 
+                                          var    |-> "piv",
+                                          eqOrIn |-> "\\in",
+                                          exp    |-> << "lo", "..", "(", "hi", "-", "1", ")" >>,
+                                          do     |-> <<[type |-> "assignment",
+                                                        ass  |-> <<[lhs |-> [var |-> "returnVal", sub |-> <<  >>],
+                                                                    rhs |-> << "piv" >>]>>], 
+                                                       [type   |-> "with", 
+                                                        var    |-> "Ap",
+                                                        eqOrIn |-> "\\in",
+                                                        exp    |-> << "{", "AA", "\\in", "PermsOf", "(", "A", ")", ":"
+, "(", "\\A", "i", "\\in", "1", "..", "(", "lo", "-", "1", ")", ":", "AA", "[", "i", "]", "=", "A", "[", "i", "]", ")"
+, "/\\", "(", "\\A", "i", "\\in", "(", "hi", "+", "1", ")", "..", "Len", "(", "A", ")", ":", "AA", "[", "i", "]", "=", "A", "[", "i", "]", ")"
+, "/\\", "(", "\\A", "i", "\\in", "lo", "..", "piv", ",", "j", "\\in", "(", "piv", "+", "1", ")", "..", "hi", ":"
+, "AA", "[", "i", "]", "\\leq", "AA", "[", "j", "]", ")", "}" >>,
+                                                        do     |-> <<[type |-> "assignment",
+                                                                      ass  |-> <<[lhs |-> [var |-> "A", sub |-> <<  >>],
+                                                                                  rhs |-> << "Ap" >>]>>], 
+                                                                     [type |-> "return", from |-> "Partition"]>>]>>]>>]>>], 
+              [name   |-> "QS", 
+              minusLabels |-> <<>>, plusLabels |-><<>>, proceduresCalled |-><<"Partition", "QS">>,
+               params |-> <<[var |-> "qlo", eqOrIn |-> "=", val |-> << "defaultInitValue" >>], 
+                            [var |-> "qhi", eqOrIn |-> "=", val |-> << "defaultInitValue" >>]>>,
+               decls  |-> <<[var |-> "pivot", eqOrIn |-> "=", val |-> << "defaultInitValue" >>]>>,
+               body   |-> <<[label |-> "qs1",
+                             stmts |-> <<[type      |-> "labelIf",
+                                          test      |-> << "qlo", "<", "qhi" >>,
+                                          unlabThen |-> <<[type     |-> "call",
+                                                           returnTo |-> "",
+                                                           to       |-> "Partition",
+                                                           args     |-> <<<< "qlo" >>, 
+                                                                          << "qhi" >>>>]>>,
+                                          labThen   |-> <<[label |-> "qs2",
+                                                           stmts |-> <<[type |-> "assignment",
+                                                                        ass  |-> <<[lhs |-> [var |-> "pivot", sub |-> <<  >>],
+                                                                                    rhs |-> << "returnVal" >>]>>]>>], 
+                                                          [label |-> "qs3",
+                                                           stmts |-> <<[type     |-> "call",
+                                                                        returnTo |-> "",
+                                                                        to       |-> "QS",
+                                                                        args     |-> <<<< "qlo" >>, 
+                                                                                       << "pivot" >>>>]>>], 
+                                                          [label |-> "qs4",
+                                                           stmts |-> <<[type     |-> "callReturn",
+                                                                        from     |-> "QS",
+                                                                        to       |-> "QS",
+                                                                       args     |-> <<<< "pivot", "+", "1" >>, 
+                                                                                      << "qhi" >>>>]
+                                                                                    >>]>>,
+                                          unlabElse |-> <<[type |-> "return", from |-> "QS"]>>,
+                                          labElse   |-> <<>>]
+                                         >>]>>]>>,
+ body  |-> <<[label |-> "main",
+              stmts |-> <<[type     |-> "call",
+                           returnTo |-> "",
+                           to       |-> "QS",
+                           args     |-> <<<< "1" >>, 
+                                          << "Len", "(", "A", ")" >>>>]>>], 
+             [label |-> "test",
+              stmts |-> <<[type |-> "assert", 
+                           exp |-> << "A", "\\in", "PermsOf", "(", "Ainit", ")"
+, "/\\", "\\A", "i", ",", "j", "\\in", "1", "..", "ArrayLen", ":"
+, "(", "i", "<", "j", ")", "=>", "A", "[", "i", "]", "\\leq", "A", "[", "j", "]" >>]>>]>>]
+==========================

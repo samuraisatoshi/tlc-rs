@@ -1,0 +1,43 @@
+int	1
+str	foo
+bool	true
+str	SF_a
+fcn	$0	$0	$0	$2
+fcnn
+interval	1	1
+tuple	$5	$5	$5
+fcni	0	$6	$6	$6
+interval	3	2
+apply	$4	$6
+excepts	$7	0
+norm	$7
+deepnorm	$11
+domain	$7
+apply	$8	$0
+mem	$9	$9
+eq	$9	$7
+isnorm	$11
+cmp	$2	$2
+except	$4	0	$8
+deepnorm	$3
+ppr	$3
+applyargs	$4	$13	$1
+print	$11
+fcni	1	$0	$0	$5
+pprtext	[f0 |-> m1, f1 |-> 2147483647, f2 |-> 10, f3 |-> "tab\\there", f4 |-> p_a, f5 |-> m1, f6 |-> TRUE, f7 |-> "x", f8 |-> "x", f9 |-> "abc", f10 |-> "tab\\there", f11 |-> "tab\\there", f12 |-> 2, f13 |-> "x", f14 |-> p_a, f15 |-> 7, f16 |-> "abc", f17 |-> 4, f18 |-> 5, f19 |-> "x", f20 |-> 1, f21 |-> -2, f22 |-> 7]	20
+deepnorm	$13
+fcnn	$16	$13	$14	$1	$11	$2
+set	$1	$3	$3	$3	$3	$3
+torcd	$11
+eq	$11	$11
+ppr	$17
+except	$8	2	$3	$18	$10
+apply	$17	$1
+totuple	$13
+apply	$8	$0
+except	$4	2	$3	$0	$13
+select	$4	$0
+except	$16	2	$11	$1	$21
+pprtext	{-2, 100, 0, "abc", TRUE, "x", "abc", 3, 4, "tab\\there", "tab\\there", 3, TRUE, m1, <<1, 2>>, 0, "abc", 10, 5, TRUE, FALSE, "abc", "x", -2, 2147483647}	100
+selectpath	$7	$16
+norm	$0

@@ -1,0 +1,39 @@
+str	b
+str	SF_a
+str	z1
+rec
+fcn
+set
+interval	1	0
+fp	$2
+fpx	int	100	d736f90623e9f861
+fp	$3
+except	$3	2	$1	$2	$3
+fpx	char	44893
+fp	$2
+fp	$3
+fp	$2
+selectpath	$4
+fcni	1	$4
+deepnorm	$0
+select	$3	$0
+eq	$3	$7
+norm	$0
+fpstate	$5
+cmp	$1	$2
+torcd	$1
+fpstate	$9
+tofcn	$1
+norm	$5
+isnorm	$7
+domain	$3
+domain	$3
+fp	$6
+excepts	$9	2	0	$0	1	$2	$6
+fp	$11
+set	$0	$0	$2	$0
+apply	$9	$2
+domain	$9
+fp	$10
+norm	$16
+excepts	$9	1	0	$14

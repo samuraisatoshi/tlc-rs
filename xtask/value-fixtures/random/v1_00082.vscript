@@ -1,0 +1,25 @@
+int	0
+int	2
+bool	true
+int	-2147483648
+str	c
+int	1
+bool	false
+fcn	$2	$5	$4	$4
+set	$1
+interval	5	11
+tuple	$8	$8	$8
+set	$3	$5	$5	$1
+fcni	1	$6	$6	$8
+selectpath	$12	$1
+except	$12	2	$9	$1	$6
+finite	$9
+cmp	$13	$1
+eq	$14	$13
+apply	$10	$5
+select	$7	$13
+interval	-2	-3
+ppr	$16
+finite	$16
+size	$6
+select	$7	$1

@@ -1,0 +1,53 @@
+int	4
+int	-1
+int	10
+int	3
+int	1
+int	5
+str	A
+str	bar
+set
+set	$7
+setn	$0
+interval	0	2
+tuple
+subset	$9
+cup	$11	$10
+deepnorm	$8
+set	$1	$4	$2	$2
+cmp	$14	$13
+norm	$2
+cup	$13	$14
+except	$8	1	$3	$9
+subset	$13
+subset	$11
+set	$10	$17
+subset	$16
+set	$19	$19	$10
+unionv	$22
+sofrcds	name	$10	b	$13
+tosetenum	$22
+set
+union	$26
+sofcns	$9	$18
+empty	$26
+subset	$27
+defined	$15
+set
+unionv	$30
+mem	$7	$10
+deepnorm	$10
+print	$20
+subset	$22
+sofcns	$28	$24
+mem	$8	$27
+cap	$10	$2
+finite	$13
+subseteq	$16	$27
+set	$21	$13	$0
+set	$33	$7	$23	$17
+fp	$32
+cmp	$9	$23
+cup	$15	$14
+kind	$11
+finite	$32

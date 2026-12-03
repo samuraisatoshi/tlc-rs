@@ -1,0 +1,19 @@
+int	10
+str	a_b
+str	A
+str	A
+str	a b
+int	5
+set	$5	$0	$5	$5
+fcn
+tuple	$2	$4
+interval	0	0
+apply	$8	$5
+fp	$10
+fp	$2
+fp	$7
+domain	$7
+fp	$7
+eq	$3	$4
+fpstate	$3
+cmp	$0	$5

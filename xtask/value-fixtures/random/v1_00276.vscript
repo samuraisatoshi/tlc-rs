@@ -1,0 +1,31 @@
+mv	p_b
+str	ffhere
+int	10
+int	1
+str	foo
+int	2147483647
+int	0
+fcnn	$0	$2
+fcn
+tuple	$7	$2
+fcn	$0	$4	$0	$4	$0	$3
+fcni	1	$10	$7	$7
+fcni	1	$9	$9
+fcn	$0	$6	$0	$2	$0	$8
+interval	1	4
+interval	5	3
+torcd	$8
+cmp	$10	$7
+tosetenum	$8
+pprtext	[f0 |-> "abc", f1 |-> m1, f2 |-> FALSE, f3 |-> 1, f4 |-> 10, f5 |-> FALSE, f6 |-> 100, f7 |-> "abc", f8 |-> 4, f9 |-> "a long string value", f10 |-> 1..5]	60
+pprtext	[f0 |-> 1, f1 |-> "a long string value", f2 |-> FALSE, f3 |-> "tab\\there", f4 |-> "a long string value", f5 |-> "a long string value", f6 |-> "a long string value", f7 |-> 5, f8 |-> "x", f9 |-> "abc", f10 |-> "x", f11 |-> 10, f12 |-> TRUE, f13 |-> -2147483648, f14 |-> "a long string value", f15 |-> 2, f16 |-> m1, f17 |-> "tab\\there", f18 |-> FALSE, f19 |-> 5, f20 |-> "abc", f21 |-> 4, f22 |-> 5, f23 |-> "abc", f24 |-> "tab\\there", f25 |-> "x", f26 |-> -1, f27 |-> 7, f28 |-> 3, f29 |-> -2147483648]  	60
+size	$10
+mem	$7	$7
+cmp	$0	$0
+print	$10
+size	$7
+except	$2	0	$13
+domain	$12
+eq	$17	$10
+tofcn	$6
+eq	$1	$4

@@ -1,0 +1,35 @@
+mv	p_b
+mv	m3
+mv	m2
+int	100
+int	2
+str	c
+fcn
+fcni	1	$1	$1	$0
+fcni	2	$7
+norm	$6
+fcn	$1	$1	$0	$0	$2	$8
+recn	name	$0	y	$1	a	$7	val	$0
+print	$6
+print	$2
+fcnn	$2	$2
+permute	$0	2	$1	$2	$2	$0
+permute	$0	3	$0	$0	$1	$1	$2	$2
+fcn	$1	$0	$0	$2
+cmp	$13	$13
+setn	$1	$2
+permute	$15	2	$1	$2	$2	$1
+permute	$6	1	$2	$1
+fp	$12
+cmp	$12	$16
+permute	$1	2	$0	$2	$1	$0
+set	$2	$2
+fcn	$0	$0	$2	$2	$17	$0
+cmp	$1	$18
+permute	$1	2	$0	$0	$2	$2
+permute	$2	3	$0	$0	$1	$1	$2	$2
+permute	$14	3	$0	$0	$1	$1	$2	$2
+permute	$9	3	$0	$0	$1	$1	$2	$2
+rec
+set	$1	$0	$2	$2	$1
+permute	$8	2	$1	$0	$2	$1

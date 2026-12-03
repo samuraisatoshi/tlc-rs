@@ -1,0 +1,41 @@
+mv	m1
+mv	p_b
+int	3
+str	a
+mv	q_c
+interval	1	7
+rec	y	$1	c	$0	b	$4	é	$2	y	$3
+tuple	$5	$6
+set	$2	$2
+set	$8	$8	$0	$2	$2	$2
+setn	$2	$2	$2	$2
+fcni	1
+eq	$4	$0
+fpstate	$11	$8	$5
+fp	$10
+fpstate
+applyargs	$6	$8
+totuple	$12
+print	$3
+print	$5
+fpstate
+isnorm	$1
+domain	$11
+fp	$11
+tuple	$6
+excepts	$7	2	0	$10	2	$7	$7	$13
+fp	$10
+apply	$15	$2
+eq	$1	$0
+apply	$15	$2
+set	$3	$3	$3	$3
+cmp	$8	$10
+fpstate
+fp	$18
+except	$19	2	$10	$15	$8
+fpstate	$20
+excepts	$2	0
+except	$10	2	$12	$10	$19
+domain	$7
+hash	$10
+fp	$9

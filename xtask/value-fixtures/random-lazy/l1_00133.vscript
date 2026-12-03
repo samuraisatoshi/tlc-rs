@@ -1,0 +1,48 @@
+int	1
+int	-1
+int	2
+int	7
+int	4
+str	a
+str	A
+str	ab
+str	y
+mv	p_b
+undef
+set	$0	$1	$0	$1
+set	$5	$7	$6
+set	$3
+set	$1	$1	$4	$1
+interval	2	3
+fcni	1	$8	$1	$15
+cup	$13	$14
+diff	$17	$15
+fp	$13
+elemsn	$13
+sofrcds	WF_f	$14	name	$14
+subseteq	$12	$17
+set	$17	$11
+union	$20
+fp	$21
+set	$14	$15
+unionv	$22
+tosetenum	$19
+norm	$23
+elems	$20
+elems	$24
+softuples	$11	$17
+set	$8	$7
+mem	$24	$24
+print	$17
+hash	$19
+cmp	$26	$22
+kind	$26
+deepnorm	$12
+hash	$9
+cup	$14	$21
+subset	$13
+mem	$9	$11
+elemsn	$19
+empty	$22
+cap	$21	$13
+cmp	$21	$27

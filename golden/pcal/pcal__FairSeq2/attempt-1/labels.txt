@@ -1,0 +1,6 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following label was added:
+  Lbl_1 at line 7, column 12
+Parsing completed.
+Translation completed.
+New file FairSeq2.tla written.

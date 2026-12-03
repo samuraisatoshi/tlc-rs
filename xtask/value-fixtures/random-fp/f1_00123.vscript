@@ -1,0 +1,43 @@
+str	bar
+int	-2147483648
+str	c
+bool	false
+int	-1
+str	_
+str	back\\slash
+setn
+set
+fcni	-1	$0	$0	$2
+fcni	0	$6
+set	$2	$0	$6	$0	$2	$0
+fcn	$3	$0
+fp	$2
+fpstate	$8	$12	$0
+apply	$10	$6
+fp	$3
+applyargs	$10	$10
+tofcn	$13
+norm	$6
+apply	$9	$4
+fp	$7
+cmp	$3	$1
+eq	$11	$11
+fpx	byte	-58
+deepnorm	$5
+fp	$9
+fp	$7
+fpx	str	é	17a91a94f7836061
+fpx	long	-1
+except	$8	0	$16
+fpstate	$15
+apply	$10	$4
+tosetenum	$5
+fpstate	$4
+hash	$9
+tosetenum	$16
+cmp	$17	$18
+except	$7	1	$12	$20
+eq	$18	$20
+eq	$10	$12
+norm	$15
+eq	$12	$16

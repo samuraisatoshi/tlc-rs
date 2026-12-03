@@ -1,0 +1,40 @@
+------ MODULE AST -------
+EXTENDS TLC
+fairness == ""
+ 
+ast == 
+[type    |-> "multiprocess", 
+ name  |-> "Peterson", 
+ decls |-> <<[var |-> "flag", eqOrIn |-> "=", val |-> << "[", "i", "\\in", "{", "0", ",", "1", "}", "|->", "FALSE", "]" >>], 
+             [var |-> "turn", eqOrIn |-> "=", val |-> << "0" >>]>>,
+ defs  |-> <<  >>,
+ prcds |-> <<>>,
+ procs |-> <<[name   |-> "proc",
+              fairness |-> "unfair", minusLabels |-> <<>>, plusLabels |-><<>>, proceduresCalled |-><<>>,
+              eqOrIn |-> "\\in",
+              id     |-> << "{", "0", ",", "1", "}" >>,
+              decls  |-> <<>>,
+              body   |-> <<[label |-> "a0",
+                            stmts |-> <<[type    |-> "while", 
+                                         test    |-> << "TRUE" >>,
+                                         labDo   |-> <<[label |-> "a1",
+                                                        stmts |-> <<[type |-> "assignment",
+                                                                     ass  |-> <<[lhs |-> [var |-> "flag", sub |-> << "[", "self", "]" >>],
+                                                                                 rhs |-> << "TRUE" >>]>>]>>], 
+                                                       [label |-> "a2",
+                                                        stmts |-> <<[type |-> "assignment",
+                                                                     ass  |-> <<[lhs |-> [var |-> "turn", sub |-> <<  >>],
+                                                                                 rhs |-> << "Not", "(", "self", ")" >>]>>]>>], 
+                                                       [label |-> "a3",
+                                                        stmts |-> <<[type    |-> "while", 
+                                                                     test    |-> << "flag", "[", "Not", "(", "self", ")", "]", "/\\", "turn", "=", "Not", "(", "self", ")" >>,
+                                                                     labDo   |-> <<>>,
+                                                                     unlabDo |-> <<[type |-> "skip"]>>]>>], 
+                                                       [label |-> "cs",
+                                                        stmts |-> <<[type |-> "skip"]>>], 
+                                                       [label |-> "a4",
+                                                        stmts |-> <<[type |-> "assignment",
+                                                                     ass  |-> <<[lhs |-> [var |-> "flag", sub |-> << "[", "self", "]" >>],
+                                                                                 rhs |-> << "FALSE" >>]>>]>>]>>,
+                                         unlabDo |-> <<>>]>>]>>]>>]
+==========================

@@ -1,0 +1,21 @@
+mv	ab
+mv	p_a
+mv	m4
+mv	q_y
+mv	m1
+int	2
+str	nl\nhere
+fcn	$4	$3	$1	$0
+setn	$1	$1	$2	$7	$4
+set	$2	$4	$1	$2	$0
+fcn	$2	$2	$5	$9
+fcnn
+norm	$4
+deepnorm	$2
+permute	$0	5	$0	$4	$1	$2	$2	$3	$3	$0	$4	$1
+cmp	$0	$12
+eq	$12	$12
+eq	$0	$12
+tuple	$7	$4	$1
+eq	$0	$12
+hash	$12

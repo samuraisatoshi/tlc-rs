@@ -1,0 +1,178 @@
+# CI da camada 2 (CD-TLARS-056): as réguas que precisam do jar pinado e dos dois corpus.
+# O fetch-oracle baixa o jar da release v1.7.4 e os dois corpus nos commits fixados; o doctor é o
+# gate: SHA-256 do jar, HEAD de cada corpus ou corpus vazio reprovam o job antes de qualquer régua.
+# .refs/ e benchmark/ não entram no cache: o sha tem de ser conferido a cada rodada.
+#
+# Dois custos, medidos: o noturno roda as 5 réguas e levava ~20 min; a bench-check inteira não caía
+# em 20 min porque 32 specs do piso são timeout do jar (até 600 s cada) e não produzem paridade
+# nenhuma. A bench roda uma vez por semana (e no disparo manual), só nas specs comparáveis do piso
+# (--classes same,difere), em 8 fatias determinísticas de ~17 specs cada — ~20 min por job.
+name: Oráculo (camada 2)
+
+on:
+  schedule:
+    # Noturno: 03:17 UTC = 00:17 em São Paulo; as 5 réguas, sem bench.
+    - cron: "17 3 * * *"
+    # Semanal (domingo): 04:17 UTC; a bench em 8 fatias.
+    - cron: "17 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: "Rodar a bench (8 fatias de ~20 min); sem ela, só as 5 réguas"
+        type: boolean
+        default: true
+      shards:
+        description: 'Quais fatias, como JSON: "[1,2,3,4,5,6,7,8]" ou "[1]"'
+        type: string
+        default: "[1,2,3,4,5,6,7,8]"
+
+permissions:
+  contents: read
+
+concurrency:
+  # O agendado serializa por ref (uma rodada por vez); o disparo manual é independente, para as
+  # três rodadas da prova rodarem em paralelo.
+  group: oraculo-camada-2-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'agendado' }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  NO_COLOR: "1"
+
+jobs:
+  reguas:
+    name: as 5 réguas
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # Canal fixado em 1.97.1, o mesmo da camada 1 (CD-TLARS-036): o comando não muda, só o canal.
+      - name: Toolchain Rust (1.97.1, com rustfmt e clippy)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Java 21 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Versões medidas
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          java -version
+
+      - name: Cache de ~/.cargo e target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: camada-2
+
+      - name: cargo build --release --workspace
+        run: cargo build --release --workspace
+
+      # Só os artefatos pinados: jar (sha256) e os dois corpus (HEAD). Idempotente: numa rodada
+      # seguinte nada é baixado de novo se os pins baterem.
+      - name: cargo xtask fetch-oracle (jar + os dois corpus)
+        run: cargo xtask fetch-oracle
+
+      # Gate: se o jar não for o pinado (SHA-256) ou um corpus não estiver no commit pinado, o job
+      # falha aqui, antes de qualquer régua — não adianta medir paridade contra o oráculo errado.
+      - name: cargo xtask doctor (gate do ambiente)
+        run: cargo xtask doctor
+
+      # As réguas rodam o binário release do xtask (o mesmo que a camada 1 usa), e não `cargo
+      # xtask`, que compilaria em debug: a check-check mediu 188 s em release e passou de 5 min
+      # em debug (interrompida). O prazo de cada régua é o do comando; nenhum foi reduzido.
+      - name: check-check (o verificador novo contra o resumo da busca do jar)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/check-check.log"
+          ./target/release/xtask check-check | tee "$log"
+          echo "::notice title=régua check-check::$(grep -m1 'Arquivos comparados' "$log")"
+
+      - name: eval-check (o avaliador novo contra o do jar)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/eval-check.log"
+          ./target/release/xtask eval-check | tee "$log"
+          echo "::notice title=régua eval-check::$(grep -m1 'Arquivos comparados' "$log")"
+
+      - name: cli-check (o binário tlc-rs contra as linhas de comando do jar)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/cli-check.log"
+          ./target/release/xtask cli-check --binary target/release/tlc-rs --work "$RUNNER_TEMP/cli-check" --timeout-secs 300 | tee "$log"
+          echo "::notice title=régua cli-check::$(grep -m1 'Pares comparados' "$log")"
+
+      - name: liveness-check (jar e binário com -lncheck final)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/liveness-check.log"
+          ./target/release/xtask liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/liveness-check" | tee "$log"
+          echo "::notice title=régua liveness-check::$(grep -m1 'Liveness:' "$log")"
+
+      - name: help-check (cada tópico da ajuda do binário contra o selo)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/help-check.log"
+          ./target/release/xtask help-check --binary target/release/tlc-rs --work "$RUNNER_TEMP/help-check" | tee "$log"
+          echo "::notice title=régua help-check::$(grep -m1 'pedidos conferidos' "$log")"
+
+  bench:
+    name: bench-check fatia ${{ matrix.shard }}/8
+    # Semanal (domingo) ou disparo manual; o noturno nunca roda a bench.
+    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '17 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.bench) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Uma fatia vermelha não pode esconder as outras sete.
+      fail-fast: false
+      matrix:
+        # A lista vem do input; no schedule não há input e o padrão são as 8 fatias.
+        shard: ${{ fromJSON(github.event.inputs.shards || '[1,2,3,4,5,6,7,8]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Toolchain Rust (1.97.1)
+        uses: dtolnay/rust-toolchain@1.97.1
+
+      - name: Java 21 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Cache de ~/.cargo e target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: camada-2
+
+      - name: cargo build --release --workspace
+        run: cargo build --release --workspace
+
+      - name: cargo xtask fetch-oracle (jar + os dois corpus)
+        run: cargo xtask fetch-oracle
+
+      - name: cargo xtask doctor (gate do ambiente)
+        run: cargo xtask doctor
+
+      # Só as classes que provam paridade (same e difere): 140 das 245 specs do piso. As 73
+      # incompletas e as 32 de timeout do jar não comparam nada e são justamente o custo que
+      # estourava o prazo. `--shard` fatia essa seleção na ordem do piso: 8 fatias cobrem as 140
+      # uma vez cada (teste de partição em cli/bench_check.rs) e a fatia só confere o que mediu.
+      - name: bench-check (fatia ${{ matrix.shard }}/8, comparáveis do piso)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/bench-check.log"
+          ./target/release/xtask bench-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --classes same,difere --shard ${{ matrix.shard }}/8 --timeout-secs 600 --work "$RUNNER_TEMP/bench-check" | tee "$log"
+          echo "::notice title=régua bench-check ${{ matrix.shard }}/8::$(grep -m1 'comparados ' "$log" || tail -n 1 "$log")"

@@ -1,0 +1,46 @@
+str	a b
+str	a
+int	100
+str	a b
+str	ab
+mv	x_
+str	_
+int	4
+fcni	1	$1	$0	$6
+setn
+set	$7	$7
+fcnn	$2	$2	$2	$1	$2	$7
+set	$7	$7	$2	$7	$7
+setn	$5
+rec	_	$5
+hash	$7
+apply	$8	$4
+fp	$12
+except	$12	0	$12
+fpstate	$6
+select	$8	$1
+fp	$7
+excepts	$13	0
+fp	$7
+tofcn	$4
+hash	$16
+hash	$12
+fpx	str	back\\slash
+fp	$9
+fcnn	$5	$8	$5	$13	$5	$10
+fp	$8
+fp	$3
+fpstate	$17	$13
+cmp	$20	$11
+fp	$0
+except	$8	2	$7	$7	$20
+hash	$21
+isnorm	$9
+fpstate
+fpx	str	WF_x
+isnorm	$7
+eq	$1	$4
+applyargs	$11	$0	$6
+torcd	$7
+except	$7	0	$14
+isnorm	$12

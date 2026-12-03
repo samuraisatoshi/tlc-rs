@@ -1,0 +1,9 @@
+[package]
+name = "tla-seal"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "SHA-256 e o selo de integridade dos textos que o tlc-rs imprime (a ajuda para agents)"
+
+# Sem dependências externas (decisão D9): o hash é o do FIPS 180-4, escrito com a biblioteca padrão.
+[dependencies]

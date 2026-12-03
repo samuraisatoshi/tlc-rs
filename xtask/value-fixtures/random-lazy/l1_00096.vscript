@@ -1,0 +1,32 @@
+int	2
+int	0
+int	-1
+int	5
+int	1
+int	3
+str	y
+str	c
+str	A
+str	bar
+mv	r_xy
+set
+set	$4
+set	$10	$10	$10	$10
+set	$5	$5	$3	$3
+rec	WF_f	$5	b	$1	y	$0
+tosetenum	$13
+cap	$14	$11
+tosetenum	$17
+empty	$11
+tosetenum	$14
+except	$13	1	$7	$0
+cmp	$17	$13
+norm	$16
+ppr	$20
+print	$13
+set	$19
+unionv	$21
+norm	$18
+set	$12	$22	$21
+union	$23
+cmp	$21	$3

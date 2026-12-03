@@ -1,0 +1,23 @@
+int	3
+bool	false
+int	3
+undef
+int	-1
+str	tab\there
+int	-2
+bool	false
+recn	c	$6	f_1	$2
+interval	-2	1
+fcn	$5	$4	$5	$3	$5	$8
+rec	f_1	$7	WF_f	$6	x	$9
+set	$0	$2	$2	$2	$4	$2
+tuple	$2	$4
+eq	$12	$8
+apply	$11	$5
+torcd	$5
+tuple	$13	$13	$13	$13
+fp	$13
+interval	5	5
+tofcn	$17
+norm	$3
+fpstate

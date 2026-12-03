@@ -1,0 +1,22 @@
+str	SF_a
+str	nl\nhere
+int	5
+bool	true
+interval	0	6
+fcni	1
+recn
+fcnn
+interval	1	1
+fcnn
+totuple	$2
+domain	$5
+tofcn	$7
+tosetenum	$9
+mem	$6	$5
+cmp	$0	$1
+eq	$6	$6
+finite	$10
+mem	$0	$0
+cmp	$3	$3
+cmp	$11	$12
+mem	$11	$9

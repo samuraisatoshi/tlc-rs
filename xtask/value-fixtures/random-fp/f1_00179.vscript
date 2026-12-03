@@ -1,0 +1,51 @@
+undef
+int	-1
+int	10
+str	
+str	y
+int	7
+int	10
+int	-2
+set	$3	$4	$3	$4	$4	$3
+rec	x	$4	WF_f	$0
+setn	$1	$1	$2
+fcn
+fcni	1
+set	$1	$7	$5	$5	$5	$6
+tuple	$0	$0	$1	$7
+fcni	1	$5	$4	$10
+fp	$15
+setn	$6
+hash	$10
+excepts	$11	0
+tosetenum	$11
+tofcn	$3
+set	$6	$7	$7	$1	$5
+eq	$0	$8
+except	$10	2	$4	$6	$14
+deepnorm	$21
+fcn
+apply	$15	$6
+print	$20
+torcd	$11
+isnorm	$1
+totuple	$10
+hash	$1
+tosetenum	$21
+cmp	$6	$5
+fpstate	$0	$10
+apply	$12	$1
+fpstate	$1	$22	$5	$12
+cmp	$23	$21
+fp	$4
+eq	$27	$12
+fp	$0
+apply	$11	$4
+excepts	$22	0
+hash	$13
+fp	$2
+torcd	$23
+fp	$15
+fp	$15
+fp	$12
+rec	é	$17	b	$18

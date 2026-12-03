@@ -1,0 +1,19 @@
+mv	p_b
+mv	m1
+int	3
+int	-2
+int	0
+str	Name
+str	c
+rec
+fcni	0	$0	$0	$0
+fcnn	$1	$0	$7	$0	$5	$1	$0	$0
+fcn	$1	$1
+rec
+deepnorm	$3
+permute	$10	2	$0	$0	$1	$1
+isnorm	$12
+permute	$7	2	$0	$0	$1	$1
+tuple	$0	$0
+rec	c	$1	WF_f	$0	_	$0	é	$1
+deepnorm	$13

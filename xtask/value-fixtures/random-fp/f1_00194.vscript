@@ -1,0 +1,48 @@
+str	a_b
+bool	true
+int	4
+mv	m2
+str	Name
+fcnn	$2	$3	$2	$0
+fcni	0	$2	$2	$2
+interval	5	6
+interval	1	0
+fcn	$4	$8	$5	$1	$5	$1	$5	$0	$4	$5
+tuple	$9	$4	$4
+fcni	1
+fcn	$3	$10	$3	$8	$3	$11	$3	$9
+setn	$2	$2	$2	$2	$2	$2
+fpstate	$3	$6
+norm	$10
+eq	$2	$2
+fpstate	$0	$3	$12
+norm	$4
+norm	$11
+except	$9	2	$0	$0	$10
+setn	$3
+fpx	char	30409	f43868f449e72519
+tosetenum	$10
+fpx	int	7	b3fcbeae31775b3c
+tuple	$16	$16	$14	$14
+applyargs	$12	$0
+fpstate	$10
+fcn	$6	$11
+fpstate
+tosetenum	$16
+fcni	-1	$8
+cmp	$19	$9
+cmp	$12	$1
+excepts	$17	2	1	$2	$11	2	$2	$13	$10
+except	$13	1	$11	$19
+fpstate
+fp	$0
+print	$12
+fpstate	$9
+excepts	$5	0
+tosetenum	$7
+apply	$19	$10
+fp	$8
+rec	c	$23	x	$3
+excepts	$27	2	0	$3	1	$22	$19
+fcni	-1	$5	$9	$6
+except	$19	1	$7	$17

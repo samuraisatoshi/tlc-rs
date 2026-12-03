@@ -1,0 +1,17 @@
+0	N_Module	N_Module	1:11:3:4	4	-
+1	N_BeginModule	N_BeginModule	1:11:1:28	3	-
+2	_BM2	---- MODULE	1:11:1:21	0	0
+2	IDENTIFIER	M	1:23:1:23	0	0
+2	SEPARATOR	----	1:25:1:28	0	0
+1	N_Extends	N_Extends	2147483647:2147483647:-2147483648:-2147483648	-	-
+1	N_Body	N_Body	2:1:2:6	1	-
+2	N_OperatorDefinition	N_OperatorDefinition	2:1:2:6	-	3
+3	N_IdentLHS	N_IdentLHS	2:1:2:1	1	-
+4	IDENTIFIER	x	2:1:2:1	0	0
+3	DEF	==	2:3:2:4	0	0
+3	N_Number	N_Number	2:6:2:6	1	-
+4	NUMBER_LITERAL	1	2:6:2:6	0	0
+1	N_EndModule	N_EndModule	3:1:3:4	1	-
+2	END_MODULE	====	3:1:3:4	0	0
+#dependencies
+#parsed

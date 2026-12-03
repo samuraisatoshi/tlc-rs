@@ -1,0 +1,8 @@
+---- MODULE thm_basic ----
+EXTENDS Naturals
+THEOREM TRUE
+THEOREM T == TRUE
+LEMMA L == 1 = 1
+PROPOSITION P == TRUE
+COROLLARY C == TRUE
+====

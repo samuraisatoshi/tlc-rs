@@ -1,0 +1,34 @@
+bool	true
+str	a
+int	0
+str	c
+str	foo
+int	2147483647
+fcnn
+recn	WF_f	$6	b	$4
+set	$4	$3	$4	$3	$1
+set	$3	$1	$1	$4
+fp	$2
+fp	$8
+hash	$5
+fp	$1
+norm	$0
+domain	$6
+hash	$2
+fp	$9
+tofcn	$1
+except	$5	0	$11
+cmp	$2	$2
+except	$6	1	$9	$12
+tosetenum	$13
+fcni	2
+fp	$9
+fp	$0
+fpstate	$4	$8
+fpx	char	105	e6b66eb4e96c6689
+fpx	int	-1122044299	f0944a8d91f3a8c7
+fpx	int	7
+excepts	$7	2	1	$13	$8	0	$14
+fpx	char	72
+norm	$8
+deepnorm	$13

@@ -1,0 +1,23 @@
+int	1
+undef
+int	2
+str	ab
+interval	0	6
+set	$3	$3	$3	$3	$3
+fcnn	$0	$0	$0	$3	$2	$3	$0	$1
+setn
+tuple	$2	$0	$0
+fcn	$3	$0
+interval	5	8
+fp	$3
+hash	$5
+excepts	$2	0
+tosetenum	$10
+cmp	$0	$2
+setn
+fp	$12
+fpx	char	47718
+excepts	$6	1	2	$3	$0	$9
+hash	$8
+hash	$3
+fpstate

@@ -1,0 +1,40 @@
+int	100
+int	3
+str	_
+mv	x_
+int	7
+str	cr\rhere
+tuple	$1	$4	$1
+set
+recn	_	$7	a	$2	name	$2	é	$1
+interval	5	8
+setn
+interval	1	0
+isnorm	$8
+apply	$6	$0
+select	$8	$5
+apply	$6	$1
+defined	$10
+apply	$6	$4
+apply	$8	$5
+kind	$9
+excepts	$4	2	1	$8	$5	1	$15	$13
+fcnn	$3	$15	$3	$8	$3	$4	$3	$9
+pprtext	{"abc", 5, 0, 7, "abc", "tab\\there", 5, 10, 4, TRUE}	60
+cmp	$14	$16
+print	$4
+fcni	-1	$0	$13	$17
+deepnorm	$13
+excepts	$7	0
+excepts	$4	0
+set
+excepts	$10	0
+eq	$0	$1
+eq	$15	$17
+mem	$11	$3
+torcd	$17
+kind	$7
+cmp	$19	$18
+pprtext	SUBSET {m1, 2, "tab\\there", 5, "abc", p_a, "a long string value", m1, m1, FALSE, -2, "abc", TRUE, "x", <<1, 2>>, p_a}	80
+torcd	$23
+mem	$5	$15

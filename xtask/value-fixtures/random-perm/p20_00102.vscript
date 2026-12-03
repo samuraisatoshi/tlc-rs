@@ -1,0 +1,30 @@
+mv	m2
+mv	m4
+mv	m3
+int	100
+int	7
+recn	val	$1	é	$1
+set	$0	$2	$2
+set	$2	$2	$0	$2
+tuple	$4	$1
+norm	$8
+deepnorm	$3
+permute	$8	2	$1	$2	$2	$1
+deepnorm	$8
+cmp	$9	$9
+eq	$8	$9
+norm	$9
+permute	$0	3	$0	$0	$1	$2	$2	$1
+eq	$0	$10
+cmp	$10	$9
+cmp	$0	$10
+rec	y	$0	name	$0
+permute	$0	3	$0	$2	$1	$0	$2	$1
+norm	$9
+eq	$0	$12
+cmp	$9	$12
+cmp	$0	$10
+permute	$2	2	$0	$1	$1	$0
+tuple	$1	$2	$0
+permute	$13	1	$0	$1
+permute	$1	2	$0	$0	$2	$2

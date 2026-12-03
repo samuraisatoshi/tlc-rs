@@ -1,0 +1,19 @@
+str	a
+int	0
+str	bar
+int	1
+tuple	$2	$0
+fcn	$0	$4	$2	$1	$0	$0
+fcn	$0	$3	$2	$5	$2	$0	$0	$4
+cmp	$5	$5
+elems	$3
+applyargs	$6	$2
+cmp	$0	$2
+applyargs	$4	$1
+deepnorm	$3
+eq	$0	$4
+select	$4	$1
+selectpath	$6	$7
+mem	$6	$5
+totuple	$7
+elems	$0

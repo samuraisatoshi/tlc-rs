@@ -1,0 +1,9 @@
+init	5
+next	"texto"
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

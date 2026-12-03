@@ -1,0 +1,11 @@
+int	5
+str	x
+mv	m
+cmp	$0	$1
+eq	$0	$1
+cmp	$0	$2
+eq	$0	$2
+except	$0	1	$0	$1
+except	$0	0	$1
+excepts	$0	0
+excepts	$0	1	1	$0	$1

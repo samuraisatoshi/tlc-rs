@@ -1,0 +1,45 @@
+int	10
+int	7
+int	4
+int	2
+str	c
+str	A
+str	ab
+str	a
+setn
+set	$1
+setn	$8	$8
+set	$5
+interval	1	4
+tuple	$4	$4	$10
+softuples	$10	$0
+tosetenum	$11
+sofcns	$12	$9
+sofcns	$16	$16
+tosetenum	$16
+ppr	$10
+finite	$18
+cmp	$8	$14
+kind	$10
+print	$18
+set
+defined	$17
+deepnorm	$11
+sofcns	$19	$8
+subset	$17
+ppr	$10
+mem	$13	$15
+hash	$14
+set	$20	$10	$12
+unionv	$22
+norm	$11
+norm	$21
+mem	$13	$15
+cmp	$11	$17
+diff	$15	$8
+diff	$15	$10
+kind	$8
+cmp	$16	$18
+subset	$11
+defined	$18
+set	$10	$18	$15	$11

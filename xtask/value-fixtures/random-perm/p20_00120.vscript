@@ -1,0 +1,36 @@
+mv	m1
+mv	q_x
+int	10
+int	7
+int	3
+str	q"t
+str	bar
+rec	_	$1	é	$3
+recn	c	$1	name	$1	y	$0	b	$1
+recn
+print	$2
+permute	$7	2	$0	$0	$1	$1
+isnorm	$10
+cmp	$7	$10
+permute	$8	2	$0	$1	$1	$0
+print	$4
+cmp	$8	$11
+permute	$0	2	$0	$0	$1	$1
+cmp	$8	$11
+permute	$1	1	$1	$1
+permute	$7	2	$0	$0	$1	$1
+eq	$0	$12
+permute	$1	2	$0	$0	$1	$1
+eq	$1	$15
+eq	$0	$12
+permute	$0	1	$1	$1
+rec
+permute	$16	1	$1	$1
+eq	$18	$16
+permute	$1	2	$0	$0	$1	$1
+permute	$19	2	$0	$1	$1	$0
+cmp	$16	$12
+fp	$16
+eq	$7	$14
+deepnorm	$13
+fcn

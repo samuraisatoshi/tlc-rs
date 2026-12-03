@@ -1,0 +1,5 @@
+BEGIN_PRAGMA	--->	1:1	1:4
+NUMBER	12	1:5	1:6
+IDENTIFIER	ab	1:8	1:9
+EOF		1:9	1:9
+#end-of-file

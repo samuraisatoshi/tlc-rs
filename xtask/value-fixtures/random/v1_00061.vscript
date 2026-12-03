@@ -1,0 +1,23 @@
+mv	p_a
+int	2147483647
+int	5
+int	-1
+bool	true
+int	-2
+interval	3	9
+fcn	$1	$0	$0	$5
+interval	0	0
+set	$8	$8	$1
+tuple	$4	$4
+fcnn	$1	$4	$2	$4	$1	$0	$2	$8
+fcn
+fcn	$1	$6
+selectpath	$11
+defined	$6
+kind	$14
+domain	$7
+apply	$11	$3
+print	$10
+setn	$0	$0	$0	$0	$0	$0
+except	$7	1	$15	$8
+finite	$5

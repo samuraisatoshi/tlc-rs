@@ -1,0 +1,5 @@
+---- MODULE expr_if ----
+a == IF TRUE THEN 1 ELSE 2
+b == IF 1 THEN 2 ELSE 3
+c == IF TRUE THEN IF FALSE THEN 1 ELSE 2 ELSE 3
+====

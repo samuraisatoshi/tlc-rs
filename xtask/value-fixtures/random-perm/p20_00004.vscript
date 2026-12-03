@@ -1,0 +1,19 @@
+mv	q_y
+mv	p_a
+int	5
+str	a
+str	a
+tuple	$1
+set	$0	$0	$1
+fcn	$0	$4	$1	$0
+fcni	1	$1
+recn	a	$0	é	$1	x	$1
+fcni	2	$1	$1
+setn	$1	$0	$1	$0
+deepnorm	$5
+permute	$5	2	$0	$1	$1	$0
+norm	$12
+tuple	$1	$5
+set	$1	$0	$1	$1
+permute	$13	2	$0	$1	$1	$0
+cmp	$5	$12

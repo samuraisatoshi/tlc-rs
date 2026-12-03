@@ -1,0 +1,22 @@
+mv	m1
+mv	p_a
+mv	m3
+int	10
+int	3
+int	3
+fcn	$0	$0	$2	$2
+set	$2	$2	$0	$2
+rec	f_1	$2
+recn	val	$1	_	$2
+fcn	$0	$1
+fcn	$4	$0
+permute	$10	3	$0	$1	$1	$2	$2	$0
+isnorm	$12
+permute	$2	3	$0	$0	$1	$1	$2	$2
+permute	$1	2	$0	$1	$2	$2
+fcn
+isnorm	$13
+cmp	$1	$14
+fcn	$1	$1	$4	$0
+permute	$8	3	$0	$0	$1	$2	$2	$1
+eq	$2	$13

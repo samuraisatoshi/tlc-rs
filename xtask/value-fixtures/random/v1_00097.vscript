@@ -1,0 +1,20 @@
+str	z1
+undef
+int	100
+undef
+interval	0	-2
+setn	$0
+tuple
+fcni	0	$4
+interval	5	3
+rec	c	$8	é	$3	name	$8	x	$8
+deepnorm	$1
+apply	$7	$8
+fcni	2	$0	$0
+deepnorm	$7
+mem	$0	$0
+pprtext	"abc"	60
+deepnorm	$6
+pprtext	("x" :> 10 @@ "a long string value" :> 2147483647 @@ 2147483647 :> "x" @@ 0 :> 100 @@ "tab\\there" :> "tab\\there" @@ p_a :> "x" @@ -2 :> "abc" @@ m1 :> 7 @@ "x" :> 2147483647 @@ 4 :> -2 @@ "a long string value" :> "a long string value" @@ -2 :> 4 @@ 2147483647 :> "x" @@ 7 :> m1 @@ "abc" :> -2 @@ "x" :> p_a @@ "tab\\there" :> "tab\\there" @@ 100 :> 0 @@ "x" :> 2147483647 @@ 2147483647 :> "a long string value" @@ 10 :> "x")	20
+domain	$6
+mem	$0	$0

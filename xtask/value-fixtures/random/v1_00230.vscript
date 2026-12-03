@@ -1,0 +1,38 @@
+int	0
+str	é
+int	-2147483648
+bool	false
+str	ffhere
+fcn	$0	$0
+set	$2	$2
+set
+set	$1
+set	$4	$1	$1	$1	$1	$4
+fcni	1	$7	$8
+recn	x	$3	a	$6	val	$9
+set
+cmp	$7	$6
+applyargs	$10	$12
+kind	$4
+except	$6	1	$11	$5
+select	$11	$4
+set	$4	$4
+deepnorm	$9
+eq	$12	$14
+except	$7	0	$0
+tuple
+setn	$2
+select	$10	$1
+except	$19	1	$4	$2
+pprtext	SUBSET {-2, p_a, "abc", 1..5, -2147483648, "x", 4, "abc", 4, 5, FALSE, 4, "a long string value", m1, TRUE, 100, FALSE}	40
+pprtext	SUBSET {7, 3, -2147483648, 2147483647, FALSE, "a long string value", "a long string value", "tab\\there", "tab\\there", "x", 1..5, "x"}	20
+except	$16	0	$3
+norm	$12
+elems	$10
+totuple	$13
+eq	$10	$21
+applyargs	$11	$15	$3
+eq	$4	$19
+defined	$19
+mem	$14	$24
+tosetenum	$0

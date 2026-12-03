@@ -1,0 +1,60 @@
+int	1
+int	2
+tuple	$0	$1
+set	$0
+cup	$2	$3
+elems	$4
+size	$4
+print	$4
+finite	$4
+mem	$0	$4
+isnorm	$4
+cup	$3	$2
+elems	$5
+size	$5
+print	$5
+finite	$5
+mem	$0	$5
+isnorm	$5
+cap	$2	$3
+elems	$6
+size	$6
+print	$6
+finite	$6
+mem	$0	$6
+isnorm	$6
+cap	$3	$2
+elems	$7
+size	$7
+print	$7
+finite	$7
+mem	$0	$7
+isnorm	$7
+cap	$2	$2
+elems	$8
+size	$8
+print	$8
+finite	$8
+mem	$0	$8
+isnorm	$8
+diff	$2	$3
+elems	$9
+size	$9
+print	$9
+finite	$9
+mem	$0	$9
+isnorm	$9
+diff	$3	$2
+elems	$10
+size	$10
+print	$10
+finite	$10
+mem	$0	$10
+isnorm	$10
+cup	$2	$2
+elems	$11
+size	$11
+print	$11
+finite	$11
+mem	$0	$11
+isnorm	$11

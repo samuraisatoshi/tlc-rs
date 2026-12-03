@@ -1,0 +1,26 @@
+int	2147483647
+mv	p_b
+str	z1
+fcn	$1	$0
+fcnn	$0	$1	$0	$3
+set	$0	$0	$0	$0
+fcni	1	$0	$4	$3	$3
+rec	f_1	$1
+fp	$1
+fp	$7
+fpstate	$0	$6
+tosetenum	$1
+fp	$1
+norm	$7
+fcn	$2	$8
+norm	$5
+except	$9	2	$2	$0	$6
+hash	$0
+tofcn	$8
+fpstate	$3	$10	$5
+excepts	$10	1	1	$7	$7
+eq	$9	$7
+except	$6	0	$10
+torcd	$10
+fp	$5
+apply	$3	$0

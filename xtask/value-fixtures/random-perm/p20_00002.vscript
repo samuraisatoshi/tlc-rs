@@ -1,0 +1,25 @@
+mv	p_c
+mv	p_a
+mv	m2
+int	-2
+int	1
+rec	val	$0	y	$2	b	$0	f_1	$4
+fcn
+set	$0	$2
+fcn	$0	$5
+rec	x	$1
+fcni	2	$0
+recn
+norm	$0
+print	$11
+permute	$8	3	$0	$2	$1	$1	$2	$0
+cmp	$8	$12
+deepnorm	$5
+hash	$12
+fcni	1	$0	$2
+cmp	$8	$12
+cmp	$8	$12
+tuple	$2
+permute	$2	3	$0	$1	$1	$2	$2	$0
+hash	$15
+set	$0	$1	$0	$1

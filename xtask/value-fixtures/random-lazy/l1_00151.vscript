@@ -1,0 +1,57 @@
+int	3
+int	-1
+int	1
+int	2
+str	y
+str	ab
+str	b
+str	A
+mv	m1
+set	$1	$1
+set	$2
+setn	$7	$7	$7
+interval	1	1
+fcni	0	$5
+sofrcdsn	name	$9	x	$9
+setn
+set
+cup	$16	$11
+eq	$9	$10
+setn
+set	$12	$14	$11
+union	$19
+norm	$9
+subset	$19
+sofrcds	val	$15	name	$20	b	$15
+eq	$14	$19
+hash	$19
+subseteq	$9	$21
+eq	$10	$9
+sofrcdsn	f_1	$17	c	$22
+finite	$21
+tosetenum	$18
+set	$3
+kind	$17
+elems	$25
+sofrcds	b	$19	WF_f	$14
+empty	$26
+deepnorm	$17
+except	$23	0	$20
+subset	$17
+mem	$8	$12
+tosetenum	$12
+sofrcdsn	x	$24	val	$26	WF_f	$10
+tosetenum	$20
+tosetenum	$29
+ppr	$26
+mem	$10	$5
+subseteq	$26	$25
+set	$23	$22
+unionv	$33
+sofcns	$29	$18
+sofrcds	f_1	$11	x	$29	WF_f	$25
+set
+elems	$28
+diff	$14	$15
+sofcns	$24	$26
+deepnorm	$9

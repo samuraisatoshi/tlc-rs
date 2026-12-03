@@ -1,0 +1,4 @@
+---- MODULE M ----
+THEOREM T == TRUE
+PROOF BY ONLY A DEF B, C
+====

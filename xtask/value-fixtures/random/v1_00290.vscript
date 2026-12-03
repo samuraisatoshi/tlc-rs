@@ -1,0 +1,23 @@
+int	3
+int	-2
+int	100
+str	back\\slash
+str	ffhere
+int	2147483647
+int	3
+fcni	-1	$1
+recn	b	$2	x	$2	c	$2	y	$6
+interval	0	-1
+rec
+interval	0	0
+rec	f_1	$11	b	$1	y	$0	name	$6
+interval	0	3
+except	$7	0	$11
+except	$14	1	$14	$4
+applyargs	$8	$1
+pprtext	[f0 |-> 2, f1 |-> "x", f2 |-> 1, f3 |-> "tab\\there", f4 |-> "x", f5 |-> 5, f6 |-> 7, f7 |-> "a long string value", f8 |-> -2, f9 |-> "abc", f10 |-> "tab\\there", f11 |-> 5, f12 |-> p_a]	60
+tuple	$10	$8
+mem	$13	$9
+excepts	$2	1	0	$12
+fcni	1	$9	$4
+mem	$6	$2

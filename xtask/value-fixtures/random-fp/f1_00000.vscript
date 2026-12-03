@@ -1,0 +1,22 @@
+bool	false
+str	Name
+bool	false
+mv	m3
+int	-2
+int	-2147483648
+rec
+fcn	$3	$2	$3	$2	$3	$2	$3	$0
+interval	3	3
+setn	$3
+rec	f_1	$9	_	$4
+rec	_	$0
+tuple	$3
+fpstate	$4	$8	$7
+setn	$3	$3	$3	$3
+excepts	$12	1	1	$4	$5
+fp	$2
+fp	$14
+fpx	char	442	830eaa600e61af21
+fp	$10
+fcni	-1	$3	$3	$3	$13
+select	$10	$1

@@ -1,0 +1,45 @@
+str	back\\slash
+str	a
+bool	false
+mv	p_b
+str	ab
+mv	p_b
+interval	5	5
+fcnn
+setn	$7	$4	$3	$5	$1	$5
+set	$3	$3
+except	$7	2	$8	$0	$7
+isnorm	$10
+pprtext	"a long string value"	40
+norm	$1
+mem	$8	$7
+applyargs	$7	$3	$10
+cmp	$10	$10
+elems	$9
+eq	$6	$5
+mem	$10	$10
+kind	$0
+except	$7	1	$10	$5
+pprtext	-1	40
+defined	$3
+ppr	$0
+isnorm	$10
+deepnorm	$11
+eq	$10	$12
+eq	$9	$3
+pprtext	SUBSET {10, "x", 100, -2, "abc", "tab\\there", "tab\\there"}	60
+defined	$12
+fcn
+tosetenum	$0
+size	$0
+ppr	$2
+mem	$1	$5
+size	$13
+ppr	$11
+mem	$11	$11
+pprtext	{7, 7, TRUE, -2147483648}	100
+pprtext	<<<<1, 2>>, "tab\\there", "a long string value", 100, <<1, 2>>, 5, p_a, -2, 2147483647>>	40
+pprtext	FALSE	40
+tofcn	$0
+print	$12
+mem	$10	$8

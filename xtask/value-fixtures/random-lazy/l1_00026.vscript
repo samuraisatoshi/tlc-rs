@@ -1,0 +1,59 @@
+int	2
+int	1
+int	4
+int	7
+str	b
+str	ab
+str	x
+str	A
+set
+setn	$1	$0
+set
+interval	1	3
+fcni	0
+fcn	$0	$12
+rec	c	$13	b	$11
+kind	$8
+deepnorm	$10
+eq	$11	$10
+mem	$2	$8
+eq	$14	$11
+print	$11
+except	$8	1	$4	$6
+set	$9	$8
+union	$16
+tosetenum	$9
+empty	$11
+set
+softuples	$11	$10	$19
+sofcns	$11	$10
+mem	$1	$18
+tosetenum	$11
+ppr	$8
+set	$3
+mem	$3	$21
+set	$20
+unionv	$24
+except	$9	0	$21
+subset	$23
+sofrcds	name	$19	_	$23	é	$23
+empty	$27
+size	$16
+set	$16
+unionv	$29
+subseteq	$18	$19
+set	$5
+print	$25
+fp	$9
+defined	$30
+subseteq	$10	$27
+eq	$20	$28
+hash	$19
+deepnorm	$30
+hash	$23
+subset	$11
+cmp	$30	$23
+except	$31	1	$11	$4
+ppr	$9
+mem	$23	$17
+except	$28	0	$24

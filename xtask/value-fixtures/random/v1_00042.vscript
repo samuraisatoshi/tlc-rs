@@ -1,0 +1,23 @@
+int	10
+str	c
+str	_
+int	-2
+int	-2147483648
+str	back\\slash
+str	A
+rec	x	$5
+tuple	$5	$3
+set	$4	$3	$3	$0	$3
+rec	é	$2	y	$8	name	$7
+size	$2
+eq	$8	$8
+pprtext	{"a long string value", "a long string value", "x", "abc", FALSE, "x", 4, -1, -2147483648, "tab\\there", "abc", "abc", 2, "x", -1, -2, "a long string value", TRUE, 5, m1, 2, p_a, "x"}}	60
+selectpath	$10
+except	$3	1	$2	$10
+norm	$9
+tofcn	$0
+except	$7	2	$10	$1	$8
+except	$8	0	$10
+tuple	$9	$9	$9
+interval	1	1
+eq	$0	$4

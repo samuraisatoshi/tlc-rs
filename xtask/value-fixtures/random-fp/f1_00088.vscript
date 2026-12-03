@@ -1,0 +1,22 @@
+str	nl\nhere
+int	-2147483648
+str	SF_a
+str	a_b
+undef
+str	q"t
+set
+fcni	1	$5
+set
+interval	0	-1
+set
+fcni	0	$0	$3	$3
+norm	$6
+fpx	int	7	a5112137babfc9bf
+cmp	$6	$10
+except	$6	0	$7
+fp	$0
+fpstate	$4	$2	$11	$6
+isnorm	$7
+cmp	$2	$5
+deepnorm	$4
+isnorm	$8

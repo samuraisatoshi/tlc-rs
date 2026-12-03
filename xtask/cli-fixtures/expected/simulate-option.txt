@@ -1,0 +1,31 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running Random Simulation with seed 1 with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/Simulate.tla
+Parsing file <STDLIB>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Simulate
+Starting... (<DATETIME>)
+Computed 1 initial states...
+Error: Invariant Inv is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ x = 0
+/\ y = 0
+
+State 2: <Next line 6, col 12 to line 6, col 37 of module Simulate>
+/\ x = 0
+/\ y = 1
+
+State 3: <Next line 5, col 12 to line 5, col 37 of module Simulate>
+/\ x = 1
+/\ y = 1
+
+State 4: <Next line 5, col 12 to line 5, col 37 of module Simulate>
+/\ x = 2
+/\ y = 1
+
+The number of states generated: 4
+Simulation using seed 1 and aril 0
+Progress: 4 states checked.
+Finished in <DURATION> at (<DATETIME>)
+status exit:12

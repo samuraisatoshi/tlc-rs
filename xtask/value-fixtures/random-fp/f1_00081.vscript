@@ -1,0 +1,35 @@
+undef
+str	_
+int	-2147483648
+fcni	-1
+interval	0	3
+interval	0	3
+tuple	$5	$5
+fcn
+tosetenum	$1
+fpx	long	0
+deepnorm	$3
+select	$7	$0
+selectpath	$7	$1	$6
+applyargs	$7	$6
+domain	$3
+fpx	int	-2
+fpx	str	bar	29b2debadc0647e6
+torcd	$1
+applyargs	$3	$7
+hash	$6
+except	$3	0	$14
+fp	$8
+domain	$3
+fp	$2
+fpstate	$2	$5
+print	$5
+fcn
+fp	$0
+rec	b	$17
+fcnn	$1	$12
+except	$18	2	$1	$1	$0
+fp	$7
+selectpath	$17
+fpstate
+tofcn	$1

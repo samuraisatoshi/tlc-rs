@@ -1,0 +1,5 @@
+pcal.trans Version 1.11 of 31 December 2020
+Labels added.
+Parsing completed.
+Translation completed.
+New file ULFactorial2.tla written.

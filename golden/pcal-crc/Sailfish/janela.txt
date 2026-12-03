@@ -1,0 +1,2 @@
+Warning: symbols were renamed.
+!! WARNING: The PlusCal algorithm in module Sailfish has changed since its last translation.

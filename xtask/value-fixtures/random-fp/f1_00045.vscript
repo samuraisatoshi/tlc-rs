@@ -1,0 +1,34 @@
+mv	m1
+str	_
+int	1
+str	ffhere
+str	Name
+int	-1
+fcn	$0	$4	$0	$0	$0	$4	$0	$0
+fcn
+fcni	1	$7	$2
+fcnn	$1	$5	$1	$6	$3	$5
+tuple
+fcn	$1	$6	$4	$0	$4	$10	$5	$6
+set	$6	$5	$4	$4
+set	$0	$0	$0
+totuple	$7
+fcn	$4	$0	$1	$2
+isnorm	$8
+hash	$3
+except	$6	1	$2	$11
+fp	$7
+fpstate	$5	$8
+domain	$10
+domain	$7
+fp	$3
+hash	$6
+except	$2	0	$17
+setn	$2	$5	$2	$2	$5
+print	$4
+torcd	$2
+hash	$4
+eq	$11	$8
+eq	$0	$0
+except	$10	0	$9
+fcn	$12	$1

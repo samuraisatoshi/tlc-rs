@@ -1,0 +1,40 @@
+bool	true
+int	100
+str	Name
+int	100
+str	y
+bool	true
+int	10
+fcn	$3	$6
+interval	5	11
+tuple	$4	$4	$2	$2
+set
+fcni	1
+interval	0	3
+fcni	1	$9	$9	$9
+recn	name	$1	y	$1	f_1	$11
+isnorm	$4
+tofcn	$1
+except	$13	1	$7	$12
+finite	$2
+pprtext	{"a long string value", "x", 10, "a long string value", "a long string value", -2, <<1, 2>>, "x", "a long string value", 5, 5, "tab\\there", "tab\\there", 2147483647, -2, "abc"}}	40
+select	$7	$3
+apply	$7	$4
+print	$17
+except	$14	0	$2
+excepts	$1	1	1	$12	$0
+norm	$1
+defined	$19
+mem	$14	$14
+torcd	$9
+totuple	$2
+pprtext	<<-2, 1, p_a, "tab\\there", TRUE, 1, "x", TRUE, <<1, 2>>, "abc", 0, "abc", 10>>	20
+apply	$7	$2
+excepts	$14	0
+applyargs	$14	$17
+norm	$21
+pprtext	("a long string value" :> 1 @@ "tab\\there" :> 10 @@ "x" :> "abc" @@ "tab\\there" :> "tab\\there" @@ "abc" :> "x" @@ 10 :> "tab\\there" @@ 1 :> "a long string value")	80
+apply	$9	$3
+isnorm	$18
+except	$9	2	$7	$1	$2
+except	$7	1	$4	$17

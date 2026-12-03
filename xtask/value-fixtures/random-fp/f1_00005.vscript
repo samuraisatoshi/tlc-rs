@@ -1,0 +1,40 @@
+int	10
+bool	false
+str	b
+bool	true
+int	-2147483648
+str	c
+str	back\\slash
+fcn
+tuple	$1	$2	$5	$2
+tuple
+fcni	-1	$4	$0	$5	$5
+rec	val	$0
+tuple	$6	$0	$0
+set	$0	$0	$10
+tuple	$2	$2	$1	$10
+excepts	$13	2	0	$10	1	$7	$0
+fp	$5
+fp	$1
+fp	$1
+tosetenum	$5
+hash	$5
+cmp	$14	$14
+apply	$10	$4
+fp	$8
+cmp	$6	$6
+fp	$2
+apply	$9	$4
+norm	$5
+tuple	$11	$11	$11	$11
+select	$9	$0
+fpstate	$2	$12
+fp	$19
+totuple	$20
+tuple	$0	$0
+fpstate	$5	$12	$7
+fpstate	$15	$3	$17	$22
+except	$7	1	$11	$1
+set
+set
+rec	name	$11	é	$18	b	$19	val	$5

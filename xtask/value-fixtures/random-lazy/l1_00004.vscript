@@ -1,0 +1,38 @@
+int	3
+int	-1
+int	5
+int	4
+str	ab
+str	a
+str	bar
+str	y
+mv	r_xy
+set	$8	$8	$8
+set	$9	$9	$9	$9
+set	$4	$6	$4
+fcn	$7	$7
+elems	$11
+subseteq	$10	$11
+norm	$10
+tosetenum	$11
+cup	$10	$10
+set	$6	$6	$7	$6
+cmp	$13	$14
+eq	$9	$14
+tosetenum	$11
+set	$9	$11
+union	$17
+set	$0	$1	$0
+set
+except	$18	1	$7	$14
+hash	$13
+cmp	$16	$19
+mem	$17	$16
+subseteq	$15	$17
+elems	$13
+empty	$18
+tosetenum	$17
+eq	$11	$11
+except	$19	0	$1
+except	$10	0	$19
+empty	$18

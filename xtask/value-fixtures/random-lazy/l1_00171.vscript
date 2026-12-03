@@ -1,0 +1,28 @@
+int	7
+int	1
+int	10
+int	4
+str	b
+str	a
+mv	m3
+setn	$6
+set	$4	$4	$5
+set	$1	$2	$0
+interval	1	4
+rec	name	$7
+finite	$10
+elemsn	$7
+subseteq	$9	$10
+except	$10	0	$0
+elems	$10
+norm	$1
+finite	$8
+isnorm	$10
+cmp	$7	$7
+softuples	$7	$9	$10
+subset	$8
+isnorm	$8
+print	$13
+hash	$13
+deepnorm	$7
+kind	$10

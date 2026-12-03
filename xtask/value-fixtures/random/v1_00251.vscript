@@ -1,0 +1,27 @@
+int	-1
+bool	true
+undef
+int	-1
+int	100
+int	4
+int	1
+interval	0	-1
+fcni	1	$0
+recn	name	$0	x	$4
+selectpath	$8	$1
+apply	$8	$3
+eq	$3	$10
+domain	$8
+cmp	$7	$7
+print	$4
+defined	$12
+elems	$0
+elems	$12
+ppr	$4
+deepnorm	$0
+eq	$3	$10
+tosetenum	$9
+except	$8	2	$10	$3	$1
+recn	name	$6	é	$9
+totuple	$13
+size	$7

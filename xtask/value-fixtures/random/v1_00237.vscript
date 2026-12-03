@@ -1,0 +1,44 @@
+mv	p_b
+int	-2147483648
+int	7
+fcni	-1
+set	$1	$2	$2
+recn	é	$1	y	$3
+fcn
+set
+setn	$0	$0	$0	$0	$0	$0
+selectpath	$5
+tuple	$9	$1	$1
+eq	$7	$2
+pprtext	SUBSET {3, 3, -2147483648, "a long string value", 100, "x", "abc", p_a, "a long string value", 5, 4, "tab\\there", 0, -2147483648, "a long string value", -1, "x", 4, 100, p_a, <<1, 2>>, "abc"}	20
+fcni	1
+excepts	$5	1	1	$0	$4
+set
+print	$5
+mem	$4	$4
+eq	$4	$8
+deepnorm	$13
+deepnorm	$6
+mem	$7	$4
+tuple	$5	$13	$7	$1
+except	$10	1	$1	$0
+except	$8	2	$7	$9	$8
+pprtext	FALSE}	100
+cmp	$16	$15
+totuple	$0
+excepts	$1	2	2	$5	$13	$15	1	$12	$2
+domain	$6
+tuple	$11
+eq	$4	$8
+size	$8
+defined	$9
+eq	$7	$4
+eq	$16	$18
+set	$0	$0	$0	$0	$0	$0
+finite	$18
+pprtext	(0 :> TRUE @@ 3 :> "abc" @@ "a long string value" :> 2 @@ "a long string value" :> 4 @@ -1 :> 7 @@ "x" :> 2147483647 @@ 2147483647 :> "x" @@ 7 :> -1 @@ 4 :> "a long string value" @@ 2 :> "a long string value" @@ "abc" :> 3 @@ TRUE :> 0)	20
+applyargs	$10	$3
+mem	$1	$19
+apply	$3	$21
+size	$14
+tofcn	$15

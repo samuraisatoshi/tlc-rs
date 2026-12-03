@@ -1,0 +1,36 @@
+int	2
+int	-2147483648
+bool	false
+interval	1	4
+fcn	$1	$3	$0	$2
+interval	3	4
+fpstate	$4	$1	$5
+norm	$4
+select	$4	$0
+cmp	$3	$3
+setn
+fp	$1
+torcd	$4
+tosetenum	$7
+eq	$9	$8
+fpx	int	10
+interval	1	2
+print	$2
+rec
+fpx	int	-2147483648
+fpx	int	5
+except	$4	0	$0
+fp	$2
+eq	$0	$1
+apply	$4	$7
+fcni	2	$2	$2	$2
+fp	$0
+fpstate	$3	$1	$5	$10
+deepnorm	$4
+hash	$14
+excepts	$1	0
+excepts	$4	2	1	$1	$6	2	$1	$0	$2
+fp	$9
+fpx	byte	-210
+except	$11	2	$5	$0	$7
+hash	$4

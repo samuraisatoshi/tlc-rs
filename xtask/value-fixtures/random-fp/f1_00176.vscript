@@ -1,0 +1,42 @@
+undef
+int	3
+int	1
+int	7
+mv	m2
+int	10
+str	
+mv	r_xy
+interval	1	2
+fcn	$4	$2	$2	$0
+setn	$4	$7	$7	$4	$7	$4
+fcni	1	$0	$4
+fcn	$7	$11	$7	$5	$7	$5
+fcn	$7	$12	$4	$5	$7	$10	$4	$1	$7	$3
+recn	x	$10	a	$0	b	$0	f_1	$1
+set	$10	$10
+cmp	$3	$13
+cmp	$13	$8
+cmp	$10	$2
+isnorm	$1
+hash	$2
+fp	$3
+set	$7
+interval	5	5
+cmp	$0	$8
+fp	$7
+set	$9	$9
+print	$12
+fpx	long	-1	c87894e6a5caa42a
+hash	$17
+deepnorm	$12
+fp	$13
+fp	$0
+fpx	int	2122928937
+interval	0	3
+fp	$14
+tosetenum	$10
+deepnorm	$15
+torcd	$2
+interval	1	1
+fpstate	$5	$12	$16	$14
+tosetenum	$12

@@ -1,0 +1,18 @@
+mv	m3
+mv	p_b
+mv	m1
+int	4
+tuple	$0	$1
+rec	f_1	$2	WF_f	$2
+fcnn
+tuple	$4
+fcnn	$1	$1	$2	$0
+set	$0	$0
+tuple	$2	$0	$0	$7
+tuple	$0	$0	$0	$2
+permute	$2	3	$0	$2	$1	$0	$2	$1
+norm	$1
+fcn	$0	$2	$1	$1	$2	$0
+permute	$4	3	$0	$0	$1	$1	$2	$2
+norm	$7
+cmp	$12	$14

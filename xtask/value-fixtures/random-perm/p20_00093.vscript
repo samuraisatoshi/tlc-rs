@@ -1,0 +1,22 @@
+mv	m4
+mv	p_a
+mv	m1
+int	4
+str	nl\nhere
+recn	f_1	$3	x	$0	b	$1
+tuple	$0	$1	$5
+fcn
+tuple	$3
+fcn	$0	$0	$3	$2
+norm	$3
+rec	val	$1	x	$8	WF_f	$2	c	$0
+deepnorm	$5
+deepnorm	$6
+permute	$5	2	$0	$1	$1	$2
+permute	$9	3	$0	$1	$1	$2	$2	$0
+permute	$8	3	$0	$1	$1	$0	$2	$2
+permute	$0	3	$0	$1	$1	$2	$2	$0
+permute	$10	3	$0	$2	$1	$0	$2	$1
+fcnn	$0	$2
+eq	$11	$11
+permute	$16	3	$0	$1	$1	$2	$2	$0

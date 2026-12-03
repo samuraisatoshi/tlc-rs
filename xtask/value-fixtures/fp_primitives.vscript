@@ -1,0 +1,51 @@
+fpx	byte	0
+fpx	byte	1
+fpx	byte	127
+fpx	byte	128
+fpx	byte	255
+fpx	byte	-1
+fpx	byte	-128
+fpx	byte	256
+fpx	byte	-129
+fpx	char	0
+fpx	char	65
+fpx	char	255
+fpx	char	256
+fpx	char	321
+fpx	char	65535
+fpx	int	0
+fpx	int	1
+fpx	int	-1
+fpx	int	305419896
+fpx	int	2147483647
+fpx	int	-2147483648
+fpx	long	0
+fpx	long	1
+fpx	long	-1
+fpx	long	4294967296
+fpx	long	9223372036854775807
+fpx	long	-9223372036854775808
+fpx	str	
+fpx	str	a
+fpx	str	abc
+fpx	str	é
+fpx	str	€
+fpx	str	¬
+fpx	str	😀
+fpx	str	a\tb
+fpx	str	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+fpx	byte	7	0
+fpx	char	321	0
+fpx	int	-5	0
+fpx	long	1099511627776	0
+fpx	str	seed	0
+fpx	byte	7	ffffffffffffffff
+fpx	char	321	ffffffffffffffff
+fpx	int	-5	ffffffffffffffff
+fpx	long	1099511627776	ffffffffffffffff
+fpx	str	seed	ffffffffffffffff
+fpx	byte	7	123456789abcdef0
+fpx	char	321	123456789abcdef0
+fpx	int	-5	123456789abcdef0
+fpx	long	1099511627776	123456789abcdef0
+fpx	str	seed	123456789abcdef0

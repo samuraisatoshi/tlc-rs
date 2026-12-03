@@ -1,0 +1,57 @@
+int	5
+int	1
+int	7
+int	-1
+str	A
+str	a
+str	b
+set	$1	$2	$2
+set
+setn
+setn	$4	$4	$4	$4
+setn	$3	$7
+interval	1	1
+rec
+norm	$8
+tosetenum	$7
+tosetenum	$10
+except	$8	0	$3
+deepnorm	$11
+size	$7
+fp	$8
+tosetenum	$12
+tosetenum	$14
+size	$15
+tosetenum	$8
+kind	$12
+set	$8	$9
+unionv	$20
+fp	$8
+eq	$19	$17
+fp	$18
+empty	$10
+except	$15	1	$21	$9
+diff	$21	$8
+tosetenum	$18
+eq	$9	$14
+tosetenum	$11
+cup	$19	$19
+deepnorm	$18
+tosetenum	$18
+mem	$4	$18
+norm	$11
+mem	$27	$9
+subseteq	$9	$10
+hash	$11
+diff	$19	$6
+subseteq	$22	$18
+elems	$18
+defined	$27
+mem	$2	$15
+sofcns	$24	$6
+except	$15	0	$23
+deepnorm	$7
+kind	$12
+subset	$20
+kind	$8
+eq	$26	$9

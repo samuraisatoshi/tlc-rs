@@ -1,0 +1,26 @@
+id	class	reason
+specifications/Bakery-Boulangerie/MCBakery	compare	
+specifications/Bakery-Boulangerie/MCBoulanger	compare	
+specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_1/MC	compare	
+specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_2/MC	compare	
+specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_3/MC	excluded:timeout	o jar passou do prazo ou foi morto por sinal
+specifications/Chameneos/Chameneos	compare	
+specifications/CheckpointCoordination/MCCheckpointCoordination	excluded:timeout	o jar passou do prazo ou foi morto por sinal
+specifications/CheckpointCoordination/MCCheckpointCoordinationFailure	compare	
+specifications/CigaretteSmokers/APCigaretteSmokers	compare	
+specifications/CigaretteSmokers/CigaretteSmokers	compare	
+specifications/CoffeeCan/APCoffeeCan	compare	
+specifications/CoffeeCan/CoffeeCan1000Beans	compare	
+specifications/CoffeeCan/CoffeeCan100Beans	compare	
+specifications/CoffeeCan/CoffeeCan3000Beans	excluded:timeout	o jar passou do prazo ou foi morto por sinal
+specifications/DieHard/APDieHarder	compare	
+specifications/DieHard/DieHard	compare	
+specifications/DieHard/MCDieHarder	compare	
+specifications/DieHard/MCDieHardest	compare	
+specifications/DiningPhilosophers/APDiningPhilosophersPCal	compare	
+specifications/DiningPhilosophers/DiningPhilosophers	compare	
+specifications/DiningPhilosophers/DiningPhilosophersPCal	compare	
+specifications/DiningPhilosophers/DiningPhilosophers_anim	compare	
+specifications/DiningPhilosophers/DiningPhilosophers_stats	compare	
+specifications/Disruptor/APDisruptor_MPMC	compare	
+specifications/Disruptor/APDisruptor_SPMC	compare	

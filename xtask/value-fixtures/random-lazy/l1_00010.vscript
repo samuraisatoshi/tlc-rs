@@ -1,0 +1,40 @@
+int	0
+int	4
+int	5
+int	-1
+int	3
+str	y
+str	bar
+str	
+str	z1
+mv	p_b
+setn	$6	$5	$8
+set
+set	$10	$11	$11
+tuple
+tuple	$3
+set	$9
+sofcns	$15	$12
+except	$16	0	$0
+fp	$15
+kind	$15
+mem	$7	$10
+hash	$11
+empty	$11
+softuples	$12
+sofrcds	_	$12	é	$12	a	$16
+sofrcds	y	$16
+subseteq	$12	$15
+softuples	$19
+norm	$20
+mem	$2	$20
+subseteq	$21	$10
+set	$6	$7
+tosetenum	$14
+except	$20	1	$13	$3
+softuples	$21	$18	$11
+subseteq	$6	$19
+set	$22
+unionv	$26
+cup	$10	$23
+subseteq	$18	$15

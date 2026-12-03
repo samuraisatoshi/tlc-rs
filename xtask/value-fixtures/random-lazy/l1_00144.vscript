@@ -1,0 +1,45 @@
+int	4
+int	0
+int	-1
+int	1
+str	foo
+str	z1
+str	
+str	c
+mv	ab
+undef
+set
+set
+setn	$6	$8	$3	$2
+interval	2	4
+fcni	1	$3	$0	$9
+tuple	$3
+eq	$10	$11
+set	$10	$10	$10
+unionv	$16
+set	$13
+union	$18
+cmp	$17	$10
+cup	$11	$17
+setn	$2	$0
+norm	$10
+hash	$9
+softuples	$17	$13	$18
+finite	$11
+size	$17
+except	$16	0	$1
+tosetenum	$20
+cap	$19	$12
+ppr	$21
+defined	$18
+tosetenum	$18
+sofcns	$17	$20
+subset	$12
+subset	$17
+size	$7
+norm	$13
+except	$27	0	$20
+empty	$27
+ppr	$9
+norm	$22
+hash	$24

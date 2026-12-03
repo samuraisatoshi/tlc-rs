@@ -1,0 +1,39 @@
+mv	m1
+int	2147483647
+mv	q_c
+bool	false
+bool	false
+bool	true
+recn	f_1	$4
+fcn	$0	$4	$2	$3	$0	$5
+fcnn	$0	$7	$0	$2	$2	$1	$0	$1
+fcn
+fcn	$0	$9	$0	$8	$0	$9
+pprtext	{"tab\\there", 1..5, 0, "tab\\there", <<1, 2>>, "a long string value"}	60
+except	$6	0	$4
+pprtext	<<TRUE, TRUE, FALSE, "abc", "abc", "abc", -1, 2, 2, <<1, 2>>, 1, 2147483647, p_a, "tab\\there", "a long string value", "a long string value", m1, -2, FALSE, "tab\\there", "abc", "abc", m1, "tab\\there", -2147483648, <<1, 2>>, 5, <<1, 2>>, "tab\\there", "tab\\there">>	80
+cmp	$4	$8
+tosetenum	$4
+pprtext	{"a long string value", 1..5, "abc", FALSE, <<1, 2>>, "abc", "x", "abc", 100, "a long string value", 2147483647, 100, "abc", "x", FALSE, 2, 1..5, p_a, p_a, -2, p_a, "a long string value", "abc", "x", 1, 2147483647, "x"}	100
+cmp	$7	$10
+isnorm	$4
+tofcn	$4
+apply	$7	$0
+cmp	$13	$0
+mem	$7	$9
+recn	x	$2	name	$8	b	$12	_	$14
+tofcn	$12
+print	$0
+ppr	$8
+except	$8	2	$11	$13	$3
+cmp	$5	$11
+except	$8	0	$2
+applyargs	$10	$4	$9
+eq	$7	$1
+excepts	$9	2	2	$3	$13	$18	0	$12
+applyargs	$15	$10
+eq	$8	$10
+except	$9	2	$10	$21	$21
+fcn	$1	$9	$1	$11	$1	$20
+pprtext	{"tab\\there", 100, 1..5, -1, -2147483648, "a long string value", "abc", 100, -1, 100, -1, <<1, 2>>, 2147483647, TRUE, 10, 3, 2147483647, FALSE, <<1, 2>>, 4, 1, 10, "x", FALSE, 5, "a long string value", "tab\\there", m1, "a long string value", "x"}}	20
+tosetenum	$12

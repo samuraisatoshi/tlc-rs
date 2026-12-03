@@ -1,0 +1,50 @@
+int	5
+str	tab\there
+int	2147483647
+fcni	0	$1
+set
+set
+setn	$1	$1	$1	$1	$1	$1
+setn
+interval	-2	4
+setn	$1	$1	$1	$1	$1	$1
+mem	$7	$7
+norm	$8
+mem	$9	$9
+apply	$3	$3
+apply	$3	$1
+totuple	$2
+tuple	$10
+setn	$3	$3
+cmp	$0	$2
+except	$9	2	$14	$3	$1
+excepts	$13	2	2	$0	$2	$0	2	$11	$0	$1
+isnorm	$5
+pprtext	"x"	80
+eq	$9	$6
+selectpath	$3	$6	$13
+fcnn	$1	$3
+select	$18	$0
+pprtext	[f0 |-> 1, f1 |-> 1..5]	100
+excepts	$18	2	2	$1	$0	$16	1	$16	$14
+except	$9	2	$6	$3	$18
+except	$2	2	$9	$15	$16
+tofcn	$17
+elems	$12
+except	$4	1	$4	$21
+domain	$3
+pprtext	SUBSET {5}	20
+apply	$3	$19
+excepts	$4	0
+except	$2	0	$9
+mem	$3	$18
+cmp	$4	$2
+excepts	$13	2	1	$0	$18	0	$23
+pprtext	(-2 :> 0 @@ "x" :> "x" @@ "tab\\there" :> "tab\\there" @@ "x" :> "x" @@ 0 :> -2)  	60
+kind	$26
+totuple	$15
+fcnn
+torcd	$2
+except	$14	2	$15	$8	$31
+mem	$3	$18
+mem	$32	$20

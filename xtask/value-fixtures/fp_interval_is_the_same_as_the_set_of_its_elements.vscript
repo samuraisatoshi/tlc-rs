@@ -1,0 +1,52 @@
+interval	1	3
+fp	$0
+hash	$0
+int	1
+int	2
+int	3
+setn	$1	$2	$3
+fp	$4
+interval	3	1
+fp	$5
+hash	$5
+setn
+fp	$6
+interval	0	0
+fp	$7
+hash	$7
+int	0
+setn	$8
+fp	$9
+interval	-2	2
+fp	$10
+hash	$10
+int	-2
+int	-1
+int	0
+int	1
+int	2
+setn	$11	$12	$13	$14	$15
+fp	$16
+interval	5	5
+fp	$17
+hash	$17
+int	5
+setn	$18
+fp	$19
+interval	1	200
+fp	$20
+hash	$20
+int	1
+int	2
+int	3
+int	4
+int	5
+int	6
+interval	-3	-1
+fp	$27
+hash	$27
+int	-3
+int	-2
+int	-1
+setn	$28	$29	$30
+fp	$31

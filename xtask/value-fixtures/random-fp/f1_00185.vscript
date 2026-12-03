@@ -1,0 +1,28 @@
+str	ffhere
+int	4
+int	0
+int	-1
+int	10
+str	WF_x
+bool	false
+tuple	$3	$1	$1	$4
+set
+setn	$5	$5	$5	$0	$0	$5
+set
+tuple
+fcn
+set	$0	$0	$5	$0	$5
+tuple	$12	$13
+select	$14	$1
+hash	$15
+rec	c	$9	name	$2	é	$1
+select	$14	$1
+fpx	long	-1
+norm	$7
+fpx	long	-1
+except	$9	0	$1
+fpstate	$12
+fp	$6
+cmp	$2	$2
+hash	$1
+selectpath	$11	$6	$10

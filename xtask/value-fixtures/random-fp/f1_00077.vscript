@@ -1,0 +1,45 @@
+mv	m3
+bool	false
+int	-1
+bool	true
+rec	b	$1	a	$2	c	$1	x	$3
+setn	$2	$2	$2	$2
+setn
+rec	a	$3	WF_f	$5	b	$0
+fcni	0	$5
+fcnn
+set	$2	$2	$2	$2
+set
+set	$2	$2	$2	$2	$2	$2
+fpx	long	-1021134208135721566	7d2dee59eb920724
+cmp	$5	$10
+torcd	$12
+hash	$4
+torcd	$1
+fpx	long	-716434396450239573
+fp	$11
+norm	$4
+fpstate	$11	$0
+norm	$6
+fpx	byte	2
+fp	$4
+excepts	$6	1	1	$13	$14
+fp	$12
+fp	$11
+fp	$1
+fpx	byte	99	9361bf602fa2beb8
+print	$11
+fp	$13
+fp	$4
+fp	$11
+hash	$8
+fp	$5
+apply	$4	$3
+except	$2	1	$9	$8
+fpx	str	é	4890f9d3b2efaeaa
+fpx	str	SF_a	e4b0468c36dc9a83
+except	$6	2	$7	$12	$13
+apply	$8	$0
+excepts	$7	1	0	$18
+isnorm	$1
+rec	WF_f	$4	x	$15	a	$9

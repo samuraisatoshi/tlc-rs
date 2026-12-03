@@ -1,0 +1,29 @@
+int	1
+int	2
+int	3
+set	$2	$0	$1	$0
+isnorm	$3
+fp	$3
+isnorm	$3
+size	$3
+setn	$0	$1	$2
+fp	$4
+set
+fp	$5
+set	$1	$0
+set
+set	$2
+set	$6	$7	$8
+fp	$9
+print	$9
+tuple	$1
+tuple	$0	$0
+tuple
+set	$10	$11	$12
+fp	$13
+str	q
+str	b
+str	a
+set	$14	$15	$16
+fp	$17
+print	$17

@@ -1,0 +1,32 @@
+mv	r_xy
+str	WF_x
+undef
+fcni	1	$0
+set	$2	$2
+setn
+set
+interval	-2	-3
+fcn	$0	$6	$0	$3	$0	$2
+setn
+fcn	$0	$1
+fcnn	$5	$0	$4	$3	$6	$0
+pprtext	(1..5 :> "tab\\there" @@ <<1, 2>> :> "a long string value" @@ "a long string value" :> "x" @@ TRUE :> p_a @@ "abc" :> -2147483648 @@ 4 :> "x" @@ "abc" :> "tab\\there" @@ -2147483648 :> "abc" @@ 4 :> 4 @@ "abc" :> -2147483648 @@ "tab\\there" :> "abc" @@ "x" :> 4 @@ -2147483648 :> "abc" @@ p_a :> TRUE @@ "x" :> "a long string value" @@ "a long string value" :> <<1, 2>> @@ "tab\\there" :> 1..5)  	20
+pprtext	SUBSET {2, "tab\\there", <<1, 2>>, 2, "abc", 1, "abc", "abc", 100}	100
+except	$3	0	$11
+tosetenum	$3
+cmp	$13	$12
+select	$3	$0
+select	$10	$14
+torcd	$13
+fcni	2	$9	$5
+domain	$17
+torcd	$2
+setn	$0
+apply	$3	$14
+pprtext	<<-2, "abc">>	20
+size	$7
+pprtext	4	100
+domain	$3
+elems	$17
+tosetenum	$8
+except	$9	2	$6	$3	$2

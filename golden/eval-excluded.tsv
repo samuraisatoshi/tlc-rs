@@ -1,0 +1,4 @@
+id	reason
+# Casos que dependem de algo que o port não faz. Não são comparados; o motivo e o card que os
+# remove ficam aqui, e `eval-check` conta cada um como "excluído com motivo", nunca como igual.
+UserModuleOverride	override de operador por metodo Java (UserModuleOverride.class) nao implementado (CD-TLARS-039)

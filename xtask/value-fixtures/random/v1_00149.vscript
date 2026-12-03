@@ -1,0 +1,37 @@
+mv	m2
+undef
+str	WF_x
+bool	false
+fcni	-1	$0	$0
+fcnn	$2	$0	$2	$1	$2	$0	$2	$4
+set
+rec
+interval	1	0
+set	$2
+recn
+excepts	$10	1	0	$8
+setn
+tofcn	$6
+excepts	$6	0
+excepts	$6	0
+size	$13
+excepts	$7	2	2	$10	$2	$7	2	$6	$2	$7
+cmp	$1	$1
+pprtext	-2	20
+kind	$0
+totuple	$4
+eq	$2	$2
+apply	$7	$2
+norm	$2
+deepnorm	$6
+pprtext	{4, 5}	100
+cmp	$4	$7
+mem	$13	$15
+eq	$2	$2
+cmp	$11	$18
+except	$5	1	$2	$11
+deepnorm	$4
+excepts	$12	0
+ppr	$3
+mem	$6	$9
+except	$4	0	$13

@@ -1,0 +1,3 @@
+---- MODULE M ----
+THEOREM ASSUME NEW CONSTANT x, STATE s PROVE x = x
+====

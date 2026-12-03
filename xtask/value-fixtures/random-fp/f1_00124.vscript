@@ -1,0 +1,27 @@
+mv	m3
+int	10
+bool	false
+int	-2
+str	WF_x
+mv	ab
+mv	x_
+recn
+fcn
+set	$1
+recn	b	$9	WF_f	$8	c	$0	a	$6
+fpx	str	b
+fp	$7
+except	$10	2	$3	$4	$10
+fp	$10
+excepts	$10	2	1	$2	$8	1	$4	$4
+cmp	$5	$10
+fp	$8
+fp	$1
+except	$9	2	$4	$1	$1
+fpx	str	b
+eq	$6	$3
+fp	$3
+rec	val	$8	x	$5
+deepnorm	$5
+deepnorm	$0
+torcd	$14

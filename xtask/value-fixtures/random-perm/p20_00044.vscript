@@ -1,0 +1,31 @@
+mv	p_b
+mv	ab
+mv	p_a
+mv	m2
+int	1
+int	4
+str	nl\nhere
+fcni	2	$0
+set
+set	$1	$3
+tuple	$1
+fcn	$0	$0
+fcni	0	$1	$0	$2	$6
+set
+tuple	$3	$1	$3	$0
+deepnorm	$13
+print	$4
+print	$10
+deepnorm	$11
+permute	$2	4	$0	$1	$1	$2	$2	$3	$3	$0
+tuple
+recn	f_1	$14	val	$1	é	$12	name	$4
+rec
+permute	$14	3	$0	$3	$1	$0	$2	$1
+isnorm	$19
+permute	$10	4	$0	$3	$1	$1	$2	$0	$3	$2
+norm	$19
+eq	$10	$20
+fcnn	$0	$2
+norm	$17
+eq	$14	$19

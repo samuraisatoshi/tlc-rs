@@ -1,0 +1,10 @@
+int	1
+int	2
+set	$1	$0
+set	$0
+set	$2	$3
+isnorm	$2
+deepnorm	$4
+isnorm	$2
+print	$4
+size	$4

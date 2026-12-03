@@ -1,0 +1,22 @@
+int	7
+int	3
+str	tab\there
+mv	x_
+int	1
+str	cr\rhere
+mv	m2
+int	3
+fcn	$6	$6	$6	$7	$3	$3
+interval	-2	1
+fcn	$9	$0	$9	$2	$9	$8	$9	$6
+interval	5	11
+except	$1	2	$0	$7	$5
+fp	$8
+hash	$10
+interval	3	9
+fp	$2
+fp	$4
+fpx	char	56056
+except	$7	1	$12	$10
+rec	y	$9	name	$5	y	$4
+fpx	byte	-255

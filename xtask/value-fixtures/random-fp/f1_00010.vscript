@@ -1,0 +1,29 @@
+bool	true
+str	cr\rhere
+int	1
+str	tab\there
+int	100
+str	ab
+fcni	1	$0
+fcni	2	$1	$5
+interval	3	6
+setn
+set
+fp	$6
+domain	$7
+fp	$5
+except	$10	0	$11
+set
+tuple	$8
+set
+fpx	long	-6518934285758064978	87359baa7f0784da
+fpstate	$15
+set
+hash	$13
+excepts	$16	1	2	$3	$2	$2
+fpstate	$3	$4	$12	$2
+except	$4	0	$4
+selectpath	$7	$7	$12
+fp	$13
+fpx	int	2147483647
+tosetenum	$12

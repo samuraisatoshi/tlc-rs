@@ -1,0 +1,50 @@
+int	-2
+int	10
+str	a_b
+bool	true
+undef
+str	c
+set
+set	$5	$2	$2	$2	$2	$5
+fcn
+fcn
+set
+set	$10	$7	$10
+fcni	1	$11	$3
+fcn
+totuple	$1
+cmp	$1	$0
+fp	$1
+hash	$11
+eq	$10	$11
+fp	$14
+excepts	$0	1	0	$6
+tofcn	$5
+fcn
+deepnorm	$3
+fp	$16
+applyargs	$17	$16	$16
+set
+hash	$11
+eq	$1	$6
+except	$8	0	$0
+fp	$8
+fp	$3
+fp	$8
+fpstate	$9	$2
+fp	$19
+tosetenum	$5
+applyargs	$8	$11	$18
+fpstate	$17	$0	$10
+except	$6	2	$6	$18	$9
+fpx	int	1
+eq	$22	$16
+hash	$0
+eq	$18	$18
+hash	$12
+fpstate
+fpstate	$9	$2	$19
+fp	$19
+except	$11	2	$8	$6	$3
+fp	$12
+deepnorm	$1

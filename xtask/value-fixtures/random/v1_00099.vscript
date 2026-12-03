@@ -1,0 +1,40 @@
+int	7
+int	-2
+str	WF_x
+fcnn	$2	$1	$2	$2	$2	$2	$2	$2
+setn
+tuple
+recn	WF_f	$5	val	$0	name	$4
+set	$4	$1	$0
+tuple	$5
+interval	0	-1
+fcni	2	$5	$5
+apply	$5	$1
+mem	$7	$8
+totuple	$11
+ppr	$2
+norm	$12
+except	$10	0	$3
+pprtext	("tab\\there" :> -2147483648 @@ "tab\\there" :> 0 @@ 2 :> -1 @@ <<1, 2>> :> "abc" @@ "x" :> "x" @@ -2147483648 :> 2147483647 @@ 7 :> FALSE @@ -2147483648 :> "a long string value" @@ p_a :> "x" @@ 4 :> "abc" @@ 4 :> 1..5 @@ 2 :> "a long string value" @@ "a long string value" :> 0 @@ 0 :> "a long string value" @@ "a long string value" :> 2 @@ 1..5 :> 4 @@ "abc" :> 4 @@ "x" :> p_a @@ "a long string value" :> -2147483648 @@ FALSE :> 7 @@ 2147483647 :> -2147483648 @@ "x" :> "x" @@ "abc" :> <<1, 2>> @@ -1 :> 2 @@ 0 :> "tab\\there" @@ -2147483648 :> "tab\\there") extra	80
+except	$7	2	$8	$11	$7
+fcn
+selectpath	$15	$3	$3
+norm	$13
+selectpath	$3
+eq	$6	$6
+deepnorm	$13
+recn	val	$12	x	$10
+cmp	$11	$8
+totuple	$4
+domain	$5
+print	$11
+applyargs	$18	$5	$8
+tosetenum	$6
+finite	$3
+excepts	$10	2	0	$9	0	$1
+eq	$2	$0
+torcd	$18
+defined	$20
+set
+size	$8
+fcni	-1	$14

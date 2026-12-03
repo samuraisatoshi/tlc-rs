@@ -1,0 +1,27 @@
+str	q"t
+int	10
+str	a b
+fcni	1	$2	$0	$2
+fcn	$1	$2
+set	$1	$1	$1	$1
+fcn
+tuple	$0
+print	$1
+eq	$5	$5
+fp	$7
+fp	$1
+fp	$0
+except	$5	1	$1	$0
+tosetenum	$7
+fcn	$6	$5	$4	$7	$3	$9
+fp	$2
+recn	_	$2	y	$6	a	$8
+fpstate
+isnorm	$11
+fpstate
+eq	$3	$1
+cmp	$7	$7
+fcni	1	$9	$8
+fp	$1
+fp	$3
+fpstate

@@ -1,0 +1,47 @@
+bool	true
+str	y
+mv	p_a
+str	
+int	-2
+str	z1
+set	$3	$5	$1	$5	$1
+fcn
+set	$5	$5	$5	$5
+tuple	$5	$1
+recn	a	$0	val	$8	é	$7	f_1	$6
+tuple
+fcn
+interval	5	6
+except	$11	2	$11	$4	$7
+fpx	char	224	2445107277ca50fa
+set	$1	$1
+fp	$10
+fp	$9
+print	$4
+torcd	$1
+fp	$5
+print	$12
+totuple	$0
+fp	$0
+fp	$11
+fp	$6
+fp	$1
+except	$10	1	$3	$4
+hash	$10
+fpstate	$10	$1
+deepnorm	$11
+fp	$0
+fpstate	$15	$8	$9
+fp	$0
+fpstate	$7	$9
+fp	$13
+cmp	$9	$7
+eq	$6	$15
+fcn	$2	$16	$2	$4	$2	$3	$2	$18
+fp	$9
+excepts	$19	0
+recn	a	$20	é	$16	y	$18	name	$15
+fpstate	$18	$8	$8
+isnorm	$17
+tuple	$18	$5	$3	$5
+cmp	$12	$12

@@ -1,0 +1,49 @@
+int	-2147483648
+str	b
+bool	false
+str	c
+str	foo
+mv	ab
+tuple	$2	$2	$2
+fcni	0
+tuple	$4	$3
+fcni	0
+set
+rec	a	$1
+setn	$0
+fcn	$0	$8	$0	$1	$0	$9	$0	$2
+cmp	$5	$5
+eq	$1	$1
+except	$11	0	$7
+fp	$11
+hash	$13
+fp	$11
+except	$10	0	$13
+rec
+fpx	int	4	13a1bcf5381f43b
+fp	$3
+print	$16
+isnorm	$11
+fp	$15
+fcn	$5	$7	$5	$4	$5	$11
+fp	$3
+norm	$0
+deepnorm	$4
+tuple	$5	$5	$5	$5
+tuple	$1	$1	$15	$15
+fpstate
+fcni	1	$11	$1	$4
+excepts	$10	0
+hash	$6
+cmp	$5	$5
+tuple
+set	$5	$5	$5
+cmp	$19	$19
+fp	$23
+fpstate	$20	$2	$5
+excepts	$12	1	1	$16	$4
+fpx	str	q"t	8a7375a27e83f1d1
+except	$6	0	$2
+fpstate
+hash	$11
+fpx	long	7925529510248319217

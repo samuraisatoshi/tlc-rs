@@ -1,0 +1,19 @@
+int	1
+int	1
+int	100
+rec	a	$0	f_1	$0	a	$2
+setn
+recn	y	$4	b	$4
+fcni	-1	$0	$2	$2
+rec	c	$5
+recn	val	$6	f_1	$7	c	$5	val	$4
+tuple	$4	$1
+interval	5	3
+fp	$2
+fpstate	$5	$8	$2
+fp	$9
+except	$3	1	$3	$10
+except	$3	0	$11
+fpstate
+deepnorm	$7
+excepts	$9	0

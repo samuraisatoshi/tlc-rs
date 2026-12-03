@@ -1,0 +1,31 @@
+mv	q_y
+mv	m2
+int	4
+str	Name
+rec
+fcni	1	$0	$1
+tuple
+fcnn	$1	$1
+fcni	1	$1
+setn
+fcnn	$1	$1
+permute	$10	2	$0	$1	$1	$0
+cmp	$10	$11
+norm	$8
+permute	$1	2	$0	$0	$1	$1
+tuple	$2	$11	$0
+isnorm	$11
+deepnorm	$10
+eq	$11	$12
+cmp	$11	$12
+eq	$11	$11
+fp	$12
+deepnorm	$6
+permute	$11	2	$0	$1	$1	$0
+isnorm	$11
+permute	$7	1	$1	$1
+norm	$12
+permute	$13	2	$0	$0	$1	$1
+permute	$13	2	$0	$1	$1	$0
+eq	$10	$11
+eq	$15	$15

@@ -1,0 +1,32 @@
+str	WF_x
+int	100
+int	5
+mv	m1
+str	_
+mv	x_
+str	a
+str	SF_a
+fcnn	$0	$2	$7	$2
+fcn	$7	$3	$7	$0	$4	$7
+setn	$7
+tuple
+interval	1	-1
+tuple	$10	$10	$2	$1
+interval	0	-1
+interval	5	4
+size	$8
+selectpath	$9
+except	$11	0	$6
+apply	$11	$2
+eq	$3	$5
+eq	$13	$11
+mem	$8	$9
+finite	$15
+pprtext	[f0 |-> p_a, f1 |-> "a long string value", f2 |-> "abc", f3 |-> "a long string value", f4 |-> "x", f5 |-> "tab\\there", f6 |-> TRUE, f7 |-> -2147483648, f8 |-> 1, f9 |-> FALSE, f10 |-> FALSE, f11 |-> "a long string value", f12 |-> "a long string value", f13 |-> 1, f14 |-> "tab\\there", f15 |-> "abc", f16 |-> TRUE, f17 |-> 3, f18 |-> 10, f19 |-> "a long string value", f20 |-> 100]	60
+cmp	$18	$4
+elems	$1
+recn	f_1	$15	val	$0	x	$18
+set	$6
+select	$13	$2
+pprtext	<<1, 5, "x", 3, FALSE, 5, "a long string value", "x", 3, "x", p_a, "tab\\there", 3, <<1, 2>>, -1, "abc", "x", "abc", -2147483648, 1..5, "abc", "a long string value", "x", TRUE, -2147483648>>}	80
+pprtext	{10, "abc", 7, "a long string value", "abc", -2, 7, "abc", "tab\\there", <<1, 2>>, -1, 100, "x", "abc", 2147483647}	20

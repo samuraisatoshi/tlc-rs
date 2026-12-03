@@ -1,0 +1,48 @@
+str	y
+int	-2147483648
+str	A
+mv	m3
+int	0
+recn	x	$3	name	$0	WF_f	$0
+tuple	$1	$1
+interval	3	6
+fcn	$4	$5	$4	$5
+fcn	$3	$0	$3	$0
+pprtext	"a long string value"	100
+deepnorm	$5
+kind	$1
+eq	$0	$6
+rec	x	$1
+fcni	1	$4
+apply	$10	$2
+tuple	$5	$1	$1
+except	$13	0	$12
+eq	$5	$5
+eq	$10	$5
+print	$1
+pprtext	{2, "a long string value", "x", 1..5, 2, 0, "x", m1, -1, 10, 0, 3, 0, 4, 100, 1, "abc", 7, 3, "abc", 2147483647, "x", <<1, 2>>, "tab\\there", "abc", p_a}	60
+select	$8	$3
+except	$11	2	$4	$2	$8
+cmp	$13	$0
+applyargs	$11	$15
+eq	$17	$3
+totuple	$12
+print	$17
+eq	$18	$18
+except	$5	2	$7	$2	$10
+selectpath	$5	$15	$4
+cmp	$5	$12
+select	$11	$2
+torcd	$1
+cmp	$22	$14
+pprtext	p_a	100
+applyargs	$11	$12
+domain	$9
+pprtext	<<"tab\\there", p_a, p_a, 2, TRUE, -1, "abc", 2, "tab\\there", "tab\\there", "tab\\there", "tab\\there", "abc", m1, "tab\\there", "abc", 3, TRUE, "tab\\there", -2147483648, FALSE, -2147483648, FALSE, 2, FALSE, "a long string value", "abc", "x", -1>>	100
+except	$5	1	$0	$5
+pprtext	<<-2, 0, "tab\\there", 2147483647, "abc", "tab\\there", FALSE, <<1, 2>>, "x", "x", <<1, 2>>, -1, 1, 2147483647, "x", <<1, 2>>>>	40
+pprtext	{4, <<1, 2>>, 1, 0, "x", 100, "a long string value", TRUE, 3, "a long string value", m1, "x", 2147483647, 1}	80
+selectpath	$6	$15	$0
+pprtext	[f0 |-> "abc", f1 |-> "a long string value", f2 |-> m1, f3 |-> "a long string value", f4 |-> "tab\\there", f5 |-> 10]	100
+eq	$24	$14
+pprtext	(4 :> m1 @@ 2 :> FALSE @@ p_a :> -2 @@ 1 :> "abc" @@ TRUE :> "a long string value" @@ FALSE :> -1 @@ -2 :> 7 @@ TRUE :> "tab\\there" @@ "abc" :> -1 @@ "a long string value" :> 10 @@ 4 :> 2147483647 @@ FALSE :> "x" @@ m1 :> 2147483647 @@ "x" :> TRUE @@ "x" :> "x" @@ TRUE :> "x" @@ 2147483647 :> m1 @@ "x" :> FALSE @@ 2147483647 :> 4 @@ 10 :> "a long string value" @@ -1 :> "abc" @@ "tab\\there" :> TRUE @@ 7 :> -2 @@ -1 :> FALSE @@ "a long string value" :> TRUE @@ "abc" :> 1 @@ -2 :> p_a @@ FALSE :> 2 @@ m1 :> 4)	60

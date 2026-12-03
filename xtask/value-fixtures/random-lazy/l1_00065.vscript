@@ -1,0 +1,27 @@
+int	7
+int	2
+int	3
+int	-1
+int	0
+str	b
+str	c
+mv	m3
+setn	$7	$7
+set	$7	$7	$7	$7
+setn	$5	$5	$6	$5
+set
+set	$8
+interval	-1	-1
+fcn	$5	$9	$4	$1
+fcn	$5	$14
+tuple	$0
+mem	$8	$12
+ppr	$11
+ppr	$8
+sofcns	$12	$13
+except	$8	0	$15
+mem	$9	$9
+finite	$17
+subseteq	$10	$4
+mem	$15	$10
+kind	$13

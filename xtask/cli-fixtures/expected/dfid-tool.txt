@@ -1,0 +1,47 @@
+@!@!@STARTMSG 2262:0 @!@!@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+@!@!@ENDMSG 2262 @!@!@
+@!@!@STARTMSG 2271:0 @!@!@
+Running depth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+@!@!@ENDMSG 2271 @!@!@
+@!@!@STARTMSG 2220:0 @!@!@
+Starting SANY...
+@!@!@ENDMSG 2220 @!@!@
+Parsing file <SPECDIR>/Ok.tla
+Parsing file <STDLIB>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Ok
+@!@!@STARTMSG 2219:0 @!@!@
+SANY finished.
+@!@!@ENDMSG 2219 @!@!@
+@!@!@STARTMSG 2185:0 @!@!@
+Starting... (<DATETIME>)
+@!@!@ENDMSG 2185 @!@!@
+@!@!@STARTMSG 2208:0 @!@!@
+Finished computing initial states: 1 states generated, with 1 of them distinct.
+@!@!@ENDMSG 2208 @!@!@
+@!@!@STARTMSG 2205:0 @!@!@
+Starting level 2: 1 states generated, 1 distinct states found.
+@!@!@ENDMSG 2205 @!@!@
+@!@!@STARTMSG 2205:0 @!@!@
+Starting level 3: 2 states generated, 2 distinct states found.
+@!@!@ENDMSG 2205 @!@!@
+@!@!@STARTMSG 2205:0 @!@!@
+Starting level 4: 4 states generated, 3 distinct states found.
+@!@!@ENDMSG 2205 @!@!@
+@!@!@STARTMSG 2193:0 @!@!@
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = <PROB>
+  based on the actual fingerprints:  val = <PROB>
+@!@!@ENDMSG 2193 @!@!@
+@!@!@STARTMSG 2206:0 @!@!@
+@!@!@ENDMSG 2206 @!@!@
+@!@!@STARTMSG 2204:0 @!@!@
+7 states generated, 3 distinct states found.
+@!@!@ENDMSG 2204 @!@!@
+@!@!@STARTMSG 2186:0 @!@!@
+Finished in <DURATION> at (<DATETIME>)
+@!@!@ENDMSG 2186 @!@!@
+status exit:0

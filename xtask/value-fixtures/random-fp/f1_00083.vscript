@@ -1,0 +1,47 @@
+int	-1
+undef
+mv	p_a
+interval	0	-2
+fcn
+interval	-2	-3
+fcnn
+set	$0	$0	$0	$0	$0	$0
+fcni	-1	$5	$3	$5
+rec	y	$5	f_1	$5
+fcn	$2	$5	$2	$3	$2	$2	$2	$1
+fp	$10
+fpx	char	315	91e9bab118753ab6
+domain	$8
+hash	$1
+print	$11
+torcd	$7
+print	$6
+except	$0	2	$1	$7	$0
+eq	$1	$1
+select	$4	$0
+print	$11
+fp	$12
+applyargs	$6	$8
+fcn	$0	$7	$0	$6
+isnorm	$7
+except	$6	0	$9
+tosetenum	$5
+fp	$2
+interval	1	1
+hash	$0
+eq	$8	$10
+torcd	$3
+fp	$0
+recn	b	$14	WF_f	$17	é	$11
+fcn	$14	$1	$11	$13	$14	$13
+fp	$2
+eq	$16	$6
+excepts	$8	0
+fp	$1
+eq	$3	$6
+isnorm	$17
+tosetenum	$23
+interval	0	0
+interval	5	3
+domain	$6
+recn	a	$3	c	$9	_	$0

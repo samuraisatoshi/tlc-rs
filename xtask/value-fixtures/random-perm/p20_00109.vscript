@@ -1,0 +1,36 @@
+mv	q_y
+mv	m1
+int	5
+str	é
+rec	name	$2	f_1	$0	_	$0
+tuple	$0	$2	$2
+fcnn	$1	$1
+set	$0	$0
+print	$6
+permute	$1	2	$0	$1	$1	$0
+cmp	$8	$8
+permute	$0	2	$0	$1	$1	$0
+cmp	$0	$9
+cmp	$0	$9
+permute	$7	2	$0	$0	$1	$1
+permute	$6	1	$0	$1
+permute	$1	2	$0	$1	$1	$0
+cmp	$10	$10
+eq	$1	$8
+eq	$7	$10
+cmp	$0	$9
+permute	$1	1	$0	$0
+print	$11
+cmp	$9	$10
+permute	$7	2	$0	$1	$1	$0
+deepnorm	$8
+eq	$8	$14
+hash	$13
+eq	$0	$9
+permute	$11	2	$0	$1	$1	$0
+permute	$7	2	$0	$1	$1	$0
+norm	$6
+permute	$10	2	$0	$1	$1	$0
+permute	$7	1	$1	$1
+fcni	2
+permute	$0	2	$0	$0	$1	$1

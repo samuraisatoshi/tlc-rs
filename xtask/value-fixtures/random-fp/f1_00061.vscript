@@ -1,0 +1,26 @@
+int	1
+bool	true
+bool	true
+str	WF_x
+tuple	$2
+rec	c	$0	x	$4	f_1	$2	y	$2
+fcnn	$5	$2	$2	$2
+tuple	$0	$3	$4
+fcn	$3	$2	$3	$3	$3	$6
+fcn	$3	$1	$3	$7	$3	$2
+fpx	char	41289
+totuple	$2
+hash	$2
+cmp	$6	$9
+fpx	int	-1
+apply	$5	$3
+fp	$1
+deepnorm	$9
+fp	$7
+selectpath	$4	$9	$6
+except	$9	2	$2	$0	$6
+fp	$4
+domain	$8
+fpx	str	xxxxx
+deepnorm	$3
+fp	$3

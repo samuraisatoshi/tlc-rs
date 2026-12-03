@@ -1,0 +1,37 @@
+str	bar
+str	_
+int	-1
+mv	m2
+str	_
+rec	val	$3	WF_f	$0
+recn	val	$4	name	$3	f_1	$4	val	$1
+set	$3	$3	$3	$3	$3
+fcni	1	$2	$2	$2
+tuple	$0
+set	$0	$0	$4	$1
+interval	3	4
+set
+totuple	$4
+pprtext	{1..5, 3, "a long string value", "x", 1..5, 1, 5, "abc", 0, 10, FALSE, "x", TRUE, "abc", TRUE, 2147483647, 4, "tab\\there", <<1, 2>>, -1, "a long string value", 0, "a long string value", "abc", "tab\\there", p_a, FALSE}	40
+eq	$13	$1
+kind	$13
+domain	$8
+ppr	$1
+applyargs	$6	$10	$2
+fcnn	$2	$9	$2	$1	$2	$0
+mem	$11	$16
+mem	$1	$8
+pprtext	{7, 2147483647, "x"}	100
+mem	$6	$9
+domain	$6
+except	$5	2	$7	$0	$8
+except	$6	1	$0	$8
+apply	$8	$3
+applyargs	$5	$7
+except	$8	0	$20
+eq	$10	$10
+fcn
+eq	$2	$2
+interval	-2	-4
+recn
+pprtext	SUBSET {"abc", FALSE, 5, 0, 1, "tab\\there", 0, "x", "x", "a long string value", FALSE, 1..5, "x", "abc", "x", 4, "tab\\there"}	80

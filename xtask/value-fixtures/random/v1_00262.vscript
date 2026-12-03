@@ -1,0 +1,39 @@
+mv	m3
+int	10
+str	a_b
+bool	true
+int	-1
+str	back\\slash
+str	ffhere
+mv	q_c
+set	$7	$0	$0	$7	$7
+rec	y	$4	name	$5	é	$1	b	$1
+fcni	1	$9	$6	$2	$2
+recn	y	$5	é	$9
+rec	val	$4	val	$11
+recn
+set	$4	$1	$4	$4
+fcn
+cmp	$7	$8
+excepts	$15	0
+defined	$13
+tofcn	$3
+selectpath	$15
+apply	$11	$6
+except	$10	2	$14	$13	$14
+mem	$10	$10
+cmp	$2	$6
+elems	$20
+except	$4	1	$19	$8
+cmp	$18	$15
+kind	$17
+elems	$11
+excepts	$14	1	0	$9
+eq	$13	$12
+applyargs	$11	$20
+tosetenum	$4
+apply	$11	$2
+eq	$2	$6
+fcn	$13	$1	$11	$6	$13	$5	$12	$11	$13	$6
+print	$20
+except	$26	1	$5	$8

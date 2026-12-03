@@ -1,0 +1,10 @@
+constant	S	string:ação
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

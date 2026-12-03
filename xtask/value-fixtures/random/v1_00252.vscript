@@ -1,0 +1,36 @@
+str	abc
+undef
+bool	false
+str	
+interval	0	-1
+fcn
+fcn	$0	$0
+deepnorm	$3
+tuple	$1
+mem	$1	$1
+cmp	$2	$2
+rec	val	$1	a	$0	b	$6	x	$1
+mem	$5	$6
+mem	$3	$3
+eq	$8	$8
+torcd	$3
+cmp	$1	$1
+cmp	$5	$4
+tosetenum	$4
+excepts	$8	0
+except	$5	0	$9
+except	$6	1	$0	$11
+kind	$8
+cmp	$4	$4
+fcni	2	$10	$6
+apply	$7	$3
+apply	$8	$0
+tosetenum	$13
+apply	$6	$14
+except	$5	0	$9
+mem	$11	$11
+defined	$2
+eq	$12	$19
+apply	$8	$3
+mem	$9	$9
+applyargs	$5	$18	$17

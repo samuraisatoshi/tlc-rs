@@ -1,0 +1,28 @@
+mv	p_b
+int	2147483647
+bool	true
+mv	x_
+int	-2
+mv	q_c
+int	2
+fcn	$4	$2	$6	$4	$1	$4	$4	$1
+rec	f_1	$7
+recn	a	$2	é	$4	c	$5	f_1	$8	a	$2
+rec	_	$9	a	$1	y	$8	é	$5
+set	$3	$0
+rec
+setn	$8	$8
+setn	$4	$4	$1	$4
+fp	$13
+fpstate	$4	$0	$12
+fp	$10
+fp	$6
+fp	$2
+fpstate	$10	$8	$10
+interval	1	1
+fp	$6
+fpstate	$2	$3
+deepnorm	$12
+applyargs	$10	$1	$11
+except	$6	2	$10	$10	$0
+excepts	$14	2	2	$6	$17	$9	0	$9

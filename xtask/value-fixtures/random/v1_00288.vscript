@@ -1,0 +1,32 @@
+str	nl\nhere
+int	1
+str	bar
+int	2
+str	back\\slash
+interval	0	-2
+recn	a	$1	f_1	$5
+interval	-2	-2
+tuple	$3	$3	$1
+fcn	$1	$6	$3	$7
+fcn
+set	$1	$8	$8	$8	$8
+fcn	$1	$5
+norm	$5
+norm	$3
+tosetenum	$1
+eq	$8	$8
+fcni	2	$12
+applyargs	$9	$8	$2
+fcn
+applyargs	$14	$0
+mem	$1	$1
+selectpath	$16
+cmp	$8	$7
+pprtext	<<FALSE, 1..5, "x", FALSE, m1, "tab\\there">>}	60
+finite	$11
+deepnorm	$0
+tuple	$18
+cmp	$13	$4
+except	$6	2	$4	$4	$0
+tuple	$20	$18	$18
+ppr	$14

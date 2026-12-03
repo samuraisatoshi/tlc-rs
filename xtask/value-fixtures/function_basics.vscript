@@ -1,0 +1,16 @@
+str	a
+str	b
+int	7
+fcn	$0	$2	$1	$2
+print	$3
+size	$3
+apply	$3	$0
+str	z
+apply	$3	$5
+apply	$3	$2
+select	$3	$2
+applyargs	$3	$0
+applyargs	$3	$0	$1
+domain	$3
+mem	$0	$3
+kind	$3

@@ -1,0 +1,41 @@
+bool	false
+int	-1
+undef
+str	ab
+fcn	$3	$1	$3	$0	$3	$2
+fcnn	$1	$1
+set
+tuple	$1	$1
+tuple	$7	$7
+fcn	$1	$4
+tuple	$1
+interval	5	3
+interval	1	0
+setn	$1	$1	$1
+fpstate	$0	$6	$3
+fpstate	$9	$13
+fpx	long	0	8b79f687e9243543
+fpstate	$10	$9
+fcn	$1	$6
+rec
+hash	$10
+excepts	$7	0
+fp	$9
+isnorm	$7
+fpx	byte	133	8cc53b186ca1fb8a
+set	$13	$6	$3
+cmp	$2	$2
+fp	$11
+applyargs	$4	$17
+except	$1	2	$16	$1	$12
+fp	$6
+fpstate	$14	$8	$10
+fp	$3
+select	$8	$1
+domain	$4
+cmp	$12	$12
+except	$15	0	$14
+fpstate	$15	$5
+except	$10	1	$1	$0
+print	$4
+totuple	$15

@@ -1,0 +1,33 @@
+int	2
+int	10
+bool	true
+undef
+int	7
+str	x
+fcn
+fcn
+interval	0	1
+set
+fcni	1	$3
+tuple	$0	$6	$6	$7
+interval	3	9
+fcn
+fp	$4
+fpx	int	4
+torcd	$13
+cmp	$6	$7
+hash	$6
+hash	$0
+isnorm	$2
+tosetenum	$12
+tuple	$0
+fp	$7
+hash	$6
+fpx	long	4427461782881670824
+fp	$9
+norm	$3
+eq	$2	$2
+except	$1	0	$12
+cmp	$8	$8
+fp	$10
+fpstate	$6	$12

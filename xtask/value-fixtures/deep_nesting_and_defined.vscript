@@ -1,0 +1,12 @@
+int	1
+undef
+tuple	$0	$0
+set	$2
+fcni	1	$0	$1
+rec	a	$4
+tuple	$3	$5
+defined	$6
+print	$6
+deepnorm	$6
+isnorm	$6
+kind	$6

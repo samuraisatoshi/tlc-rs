@@ -1,0 +1,42 @@
+mv	r_xy
+int	7
+mv	p_b
+str	cr\rhere
+int	-1
+int	1
+int	100
+set	$1
+fcni	-1
+fcn	$3	$0	$3	$2	$3	$8
+interval	5	5
+interval	5	6
+setn	$4	$4
+set	$3	$3	$5	$1	$4
+fcn	$3	$13	$3	$3
+pprtext	(4 :> p_a @@ "x" :> <<1, 2>> @@ "x" :> "x" @@ -1 :> -1 @@ "x" :> "x" @@ <<1, 2>> :> "x" @@ p_a :> 4)	40
+fcni	2	$3
+excepts	$12	0
+print	$11
+cmp	$15	$9
+mem	$16	$16
+except	$9	2	$3	$8	$7
+excepts	$1	2	2	$11	$6	$2	0	$0
+defined	$4
+eq	$9	$17
+applyargs	$15	$5
+selectpath	$14	$7
+apply	$14	$0
+kind	$16
+select	$15	$15
+defined	$13
+cmp	$22	$18
+select	$8	$3
+finite	$5
+eq	$23	$23
+norm	$18
+defined	$6
+fcnn
+domain	$8
+mem	$13	$21
+setn	$3	$3	$3	$3
+except	$13	0	$0

@@ -1,0 +1,24 @@
+mv	m2
+mv	p_c
+int	3
+recn	c	$1	f_1	$0	y	$1
+set	$0	$1	$0	$1	$1
+set
+permute	$1	2	$0	$1	$1	$0
+setn	$3
+print	$6
+eq	$1	$6
+norm	$6
+eq	$1	$6
+cmp	$1	$6
+permute	$1	2	$0	$1	$1	$0
+fcn	$1	$7
+permute	$6	2	$0	$0	$1	$1
+fcn	$0	$5	$1	$9
+cmp	$1	$6
+deepnorm	$0
+tuple	$1	$1
+permute	$12	2	$0	$0	$1	$1
+permute	$5	2	$0	$0	$1	$1
+norm	$13
+cmp	$13	$6

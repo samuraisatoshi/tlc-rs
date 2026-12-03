@@ -1,0 +1,36 @@
+str	WF_x
+str	a b
+undef
+mv	m1
+tuple	$1	$0	$1	$0
+interval	1	0
+fcnn	$0	$2	$1	$0	$1	$0	$2	$4
+tuple	$4	$5
+fcni	2
+tuple	$6	$2	$2
+fp	$2
+fpx	long	7989485659391773419	25074ebe3db87b53
+fp	$1
+fcni	-1
+selectpath	$8
+fp	$2
+hash	$5
+apply	$6	$8
+except	$7	0	$7
+cmp	$11	$11
+set
+hash	$8
+applyargs	$4	$4	$12
+hash	$10
+fpx	int	2146658757	57e48a68a17c355c
+deepnorm	$13
+hash	$6
+fpx	byte	3
+cmp	$9	$4
+fp	$10
+hash	$6
+fp	$1
+print	$15
+recn
+fp	$4
+fp	$0

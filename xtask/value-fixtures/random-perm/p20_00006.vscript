@@ -1,0 +1,26 @@
+mv	m1
+mv	p_b
+mv	p_a
+int	10
+str	z1
+str	tab\there
+tuple	$0	$0	$2
+set	$1	$2	$2
+fcni	0	$2
+permute	$8	3	$0	$1	$1	$2	$2	$0
+eq	$8	$9
+permute	$6	2	$0	$1	$1	$2
+norm	$0
+eq	$9	$9
+permute	$6	3	$0	$0	$1	$1	$2	$2
+print	$10
+deepnorm	$11
+permute	$7	2	$1	$0	$2	$1
+cmp	$12	$12
+permute	$8	3	$0	$1	$1	$0	$2	$2
+set
+cmp	$6	$10
+deepnorm	$13
+permute	$11	1	$2	$1
+permute	$7	2	$0	$1	$1	$2
+eq	$6	$15

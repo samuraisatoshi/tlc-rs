@@ -1,0 +1,20 @@
+mv	q_y
+mv	m3
+mv	ab
+int	2147483647
+int	3
+set	$4	$0	$1	$0	$0
+fcni	0
+fcni	1	$2	$2	$3
+fcn	$0	$0
+fcnn	$0	$2	$1	$0
+norm	$0
+permute	$9	3	$0	$2	$1	$0	$2	$1
+permute	$2	2	$1	$0	$2	$1
+fcni	2	$2	$0
+fp	$10
+eq	$2	$11
+permute	$2	3	$0	$2	$1	$0	$2	$1
+cmp	$2	$11
+set	$1	$1	$1	$0
+isnorm	$11

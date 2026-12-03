@@ -1,0 +1,54 @@
+int	2147483647
+mv	p_b
+mv	r_xy
+str	foo
+mv	m2
+int	1
+fcn	$2	$3
+fcnn
+interval	3	3
+fcnn	$2	$7
+fcnn	$3	$7	$3	$9
+interval	-2	-2
+setn
+fcni	-1	$6	$10	$9	$7
+pprtext	<<10, 5, 7, 5, 5, 1, 10, "a long string value", "a long string value", "tab\\there", 2147483647, "a long string value", "abc", 5, 1..5>>	100
+pprtext	2147483647	60
+mem	$10	$6
+pprtext	1	20
+defined	$1
+mem	$9	$7
+tosetenum	$4
+totuple	$6
+set	$14	$15
+select	$7	$2
+domain	$10
+fcn
+fcni	1	$11
+except	$7	2	$6	$0	$6
+mem	$14	$18
+elems	$17
+set	$1	$2	$4	$2	$4	$1
+mem	$19	$19
+pprtext	{<<1, 2>>, TRUE, 2, "tab\\there", TRUE, "a long string value", "a long string value", "abc", "a long string value", m1, m1, 10, -2147483648, TRUE, TRUE, 100, 2, "abc", <<1, 2>>, 3, 2, 0, 7, -2147483648, m1, "tab\\there"}	80
+finite	$3
+tofcn	$12
+mem	$16	$22
+excepts	$20	1	2	$20	$3	$4
+excepts	$13	2	2	$0	$16	$9	1	$3	$21
+tofcn	$1
+apply	$10	$1
+elems	$17
+eq	$8	$24
+domain	$20
+select	$9	$26
+totuple	$29
+domain	$19
+applyargs	$7	$9
+print	$6
+apply	$20	$3
+print	$33
+size	$24
+excepts	$10	0
+cmp	$33	$32
+mem	$10	$15

@@ -1,0 +1,49 @@
+str	x
+str	A
+int	4
+bool	true
+str	a b
+fcn	$2	$2
+rec	y	$4	f_1	$2	_	$3	c	$1
+rec	b	$6	_	$3	name	$2	val	$2
+tuple	$0	$0
+set	$4	$1
+interval	3	9
+set
+fcnn
+fcni	0	$6
+pprtext	[f0 |-> "tab\\there", f1 |-> TRUE, f2 |-> 7, f3 |-> "tab\\there", f4 |-> m1, f5 |-> 2147483647, f6 |-> "x", f7 |-> -2, f8 |-> 2147483647]  	100
+pprtext	SUBSET {0, 7}	20
+applyargs	$12	$11	$6
+domain	$7
+except	$9	2	$7	$12	$10
+torcd	$0
+domain	$5
+elems	$3
+eq	$15	$16
+except	$2	2	$1	$6	$17
+apply	$5	$4
+eq	$5	$5
+ppr	$13
+mem	$7	$12
+pprtext	(5 :> TRUE @@ "x" :> "a long string value" @@ "a long string value" :> <<1, 2>> @@ "abc" :> 2147483647 @@ -2 :> 1 @@ -2147483648 :> 1 @@ 1 :> -2147483648 @@ 1 :> -2 @@ 2147483647 :> "abc" @@ <<1, 2>> :> "a long string value" @@ "a long string value" :> "x" @@ TRUE :> 5)	100
+pprtext	3 extra	80
+eq	$11	$18
+applyargs	$8	$0	$13
+recn	é	$0	name	$14	é	$19
+selectpath	$12	$12	$4
+fcni	1	$23	$19
+norm	$21
+norm	$9
+pprtext	-1	100
+excepts	$2	0
+applyargs	$22	$7
+pprtext	[f0 |-> <<1, 2>>]	20
+tofcn	$21
+eq	$17	$4
+domain	$7
+selectpath	$5	$12	$22
+totuple	$0
+except	$22	2	$9	$12	$25
+totuple	$12
+except	$9	2	$23	$5	$24

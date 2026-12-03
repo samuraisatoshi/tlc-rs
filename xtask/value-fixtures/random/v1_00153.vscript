@@ -1,0 +1,40 @@
+mv	ab
+mv	q_c
+int	-2147483648
+str	c
+str	A
+str	ab
+rec	é	$5	c	$5	f_1	$0	b	$3
+fcnn
+interval	3	1
+tuple	$4	$1	$1	$1
+interval	0	-2
+fcn	$0	$1
+fcni	1
+set
+recn	y	$9	a	$11	WF_f	$2	x	$8
+cmp	$6	$6
+eq	$8	$10
+select	$12	$0
+tosetenum	$15
+eq	$7	$10
+applyargs	$14	$6	$2
+except	$6	1	$5	$4
+except	$12	2	$3	$16	$10
+norm	$5
+fcni	1	$4	$0
+fcnn	$12	$8	$12	$20	$11	$1	$11	$7
+ppr	$15
+cmp	$12	$7
+except	$6	1	$7	$16
+totuple	$8
+except	$2	0	$10
+excepts	$21	2	0	$4	0	$24
+ppr	$21
+except	$9	0	$3
+except	$21	2	$2	$4	$26
+apply	$9	$2
+pprtext	[f0 |-> "abc", f1 |-> 1..5, f2 |-> 2, f3 |-> 1..5, f4 |-> 1..5, f5 |-> <<1, 2>>, f6 |-> 2, f7 |-> 2147483647, f8 |-> 1, f9 |-> 1, f10 |-> 1..5, f11 |-> "a long string value", f12 |-> -1, f13 |-> "abc", f14 |-> "tab\\there", f15 |-> -2147483648, f16 |-> 1, f17 |-> 3, f18 |-> 1..5, f19 |-> FALSE, f20 |-> 0, f21 |-> 2, f22 |-> "x", f23 |-> 2147483647]	100
+mem	$8	$10
+ppr	$2
+except	$21	1	$5	$11

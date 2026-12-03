@@ -1,0 +1,50 @@
+int	2
+str	a_b
+bool	true
+interval	5	6
+tuple	$3	$1
+fcn	$1	$2
+recn
+fcni	0
+fcn	$4	$4	$4	$6	$4	$2
+fcni	2	$7
+applyargs	$5	$7
+fpstate	$2	$8
+cmp	$1	$2
+fp	$1
+except	$9	2	$1	$3	$0
+deepnorm	$1
+selectpath	$5	$11
+excepts	$1	2	0	$10	0	$1
+except	$7	0	$3
+eq	$4	$4
+deepnorm	$5
+interval	1	-1
+except	$5	1	$0	$3
+excepts	$7	0
+domain	$4
+tuple	$9	$8
+setn	$0	$0	$0	$0
+fp	$2
+fp	$3
+fcnn
+fp	$2
+except	$5	2	$1	$7	$8
+set	$0	$0	$0	$0
+fcn
+cmp	$23	$6
+except	$20	2	$12	$17	$8
+totuple	$13
+tosetenum	$22
+tosetenum	$9
+fp	$6
+fpstate	$22
+fp	$3
+print	$20
+fp	$21
+torcd	$9
+fpstate
+fcn	$1	$7	$1	$3
+except	$30	2	$1	$15	$20
+apply	$24	$30
+select	$21	$1

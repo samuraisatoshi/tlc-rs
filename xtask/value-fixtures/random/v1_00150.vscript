@@ -1,0 +1,23 @@
+int	4
+str	WF_x
+mv	m2
+set	$2	$2	$2
+fcni	1	$0	$0	$0
+fcn	$2	$2	$2	$4	$2	$4
+fcni	0	$5	$4	$4
+size	$6
+mem	$5	$6
+torcd	$5
+ppr	$6
+apply	$5	$0
+tosetenum	$5
+kind	$3
+mem	$6	$9
+finite	$2
+pprtext	[f0 |-> <<1, 2>>, f1 |-> 7, f2 |-> "tab\\there", f3 |-> "tab\\there", f4 |-> 0, f5 |-> 4, f6 |-> "tab\\there"]	20
+apply	$5	$0
+applyargs	$5	$0
+fcn	$1	$11	$1	$8
+eq	$10	$11
+apply	$6	$0
+domain	$6

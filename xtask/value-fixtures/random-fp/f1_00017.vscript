@@ -1,0 +1,46 @@
+int	-1
+mv	m3
+int	3
+int	3
+tuple	$2	$2	$2
+setn	$0	$3
+interval	1	0
+fcni	-1	$0	$0	$3	$0
+set
+fcnn	$4	$6	$4	$1
+tuple	$1	$1	$1
+recn	_	$5	WF_f	$9	é	$1	x	$4
+set	$1	$1	$1	$1	$1
+fp	$5
+except	$3	0	$8
+fpx	char	489	b65fdd46c45a23ca
+norm	$6
+fp	$2
+fpstate	$6	$4
+fpx	char	35849
+applyargs	$7	$10	$13
+fpx	long	-1
+tosetenum	$11
+rec	y	$2	_	$10	é	$1
+fp	$12
+isnorm	$3
+fpx	str	c
+fpx	long	0	b030f3090d117d63
+fp	$0
+fcnn
+select	$4	$3
+cmp	$1	$14
+fcn
+excepts	$11	0
+isnorm	$4
+excepts	$16	2	2	$4	$20	$6	0	$17
+fpx	str	A
+except	$5	1	$5	$9
+eq	$18	$21
+fp	$3
+fp	$16
+fp	$4
+hash	$0
+selectpath	$16	$13
+domain	$17
+except	$9	0	$20

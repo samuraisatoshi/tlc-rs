@@ -1,0 +1,29 @@
+bool	true
+int	2147483647
+undef
+int	2147483647
+str	A
+int	5
+undef
+bool	false
+fcnn
+rec
+set	$1	$1	$1	$5
+domain	$8
+apply	$8	$3
+norm	$8
+size	$0
+apply	$8	$0
+finite	$1
+mem	$12	$13
+selectpath	$9
+selectpath	$8
+select	$8	$11
+apply	$8	$3
+domain	$9
+elems	$12
+finite	$12
+except	$5	2	$11	$7	$8
+deepnorm	$2
+mem	$6	$6
+cmp	$19	$17

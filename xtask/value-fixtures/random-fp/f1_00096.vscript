@@ -1,0 +1,46 @@
+str	SF_a
+str	back\\slash
+int	-2
+set
+tuple	$1	$0	$2
+tuple	$4	$4
+fcn
+deepnorm	$6
+fp	$2
+except	$2	0	$4
+fcn	$1	$0	$1	$7	$0	$5
+fpstate	$8	$4	$0	$3
+print	$2
+fp	$6
+fp	$1
+eq	$8	$6
+fpx	byte	216	5c6bb59038da4f17
+cmp	$1	$1
+fpx	byte	-148
+cmp	$3	$7
+fcnn	$4	$8	$4	$6
+fp	$1
+totuple	$0
+setn	$2
+interval	0	3
+fpstate	$12	$8
+hash	$3
+fpstate	$1	$4
+fp	$0
+select	$8	$11
+tosetenum	$10
+fp	$8
+fpx	str	x
+apply	$8	$0
+fp	$3
+fpx	int	-2
+hash	$1
+fpx	char	575	6a2fea9163629f1c
+fp	$10
+fp	$11
+set	$12	$12	$12	$12	$12
+tosetenum	$8
+fp	$9
+fpstate
+tosetenum	$11
+deepnorm	$12

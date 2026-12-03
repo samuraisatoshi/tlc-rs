@@ -1,0 +1,2 @@
+id	reason
+EWD840/MC	o jar gera ~39 M estados/min e nao termina a busca em 300 s; o port, depois do indice do BEGraph, enumera 2^20 inicios em 2 s mas tambem nao termina em 180 s (CD-TLARS-043)

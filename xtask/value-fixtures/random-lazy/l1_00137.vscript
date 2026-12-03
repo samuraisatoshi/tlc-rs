@@ -1,0 +1,51 @@
+int	3
+int	2
+int	-1
+int	4
+int	1
+str	A
+str	abc
+str	c
+mv	p_b
+setn	$5
+setn	$5	$5
+set	$0
+set	$8	$8
+set	$5
+interval	-1	2
+tuple	$3
+set	$11	$9	$14
+subseteq	$13	$11
+sofrcds	é	$13
+elems	$1
+set	$12	$13
+hash	$17
+subseteq	$9	$12
+hash	$18
+cmp	$17	$13
+set	$4
+mem	$13	$19
+diff	$14	$10
+mem	$19	$16
+softuples	$6	$20
+tosetenum	$14
+ppr	$10
+subset	$9
+set	$6	$7
+set	$19
+union	$25
+setn
+elems	$21
+eq	$13	$11
+mem	$8	$23
+eq	$10	$13
+mem	$6	$20
+setn
+cap	$24	$26
+except	$18	1	$25	$7
+sofcns	$11	$5
+set	$4	$2	$3
+softuples	$20	$22
+subseteq	$12	$29
+cap	$20	$9
+except	$21	1	$30	$17

@@ -1,0 +1,30 @@
+int	4
+int	4
+int	100
+str	foo
+str	A
+set	$2
+tuple	$1	$4
+rec
+fcni	1	$1	$5	$5	$5
+tuple	$0
+tuple	$3	$4	$4	$3
+fcni	1	$0	$7	$7
+interval	5	5
+apply	$9	$2
+eq	$11	$8
+pprtext	<<7, 10, -1>>	60
+applyargs	$6	$13	$9
+pprtext	(TRUE :> 5 @@ 0 :> -2147483648 @@ 1..5 :> TRUE @@ "x" :> 1..5 @@ "a long string value" :> <<1, 2>> @@ <<1, 2>> :> "a long string value" @@ 1..5 :> "x" @@ TRUE :> 1..5 @@ -2147483648 :> 0 @@ 5 :> TRUE)	40
+rec	f_1	$5	y	$5	val	$0	c	$4
+kind	$2
+cmp	$0	$2
+cmp	$9	$6
+selectpath	$7
+pprtext	("abc" :> -2147483648 @@ p_a :> 2147483647 @@ 1..5 :> -2147483648 @@ "tab\\there" :> "x" @@ 7 :> 7 @@ "x" :> "tab\\there" @@ -2147483648 :> 1..5 @@ 2147483647 :> p_a @@ -2147483648 :> "abc")	20
+except	$9	1	$13	$11
+norm	$8
+eq	$8	$14
+torcd	$12
+apply	$6	$0
+apply	$8	$5

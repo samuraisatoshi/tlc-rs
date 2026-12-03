@@ -1,0 +1,5 @@
+_BM1	---- MODULE	1:1	1:11
+IDENTIFIER	M	1:13	1:13
+SEPARATOR	----	1:15	1:18
+IDENTIFIER	x	2:10	2:10
+#lexical-error	Lexical error at line 2, column 12.  Encountered: "\\ud835" (55349), after : ""

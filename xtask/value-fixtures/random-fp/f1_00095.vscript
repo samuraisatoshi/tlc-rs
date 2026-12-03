@@ -1,0 +1,31 @@
+int	-2147483648
+int	-2
+int	-2
+str	é
+tuple	$0	$1
+fcn
+fcni	1	$2	$3
+eq	$6	$4
+except	$5	0	$1
+fpstate	$5	$6	$4	$1
+tuple	$0	$4	$4
+hash	$7
+print	$0
+norm	$2
+hash	$4
+totuple	$1
+print	$0
+fcni	-1	$5	$6
+eq	$4	$8
+fp	$3
+eq	$3	$3
+eq	$10	$7
+fcn
+excepts	$4	1	0	$2
+apply	$11	$3
+tofcn	$8
+except	$11	1	$2	$10
+fp	$0
+fp	$0
+totuple	$15
+cmp	$11	$5

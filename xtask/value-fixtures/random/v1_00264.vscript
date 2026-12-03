@@ -1,0 +1,28 @@
+mv	r_xy
+str	a_b
+mv	ab
+str	ab
+int	-2
+str	cr\rhere
+mv	q_c
+int	5
+interval	0	-1
+rec	_	$1	c	$8
+set	$0	$0	$6	$6
+fcn	$6	$4	$6	$9	$0	$3	$2	$9
+domain	$11
+norm	$6
+tofcn	$1
+eq	$1	$5
+excepts	$4	2	1	$4	$4	2	$11	$2	$9
+elems	$5
+isnorm	$8
+except	$7	0	$14
+deepnorm	$15
+apply	$11	$4
+select	$9	$1
+eq	$1	$3
+pprtext	{"abc", FALSE, "abc", TRUE, p_a, -2147483648, 1, 7, 1..5, -1, 7, "x", m1, "a long string value", "tab\\there", 10} extra	60
+pprtext	0	60
+isnorm	$11
+cmp	$14	$15

@@ -1,0 +1,37 @@
+mv	m3
+mv	q_x
+int	10
+int	-2147483648
+str	a b
+fcn	$0	$1
+fcn	$0	$1	$1	$1
+tuple	$1	$1
+fcn	$0	$1
+norm	$1
+permute	$6	2	$0	$1	$1	$0
+hash	$9
+norm	$9
+norm	$2
+permute	$7	2	$0	$0	$1	$1
+eq	$7	$10
+permute	$8	2	$0	$0	$1	$1
+permute	$0	2	$0	$1	$1	$0
+permute	$6	1	$0	$1
+hash	$10
+permute	$1	1	$0	$0
+fcn	$0	$5
+permute	$6	2	$0	$0	$1	$1
+tuple
+fcn
+tuple	$7	$0	$10	$18
+permute	$13	2	$0	$1	$1	$0
+cmp	$6	$20
+set	$1	$1
+permute	$9	1	$0	$1
+permute	$15	2	$0	$1	$1	$0
+fcn
+print	$4
+permute	$18	2	$0	$1	$1	$0
+cmp	$12	$25
+cmp	$7	$10
+eq	$11	$23

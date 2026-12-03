@@ -1,0 +1,21 @@
+int	-1
+bool	true
+mv	m3
+str	
+str	nl\nhere
+rec	a	$2	é	$2	x	$0	c	$4
+tuple
+set
+fcnn
+recn
+fcni	-1
+set	$4	$4	$3	$4	$4	$4
+tofcn	$4
+excepts	$6	2	0	$1	0	$10
+pprtext	{5, -1, "tab\\there", "a long string value", m1, "a long string value", "x", -2147483648, 5, <<1, 2>>, 10, "abc", 1, 1, 2147483647, "a long string value", "tab\\there", m1, 1, "a long string value", "x", TRUE, "a long string value", "tab\\there", TRUE}}	100
+mem	$0	$6
+except	$7	2	$3	$10	$1
+tofcn	$10
+tofcn	$5
+mem	$14	$12
+totuple	$6

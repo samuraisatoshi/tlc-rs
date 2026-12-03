@@ -1,0 +1,36 @@
+int	4
+int	7
+int	0
+int	2
+str	z1
+str	y
+str	b
+str	bar
+mv	m1
+setn
+setn	$6	$5	$6
+setn
+set	$2	$0	$2
+set	$4	$6	$4
+interval	1	2
+fcni	1	$2	$13	$8
+hash	$10
+finite	$10
+setn	$1	$3	$3
+cap	$9	$12
+print	$14
+finite	$11
+softuples	$12	$12	$17
+set	$8	$8
+cup	$19	$12
+subset	$11
+eq	$9	$20
+setn
+norm	$11
+set	$7
+fp	$22
+isnorm	$5
+isnorm	$18
+tosetenum	$17
+tosetenum	$10
+cap	$13	$18

@@ -1,0 +1,24 @@
+interval	2	5
+interval	5	2
+int	1
+int	2
+int	5
+int	6
+mem	$2	$0
+mem	$3	$0
+mem	$4	$0
+mem	$5	$0
+size	$0
+size	$1
+print	$0
+print	$1
+elems	$0
+elems	$1
+interval	10	3
+eq	$1	$6
+interval	3	6
+cmp	$0	$7
+interval	3	5
+cmp	$0	$8
+kind	$0
+tosetenum	$0

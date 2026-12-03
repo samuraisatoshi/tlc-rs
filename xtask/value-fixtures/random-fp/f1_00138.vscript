@@ -1,0 +1,41 @@
+int	10
+int	10
+bool	true
+mv	q_c
+int	-2147483648
+setn
+fcnn
+interval	5	3
+interval	1	0
+fcnn	$1	$5
+rec	b	$4
+fcni	2
+select	$6	$4
+fpx	byte	-95
+set	$9	$5	$5	$5
+fp	$8
+fpstate
+fpstate	$8
+except	$13	1	$4	$2
+totuple	$6
+cmp	$10	$10
+fp	$0
+except	$4	1	$1	$5
+fp	$10
+except	$5	0	$1
+except	$9	0	$8
+except	$9	0	$16
+applyargs	$9	$11
+apply	$10	$12
+fp	$9
+hash	$14
+applyargs	$9	$18
+rec	WF_f	$17	a	$3	val	$5	é	$0
+fcni	-1	$19
+except	$4	2	$3	$24	$0
+applyargs	$10	$6	$6
+cmp	$15	$19
+fp	$7
+deepnorm	$19
+fp	$11
+fcni	-1	$16	$19	$9	$4

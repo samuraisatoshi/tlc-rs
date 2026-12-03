@@ -1,0 +1,45 @@
+int	100
+str	y
+int	0
+int	1
+setn	$0	$3	$3
+fcnn	$0	$2	$0	$1	$0	$4
+tuple	$2	$2	$5
+fcn	$2	$6	$3	$6
+interval	0	3
+set
+fcn	$1	$9	$1	$8
+hash	$5
+eq	$9	$6
+cmp	$5	$10
+print	$2
+fpstate	$8	$10
+fpx	char	21
+fpx	int	1
+tofcn	$5
+print	$2
+selectpath	$5
+except	$4	1	$9	$0
+isnorm	$1
+except	$7	1	$2	$2
+deepnorm	$7
+fpstate	$1	$0	$8
+fcni	-1	$5	$5	$7	$10
+eq	$7	$15
+hash	$6
+hash	$0
+fpx	str	a
+except	$9	1	$11	$10
+fp	$12
+fp	$10
+fp	$10
+tosetenum	$15
+fp	$2
+fpstate	$3	$0	$3
+except	$3	0	$17
+hash	$14
+setn
+tuple
+eq	$12	$16
+except	$2	2	$7	$8	$7
+eq	$11	$11

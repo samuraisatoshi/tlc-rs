@@ -1,0 +1,28 @@
+mv	ab
+mv	p_c
+mv	q_y
+int	5
+int	-2147483648
+int	100
+str	nl\nhere
+tuple
+tuple
+setn	$2
+tuple
+fcni	1	$2	$10	$2	$4
+rec	f_1	$2	y	$2
+tuple	$1
+fcnn	$2	$13	$0	$10
+deepnorm	$11
+permute	$7	2	$0	$2	$1	$1
+eq	$7	$15
+cmp	$15	$15
+permute	$2	3	$0	$1	$1	$0	$2	$2
+eq	$16	$16
+fcni	2	$0	$2	$9
+print	$15
+eq	$2	$16
+cmp	$2	$16
+cmp	$2	$16
+permute	$12	2	$0	$2	$2	$0
+permute	$17	3	$0	$2	$1	$1	$2	$0

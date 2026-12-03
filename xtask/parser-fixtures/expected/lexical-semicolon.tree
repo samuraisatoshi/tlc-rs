@@ -1,0 +1,3 @@
+#failed
+#error	Lexical error at line 2, column 6.  Encountered: ";" (59), after : ""
+#stdout	Lexical error at line 2, column 6.  Encountered: ";" (59), after : ""\n

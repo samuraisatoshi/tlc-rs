@@ -1,0 +1,32 @@
+str	a b
+int	-2
+str	a b
+int	-1
+bool	true
+set
+tuple	$4	$4
+fcn	$1	$6
+fp	$3
+fp	$7
+cmp	$0	$0
+hash	$4
+cmp	$4	$4
+apply	$7	$2
+isnorm	$3
+eq	$3	$7
+fp	$1
+tofcn	$2
+set	$2	$2	$0	$2	$0	$2
+fpx	byte	84
+fpx	str	Name	924674e21d5c67f0
+hash	$3
+eq	$9	$9
+cmp	$9	$9
+fp	$1
+setn
+tuple	$0	$8	$8	$9
+except	$3	1	$1	$10
+eq	$8	$8
+fp	$1
+domain	$12
+tofcn	$12

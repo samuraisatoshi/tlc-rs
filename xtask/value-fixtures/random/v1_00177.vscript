@@ -1,0 +1,49 @@
+str	WF_x
+str	a
+mv	p_a
+str	
+int	-2
+int	1
+set
+tuple	$6	$2	$2	$2
+fcnn	$4	$7	$3	$3	$0	$3	$0	$7
+tuple	$2	$2	$2
+rec
+set	$0	$1
+interval	3	9
+fcn	$5	$8	$1	$8	$2	$6	$2	$9
+fcnn
+mem	$14	$14
+except	$6	1	$5	$5
+mem	$10	$10
+deepnorm	$15
+tuple	$5	$11
+finite	$16
+elems	$2
+tuple	$1
+except	$14	0	$0
+eq	$12	$14
+cmp	$1	$0
+eq	$9	$9
+eq	$10	$10
+kind	$6
+excepts	$5	1	2	$15	$11	$5
+torcd	$18
+totuple	$13
+except	$11	0	$15
+tosetenum	$12
+cmp	$12	$12
+mem	$13	$14
+except	$13	1	$0	$9
+set	$2
+tosetenum	$5
+ppr	$5
+applyargs	$10	$1	$1
+norm	$27
+elems	$23
+set
+finite	$11
+selectpath	$8	$12
+excepts	$25	1	1	$17	$22
+mem	$3	$3
+pprtext	("x" :> "abc" @@ "x" :> m1 @@ -1 :> "x" @@ "x" :> "x" @@ "x" :> "x" @@ "x" :> -1 @@ m1 :> "x" @@ "abc" :> "x")	100

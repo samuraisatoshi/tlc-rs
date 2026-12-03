@@ -1,0 +1,21 @@
+undef
+int	7
+int	4
+set	$1	$2
+rec	a	$0
+set
+set
+recn
+deepnorm	$4
+fcni	0	$5	$3
+deepnorm	$2
+ppr	$0
+pprtext	<<1, -2147483648, 1, -1, "abc", "abc", 5, -2147483648, "x", p_a, "tab\\there", "a long string value", FALSE, 2147483647, 1..5, m1, 100, "x", <<1, 2>>, 2147483647, 1..5, 1, 4, "x", "x", <<1, 2>>, 3, "tab\\there", 3>>	60
+eq	$3	$2
+apply	$8	$6
+isnorm	$7
+excepts	$7	0
+tosetenum	$0
+applyargs	$7	$6
+tuple
+deepnorm	$4

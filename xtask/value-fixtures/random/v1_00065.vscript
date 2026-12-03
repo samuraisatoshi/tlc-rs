@@ -1,0 +1,32 @@
+undef
+mv	m1
+int	0
+str	y
+recn
+set	$1	$1	$1
+fcni	-1	$1	$1
+fcnn
+size	$7
+except	$5	0	$7
+isnorm	$0
+kind	$0
+fcni	1	$1
+except	$6	0	$5
+excepts	$9	1	0	$6
+elems	$10
+mem	$6	$7
+isnorm	$5
+except	$7	2	$8	$7	$5
+kind	$5
+selectpath	$7
+kind	$9
+tofcn	$6
+excepts	$2	1	1	$0	$11
+eq	$8	$14
+except	$9	0	$3
+apply	$7	$1
+mem	$15	$6
+mem	$9	$7
+apply	$4	$3
+except	$4	0	$0
+excepts	$4	1	2	$17	$15	$6

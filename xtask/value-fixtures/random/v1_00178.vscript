@@ -1,0 +1,32 @@
+int	10
+str	Name
+str	cr\rhere
+int	2
+setn	$2	$1	$2
+interval	1	2
+fcn	$3	$4	$0	$3	$5	$3
+rec	name	$3
+recn	_	$1	WF_f	$7	f_1	$2
+tuple	$3
+fcnn
+apply	$10	$1
+pprtext	{"x", "tab\\there", 0, "x", 4, 10}	80
+elems	$4
+eq	$4	$4
+fcnn	$2	$11	$1	$0	$2	$8
+except	$7	2	$2	$1	$9
+eq	$6	$6
+rec	b	$8	é	$11
+excepts	$9	2	0	$5	2	$5	$7	$3
+apply	$10	$0
+mem	$9	$9
+size	$6
+except	$10	2	$0	$12	$3
+apply	$10	$5
+elems	$12
+tofcn	$8
+pprtext	<<0, m1, TRUE, p_a, "tab\\there", 10, 100, "a long string value", 2, 2, "abc", "tab\\there", p_a, 2, 4, 2147483647, 2, <<1, 2>>, "x", "abc", <<1, 2>>, "x", "a long string value">>	100
+domain	$12
+pprtext	[f0 |-> -2147483648, f1 |-> "tab\\there", f2 |-> m1]	20
+except	$14	1	$13	$9
+eq	$12	$6

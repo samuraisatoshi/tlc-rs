@@ -1,0 +1,24 @@
+int	100
+str	é
+int	2
+int	-2147483648
+int	-2147483648
+mv	q_c
+fcni	1	$3	$4
+fcni	-1
+interval	1	2
+interval	0	0
+mem	$1	$1
+tofcn	$5
+mem	$10	$2
+eq	$7	$6
+norm	$3
+select	$6	$10
+fcni	1	$9	$7
+select	$7	$1
+except	$4	2	$7	$13	$6
+pprtext	100	80
+totuple	$14
+except	$4	2	$6	$0	$10
+except	$7	2	$1	$2	$16
+excepts	$9	0

@@ -1,0 +1,19 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Ferramentas de desenvolvimento do tla-rs: runner do oráculo, normalizador e relatório de paridade"
+
+# Sem dependências externas: apenas a biblioteca padrão e as crates do próprio workspace
+# (decisão D9).
+[dependencies]
+tla-syntax = { path = "../tla-syntax" }
+tla-sema = { path = "../tla-sema" }
+tla-intern = { path = "../tla-intern" }
+tla-msg = { path = "../tla-msg" }
+tla-value = { path = "../tla-value" }
+tla-eval = { path = "../tla-eval" }
+tla-seal = { path = "../tla-seal" }
+tla-check = { path = "../tla-check" }
+tla-pcal = { path = "../tla-pcal" }

@@ -1,0 +1,29 @@
+int	10
+int	3
+int	-1
+int	1
+int	2
+int	0
+str	a
+str	z1
+str	x
+mv	m1
+set	$8	$7	$7	$6
+setn	$10	$10	$10
+setn	$1
+set	$3	$4	$5	$1
+interval	1	4
+tuple	$2	$1
+set
+deepnorm	$14
+tosetenum	$11
+set	$17	$11	$10
+unionv	$18
+tosetenum	$16
+tosetenum	$13
+kind	$21
+isnorm	$11
+cap	$20	$13
+mem	$9	$19
+fp	$13
+cup	$22	$17

@@ -1,0 +1,23 @@
+int	1
+int	2
+str	a
+str	b
+set	$0	$1
+set	$2	$3
+sofcns	$4	$5
+set	$1	$0
+set	$3	$2
+sofcns	$7	$8
+set	$0
+set	$2	$3
+sofcns	$10	$11
+eq	$6	$9
+eq	$6	$12
+cmp	$6	$9
+cmp	$6	$12
+tosetenum	$9
+eq	$6	$13
+eq	$6	$0
+cmp	$6	$0
+isnorm	$6
+isnorm	$9

@@ -1,0 +1,299 @@
+id	class	marks	outside	detail	tlc	join
+AS/AS	error	no-actions		sem ações e com estados na fila	exit:75	ok
+AssertExpressionStack	error			next tlc2.tool.EvalException	exit:14	ok
+AssignmentInit	complete	deadlock-state			exit:11	ok
+AssignmentInitExpensive	complete				exit:0	ok
+AssignmentInitNeg	complete				exit:0	ok
+AssignmentNext	complete				exit:0	ok
+AssignmentNext2	complete				exit:0	ok
+AssignmentNext3	complete				exit:0	ok
+BagsTest	complete				exit:0	ok
+BidirectionalTransitions1	complete				exit:0	ok
+BidirectionalTransitions1Bx	complete				exit:13	ok
+BidirectionalTransitions1By	complete				exit:13	ok
+BidirectionalTransitions2	complete				exit:0	ok
+BidirectionalTransitions2Cx	complete				exit:13	ok
+BidirectionalTransitions2Cy	complete				exit:13	ok
+Bug156/TE	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+Bug279/InitStateBug	complete	deadlock-state			exit:11	ok
+CodePlexBug21	complete	no-actions			exit:0	ok
+Continue	complete	inv-false			exit:12	ok
+DepthFirstErrorTrace	truncated	inv-false			exit:12	ok
+DepthFirstTerminate	complete	print			exit:0	ok
+DieHard	complete	inv-false			exit:12	ok
+DieHardTLA	complete				exit:0	ok
+DistributedTrace	truncated	inv-false			exit:12	ok
+DoInitFunctor/DoInitFunctorEvalException	error			init util.Assert$TLCRuntimeException	exit:75	ok
+DoInitFunctor/DoInitFunctorInvariant	complete	inv-false			exit:12	ok
+DoInitFunctor/DoInitFunctorInvariantContinue	complete	inv-false			exit:12	ok
+DoInitFunctor/DoInitFunctorMinimalErrorStack	error			inv tlc2.tool.EvalException	exit:75	ok
+DoInitFunctor/DoInitFunctorProperty	complete	prop-false			exit:13	ok
+EWD840/MC	truncated				exit:13	ok
+EWD840/MC06	truncated				exit:11	ok
+Empty	complete	no-actions			exit:0	ok
+EmptyOrderOfSolutions	complete				exit:77	ok
+EmptySubsetEq	error			next util.Assert$TLCRuntimeException	exit:75	ok
+EvalOrder/InitEvalOrder1	complete				exit:0	ok
+EvalOrder/InitEvalOrder2	complete				exit:0	ok
+EvalOrder/InitEvalOrder3	complete				exit:0	ok
+EvalOrder/InitEvalOrder4	complete				exit:0	ok
+EvalOrder/InitEvalOrderBasic	complete				exit:0	ok
+EvaluatingValueTest	error			inv tlc2.tool.EvalException	exit:76	ok
+FingerprintExceptionInit	error			init util.Assert$TLCRuntimeException	exit:75	ok
+FingerprintExceptionNext	error			next util.Assert$TLCRuntimeException	exit:75	ok
+Github179a	assume	print		código 2105	exit:10	ok
+Github179b	error			init util.Assert$TLCRuntimeException	exit:75	ok
+Github179c	error			next util.Assert$TLCRuntimeException	exit:75	ok
+Github361	complete				exit:0	ok
+Github362	complete	print			exit:0	ok
+Github391	complete	no-actions			exit:0	ok
+Github407	complete				exit:0	ok
+Github432	construct			tlc2.tool.ConfigFileException	exit:255	ok
+Github461	error			next tlc2.tool.EvalException	exit:14	ok
+IncompleteNext	illegal				exit:75	ok
+IncompleteNextMultipleActions	illegal				exit:75	ok
+LivenessConstraintWarning	complete				exit:0	ok
+Loop/SystemLoop	complete				exit:13	ok
+Loop/SystemLoopWeakFair	complete				exit:0	ok
+MinimalSetOfInitStates	complete				exit:0	ok
+MinimalSetOfNextStates	complete				exit:0	ok
+MinimumDiameter	complete				exit:0	ok
+ModuleOverwrites/ModuleOverwrites	complete	inv-false			exit:12	ok
+PlusCalOptions	construct	print,tlcget	lê estado do verificador (TLCGet ou TLCSet)	util.Assert$TLCRuntimeException	exit:150	ok
+PrintTraceRace/MC	error			inv util.Assert$TLCRuntimeException	exit:76	ok
+RandomElement	truncated	inv-false			exit:12	ok
+RandomElementXandY	complete	inv-false			exit:12	ok
+RandomSubset	truncated				exit:12	explained:o TLC viola além do limite de estados da régua (confirmado com 200 mil estados)
+RandomSubsetNext	truncated				exit:12	explained:o TLC viola além do limite de estados da régua (confirmado com 200 mil estados)
+RandomSubsetSetOfFcns	truncated				exit:0	ok
+SetPredValue	complete	no-actions,print			exit:0	ok
+StandardModules	complete				exit:0	ok
+SubsetEq	complete				exit:0	ok
+TLCGetLevel	assume	print,tlcget	lê estado do verificador (TLCGet ou TLCSet)	código 2105	exit:11	explained:usa TLCGet ou TLCSet: fora da régua até o verificador de modelos existir
+TLCGetNamedUndefined	construct	tlcget	lê estado do verificador (TLCGet ou TLCSet)	util.Assert$TLCRuntimeException	exit:151	ok
+TLCGetNonDeterminism	error	tlcget	lê estado do verificador (TLCGet ou TLCSet)	init tlc2.tool.EvalException	exit:11	explained:usa TLCGet ou TLCSet: fora da régua até o verificador de modelos existir
+TLCSet	error	tlcget	lê estado do verificador (TLCGet ou TLCSet)	init tlc2.tool.EvalException	exit:0	explained:usa TLCGet ou TLCSet: fora da régua até o verificador de modelos existir
+TLCSetInit	error	tlcget	lê estado do verificador (TLCGet ou TLCSet)	init tlc2.tool.EvalException	exit:11	explained:usa TLCGet ou TLCSet: fora da régua até o verificador de modelos existir
+TSnapShot/MC	error	print		inv util.Assert$TLCRuntimeException	exit:76	ok
+Test2	complete				exit:0	ok
+Test2a	complete				exit:13	ok
+Test3	complete				exit:13	ok
+Test4	assume	print		código 2104	exit:10	ok
+TraceWithLargeSetOfInitialStatesTest	complete	inv-false			exit:12	ok
+UserModuleOverride	complete	print			exit:0	ok
+UserModuleOverrideAnnotation	complete	inv-false			exit:12	ok
+UserModuleOverrideBase	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+ViewMap	complete	inv-false			exit:12	ok
+VoteProof/MC	truncated				exit:13	ok
+checkpoint/InfiniteStateSpace	truncated				timeout	ok
+coverage/A	complete				exit:0	ok
+coverage/B	complete				exit:0	ok
+coverage/C	complete				exit:0	ok
+coverage/CoverageStatistics	complete				exit:0	ok
+coverage/D	complete				exit:0	ok
+coverage/E	complete				exit:0	ok
+coverage/F	complete				exit:0	ok
+coverage/G	complete				exit:0	ok
+coverage/Github314	complete	deadlock-state			exit:11	ok
+coverage/Github377	complete				exit:0	ok
+coverage/H	complete				exit:0	ok
+coverage/I	complete				exit:0	ok
+coverage/J	complete				exit:0	ok
+coverage/K	complete				exit:0	ok
+coverage/L	complete				exit:0	ok
+pcal/Bakery	complete				exit:0	ok
+pcal/CBakery	complete				exit:0	ok
+pcal/CDiningPhilosophers	complete				exit:0	ok
+pcal/DetlefSpec	complete				exit:0	ok
+pcal/DetlefTest	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+pcal/Detlefs	truncated	print			exit:0	ok
+pcal/Dijkstra1	truncated				exit:0	ok
+pcal/DiningPhilosophers	complete				exit:0	ok
+pcal/Euclid	truncated	print			exit:0	ok
+pcal/Euclid3	complete	print			exit:0	ok
+pcal/EvenOdd	complete	print			exit:0	ok
+pcal/FairSeq	complete	print			exit:0	ok
+pcal/FastMutex	truncated				exit:0	ok
+pcal/FastMutex2	truncated	print			exit:0	ok
+pcal/FastMutex3	truncated	print			exit:0	ok
+pcal/FastMutexWithGoto	truncated				exit:0	ok
+pcal/FastMutexWithGoto2	truncated				exit:0	ok
+pcal/Fischer	truncated	print			exit:0	ok
+pcal/MacroQuicksort	truncated				exit:0	ok
+pcal/MacroRealQuicksort	truncated				exit:0	ok
+pcal/MergeSort	complete	print			exit:0	ok
+pcal/PcalPaxos	truncated	deadlock-state			exit:11	ok
+pcal/Peterson	complete				exit:0	ok
+pcal/Quicksort	complete				exit:0	ok
+pcal/Quicksort2Procs	complete				exit:0	ok
+pcal/QuicksortMacro	complete				exit:0	ok
+pcal/RAB	truncated	inv-false			exit:12	ok
+pcal/RealQuicksort	complete				exit:0	ok
+pcal/RealQuicksort2	complete				exit:0	ok
+pcal/SBB	truncated				exit:12	explained:o TLC viola além do limite de estados da régua (confirmado com 200 mil estados)
+pcal/SemaphoreMutex	complete				exit:0	ok
+pcal/StarkMutex	truncated				exit:0	ok
+pcal/SyncCons	truncated				exit:0	ok
+pcal/TreeBarrier	truncated				exit:0	ok
+pcal/ULEuclid	truncated	print			exit:0	ok
+pcal/ULEvenOdd	complete	print			exit:0	ok
+pcal/ULQuicksortMacro	complete	print			exit:0	ok
+simulation/BasicMultiTrace/MC	complete	deadlock-state			exit:11	ok
+simulation/BasicMultiTrace/MCActionProp	complete	deadlock-state,prop-false			exit:13	ok
+simulation/BasicMultiTrace/MCActionPropBadEval	error			implied util.Assert$TLCRuntimeException	exit:75	ok
+simulation/BasicMultiTrace/MCBadInvInitState	error			inv util.Assert$TLCRuntimeException	exit:75	ok
+simulation/BasicMultiTrace/MCBadInvNonInitState	error			inv util.Assert$TLCRuntimeException	exit:75	ok
+simulation/BasicMultiTrace/MCInv	complete	deadlock-state,inv-false			exit:12	ok
+simulation/BasicMultiTrace/MCInvInitState	complete	deadlock-state,inv-false			exit:12	ok
+simulation/BasicMultiTrace/MCLivenessProp	complete	deadlock-state			exit:11	ok
+simulation/BasicMultiTrace/MCUnderspecInit	illegal				exit:255	ok
+simulation/BasicMultiTrace/MCUnderspecNext	illegal				exit:75	ok
+simulation/BasicMultiTrace/MCWithActionConstraint	complete				exit:0	ok
+simulation/BasicMultiTrace/MCWithConstraint	complete				exit:0	ok
+simulation/BenchmarkSpec/MCInv	truncated				exit:12	explained:o TLC viola além do limite de estados da régua (ainda não vista com 200 mil estados)
+simulation/Example1	complete				exit:13	ok
+simulation/Example2	complete				exit:13	ok
+simulation/NQSpec/MC	error	tlcget	lê estado do verificador (TLCGet ou TLCSet)	init tlc2.tool.EvalException	exit:0	explained:usa TLCGet ou TLCSet: fora da régua até o verificador de modelos existir
+suite/etest1	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/etest10	error	print		init tlc2.tool.EvalException	exit:75	ok
+suite/etest11	error	print		init tlc2.tool.EvalException	exit:75	ok
+suite/etest12	assume	no-actions,print		código 2105	exit:10	ok
+suite/etest13	assume	no-actions,print		código 2105	exit:10	ok
+suite/etest14	assume	no-actions,print		código 2105	exit:10	ok
+suite/etest15	assume	no-actions,print		código 2105	exit:10	ok
+suite/etest16	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/etest2	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/etest3	complete	deadlock-state,print			exit:11	ok
+suite/etest4	error	print		init util.Assert$TLCRuntimeException	exit:75	ok
+suite/etest5	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/etest6	error	print		next util.Assert$TLCRuntimeException	exit:75	ok
+suite/etest7	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/etest8	error	deadlock-state,print		next tlc2.tool.EvalException	exit:11	ok
+suite/etest9	error	print		init tlc2.tool.EvalException	exit:75	ok
+suite/test	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test1	complete	print			exit:0	ok
+suite/test10	complete	print			exit:0	ok
+suite/test11	complete	print			exit:0	ok
+suite/test12	complete	print			exit:0	ok
+suite/test13	complete	print			exit:0	ok
+suite/test14	complete	print			exit:0	ok
+suite/test15	complete	print			exit:0	ok
+suite/test16	complete	print			exit:0	ok
+suite/test17	complete	print			exit:0	ok
+suite/test18	complete	print			exit:0	ok
+suite/test19	truncated				exit:0	ok
+suite/test2	complete	print			exit:0	ok
+suite/test20	complete	print			exit:0	ok
+suite/test201	complete	no-actions,print			exit:0	ok
+suite/test201a	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/test202	complete	no-actions,print			exit:0	ok
+suite/test203	complete	no-actions,print			exit:0	ok
+suite/test203a	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/test204	complete	no-actions			exit:0	ok
+suite/test205	complete	no-actions			exit:0	ok
+suite/test206	complete	no-actions			exit:0	ok
+suite/test206a	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/test207	complete	no-actions,print			exit:0	ok
+suite/test208	complete	no-actions			exit:0	ok
+suite/test209	complete	no-actions			exit:0	ok
+suite/test21	complete	print			exit:0	ok
+suite/test210	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test212	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test213	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test214	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test215	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test216	complete				exit:0	ok
+suite/test217	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test219	complete	no-actions			exit:0	ok
+suite/test219a	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/test22	complete	print			exit:0	ok
+suite/test220	complete	deadlock-state,print			exit:0	ok
+suite/test23	complete	print			exit:0	ok
+suite/test23bis	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test24	complete	print			exit:0	ok
+suite/test25	complete	print			exit:0	ok
+suite/test26	complete	print			exit:0	ok
+suite/test27	truncated	print			exit:0	ok
+suite/test28	complete	print			exit:0	ok
+suite/test29	complete	print			exit:0	ok
+suite/test3	complete	print			exit:0	ok
+suite/test30-true	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test30	complete	print			exit:0	ok
+suite/test31	complete	print			exit:0	ok
+suite/test32	complete	print			exit:0	ok
+suite/test33	truncated	print			exit:0	ok
+suite/test34	complete	print			exit:0	ok
+suite/test35	complete	print			exit:0	ok
+suite/test36	complete	print			exit:0	ok
+suite/test37	complete	print			exit:0	ok
+suite/test38	complete	print			exit:0	ok
+suite/test39	complete	print			exit:0	ok
+suite/test4	complete	print			exit:0	ok
+suite/test40	complete	print			exit:0	ok
+suite/test41	complete	print			exit:0	ok
+suite/test42	complete	print			exit:0	ok
+suite/test43	complete	print			exit:0	ok
+suite/test44	complete	print			exit:0	ok
+suite/test45	complete	print			exit:0	ok
+suite/test46	complete				exit:0	ok
+suite/test47	complete				exit:0	ok
+suite/test48	complete				exit:0	ok
+suite/test49	complete				exit:0	ok
+suite/test49a	complete	print			exit:0	ok
+suite/test49b	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test49c	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/test5	complete	print			exit:0	ok
+suite/test50	complete	print			exit:0	ok
+suite/test51	complete	no-actions,print			exit:0	ok
+suite/test52	complete	print			exit:0	ok
+suite/test53	complete				exit:0	ok
+suite/test54	complete				exit:0	ok
+suite/test55	complete				exit:0	ok
+suite/test56	complete				exit:0	ok
+suite/test57	complete	inv-false			exit:12	ok
+suite/test58	complete	no-actions			exit:0	ok
+suite/test59	complete				exit:0	ok
+suite/test6	complete	print			exit:0	ok
+suite/test60	complete	no-actions			exit:0	ok
+suite/test61	construct			util.Assert$TLCRuntimeException	exit:151	ok
+suite/test62	complete	no-actions,print			exit:0	ok
+suite/test63	complete				exit:0	ok
+suite/test63a	complete				exit:0	ok
+suite/test64	complete				exit:0	ok
+suite/test64a	complete				exit:0	ok
+suite/test65	complete	no-actions			exit:0	ok
+suite/test65a	complete	no-actions			exit:0	ok
+suite/test7	complete	print			exit:0	ok
+suite/test8	complete	print			exit:0	ok
+suite/test9	complete	print			exit:0	ok
+suite/test99	complete	print			exit:0	ok
+suite/test999	complete	print			exit:0	ok
+suite/testa	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+suite/testfoo	construct	print		util.Assert$TLCRuntimeException	exit:150	ok
+symmetry/April20aMC	complete				exit:0	ok
+symmetry/April20bMC	complete				exit:0	ok
+symmetry/April21MC	complete				exit:0	ok
+symmetry/April22MC	complete				exit:13	ok
+symmetry/April25MC	complete				exit:0	ok
+symmetry/April29MC	complete				exit:13	ok
+symmetry/April29dMC	complete				exit:13	ok
+symmetry/ChooseTableauSymmetryMC	complete				exit:13	ok
+symmetry/ChooseTableauSymmetryMCa	complete				exit:13	ok
+symmetry/ErrorTraceConstructionMC	complete				exit:13	ok
+symmetry/LongMC	complete				exit:0	ok
+symmetry/LongMCa	complete				exit:13	ok
+symmetry/MC	complete				exit:0	ok
+symmetry/MCa	complete				exit:13	ok
+symmetry/May09MC	complete				exit:13	ok
+symmetry/May09dMC	complete				exit:13	ok
+symmetry/NQ/MC	complete	print			exit:13	ok
+symmetry/NQ/MCa	complete	print			exit:13	ok
+symmetry/NoSymmetryLivenessTableauMC	truncated				exit:0	ok
+symmetry/OneBitMutex/OneBitMutexMC	complete				exit:13	ok
+symmetry/OneBitMutex/OneBitMutexNoSymmetryMC	complete				exit:13	ok
+symmetry/SymmetryLivenessTableauMC	complete				exit:13	ok
+symmetry/TableauSymmetryMC	complete				exit:13	ok
+symmetry/TwoPhaseCommit/MC	complete				exit:0	ok
+symmetry/UnsymmetricMCA	complete				exit:13	ok
+symmetry/UnsymmetricMCB	complete				exit:0	ok
+testinvalidinvariant	construct			util.Assert$TLCRuntimeException	exit:76	explained:o jar recusa a invariante ao processar o cfg (no construtor); o TLC só classifica como 76

@@ -1,0 +1,52 @@
+int	4
+int	7
+int	2
+int	5
+int	3
+int	-1
+str	y
+str	foo
+str	abc
+mv	q_c
+set	$2	$9	$0
+setn	$0
+set
+fcni	1	$7	$7
+fcni	0	$4	$0	$11
+cap	$12	$11
+subseteq	$11	$8
+subseteq	$15	$10
+cmp	$12	$11
+deepnorm	$11
+except	$11	0	$12
+diff	$10	$15
+size	$15
+sofrcdsn	y	$10	a	$17
+subseteq	$18	$18
+mem	$16	$11
+mem	$4	$8
+mem	$13	$15
+cap	$3	$17
+finite	$17
+set	$18
+unionv	$20
+subseteq	$14	$18
+eq	$21	$18
+print	$18
+subset	$12
+kind	$20
+tosetenum	$21
+tosetenum	$20
+elems	$18
+subseteq	$17	$24
+size	$24
+setn	$6	$6	$7
+cup	$22	$20
+deepnorm	$25
+cap	$20	$15
+ppr	$17
+set	$20
+union	$28
+defined	$22
+subset	$10
+subseteq	$27	$15

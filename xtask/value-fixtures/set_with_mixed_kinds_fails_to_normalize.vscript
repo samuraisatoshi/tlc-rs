@@ -1,0 +1,9 @@
+int	1
+str	a
+set	$0	$1
+print	$2
+isnorm	$2
+size	$2
+elems	$2
+mem	$0	$2
+mem	$1	$2

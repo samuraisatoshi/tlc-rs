@@ -1,0 +1,36 @@
+mv	p_a
+mv	p_c
+int	7
+tuple	$2	$1	$1	$1
+fcni	2
+tuple	$2	$1
+set	$0	$0	$1
+tuple	$0
+deepnorm	$4
+deepnorm	$6
+deepnorm	$0
+norm	$3
+norm	$3
+permute	$0	2	$0	$1	$1	$0
+permute	$3	2	$0	$0	$1	$1
+fcn	$0	$9	$1	$4	$6	$0
+permute	$0	1	$0	$0
+permute	$8	2	$0	$1	$1	$0
+permute	$7	1	$0	$0
+eq	$13	$12
+permute	$5	2	$0	$0	$1	$1
+permute	$10	2	$0	$1	$1	$0
+norm	$14
+permute	$5	1	$1	$0
+set	$1	$1
+permute	$15	2	$0	$1	$1	$0
+eq	$7	$13
+set	$0
+cmp	$15	$16
+permute	$5	2	$0	$0	$1	$1
+permute	$14	2	$0	$0	$1	$1
+cmp	$14	$8
+isnorm	$16
+eq	$5	$14
+permute	$19	2	$0	$1	$1	$0
+set	$0	$0	$1

@@ -1,0 +1,61 @@
+int	4
+int	2
+int	1
+int	7
+int	3
+str	
+str	b
+mv	r_xy
+setn	$3
+set	$6
+set	$7
+setn	$4	$4
+set	$2	$3	$3	$3
+interval	2	2
+tuple
+rec	a	$3	é	$3
+rec	WF_f	$12	c	$3	f_1	$13
+set	$4	$2
+diff	$9	$17
+sofrcds	c	$10
+set	$10	$12	$17
+unionv	$20
+elemsn	$18
+set	$8	$10
+union	$22
+sofcns	$13	$18
+cmp	$24	$19
+sofrcdsn	b	$18	f_1	$23
+hash	$21
+subset	$24
+eq	$8	$8
+tosetenum	$21
+except	$23	1	$13	$11
+set
+subseteq	$23	$27
+defined	$10
+tosetenum	$25
+norm	$25
+cup	$25	$22
+set
+union	$32
+elems	$16
+mem	$16	$28
+empty	$19
+subseteq	$26	$20
+elemsn	$25
+mem	$7	$18
+except	$30	0	$16
+sofcns	$32	$19
+cmp	$17	$23
+elemsn	$14
+sofrcdsn	val	$31	f_1	$9
+diff	$31	$33
+set
+subset	$13
+sofcns	$8	$13
+cup	$24	$10
+tosetenum	$31
+diff	$33	$14
+cup	$24	$41
+size	$43

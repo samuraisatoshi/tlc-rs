@@ -1,0 +1,45 @@
+int	7
+mv	q_c
+int	2
+mv	q_c
+bool	true
+int	7
+fcnn	$1	$2	$1	$0	$1	$1	$1	$2
+fcn	$4	$5	$4	$6	$2	$4
+recn	WF_f	$2	b	$7	_	$0
+fcnn	$3	$0	$3	$0	$1	$6
+fcn	$2	$6	$2	$6
+selectpath	$7	$6	$3
+print	$2
+fp	$8
+cmp	$3	$4
+fcni	1	$11	$11	$0	$0
+deepnorm	$9
+rec	a	$0	WF_f	$6	x	$6
+fcn
+fp	$7
+setn	$0	$2	$0	$1	$1
+isnorm	$0
+hash	$1
+eq	$11	$14
+fpx	str	ffhere
+domain	$14
+eq	$12	$9
+except	$5	1	$9	$5
+eq	$11	$16
+fp	$10
+fp	$0
+torcd	$9
+apply	$8	$9
+cmp	$6	$9
+torcd	$1
+fpx	str	tab\there	f2f50e9153cb980f
+except	$2	2	$13	$4	$18
+fpx	int	3	3a782776d3546462
+fpstate	$1	$2
+select	$7	$2
+fpx	byte	137
+totuple	$20
+isnorm	$2
+norm	$12
+selectpath	$13	$22	$4

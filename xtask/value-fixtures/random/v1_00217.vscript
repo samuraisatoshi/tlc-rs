@@ -1,0 +1,33 @@
+int	5
+mv	ab
+str	abc
+interval	3	2
+fcnn
+set	$2	$2
+fcnn	$1	$2
+tuple	$0
+setn	$2	$2
+fcnn	$2	$7
+fcn	$2	$6	$2	$2	$2	$0
+applyargs	$4	$5
+eq	$10	$9
+totuple	$6
+pprtext	<<"abc", -2, 10, 4, "a long string value", 0, 0, "a long string value", 1..5, 2, "x", "a long string value", "x", "a long string value", 2, "tab\\there", <<1, 2>>, 100, 0, 1, -2147483648, "tab\\there", -2147483648, -1, "a long string value", 2, 1>>	40
+deepnorm	$12
+select	$6	$1
+applyargs	$10	$13	$1
+elems	$10
+eq	$8	$8
+set	$1	$1	$1	$1
+mem	$2	$11
+domain	$6
+excepts	$9	0
+fcn
+apply	$7	$0
+setn	$0	$0
+kind	$8
+tosetenum	$19
+pprtext	{"x", "x", 1..5, "x", 2147483647, <<1, 2>>, "tab\\there", 4, "x", 100, "abc", 0, "a long string value", "abc", "a long string value", "abc", -2, "tab\\there", "tab\\there", "tab\\there", 5, "a long string value", 4, "a long string value", 2147483647, 7}	60
+except	$15	0	$9
+size	$10
+mem	$6	$11

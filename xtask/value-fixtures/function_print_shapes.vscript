@@ -1,0 +1,33 @@
+int	1
+int	2
+fcn
+print	$2
+fcni	1
+print	$3
+fcni	1	$0	$1
+print	$4
+fcni	0	$0	$1
+print	$5
+int	2
+int	1
+fcn	$6	$0	$7	$1
+print	$8
+str	a
+fcn	$9	$0
+print	$10
+str	WF_a
+fcn	$11	$0
+print	$12
+str	a b
+fcn	$13	$0
+print	$14
+str	_
+fcn	$15	$0
+print	$16
+str	é1
+fcn	$17	$0
+print	$18
+int	5
+str	x
+fcn	$19	$0	$20	$1
+print	$21

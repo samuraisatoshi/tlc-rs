@@ -1,0 +1,58 @@
+int	4
+int	-1
+int	7
+int	1
+int	0
+int	10
+str	abc
+str	ab
+setn	$6
+set	$3
+setn	$7
+set	$0	$6
+set	$1	$0	$1
+interval	2	3
+rec	a	$2
+cup	$12	$11
+subseteq	$11	$12
+set	$6
+set
+defined	$10
+cup	$16	$16
+except	$12	0	$2
+ppr	$8
+kind	$5
+elemsn	$8
+tosetenum	$10
+subseteq	$18	$15
+cmp	$12	$20
+finite	$15
+kind	$13
+softuples	$17
+cup	$15	$17
+norm	$21
+subset	$15
+mem	$2	$21
+tosetenum	$18
+hash	$23
+defined	$17
+mem	$6	$12
+print	$18
+mem	$19	$13
+tosetenum	$16
+hash	$22
+set	$8	$17	$13
+unionv	$26
+subseteq	$8	$26
+subseteq	$24	$17
+cup	$11	$13
+subseteq	$1	$24
+cmp	$10	$15
+isnorm	$18
+kind	$13
+kind	$26
+empty	$11
+set	$16	$27
+union	$29
+empty	$18
+defined	$9

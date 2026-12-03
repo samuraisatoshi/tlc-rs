@@ -1,0 +1,46 @@
+bool	true
+undef
+undef
+str	a_b
+str	back\\slash
+fcni	1
+set	$3	$4	$4	$3
+fcn
+rec	b	$4
+fcni	1
+except	$8	2	$4	$2	$8
+cmp	$0	$0
+fpx	char	19
+fpx	char	43984
+except	$6	0	$7
+fpx	str	ab
+hash	$0
+except	$8	1	$1	$8
+except	$8	2	$4	$4	$6
+hash	$8
+torcd	$2
+domain	$9
+deepnorm	$12
+setn
+except	$7	0	$13
+fpstate	$4
+applyargs	$5	$1
+fp	$6
+fp	$4
+except	$16	0	$10
+set
+fpx	long	4666789791878365672
+select	$5	$18
+print	$15
+fp	$6
+tosetenum	$11
+select	$7	$5
+isnorm	$21
+fpx	byte	144	5beeda3bfdfa1fe0
+fpx	str	ab	45d800ca0d868476
+fpstate	$3	$2
+print	$6
+tofcn	$2
+print	$0
+interval	1	4
+domain	$5

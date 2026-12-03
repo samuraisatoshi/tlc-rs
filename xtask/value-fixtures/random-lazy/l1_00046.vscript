@@ -1,0 +1,33 @@
+int	5
+int	10
+int	1
+int	2
+int	-1
+int	7
+str	A
+str	y
+str	ab
+str	
+mv	p_a
+setn
+set	$10	$10
+setn	$4	$4
+setn
+setn	$11	$11
+fcni	1	$6
+deepnorm	$13
+tosetenum	$14
+empty	$12
+cmp	$15	$11
+cap	$12	$17
+sofrcdsn	a	$11
+diff	$12	$14
+sofcns	$18	$19
+mem	$14	$12
+mem	$15	$11
+cup	$14	$17
+eq	$15	$14
+empty	$14
+eq	$20	$17
+ppr	$11
+elemsn	$15

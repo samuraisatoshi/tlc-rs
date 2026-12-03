@@ -1,0 +1,9 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following labels were added:
+  Lbl_1 at line 11, column 20
+  Lbl_2 at line 20, column 21
+  Lbl_3 at line 28, column 14
+  Lbl_4 at line 29, column 14
+Parsing completed.
+Translation completed.
+New file ULFactorial2.tla written.

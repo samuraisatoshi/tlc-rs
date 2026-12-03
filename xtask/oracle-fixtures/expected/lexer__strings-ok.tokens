@@ -1,0 +1,12 @@
+_BM1	---- MODULE	1:1	1:11
+IDENTIFIER	M	1:13	1:13
+SEPARATOR	----	1:15	1:18
+STRING_LITERAL	""	2:1	2:2
+STRING_LITERAL	"abc"	2:4	2:8
+STRING_LITERAL	"a\\nb"	2:10	2:15
+STRING_LITERAL	"a\\"b"	2:17	2:22
+STRING_LITERAL	"tab\\t"	2:24	2:30
+STRING_LITERAL	"back\\\\slash"	2:32	2:44
+STRING_LITERAL	"fo\\rm\\f"	2:46	2:54
+STRING_LITERAL	"a`b"c'd"	2:56	2:64
+#lexical-error	Lexical error at line 4, column 0.  Encountered: <EOF> after : "\\"`x`\\" \\"\\u00e9\\" \\"a b\\"\\n====\\n"

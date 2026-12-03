@@ -1,0 +1,6 @@
+interval	-2147483648	2147483647
+size	$0
+print	$0
+tosetenum	$0
+interval	1	2
+cmp	$0	$2

@@ -1,0 +1,31 @@
+str	a b
+str	Name
+int	-2147483648
+mv	x_
+str	SF_a
+int	100
+recn	b	$1	a	$0	é	$2	_	$4
+setn	$4	$4	$1	$1	$0	$1
+interval	5	3
+rec	b	$7	f_1	$5
+set	$4	$1
+fcn	$2	$5	$5	$7	$2	$5	$5	$5
+set	$5	$5	$2	$2
+select	$11	$5
+except	$7	2	$11	$5	$5
+fcn	$10	$11	$7	$9	$12	$12
+excepts	$2	1	0	$2
+excepts	$2	2	2	$8	$0	$1	0	$16
+defined	$9
+apply	$15	$5
+apply	$6	$0
+finite	$4
+except	$2	2	$15	$13	$7
+set	$3	$3	$3
+except	$15	2	$0	$4	$7
+cmp	$16	$22
+excepts	$2	1	0	$15
+size	$1
+pprtext	SUBSET {"x", "x", 2, 1..5, 10, "tab\\there", 4, 2147483647, "a long string value", 2, 5, "abc", "tab\\there", "abc", "abc", "a long string value", "abc", "a long string value", 7, 10, 1..5, p_a, "tab\\there", 1, "tab\\there", m1, 7}	100
+eq	$0	$1
+norm	$13

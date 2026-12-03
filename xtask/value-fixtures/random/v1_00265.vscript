@@ -1,0 +1,42 @@
+str	foo
+str	A
+undef
+str	ffhere
+int	0
+str	ffhere
+str	x
+int	4
+recn	_	$5	val	$2	é	$2	x	$1
+recn	a	$5	_	$6	f_1	$4	y	$5
+fcn	$4	$5	$7	$3	$4	$9	$7	$3
+fcni	1	$8	$8	$9
+elems	$10
+tosetenum	$5
+except	$4	0	$8
+domain	$11
+totuple	$11
+mem	$11	$10
+apply	$10	$0
+except	$9	1	$5	$1
+kind	$1
+isnorm	$8
+pprtext	1..5	20
+eq	$12	$8
+tosetenum	$2
+domain	$9
+torcd	$2
+tofcn	$13
+apply	$8	$6
+eq	$14	$18
+eq	$5	$5
+except	$9	1	$6	$1
+apply	$11	$13
+select	$11	$7
+cmp	$8	$9
+pprtext	[f0 |-> 1..5, f1 |-> "tab\\there", f2 |-> 10, f3 |-> 4, f4 |-> "abc", f5 |-> "abc", f6 |-> TRUE, f7 |-> "tab\\there", f8 |-> -2, f9 |-> "tab\\there", f10 |-> -2147483648, f11 |-> 100, f12 |-> m1, f13 |-> 5, f14 |-> FALSE, f15 |-> FALSE, f16 |-> -2]	60
+domain	$11
+pprtext	SUBSET {p_a, "x", p_a, "a long string value", "tab\\there"}	40
+except	$7	0	$0
+eq	$3	$13
+eq	$13	$21
+cmp	$16	$23

@@ -1,0 +1,27 @@
+int	1
+int	-1
+int	7
+int	10
+int	5
+int	2
+str	z1
+str	foo
+mv	m1
+set	$6	$6
+setn	$2	$0	$2
+set	$6	$6	$7	$6
+interval	0	0
+tuple	$9
+tuple	$8	$11	$0
+fcni	0	$10	$0
+except	$11	0	$11
+hash	$9
+eq	$15	$11
+finite	$11
+finite	$10
+diff	$10	$7
+hash	$10
+cmp	$2	$9
+elems	$12
+subseteq	$17	$5
+mem	$2	$11

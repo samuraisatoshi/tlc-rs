@@ -1,0 +1,36 @@
+int	-1
+int	7
+int	5
+int	10
+str	ab
+str	
+set	$4	$5	$4
+set
+set
+set	$6	$8
+interval	2	4
+rec
+tuple	$2	$2	$1
+tosetenum	$10
+set	$3	$1
+cmp	$7	$8
+hash	$10
+defined	$14
+tosetenum	$14
+set	$14	$13
+union	$16
+set	$0	$1	$0	$2
+cap	$10	$8
+hash	$19
+kind	$15
+setn
+ppr	$20
+mem	$14	$16
+mem	$12	$17
+set	$20	$14	$20
+union	$21
+set
+subset	$7
+norm	$21
+tosetenum	$10
+subset	$18

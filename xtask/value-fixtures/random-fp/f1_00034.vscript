@@ -1,0 +1,38 @@
+mv	q_c
+mv	ab
+str	A
+undef
+bool	false
+str	a b
+str	abc
+setn	$5	$6	$2
+tuple
+fcn
+recn
+tuple	$0	$2	$2
+set
+setn
+totuple	$6
+fp	$10
+eq	$13	$13
+except	$11	0	$2
+set
+fp	$9
+except	$11	2	$14	$9	$16
+fpx	str	x
+totuple	$3
+hash	$8
+fp	$3
+except	$7	2	$6	$8	$17
+eq	$3	$3
+interval	1	2
+apply	$10	$5
+fp	$5
+fp	$16
+domain	$8
+fpx	char	12528	cf0d5b6e99344ccf
+rec	b	$18
+except	$12	1	$1	$18
+fpstate	$16
+hash	$6
+fpstate	$23	$16	$4	$21

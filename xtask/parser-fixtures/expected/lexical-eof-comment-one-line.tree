@@ -1,0 +1,3 @@
+#failed
+#error	Lexical error at line 2, column 15.  Encountered: <EOF> after : ""
+#stdout	Lexical error at line 2, column 15.  Encountered: <EOF> after : ""\n

@@ -1,0 +1,33 @@
+str	bar
+int	0
+str	nl\nhere
+fcni	1	$1	$2
+fcnn
+fcni	1	$1	$1	$4	$4
+fcn
+domain	$6
+cmp	$0	$7
+excepts	$5	0
+isnorm	$6
+pprtext	"tab\\there"	40
+print	$2
+finite	$6
+norm	$6
+elems	$5
+pprtext	[f0 |-> 1, f1 |-> "x", f2 |-> -2, f3 |-> "abc", f4 |-> "tab\\there", f5 |-> "a long string value"]	40
+excepts	$5	1	1	$5	$3
+elems	$6
+cmp	$2	$2
+except	$5	2	$1	$2	$6
+norm	$7
+apply	$6	$2
+size	$0
+mem	$4	$0
+cmp	$3	$3
+finite	$5
+except	$3	0	$0
+except	$6	0	$4
+tofcn	$9
+norm	$5
+rec	a	$4	é	$13	x	$8
+tosetenum	$2

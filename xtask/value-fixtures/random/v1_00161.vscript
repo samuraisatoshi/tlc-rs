@@ -1,0 +1,31 @@
+mv	ab
+bool	true
+mv	q_c
+bool	false
+tuple	$0
+tuple	$2	$0	$0	$2
+set	$1	$2	$0	$0
+fcn
+tuple	$3	$3
+pprtext	[f0 |-> FALSE, f1 |-> "x", f2 |-> 10]	20
+mem	$0	$8
+cmp	$7	$2
+elems	$7
+kind	$3
+selectpath	$4	$3	$7
+size	$6
+elems	$0
+domain	$5
+defined	$1
+torcd	$7
+apply	$4	$1
+defined	$2
+print	$6
+domain	$8
+select	$4	$8
+except	$8	0	$13
+defined	$6
+set
+cmp	$6	$13
+mem	$3	$3
+except	$8	0	$6

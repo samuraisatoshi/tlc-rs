@@ -1,0 +1,41 @@
+int	-2147483648
+mv	x_
+int	3
+str	bar
+str	x
+str	
+str	a
+setn	$4	$4	$4	$5
+tuple	$5	$4
+interval	0	-2
+interval	5	3
+fcni	0	$0	$0	$0	$0
+norm	$5
+selectpath	$11	$2
+cmp	$7	$7
+kind	$6
+elems	$5
+deepnorm	$10
+kind	$3
+selectpath	$8
+apply	$11	$1
+norm	$2
+except	$7	0	$3
+defined	$3
+set	$1
+pprtext	<<0, TRUE, "abc">>	100
+apply	$11	$1
+fcnn	$15	$14
+fcnn	$18	$15	$18	$0	$18	$4	$11	$2
+pprtext	SUBSET {"a long string value", 4, m1, "tab\\there", "x", 2, "a long string value", "abc", "abc", -2147483648, 2147483647, 2147483647}	100
+applyargs	$11	$12
+norm	$14
+cmp	$4	$0
+elems	$12
+kind	$18
+apply	$8	$0
+eq	$0	$13
+elems	$18
+except	$8	2	$21	$2	$16
+print	$10
+except	$8	0	$13

@@ -1,0 +1,37 @@
+int	2
+int	5
+int	4
+int	1
+str	b
+str	y
+str	z1
+setn
+set
+set
+interval	0	0
+tuple	$5	$0
+kind	$8
+subset	$10
+except	$9	1	$10	$11
+sofrcdsn	c	$12	_	$10
+sofcns	$7	$6
+kind	$14
+deepnorm	$12
+elemsn	$15
+set	$0	$2
+sofrcds	c	$7
+tosetenum	$11
+finite	$16
+finite	$16
+cup	$17	$16
+subset	$15
+cup	$7	$19
+set	$6	$4
+mem	$21	$22
+set	$8
+unionv	$23
+set
+unionv	$25
+cap	$21	$24
+sofcns	$20	$26
+elems	$25

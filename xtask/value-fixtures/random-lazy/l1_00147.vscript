@@ -1,0 +1,57 @@
+int	10
+int	7
+int	0
+int	5
+int	4
+int	3
+str	bar
+str	z1
+mv	p_a
+setn
+set	$3	$4
+set
+set	$1	$2	$2
+interval	-1	2
+fcn	$6	$3
+set
+norm	$12
+cup	$15	$9
+deepnorm	$15
+print	$9
+except	$9	0	$1
+set
+set	$17	$17
+elemsn	$15
+diff	$12	$19
+subset	$19
+set
+union	$22
+cap	$11	$11
+setn	$5
+elemsn	$13
+empty	$13
+set
+tosetenum	$11
+set	$5
+fp	$23
+elems	$22
+size	$9
+set	$10
+union	$29
+eq	$29	$22
+defined	$30
+cmp	$20	$26
+norm	$23
+except	$29	1	$18	$15
+mem	$10	$26
+mem	$22	$11
+hash	$25
+isnorm	$12
+tosetenum	$10
+fp	$28
+softuples	$12	$28	$10
+elemsn	$18
+empty	$23
+finite	$19
+kind	$13
+norm	$11

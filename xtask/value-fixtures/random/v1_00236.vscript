@@ -1,0 +1,32 @@
+str	bar
+mv	q_c
+str	bar
+int	1
+str	WF_x
+int	0
+str	a b
+fcni	1	$3	$3	$3
+set	$7	$7
+recn	x	$7	y	$7	a	$8	c	$0
+fcni	2	$5	$3	$3	$7
+fcnn	$0	$9	$4	$1	$6	$1
+recn
+set	$5	$5
+fcnn	$6	$1	$6	$3	$6	$0	$4	$8
+tuple	$13	$13	$8	$4
+tuple	$0
+domain	$14
+applyargs	$12	$0
+torcd	$7
+isnorm	$9
+torcd	$14
+cmp	$9	$12
+totuple	$18
+elems	$2
+pprtext	SUBSET {TRUE, "x", 5, "tab\\there", p_a, "abc", <<1, 2>>, 2147483647, TRUE, "a long string value", 3, "a long string value", "a long string value", "tab\\there", m1, <<1, 2>>}	20
+mem	$4	$11
+applyargs	$11	$16
+excepts	$10	1	2	$8	$22	$16
+size	$11
+deepnorm	$6
+cmp	$8	$8

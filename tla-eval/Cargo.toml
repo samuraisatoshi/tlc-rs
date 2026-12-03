@@ -1,0 +1,18 @@
+[package]
+name = "tla-eval"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "O avaliador do TLC para o tla-rs: o processamento da especificação, a avaliação de expressões e a geração dos estados iniciais e dos sucessores"
+
+# Só os núcleos do próprio projeto; sem dependências externas (decisão D9).
+[dependencies]
+tla-intern = { path = "../tla-intern" }
+tla-msg = { path = "../tla-msg" }
+tla-value = { path = "../tla-value" }
+tla-sema = { path = "../tla-sema" }
+tla-syntax = { path = "../tla-syntax" }
+
+# Os contadores do caminho compilado (CD-TLARS-089). Desligado, o `ir_stats` compila para nada.
+[features]
+ir-stats = []

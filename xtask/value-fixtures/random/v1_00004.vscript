@@ -1,0 +1,34 @@
+int	-2
+int	3
+int	2
+str	Name
+int	7
+set	$1	$1	$1
+fcn
+fcn	$2	$4	$4	$4
+fcn
+setn	$0	$2	$4	$1
+tuple	$8	$6	$8	$8
+tuple
+fcn
+setn
+print	$6
+finite	$12
+except	$4	0	$4
+set	$14	$14	$14	$14
+norm	$0
+select	$6	$1
+selectpath	$11
+size	$7
+tuple
+norm	$8
+totuple	$9
+set
+deepnorm	$12
+mem	$12	$8
+pprtext	{4, TRUE, 100, p_a, 3, FALSE, 100, 100, 100, 1..5, "tab\\there", TRUE, "x", FALSE, 7, 0, <<1, 2>>, "x", 3, "abc", "tab\\there", "tab\\there", p_a, -2147483648, p_a, p_a, 10, m1} extra	40
+domain	$18
+except	$18	2	$17	$11	$16
+kind	$7
+selectpath	$6
+pprtext	SUBSET {TRUE, <<1, 2>>, 0, "tab\\there", 1..5, 5, "tab\\there", "x", <<1, 2>>, "abc", 2, 1..5}}	80

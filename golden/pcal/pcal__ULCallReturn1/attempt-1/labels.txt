@@ -1,0 +1,10 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following labels were added:
+  Lbl_1 at line 8, column 22
+  Lbl_2 at line 10, column 22
+  Lbl_3 at line 17, column 22
+  Lbl_4 at line 23, column 22
+  Lbl_5 at line 27, column 16
+Parsing completed.
+Translation completed.
+New file ULCallReturn1.tla written.

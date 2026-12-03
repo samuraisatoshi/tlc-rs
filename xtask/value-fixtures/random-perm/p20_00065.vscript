@@ -1,0 +1,18 @@
+mv	q_y
+mv	m2
+int	3
+int	4
+fcni	1
+fcnn
+fcn	$0	$2	$1	$4
+set	$0
+print	$7
+deepnorm	$3
+permute	$0	2	$0	$1	$1	$0
+permute	$7	2	$0	$0	$1	$1
+print	$3
+cmp	$8	$8
+eq	$7	$9
+print	$2
+tuple
+permute	$9	1	$0	$1

@@ -1,0 +1,46 @@
+str	x
+int	1
+int	-1
+int	7
+tuple	$2	$1	$2
+fcn	$2	$3	$3	$0	$3	$2
+fcn	$3	$5	$1	$5
+recn
+setn
+fcn
+fcn
+set
+fcn	$0	$4
+excepts	$3	2	1	$12	$1	2	$6	$12	$5
+hash	$4
+selectpath	$9
+select	$9	$2
+fcni	1	$6	$6	$10
+rec
+fpx	int	2147483647
+cmp	$1	$0
+fpx	int	10	d942fb7b4c38ce43
+tuple	$10	$10
+except	$11	0	$7
+hash	$7
+recn	name	$2
+fp	$1
+fp	$20
+except	$18	1	$13	$20
+fp	$4
+set	$21	$19	$13	$13	$15	$3
+fpstate	$9	$9
+fpstate	$9	$1
+totuple	$1
+print	$15
+norm	$5
+totuple	$14
+tuple	$4	$18	$18
+fp	$0
+hash	$19
+hash	$4
+fpstate	$0	$11	$10
+domain	$7
+hash	$5
+hash	$17
+hash	$22

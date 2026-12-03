@@ -1,0 +1,43 @@
+str	back\\slash
+int	1
+int	0
+tuple	$0
+rec	f_1	$3	_	$3
+set	$1	$4	$4
+set
+fcn
+fcnn	$5	$4	$5	$7
+set	$2
+applyargs	$7	$3
+applyargs	$8	$7
+pprtext	SUBSET {TRUE}	40
+eq	$7	$8
+apply	$7	$0
+domain	$4
+defined	$4
+except	$6	1	$5	$10
+cmp	$3	$14
+cmp	$5	$3
+fcn	$0	$7	$0	$5	$0	$7	$0	$6
+except	$2	2	$11	$5	$14
+apply	$15	$3
+finite	$3
+ppr	$9
+select	$15	$6
+elems	$16
+eq	$7	$7
+print	$16
+excepts	$7	1	2	$2	$5	$1
+defined	$12
+tofcn	$10
+except	$4	1	$8	$17
+tofcn	$10
+apply	$3	$1
+except	$9	2	$11	$20	$21
+pprtext	[f0 |-> m1, f1 |-> m1, f2 |-> m1, f3 |-> 4, f4 |-> "tab\\there"]	20
+eq	$7	$18
+elems	$3
+mem	$7	$17
+eq	$16	$22
+apply	$7	$13
+select	$3	$1

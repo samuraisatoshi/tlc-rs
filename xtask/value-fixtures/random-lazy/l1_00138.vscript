@@ -1,0 +1,29 @@
+int	5
+int	1
+int	3
+int	7
+int	4
+int	2
+str	c
+str	abc
+str	y
+str	b
+set	$9
+set	$5	$1	$0	$0
+set	$0	$4	$4	$1
+set
+interval	2	3
+tuple	$5
+tuple	$2	$8
+eq	$12	$10
+fp	$12
+set	$12	$10	$10
+union	$17
+subseteq	$17	$14
+elems	$9
+set	$13	$17	$12
+union	$19
+mem	$16	$11
+subset	$11
+except	$20	1	$6	$7
+sofcns	$11	$17

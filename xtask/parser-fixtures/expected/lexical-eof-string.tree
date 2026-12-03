@@ -1,0 +1,3 @@
+#failed
+#error	Lexical error at line 2, column 13.  Encountered: <EOF> after : "\\"aberto"
+#stdout	Lexical error at line 2, column 13.  Encountered: <EOF> after : "\\"aberto"\n

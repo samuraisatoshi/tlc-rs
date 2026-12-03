@@ -1,0 +1,94 @@
+<TID>	TLC arguments:-debug -fp 0 -seed 1 -config <SPECDIR>/Ok.cfg Ok.tla
+
+<TID>	entering printMessage(int, String[]) with errorCode 2262
+<TID>	entering MP.getMessage() with error code 2262 and 1 parameters
+<TID>	param 0: 'Version 2.19 of 08 August 2024 (rev: 5a47802)'
+<TID>	Leaving getMessage()
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering printMessage(int, String[]) with errorCode 2187
+<TID>	entering MP.getMessage() with error code 2187 and 16 parameters
+<TID>	param 0: '1'
+<TID>	param 1: ''
+<TID>	param 2: '<ENV>'
+<TID>	param 3: '<ENV>'
+<TID>	param 4: '<ENV>'
+<TID>	param 5: '<ENV>'
+<TID>	param 6: '<ENV>'
+<TID>	param 7: '<ENV>'
+<TID>	param 8: '<ENV>'
+<TID>	param 9: '<ENV>'
+<TID>	param 10: '<ENV>'
+<TID>	param 11: '1'
+<TID>	param 12: '0'
+<TID>	param 13: '<PID>'
+<TID>	param 14: '<ENV>'
+<TID>	param 15: '<ENV>'
+<TID>	Leaving getMessage()
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+<TID>	leaving printError(int, String[]) with errorCode 
+Parsing file <SPECDIR>/Ok.tla
+Parsing file <STDLIB>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Ok
+<TID>	entering printMessage(int, String[]) with errorCode 2185
+<TID>	entering MP.getMessage() with error code 2185 and 0 parameters
+<TID>	Leaving getMessage()
+Starting... (<DATETIME>)
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering modelCheck()
+<TID>	doInit(false)
+<TID>	entering printMessage(int, String[]) with errorCode 2189
+<TID>	entering MP.getMessage() with error code 2189 and 0 parameters
+<TID>	Leaving getMessage()
+Computing initial states...
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering printMessage(int, String[]) with errorCode 2190
+<TID>	entering MP.getMessage() with error code 2190 and 2 parameters
+<TID>	param 0: '1'
+<TID>	param 1: ''
+<TID>	Leaving getMessage()
+Finished computing initial states: 1 distinct state generated at <DATETIME>.
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	init processed
+<TID>	running TLC
+<TID>	entering printMessage(int, String[]) with errorCode 2193
+<TID>	entering MP.getMessage() with error code 2193 and 1 parameters
+<TID>	param 0: 'val = 1.6E-19'
+<TID>	Leaving getMessage()
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = <PROB>
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering printMessage(int, String[]) with errorCode 2199
+<TID>	entering MP.getMessage() with error code 2199 and 3 parameters
+<TID>	param 0: '4'
+<TID>	param 1: '3'
+<TID>	param 2: '0'
+<TID>	Leaving getMessage()
+4 states generated, 3 distinct states found, 0 states left on queue.
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering printMessage(int, String[]) with errorCode 2194
+<TID>	entering MP.getMessage() with error code 2194 and 1 parameters
+<TID>	param 0: '3'
+<TID>	Leaving getMessage()
+The depth of the complete state graph search is 3.
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	entering printMessage(int, String[]) with errorCode 2268
+<TID>	entering MP.getMessage() with error code 2268 and 4 parameters
+<TID>	param 0: '0'
+<TID>	param 1: '1'
+<TID>	param 2: '1'
+<TID>	param 3: '1'
+<TID>	Leaving getMessage()
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
+<TID>	leaving printError(int, String[]) with errorCode 
+<TID>	exiting modelCheck()
+<TID>	entering printMessage(int, String[]) with errorCode 2186
+<TID>	entering MP.getMessage() with error code 2186 and 1 parameters
+<TID>	param 0: '00s'
+<TID>	Leaving getMessage()
+Finished in <DURATION> at (<DATETIME>)
+<TID>	leaving printError(int, String[]) with errorCode 
+status exit:0

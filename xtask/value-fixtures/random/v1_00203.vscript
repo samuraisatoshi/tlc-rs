@@ -1,0 +1,38 @@
+mv	p_a
+int	-2147483648
+int	10
+mv	p_a
+int	-2
+setn
+tuple
+setn
+tuple	$6	$2	$4	$1
+select	$6	$1
+fcni	1
+mem	$1	$2
+cmp	$9	$9
+defined	$0
+apply	$6	$1
+norm	$1
+eq	$0	$2
+cmp	$4	$1
+domain	$6
+cmp	$9	$3
+totuple	$12
+totuple	$0
+eq	$13	$3
+except	$1	0	$0
+except	$6	0	$0
+torcd	$9
+ppr	$11
+kind	$8
+selectpath	$10	$2	$11
+except	$4	0	$3
+cmp	$16	$17
+excepts	$10	2	0	$19	0	$2
+apply	$10	$8
+ppr	$21
+pprtext	<<"tab\\there", -2, "x", 7, "a long string value", "abc", "abc", "tab\\there", 1..5, "tab\\there">>	40
+except	$2	2	$20	$5	$10
+excepts	$8	2	2	$21	$1	$9	1	$2	$15
+print	$1

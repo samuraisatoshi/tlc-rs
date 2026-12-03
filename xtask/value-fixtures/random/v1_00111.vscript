@@ -1,0 +1,38 @@
+str	x
+int	4
+mv	r_xy
+bool	false
+str	tab\there
+bool	false
+str	z1
+rec	name	$6	val	$6
+set
+fcn	$1	$5	$1	$7	$1	$3	$1	$1
+recn	val	$2	WF_f	$5	b	$3	_	$3
+fcnn	$6	$9	$4	$0
+fcn	$4	$8	$4	$5	$4	$0	$6	$9
+tuple	$8	$11	$4
+fcn	$1	$13
+interval	5	8
+eq	$9	$3
+print	$7
+size	$3
+totuple	$0
+norm	$2
+finite	$4
+selectpath	$9
+size	$7
+excepts	$11	2	1	$4	$16	0	$6
+apply	$9	$1
+selectpath	$13
+interval	1	7
+eq	$17	$0
+eq	$4	$0
+domain	$11
+fcnn	$1	$5	$1	$9
+except	$1	1	$5	$23
+selectpath	$14	$0	$12
+finite	$13
+pprtext	"tab\\there"	60
+excepts	$8	0
+except	$7	0	$1

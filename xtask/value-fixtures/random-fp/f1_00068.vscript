@@ -1,0 +1,44 @@
+mv	r_xy
+bool	true
+mv	ab
+int	10
+undef
+mv	x_
+fcni	1	$0	$5	$0	$5
+rec	_	$0	val	$3
+interval	5	11
+set	$3	$3
+tuple	$2
+recn	f_1	$8	b	$3	x	$1
+fp	$6
+applyargs	$11	$10	$2
+fp	$7
+hash	$10
+fp	$1
+norm	$5
+fp	$6
+tofcn	$7
+fp	$1
+fcn	$2	$6	$0	$12
+print	$10
+print	$10
+fp	$9
+cmp	$7	$12
+excepts	$7	2	1	$8	$6	0	$2
+fp	$14
+isnorm	$15
+print	$5
+fpstate	$9
+except	$10	0	$11
+cmp	$6	$6
+except	$10	0	$7
+fp	$9
+apply	$6	$2
+print	$18
+deepnorm	$2
+cmp	$18	$7
+eq	$3	$3
+except	$11	1	$14	$3
+isnorm	$12
+eq	$12	$17
+fpstate	$10	$3	$5	$4

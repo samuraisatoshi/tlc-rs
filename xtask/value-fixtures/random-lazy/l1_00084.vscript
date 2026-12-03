@@ -1,0 +1,43 @@
+int	7
+int	2
+int	-1
+int	5
+int	0
+str	abc
+str	y
+str	x
+setn
+set
+setn	$0	$0	$3
+interval	2	5
+fcni	1	$11	$5	$3
+mem	$3	$8
+ppr	$9
+subset	$10
+ppr	$9
+deepnorm	$13
+eq	$9	$5
+size	$13
+set	$8
+union	$14
+except	$10	1	$8	$6
+cup	$15	$14
+except	$15	1	$1	$13
+print	$12
+cmp	$14	$10
+setn	$0
+kind	$13
+softuples	$8	$9	$15
+isnorm	$15
+except	$19	0	$8
+diff	$10	$10
+norm	$19
+softuples	$8	$4	$20
+isnorm	$14
+norm	$4
+hash	$17
+sofcns	$19	$9
+except	$17	0	$22
+cmp	$8	$9
+sofrcds	name	$24
+setn	$4

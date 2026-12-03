@@ -1,0 +1,20 @@
+int	2147483647
+int	5
+str	a
+int	10
+str	Name
+tuple	$4	$4
+tuple	$4	$2
+fcni	-1
+fcn	$6	$2
+except	$3	1	$5	$1
+norm	$5
+pprtext	"abc"	20
+tuple
+excepts	$5	0
+deepnorm	$8
+apply	$10	$0
+cmp	$7	$7
+mem	$7	$6
+defined	$8
+norm	$12

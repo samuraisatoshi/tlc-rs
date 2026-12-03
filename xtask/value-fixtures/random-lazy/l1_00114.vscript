@@ -1,0 +1,39 @@
+int	7
+int	10
+int	-1
+int	0
+int	5
+int	1
+str	c
+str	foo
+str	z1
+mv	p_a
+set	$7	$7	$6
+set	$7
+set	$11	$10	$11	$11
+interval	-1	1
+rec
+setn	$0	$4
+set	$12	$12	$11	$15
+hash	$16
+set	$2	$1
+except	$2	1	$11	$15
+tosetenum	$13
+except	$19	1	$13	$1
+cap	$13	$17
+norm	$17
+eq	$19	$17
+tosetenum	$13
+set
+except	$0	1	$0	$10
+kind	$24
+ppr	$12
+norm	$19
+elems	$23
+elems	$10
+isnorm	$12
+size	$1
+sofcns	$15	$16
+cmp	$11	$7
+elemsn	$19
+eq	$5	$21

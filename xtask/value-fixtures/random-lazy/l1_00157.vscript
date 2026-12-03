@@ -1,0 +1,42 @@
+int	7
+int	2
+int	0
+int	-1
+str	
+str	b
+mv	m3
+set	$1
+set	$4	$5	$5	$4
+set	$2
+rec	y	$1	é	$2
+set
+unionv	$11
+isnorm	$12
+empty	$12
+setn	$1	$0	$1	$0
+except	$7	1	$7	$4
+subset	$7
+softuples	$12
+sofrcds	WF_f	$11	é	$7	f_1	$7
+except	$15	1	$11	$4
+hash	$9
+tosetenum	$7
+print	$12
+deepnorm	$0
+deepnorm	$18
+tosetenum	$9
+isnorm	$19
+cup	$7	$16
+mem	$3	$2
+cup	$11	$19
+mem	$6	$16
+sofcns	$16	$8
+except	$20	1	$8	$4
+defined	$9
+kind	$11
+elemsn	$13
+set	$5	$5
+set	$13	$20
+unionv	$26
+softuples	$11	$15	$19
+sofrcds	a	$16	y	$20

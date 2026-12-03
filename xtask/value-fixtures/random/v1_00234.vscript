@@ -1,0 +1,49 @@
+str	nl\nhere
+bool	true
+mv	m1
+tuple	$2	$1	$1	$1
+fcn	$0	$0	$0	$0	$0	$1	$0	$1
+set
+fcn	$4	$1	$4	$1	$2	$3
+set	$2	$2	$2	$2	$2	$2
+setn
+fcni	1	$7	$5
+interval	1	1
+elems	$4
+kind	$6
+domain	$4
+apply	$9	$0
+apply	$4	$5
+set
+excepts	$7	0
+mem	$13	$12
+rec	val	$15	é	$6	WF_f	$6	f_1	$6
+except	$7	1	$5	$5
+cmp	$15	$13
+set
+isnorm	$13
+tosetenum	$18
+tosetenum	$11
+pprtext	100	40
+cmp	$6	$9
+pprtext	[f0 |-> "x", f1 |-> 10, f2 |-> m1, f3 |-> TRUE, f4 |-> "x", f5 |-> "tab\\there", f6 |-> -2147483648, f7 |-> "abc", f8 |-> m1, f9 |-> 1..5, f10 |-> TRUE]	20
+torcd	$5
+except	$16	2	$8	$0	$15
+totuple	$21
+rec	_	$18	c	$0	WF_f	$16	a	$7
+except	$3	1	$23	$16
+setn	$0	$0	$0	$0
+eq	$12	$24
+except	$9	0	$26
+kind	$20
+except	$16	1	$27	$13
+apply	$4	$0
+excepts	$26	2	2	$12	$19	$12	0	$24
+selectpath	$24	$27	$17
+fcn	$19	$13	$7	$10	$14	$16	$5	$27
+eq	$9	$9
+totuple	$24
+pprtext	-1	40
+torcd	$10
+applyargs	$16	$2
+isnorm	$11

@@ -1,0 +1,66 @@
+int	2
+int	7
+int	5
+int	0
+int	3
+int	1
+str	
+str	b
+str	ab
+mv	x_
+undef
+set
+set	$6	$6	$8	$7
+setn	$6
+setn
+interval	2	3
+fcn
+tuple	$14
+fcn	$7	$9	$6	$17
+sofcns	$13	$15
+mem	$17	$19
+sofcns	$13	$13
+set
+norm	$15
+sofcns	$11	$19
+set
+unionv	$23
+cap	$12	$12
+deepnorm	$19
+except	$25	0	$21
+softuples	$22	$25	$11
+finite	$5
+eq	$19	$11
+print	$13
+cmp	$23	$23
+hash	$15
+set	$21	$11
+unionv	$28
+ppr	$24
+tosetenum	$22
+subset	$15
+softuples	$31	$21
+set
+cap	$30	$27
+cmp	$25	$5
+mem	$9	$34
+norm	$20
+sofcns	$31	$13
+cup	$30	$20
+subseteq	$23	$14
+tosetenum	$23
+norm	$31
+tosetenum	$20
+cup	$21	$36
+cmp	$13	$22
+sofcns	$12	$39
+norm	$33
+tosetenum	$21
+sofrcdsn	_	$12	b	$21
+norm	$11
+tosetenum	$31
+sofrcds	y	$35	val	$23
+sofrcdsn	y	$43	WF_f	$28
+isnorm	$38
+elems	$25
+finite	$8

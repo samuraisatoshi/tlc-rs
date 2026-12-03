@@ -1,0 +1,33 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/FpExceptChain.tla
+Parsing file <STDLIB>/Integers.tla
+Parsing file <STDLIB>/FiniteSets.tla
+Parsing file <STDLIB>/Naturals.tla
+Parsing file <STDLIB>/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module FpExceptChain
+Starting... (<DATETIME>)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at <DATETIME>.
+Error: TLC threw an unexpected exception.
+This was probably caused by an error in the spec or model.
+See the User Output or TLC Console for clues to what happened.
+The exception was a java.lang.RuntimeException
+: util.Assert$TLCRuntimeException: Overflow when computing the number of elements in:
+SUBSET 1..36
+Error: TLC was unable to fingerprint.
+
+Fingerprint Stack Trace:
+1) line 5, col 38 to line 5, col 50 of module FpExceptChain
+0) line 5, col 31 to line 5, col 51 of module FpExceptChain
+
+Reason:
+Overflow when computing the number of elements in:
+SUBSET 1..36
+2 states generated, 1 distinct states found, 0 states left on queue.
+Finished in <DURATION> at (<DATETIME>)
+status exit:75

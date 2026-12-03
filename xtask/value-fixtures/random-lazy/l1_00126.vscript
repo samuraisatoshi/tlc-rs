@@ -1,0 +1,35 @@
+int	2
+int	1
+int	3
+int	10
+int	4
+str	y
+str	
+str	A
+str	abc
+setn	$3	$0	$4	$0
+setn	$5	$8	$7
+set
+set
+set	$6
+interval	0	2
+tuple
+tuple	$6
+ppr	$11
+mem	$3	$9
+ppr	$11
+tosetenum	$11
+elemsn	$6
+setn	$7	$6	$6	$5
+empty	$13
+setn	$6	$6	$8	$6
+cap	$11	$17
+subset	$17
+set
+sofrcdsn	a	$20	x	$19
+set
+mem	$9	$24
+print	$23
+mem	$24	$13
+subseteq	$18	$15
+eq	$24	$23

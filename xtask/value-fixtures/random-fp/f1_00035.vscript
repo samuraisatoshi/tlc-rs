@@ -1,0 +1,28 @@
+int	-2147483648
+str	bar
+int	3
+mv	ab
+str	back\\slash
+str	q"t
+fcnn	$5	$2	$5	$4
+set
+fcn
+fcni	2	$3	$3	$8	$4
+interval	-2	-4
+fcn	$10	$5	$6	$3
+set
+fcn	$3	$11	$3	$7	$3	$2	$3	$2
+cmp	$3	$3
+fp	$8
+except	$13	2	$2	$13	$11
+hash	$10
+excepts	$9	0
+fp	$6
+hash	$1
+norm	$0
+hash	$7
+fpx	long	-1	5e87585a92a5389d
+domain	$13
+fcn	$5	$10	$4	$6	$1	$6
+hash	$11
+fp	$15

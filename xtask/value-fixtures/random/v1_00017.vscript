@@ -1,0 +1,42 @@
+mv	p_a
+bool	false
+bool	false
+bool	false
+str	c
+bool	false
+tuple	$0	$0	$0	$0
+interval	5	6
+tuple	$1	$3
+fcnn	$2	$3	$2	$4	$3	$3	$2	$7
+interval	-2	4
+set	$4	$4	$4	$4
+setn
+fcnn
+set	$0
+apply	$9	$6
+except	$8	0	$3
+except	$12	2	$7	$0	$5
+ppr	$13
+except	$12	2	$7	$8	$6
+eq	$3	$1
+deepnorm	$18
+except	$13	1	$16	$14
+isnorm	$6
+tofcn	$0
+cmp	$17	$16
+mem	$6	$2
+selectpath	$9	$1	$16
+except	$11	2	$20	$8	$0
+fcni	1	$1	$16	$19
+except	$9	0	$11
+apply	$23	$16
+pprtext	m1	40
+except	$12	0	$16
+pprtext	<<"a long string value", 10, FALSE, 7, 10, 5, m1, "x", 2, -2, 2, "tab\\there", "x", <<1, 2>>, "tab\\there", <<1, 2>>, 2147483647>>	40
+torcd	$2
+select	$9	$0
+apply	$13	$4
+mem	$7	$10
+finite	$9
+kind	$26
+cmp	$2	$25

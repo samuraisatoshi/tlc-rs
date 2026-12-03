@@ -1,0 +1,109 @@
+# CI da camada 1 (CD-TLARS-056): gates rápidos em todo push e pull_request.
+# Sem Java, sem .refs e sem benchmark/: as 5 réguas de PlusCal comparam contra os goldens
+# versionados usando o corpus versionado em corpus/.
+name: CI (camada 1)
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-camada-1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  NO_COLOR: "1"
+
+jobs:
+  gates:
+    name: fmt + clippy + test + réguas de PlusCal
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # Canal fixado em 1.97.1 (o mesmo medido no macOS): com o stable de hoje o clippy
+      # reprova `Atomic::fetch_update` como deprecated. Fixar não é relaxar: o comando é o mesmo.
+      - name: Toolchain Rust (1.97.1, com rustfmt e clippy)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Versões medidas
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          cargo fmt --version
+          cargo clippy --version
+
+      - name: Cache de ~/.cargo e target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: camada-1
+
+      - name: cargo fmt --all --check
+        run: cargo fmt --all --check
+
+      - name: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
+      - name: cargo build --release -q -p xtask
+        run: cargo build --release -q -p xtask
+
+      - name: Réguas de PlusCal (5, contra goldens versionados)
+        run: |
+          set -euo pipefail
+          run_ruler() {
+            name="$1"
+            corpus="$2"
+            log="$RUNNER_TEMP/$name.log"
+            ./target/release/xtask "$name" --corpus "$corpus" | tee "$log"
+            echo "::notice title=régua $name::$(head -n 1 "$log")"
+          }
+          run_ruler pcal-port    corpus/pcal-test-model
+          run_ruler pcal-labels  corpus/pcal-test-model
+          run_ruler pcal-ast-raw corpus/pcal-test-model
+          run_ruler pcal-gen     corpus/pcal-test-model
+          run_ruler pcal-crc     corpus/pcal-examples
+  # Canário: roda com o stable do dia, sem pin, e não bloqueia. Serve para acusar depreciação
+  # futura (foi ele que pegou o `Atomic::fetch_update`); quem conserta é o card, não o canário.
+  canary:
+    name: "canário: stable, não bloqueia (só clippy)"
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Toolchain Rust (stable, sem pin)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Versões medidas
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo clippy --version
+
+      - name: Cache de ~/.cargo e target (canário)
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: canario-stable
+
+      - name: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings

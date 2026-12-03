@@ -1,0 +1,53 @@
+int	0
+int	3
+int	7
+int	1
+int	2
+int	5
+str	ab
+str	foo
+str	
+str	y
+set	$2	$3	$1
+set	$3	$2	$3	$1
+set
+set	$6
+fcni	2
+tuple	$4	$6
+softuples	$13	$11	$11
+cmp	$10	$11
+hash	$7
+size	$12
+cmp	$1	$11
+norm	$12
+cup	$11	$10
+set	$13
+union	$18
+sofcns	$19	$11
+softuples	$10
+subset	$20
+elems	$19
+tosetenum	$13
+cup	$12	$10
+sofcns	$19	$23
+elemsn	$17
+cap	$19	$12
+sofcns	$19	$17
+eq	$7	$19
+eq	$19	$24
+print	$24
+set
+unionv	$28
+diff	$13	$16
+eq	$25	$12
+finite	$13
+set
+unionv	$31
+isnorm	$8
+sofrcdsn	val	$13	é	$18
+subset	$20
+subset	$18
+diff	$21	$11
+norm	$26
+norm	$27
+norm	$6

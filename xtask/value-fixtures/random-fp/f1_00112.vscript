@@ -1,0 +1,44 @@
+undef
+int	-2
+int	-2
+bool	false
+int	0
+bool	false
+str	z1
+set	$4	$4	$4	$1	$4
+interval	5	5
+interval	1	7
+interval	-2	-1
+tuple	$3	$5	$3
+interval	1	2
+set
+fcn
+fcn
+fcnn
+set	$6	$6	$6	$6	$6
+except	$15	1	$6	$14
+fcn	$1	$15	$1	$18
+fp	$3
+fpstate	$17
+fpx	char	62	8dac78794e2c3782
+fpstate	$11
+hash	$8
+tosetenum	$8
+except	$13	1	$1	$18
+fpx	long	7525346876367248755
+rec
+hash	$0
+fpx	byte	56	63f80b745c57c0fb
+cmp	$15	$18
+except	$1	0	$16
+hash	$2
+fpx	byte	234	1478c27e4758e804
+fp	$14
+deepnorm	$22
+fp	$5
+fpx	long	-1
+fp	$0
+fp	$17
+fcn
+fpx	int	-1
+tofcn	$4

@@ -1,0 +1,62 @@
+int	7
+int	-1
+int	5
+int	3
+int	10
+int	2
+str	b
+str	abc
+mv	p_a
+setn
+set	$1	$4	$4	$5
+set	$2	$4	$1
+setn	$7	$6	$6
+setn
+tuple	$6	$8	$13
+fcn	$6	$5
+fcn
+defined	$1
+setn	$3	$3
+subseteq	$11	$10
+norm	$9
+diff	$13	$9
+deepnorm	$11
+subseteq	$12	$10
+subseteq	$17	$18
+sofcns	$11	$13
+empty	$12
+subset	$10
+softuples	$17
+deepnorm	$10
+cmp	$9	$17
+empty	$19
+deepnorm	$12
+hash	$13
+set	$19
+unionv	$22
+sofrcdsn	b	$10
+isnorm	$13
+sofcns	$9	$24
+cup	$25	$19
+kind	$12
+fp	$13
+diff	$12	$10
+isnorm	$27
+cap	$11	$11
+elems	$19
+subseteq	$15	$17
+subset	$22
+diff	$17	$29
+ppr	$21
+set	$12
+tosetenum	$10
+sofcns	$11	$18
+isnorm	$12
+set	$13	$26	$21
+unionv	$34
+except	$13	0	$0
+sofrcds	é	$27	y	$34	WF_f	$23
+softuples	$24	$34	$35
+print	$34
+hash	$32
+subseteq	$21	$30

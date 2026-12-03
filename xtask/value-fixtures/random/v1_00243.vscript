@@ -1,0 +1,50 @@
+str	a b
+int	5
+str	y
+str	a_b
+mv	x_
+str	c
+int	3
+setn	$4	$4	$4	$4
+set
+fcn	$2	$8	$0	$5
+fcn	$4	$3
+set
+set	$1
+recn	name	$7
+fcnn	$4	$6	$4	$8
+recn	_	$12	name	$10
+except	$12	2	$1	$1	$5
+excepts	$8	0
+apply	$14	$6
+print	$14
+eq	$7	$11
+eq	$14	$14
+apply	$13	$0
+deepnorm	$18
+elems	$19
+excepts	$15	1	2	$2	$0	$15
+excepts	$15	1	1	$5	$13
+isnorm	$1
+mem	$17	$19
+tosetenum	$0
+pprtext	(5 :> 0 @@ 5 :> p_a @@ "a long string value" :> 4 @@ "x" :> "tab\\there" @@ "a long string value" :> 5 @@ "tab\\there" :> 2147483647 @@ <<1, 2>> :> 1..5 @@ 1..5 :> "tab\\there" @@ <<1, 2>> :> "abc" @@ "a long string value" :> "a long string value" @@ "abc" :> <<1, 2>> @@ "tab\\there" :> 1..5 @@ 1..5 :> <<1, 2>> @@ 2147483647 :> "tab\\there" @@ 5 :> "a long string value" @@ "tab\\there" :> "x" @@ 4 :> "a long string value" @@ p_a :> 5 @@ 0 :> 5)	80
+norm	$20
+totuple	$2
+defined	$8
+elems	$13
+kind	$17
+finite	$3
+deepnorm	$12
+pprtext	("abc" :> -2 @@ "tab\\there" :> "a long string value" @@ <<1, 2>> :> m1 @@ "a long string value" :> "tab\\there" @@ p_a :> "abc" @@ TRUE :> 1..5 @@ "tab\\there" :> "abc" @@ "a long string value" :> 0 @@ 0 :> "tab\\there" @@ -1 :> -1 @@ "tab\\there" :> 0 @@ 0 :> "a long string value" @@ "abc" :> "tab\\there" @@ 1..5 :> TRUE @@ "abc" :> p_a @@ "tab\\there" :> "a long string value" @@ m1 :> <<1, 2>> @@ "a long string value" :> "tab\\there" @@ -2 :> "abc")}	40
+selectpath	$10	$19
+tofcn	$5
+size	$24
+applyargs	$9	$18	$23
+pprtext	{-1, "x"}	80
+mem	$25	$25
+setn	$2	$5
+fcn	$15	$1	$13	$11	$13	$15
+except	$12	1	$12	$7
+totuple	$12
+mem	$26	$30

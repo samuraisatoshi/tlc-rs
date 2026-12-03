@@ -1,0 +1,64 @@
+int	4
+int	0
+int	-1
+int	2
+int	10
+int	3
+str	y
+str	bar
+str	
+str	z1
+set	$1
+set
+set	$11	$10
+set
+set	$13	$12	$13
+fcni	1
+cmp	$11	$10
+sofrcds	name	$13	b	$12
+elemsn	$11
+set	$8
+isnorm	$8
+elemsn	$13
+isnorm	$12
+cmp	$14	$13
+deepnorm	$12
+deepnorm	$11
+tosetenum	$10
+cmp	$13	$17
+empty	$18
+empty	$12
+setn	$2
+cmp	$16	$14
+cap	$17	$16
+sofrcdsn	f_1	$10	WF_f	$11	name	$20	f_1	$17
+norm	$12
+subset	$11
+sofrcdsn	f_1	$19
+mem	$5	$16
+set	$14
+unionv	$24
+fp	$14
+set
+unionv	$26
+softuples	$25	$27
+set	$27	$25
+unionv	$29
+set	$24	$11	$23
+union	$31
+diff	$31	$11
+subseteq	$32	$26
+mem	$24	$25
+set	$26	$20
+union	$34
+fp	$12
+subset	$30
+subseteq	$30	$13
+set
+union	$37
+hash	$17
+cap	$24	$23
+subseteq	$26	$24
+sofrcdsn	é	$35	val	$23	WF_f	$12
+print	$28
+finite	$18

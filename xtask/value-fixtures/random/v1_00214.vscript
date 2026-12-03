@@ -1,0 +1,54 @@
+mv	q_c
+mv	m2
+str	Name
+mv	p_b
+mv	ab
+str	abc
+int	0
+mv	x_
+set	$4	$0	$3	$4
+fcn	$2	$6	$2	$4	$5	$7
+fcn	$6	$5
+setn
+tuple
+tuple
+fcnn	$6	$2	$6	$9	$6	$5	$6	$13
+setn
+pprtext	("x" :> "abc" @@ 5 :> "a long string value" @@ "x" :> "tab\\there" @@ <<1, 2>> :> 2147483647 @@ 3 :> m1 @@ "a long string value" :> "x" @@ p_a :> 1..5 @@ "tab\\there" :> -2147483648 @@ "abc" :> "tab\\there" @@ FALSE :> FALSE @@ "tab\\there" :> "abc" @@ -2147483648 :> "tab\\there" @@ 1..5 :> p_a @@ "x" :> "a long string value" @@ m1 :> 3 @@ 2147483647 :> <<1, 2>> @@ "tab\\there" :> "x" @@ "a long string value" :> 5 @@ "abc" :> "x")	80
+mem	$14	$14
+excepts	$8	0
+ppr	$15
+defined	$15
+excepts	$11	0
+cmp	$7	$6
+except	$11	0	$8
+select	$9	$8
+eq	$7	$3
+except	$9	0	$9
+pprtext	<<10, "a long string value", 5, 2147483647, -2147483648, 0, 1, "x", "tab\\there", "a long string value", 0, 3, 100, "a long string value", 10, "a long string value", "abc", 2, 4, "a long string value">>	60
+eq	$9	$9
+finite	$16
+tofcn	$20
+except	$10	0	$0
+tofcn	$18
+excepts	$11	1	1	$17	$15
+pprtext	<<4, "tab\\there", "a long string value">>	80
+excepts	$9	2	0	$22	2	$6	$6	$8
+cmp	$18	$1
+mem	$23	$24
+excepts	$6	1	0	$3
+norm	$2
+apply	$10	$5
+eq	$26	$20
+eq	$19	$25
+except	$11	0	$10
+tosetenum	$1
+deepnorm	$19
+except	$8	0	$15
+except	$6	2	$3	$14	$16
+print	$7
+pprtext	SUBSET {"abc", 100, "a long string value", 2, 7, p_a, 1..5, "tab\\there", TRUE, FALSE, TRUE, 2, -2147483648, "x", -2, 4, "tab\\there", "x", 5, -2147483648, "a long string value"}	100
+cmp	$7	$0
+print	$17
+pprtext	[f0 |-> 100, f1 |-> -2, f2 |-> 1..5, f3 |-> 4, f4 |-> 0, f5 |-> "x", f6 |-> "abc", f7 |-> FALSE, f8 |-> -2147483648, f9 |-> "a long string value", f10 |-> 3, f11 |-> TRUE, f12 |-> -1, f13 |-> -2, f14 |-> "abc", f15 |-> 5, f16 |-> -2147483648, f17 |-> 1..5, f18 |-> "x", f19 |-> TRUE, f20 |-> "x", f21 |-> TRUE, f22 |-> 2147483647, f23 |-> 1..5, f24 |-> "tab\\there", f25 |-> 5, f26 |-> m1]	80
+norm	$3

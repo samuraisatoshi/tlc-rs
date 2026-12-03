@@ -1,0 +1,50 @@
+mv	p_a
+int	-2147483648
+str	tab\there
+mv	q_c
+int	-2147483648
+mv	q_c
+undef
+fcnn	$3	$1	$5	$6
+setn	$3	$0
+rec
+interval	0	3
+pprtext	("x" :> "abc" @@ 1..5 :> 2 @@ "abc" :> "tab\\there" @@ <<1, 2>> :> "a long string value" @@ "tab\\there" :> -1 @@ "tab\\there" :> 3 @@ 0 :> "a long string value" @@ "tab\\there" :> 1 @@ p_a :> "x" @@ 10 :> 10 @@ "x" :> p_a @@ 1 :> "tab\\there" @@ "a long string value" :> 0 @@ 3 :> "tab\\there" @@ -1 :> "tab\\there" @@ "a long string value" :> <<1, 2>> @@ "tab\\there" :> "abc" @@ 2 :> 1..5 @@ "abc" :> "x")	100
+elems	$2
+mem	$1	$4
+tuple	$0
+elems	$9
+set	$5	$3	$4
+pprtext	(p_a :> "abc" @@ TRUE :> "a long string value" @@ "x" :> "x" @@ 5 :> "x" @@ "abc" :> 5 @@ FALSE :> 1..5 @@ 7 :> "a long string value" @@ 2147483647 :> 1..5 @@ 3 :> 5 @@ TRUE :> "abc" @@ "x" :> "x" @@ "x" :> "x" @@ "abc" :> TRUE @@ 5 :> 3 @@ 1..5 :> 2147483647 @@ "a long string value" :> 7 @@ 1..5 :> FALSE @@ 5 :> "abc" @@ "x" :> 5 @@ "x" :> "x" @@ "a long string value" :> TRUE @@ "abc" :> p_a)	40
+excepts	$11	1	1	$4	$5
+isnorm	$9
+apply	$7	$2
+mem	$6	$6
+mem	$13	$10
+set	$14	$14
+except	$12	1	$13	$6
+ppr	$14
+print	$2
+except	$12	2	$2	$0	$12
+except	$9	1	$2	$9
+kind	$18
+excepts	$15	1	2	$18	$2	$4
+deepnorm	$19
+domain	$9
+fcn	$1	$8	$1	$5	$4	$1
+eq	$12	$8
+pprtext	<<p_a, "x", "tab\\there", -1, "x", "abc", 7, "x">>	40
+fcn	$18	$17	$14	$21	$16	$16
+recn	b	$15	c	$5
+except	$4	1	$3	$12
+mem	$0	$3
+selectpath	$7	$21
+apply	$22	$0
+applyargs	$21	$12
+mem	$12	$8
+except	$21	0	$9
+pprtext	("x" :> "x" @@ 100 :> "x" @@ "tab\\there" :> FALSE @@ 5 :> 10 @@ "tab\\there" :> 0 @@ "a long string value" :> "a long string value" @@ "a long string value" :> "a long string value" @@ 3 :> "tab\\there" @@ p_a :> 10 @@ "tab\\there" :> "tab\\there" @@ 10 :> p_a @@ "tab\\there" :> 3 @@ "a long string value" :> "a long string value" @@ "a long string value" :> "a long string value" @@ 0 :> "tab\\there" @@ 10 :> 5 @@ FALSE :> "tab\\there" @@ "x" :> 100 @@ "x" :> "x")	100
+apply	$9	$2
+defined	$20
+torcd	$16
+torcd	$18

@@ -1,0 +1,43 @@
+int	7
+int	3
+bool	false
+str	
+int	10
+set
+fcn
+fcn	$4	$6	$0	$1
+interval	-2	-1
+set	$4	$4	$1
+recn	WF_f	$4	val	$7	x	$5	c	$1
+setn	$4	$0
+fcni	0	$2	$2	$2
+finite	$2
+torcd	$6
+domain	$12
+fcnn
+tosetenum	$4
+excepts	$6	1	1	$13	$15
+size	$14
+selectpath	$7
+defined	$13
+apply	$6	$2
+apply	$12	$13
+domain	$6
+elems	$8
+cmp	$11	$9
+selectpath	$12
+isnorm	$12
+size	$1
+cmp	$19	$6
+domain	$10
+kind	$22
+apply	$12	$8
+eq	$21	$5
+domain	$6
+tuple	$19
+cmp	$24	$5
+except	$10	2	$3	$13	$26
+apply	$26	$0
+apply	$15	$2
+except	$6	0	$14
+mem	$3	$9

@@ -1,0 +1,48 @@
+str	z1
+str	b
+mv	m3
+int	2147483647
+str	a_b
+mv	m3
+str	x
+fcn
+setn	$2
+fcnn	$1	$8
+fcn	$3	$8
+set	$3
+set	$3	$3	$3	$3	$3	$3
+fcn
+isnorm	$2
+fpstate	$13
+norm	$13
+fp	$1
+fcn	$4	$7	$4	$0	$0	$2
+hash	$11
+excepts	$3	2	0	$4	1	$11	$12
+cmp	$0	$8
+except	$14	0	$10
+fp	$12
+fpx	char	516
+except	$13	0	$2
+interval	3	3
+select	$7	$2
+deepnorm	$2
+fpstate	$14
+cmp	$3	$3
+fp	$9
+apply	$7	$5
+tofcn	$9
+isnorm	$13
+fpstate	$5	$0	$12
+tuple	$18	$18	$18
+applyargs	$10	$14
+fpx	byte	171
+totuple	$20
+fp	$6
+fp	$7
+fpstate	$22	$7	$6
+fp	$2
+norm	$24
+eq	$4	$6
+hash	$20
+fpstate	$11

@@ -1,0 +1,36 @@
+int	0
+int	4
+int	2
+int	1
+int	5
+int	-1
+str	abc
+str	c
+str	z1
+set	$2	$4	$5
+setn
+set	$8
+interval	2	2
+fcn	$2	$11	$8	$10
+tuple
+tuple	$14
+sofcns	$11	$12
+cup	$9	$9
+set
+unionv	$18
+cmp	$18	$19
+hash	$10
+norm	$9
+setn	$6	$8	$8	$6
+set	$10	$11
+unionv	$21
+set	$0	$4
+deepnorm	$20
+setn	$8	$6
+size	$11
+tosetenum	$12
+ppr	$18
+sofcns	$20	$10
+except	$21	0	$17
+subset	$18
+cmp	$18	$26

@@ -1,0 +1,33 @@
+str	SF_a
+int	-2147483648
+int	-2147483648
+str	c
+recn	_	$1	WF_f	$3
+tuple	$3	$3	$3
+interval	3	4
+fcn
+tuple	$6
+setn	$0	$0
+apply	$5	$2
+cmp	$9	$7
+tuple	$9
+selectpath	$5
+applyargs	$4	$2
+apply	$5	$2
+mem	$2	$12
+mem	$9	$1
+pprtext	[f0 |-> 7, f1 |-> "a long string value", f2 |-> m1, f3 |-> 2, f4 |-> "tab\\there", f5 |-> p_a, f6 |-> "x", f7 |-> "tab\\there", f8 |-> -2, f9 |-> -2, f10 |-> "abc", f11 |-> <<1, 2>>, f12 |-> p_a, f13 |-> "a long string value", f14 |-> "x", f15 |-> "tab\\there", f16 |-> "abc", f17 |-> -2147483648, f18 |-> "abc", f19 |-> m1, f20 |-> p_a, f21 |-> 7, f22 |-> "abc", f23 |-> "abc", f24 |-> 2, f25 |-> "a long string value", f26 |-> 0, f27 |-> 2147483647, f28 |-> "a long string value"]	40
+selectpath	$8
+print	$6
+eq	$14	$14
+norm	$4
+tuple
+select	$4	$3
+except	$5	1	$8	$5
+kind	$5
+torcd	$10
+defined	$16
+eq	$7	$7
+cmp	$3	$0
+mem	$0	$16
+mem	$17	$13

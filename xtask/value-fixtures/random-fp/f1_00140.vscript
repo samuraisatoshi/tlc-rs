@@ -1,0 +1,26 @@
+bool	false
+int	4
+str	nl\nhere
+int	2
+int	1
+set	$3	$4	$0	$0	$0
+fcni	0
+recn	f_1	$2	é	$6	x	$2
+set	$2	$2	$2	$2	$2	$2
+set	$0	$0
+fcnn	$6	$3	$6	$0	$7	$7
+fcn	$2	$3
+tuple	$11	$11	$11	$10
+tuple	$11	$5	$8	$9
+cmp	$2	$2
+hash	$13
+fp	$10
+cmp	$7	$7
+hash	$8
+fpx	int	-682440928
+norm	$9
+torcd	$12
+fpx	str	SF_a	94d102ca91eda708
+fpx	long	-6550948512601036464
+fp	$8
+fp	$1

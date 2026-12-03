@@ -1,0 +1,3 @@
+#failed
+#error	***Parse Error***\nWas expecting "Identifier"\nEncountered "====" at line 3, column 1 and token "VARIABLE" \n\nResidual stack trace follows:\nvariable declaration starting at line 2, column 1.\nModule body starting at line 2, column 1.\nModule definition starting at line 1, column 1.\n
+#stdout	***Parse Error***\nWas expecting "Identifier"\nEncountered "====" at line 3, column 1 and token "VARIABLE" \n\nResidual stack trace follows:\nvariable declaration starting at line 2, column 1.\nModule body starting at line 2, column 1.\nModule definition starting at line 1, column 1.\n\n

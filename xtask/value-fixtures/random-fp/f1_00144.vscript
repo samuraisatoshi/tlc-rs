@@ -1,0 +1,25 @@
+bool	false
+int	10
+str	b
+str	x
+bool	true
+rec	b	$4	val	$3
+tuple	$2	$3
+tuple
+norm	$1
+eq	$6	$6
+fpstate	$3	$1	$5
+except	$7	0	$0
+fpstate	$2
+fpx	char	275	7454d45e9595871
+set
+torcd	$8
+print	$3
+hash	$4
+fp	$9
+fp	$7
+fp	$9
+print	$8
+tosetenum	$5
+isnorm	$3
+cmp	$8	$8

@@ -1,0 +1,49 @@
+int	5
+int	1
+int	-1
+int	7
+int	3
+str	A
+str	abc
+str	y
+mv	m1
+set	$8	$8	$8
+setn	$8	$8	$8	$8
+set
+setn	$5	$6
+interval	-1	2
+fcni	1	$0	$11
+except	$13	1	$2	$14
+diff	$11	$13
+sofrcds	val	$12
+defined	$9
+subseteq	$11	$11
+cup	$16	$10
+deepnorm	$18
+diff	$12	$16
+setn	$7	$7
+subseteq	$11	$12
+cup	$12	$4
+subseteq	$9	$18
+cup	$8	$16
+subseteq	$18	$22
+set	$11	$12	$17
+union	$23
+subseteq	$16	$13
+elems	$9
+elems	$20
+eq	$9	$20
+except	$10	0	$6
+setn	$1	$3	$2	$1
+sofcns	$13	$9
+subset	$10
+fp	$20
+diff	$28	$13
+finite	$11
+finite	$16
+deepnorm	$26
+setn	$11
+softuples	$26	$24
+setn	$0	$1	$0
+cup	$28	$20
+deepnorm	$23

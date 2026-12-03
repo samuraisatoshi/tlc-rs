@@ -1,0 +1,32 @@
+int	4
+int	10
+int	0
+mv	p_b
+int	1
+set
+fcn
+tuple	$6	$1
+rec	WF_f	$2
+rec	_	$2	é	$5	x	$1	a	$2
+fcni	0	$3	$3	$3	$3
+rec	WF_f	$7
+fcni	1	$1	$0
+norm	$4
+cmp	$6	$12
+eq	$7	$7
+domain	$7
+norm	$13
+finite	$10
+domain	$9
+tosetenum	$9
+pprtext	SUBSET {-2, p_a, "abc", "tab\\there"}	100
+recn	WF_f	$9
+pprtext	TRUE	40
+cmp	$7	$9
+apply	$16	$9
+tosetenum	$16
+excepts	$4	0
+apply	$8	$2
+eq	$0	$12
+mem	$7	$7
+cmp	$8	$15

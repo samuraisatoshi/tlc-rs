@@ -1,0 +1,26 @@
+str	ffhere
+int	7
+mv	r_xy
+int	4
+tuple	$2
+rec	x	$0
+setn	$0	$0	$0	$1	$0
+tuple	$3	$2	$2
+set
+fcni	1	$7	$0	$0
+set	$2	$2	$2	$2	$2	$2
+defined	$9
+fcn	$0	$5	$0	$6	$0	$1	$0	$7
+pprtext	<<"tab\\there", 2, "tab\\there", "a long string value", 7, "x", 5, "a long string value", -1, 100, 1, 0>>	40
+domain	$5
+elems	$0
+mem	$9	$11
+ppr	$9
+eq	$4	$4
+excepts	$1	2	0	$11	0	$5
+tosetenum	$10
+fcn	$0	$13	$0	$8	$0	$11	$0	$1
+deepnorm	$1
+excepts	$6	1	0	$3
+defined	$0
+selectpath	$5

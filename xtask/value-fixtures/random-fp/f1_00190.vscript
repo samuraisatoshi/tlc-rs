@@ -1,0 +1,48 @@
+int	-1
+mv	r_xy
+int	100
+undef
+str	a
+rec	f_1	$0
+fcn	$3	$1	$5	$3	$5	$0
+fcnn	$1	$6	$1	$6
+tuple	$1	$1	$1	$1
+fcnn	$0	$3	$0	$8
+fcnn	$9	$2
+interval	3	1
+hash	$11
+totuple	$4
+fpstate	$12	$8	$4	$9
+isnorm	$12
+isnorm	$5
+fp	$11
+isnorm	$4
+norm	$3
+set
+excepts	$7	2	0	$8	2	$1	$0	$3
+fpstate	$10
+set
+torcd	$3
+set
+tosetenum	$4
+fp	$13
+fpx	byte	204	ab92b4a0fc3fad7f
+deepnorm	$2
+selectpath	$7	$18	$3
+fp	$4
+fp	$18
+excepts	$10	0
+torcd	$14
+excepts	$10	1	0	$4
+fpstate	$0	$6	$15	$17
+cmp	$3	$9
+eq	$0	$0
+hash	$10
+eq	$1	$7
+fpstate
+fp	$10
+excepts	$17	1	1	$11	$6
+fp	$2
+fp	$4
+eq	$18	$12
+fpstate

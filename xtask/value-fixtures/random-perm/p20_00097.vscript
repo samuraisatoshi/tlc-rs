@@ -1,0 +1,16 @@
+mv	p_c
+mv	m4
+mv	p_b
+int	5
+int	5
+tuple	$1	$1	$0	$1
+set	$3	$1	$0
+tuple	$0
+set	$1	$2
+deepnorm	$6
+setn	$1	$1
+deepnorm	$8
+deepnorm	$0
+permute	$8	1	$0	$0
+hash	$10
+hash	$10

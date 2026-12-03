@@ -1,0 +1,31 @@
+mv	p_b
+mv	q_x
+mv	p_c
+mv	p_a
+int	2147483647
+str	A
+str	SF_a
+fcn	$1	$0	$3	$0
+rec	x	$1	y	$1	b	$6	WF_f	$3
+setn	$1	$2	$1	$1
+set	$3	$2	$0	$0
+fcni	1
+set	$1
+deepnorm	$0
+norm	$5
+permute	$2	4	$0	$1	$1	$0	$2	$3	$3	$2
+permute	$0	3	$0	$2	$1	$3	$2	$0
+cmp	$2	$13
+cmp	$14	$14
+permute	$12	4	$0	$0	$1	$3	$2	$1	$3	$2
+cmp	$0	$14
+fp	$13
+cmp	$0	$14
+set	$3	$1	$0
+eq	$2	$13
+fcn	$9	$3	$1	$7
+permute	$10	3	$0	$3	$2	$2	$3	$0
+permute	$10	3	$0	$2	$1	$0	$3	$3
+permute	$10	2	$0	$3	$1	$0
+deepnorm	$13
+fcn	$3	$3

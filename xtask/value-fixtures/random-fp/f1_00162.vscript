@@ -1,0 +1,39 @@
+str	nl\nhere
+int	2
+int	2147483647
+fcni	2	$2	$2	$0	$0
+rec	y	$2	a	$1	é	$1
+fcni	1
+tuple	$5	$5	$0	$0
+rec	val	$0
+setn
+setn	$0	$0	$0
+fcni	-1	$8	$7	$2
+domain	$4
+cmp	$0	$0
+fpstate	$8	$9
+hash	$5
+fpx	long	-1	31600db6b40b3441
+fpstate
+eq	$2	$1
+tofcn	$9
+fcn
+fp	$1
+tosetenum	$8
+fpx	str	c
+apply	$4	$0
+fcn	$0	$3	$0	$9	$0	$3	$0	$10	$0	$2
+fp	$1
+applyargs	$13	$3
+set
+eq	$6	$6
+hash	$13
+fpx	str	xxxxxx
+hash	$7
+fpstate
+fpx	char	36829
+fp	$4
+apply	$6	$2
+norm	$4
+excepts	$7	0
+fpstate	$13	$10	$9

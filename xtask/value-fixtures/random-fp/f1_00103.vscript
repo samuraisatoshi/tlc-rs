@@ -1,0 +1,49 @@
+str	bar
+int	-2
+int	10
+str	
+rec
+fcn
+recn	_	$2	a	$3	name	$1
+interval	-2	-4
+interval	0	3
+torcd	$4
+fp	$4
+torcd	$6
+eq	$2	$4
+fp	$8
+eq	$9	$9
+hash	$0
+fp	$7
+fp	$6
+fpstate	$2	$3	$7
+hash	$1
+rec	name	$6	b	$5	a	$2	y	$4
+norm	$0
+fpx	char	10855
+eq	$10	$1
+fp	$5
+apply	$11	$3
+eq	$1	$2
+fp	$7
+fpx	byte	106	f959c65ca89fa927
+fpx	byte	-37
+except	$6	0	$5
+fpstate
+isnorm	$10
+fp	$1
+set
+setn
+fp	$3
+eq	$13	$10
+except	$15	1	$13	$4
+apply	$6	$3
+eq	$7	$11
+isnorm	$14
+tofcn	$3
+fpstate
+except	$2	2	$10	$3	$18
+domain	$4
+torcd	$13
+set	$1	$1	$2	$2
+eq	$5	$5

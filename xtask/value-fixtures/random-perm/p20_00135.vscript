@@ -1,0 +1,17 @@
+mv	m4
+mv	m2
+mv	m1
+int	-2
+int	-1
+str	Name
+str	c
+tuple	$1	$0	$1	$0
+fcn	$1	$7
+tuple	$2	$0	$6	$0
+set	$1	$2
+print	$5
+norm	$6
+setn	$1
+fcni	2	$1
+rec	c	$1
+print	$13

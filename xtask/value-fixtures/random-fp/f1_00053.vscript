@@ -1,0 +1,25 @@
+str	c
+str	A
+mv	ab
+recn
+fcn	$0	$3
+interval	0	0
+setn	$2	$2	$2
+fcni	1	$2	$6
+fpstate	$2	$3	$5	$4
+fp	$7
+norm	$3
+tofcn	$5
+tuple
+interval	5	4
+hash	$0
+fp	$10
+fp	$10
+norm	$4
+tosetenum	$6
+isnorm	$6
+tosetenum	$1
+set	$4	$8	$12	$8	$12
+fp	$5
+fp	$9
+isnorm	$2

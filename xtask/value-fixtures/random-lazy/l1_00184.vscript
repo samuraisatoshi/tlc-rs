@@ -1,0 +1,30 @@
+int	4
+int	0
+int	10
+int	7
+str	ab
+str	x
+str	foo
+mv	q_c
+set	$7	$6
+setn	$3
+set	$3	$1	$1	$2
+rec	é	$3	WF_f	$0
+kind	$10
+cap	$9	$9
+isnorm	$8
+elemsn	$9
+kind	$10
+elemsn	$1
+finite	$10
+except	$2	0	$11
+mem	$5	$9
+cap	$12	$8
+tosetenum	$14
+kind	$9
+except	$12	0	$2
+ppr	$15
+elemsn	$9
+size	$9
+softuples	$15	$9
+cup	$10	$5

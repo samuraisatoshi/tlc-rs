@@ -1,0 +1,43 @@
+str	é
+mv	m3
+mv	r_xy
+interval	-2	4
+recn	é	$3	val	$1
+tuple
+fp	$3
+fp	$0
+domain	$4
+isnorm	$0
+excepts	$4	1	2	$0	$0	$6
+fpx	long	-1282193220081781764
+fpx	long	-3702179511784926948
+tofcn	$3
+except	$4	0	$2
+setn	$1	$1	$2	$2	$1
+apply	$5	$10
+fp	$0
+applyargs	$4	$4	$4
+hash	$10
+eq	$1	$5
+set	$0	$0	$1	$11	$11
+fp	$2
+hash	$10
+norm	$5
+isnorm	$13
+cmp	$4	$4
+except	$4	2	$6	$0	$6
+fp	$8
+fpstate	$13	$4	$5
+fp	$0
+norm	$7
+except	$5	2	$3	$4	$5
+hash	$13
+except	$5	0	$3
+except	$5	0	$6
+except	$10	2	$1	$7	$4
+fp	$10
+torcd	$12
+fpstate	$10	$15	$4
+cmp	$8	$8
+tofcn	$6
+fpstate	$0	$5	$13	$4

@@ -1,0 +1,41 @@
+mv	x_
+mv	m1
+mv	q_c
+set
+fcnn
+fcn
+rec	y	$0	b	$0	f_1	$4	name	$4
+tuple
+deepnorm	$4
+tuple
+kind	$3
+isnorm	$4
+norm	$2
+cmp	$5	$7
+cmp	$4	$6
+norm	$1
+mem	$1	$1
+excepts	$4	1	1	$4	$7
+selectpath	$5
+eq	$5	$5
+apply	$6	$1
+defined	$2
+deepnorm	$11
+isnorm	$7
+eq	$8	$3
+totuple	$6
+finite	$4
+pprtext	[f0 |-> -2147483648, f1 |-> 2147483647, f2 |-> 7, f3 |-> "a long string value", f4 |-> "tab\\there", f5 |-> m1, f6 |-> -1, f7 |-> "x"]	100
+apply	$8	$12
+tosetenum	$5
+size	$6
+tofcn	$8
+defined	$5
+except	$5	0	$1
+finite	$15
+deepnorm	$14
+totuple	$1
+excepts	$4	0
+domain	$5
+deepnorm	$5
+cmp	$0	$3

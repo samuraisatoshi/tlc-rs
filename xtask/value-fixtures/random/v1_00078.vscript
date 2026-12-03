@@ -1,0 +1,35 @@
+str	z1
+str	_
+mv	r_xy
+undef
+bool	false
+str	ab
+set	$2
+fcni	-1
+interval	1	0
+fcn	$4	$7	$4	$3
+rec	x	$2	name	$0	f_1	$8
+set
+isnorm	$3
+isnorm	$9
+tofcn	$1
+except	$7	2	$12	$7	$7
+totuple	$10
+finite	$11
+domain	$10
+finite	$2
+excepts	$6	2	1	$3	$5	2	$1	$8	$10
+except	$9	0	$9
+kind	$6
+mem	$11	$11
+except	$11	0	$12
+set
+apply	$9	$14
+apply	$10	$5
+except	$7	2	$9	$10	$12
+excepts	$11	0
+tosetenum	$16
+totuple	$21
+eq	$14	$16
+set	$0	$1	$1	$0	$0
+fcnn	$19	$24	$26	$19	$11	$11

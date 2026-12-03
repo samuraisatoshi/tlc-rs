@@ -1,0 +1,37 @@
+mv	p_c
+mv	q_y
+int	2147483647
+int	10
+int	2
+str	tab\there
+fcn	$0	$0
+fcni	1
+fcni	2	$0	$0
+rec	WF_f	$6	é	$1	_	$6	a	$0
+tuple	$5	$1
+setn	$1	$0	$6
+permute	$8	2	$0	$0	$1	$1
+cmp	$8	$12
+permute	$8	2	$0	$0	$1	$1
+fcn	$1	$0	$7	$0
+permute	$6	1	$1	$0
+deepnorm	$13
+permute	$9	2	$0	$0	$1	$1
+rec	y	$1
+rec
+eq	$8	$13
+permute	$18	2	$0	$0	$1	$1
+cmp	$13	$13
+eq	$15	$15
+eq	$15	$13
+permute	$13	2	$0	$1	$1	$0
+permute	$8	2	$0	$1	$1	$0
+permute	$21	2	$0	$0	$1	$1
+eq	$9	$16
+set	$0	$0	$1
+permute	$0	2	$0	$1	$1	$0
+deepnorm	$20
+permute	$7	1	$0	$1
+fcni	1	$1	$0	$1
+fp	$25
+eq	$8	$20

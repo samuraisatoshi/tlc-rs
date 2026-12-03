@@ -1,0 +1,11 @@
+interval	1	3
+interval	3	1
+str	a
+mv	m
+mv	p_a
+mem	$2	$0
+mem	$2	$1
+mem	$3	$0
+mem	$3	$1
+mem	$4	$0
+mem	$4	$1

@@ -1,0 +1,35 @@
+int	5
+int	4
+int	0
+int	7
+str	z1
+str	
+str	y
+str	bar
+mv	p_a
+set
+set	$3
+set	$8
+interval	1	4
+tuple
+fcn	$3	$12
+ppr	$12
+set	$10	$11
+unionv	$15
+setn	$3	$1
+diff	$10	$1
+deepnorm	$10
+eq	$17	$10
+set	$1	$3
+deepnorm	$11
+mem	$15	$11
+softuples	$15	$11
+set	$12	$16
+union	$21
+tosetenum	$9
+empty	$12
+set	$10	$10	$11
+unionv	$24
+cmp	$18	$16
+empty	$9
+set	$10

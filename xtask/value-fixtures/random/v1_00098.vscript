@@ -1,0 +1,40 @@
+str	ffhere
+undef
+mv	m2
+int	3
+int	4
+fcnn	$3	$2	$4	$1	$2	$2
+set	$4	$3
+interval	1	0
+tuple	$0	$3
+fcni	0	$8	$8	$8
+interval	3	3
+rec	name	$1	c	$9
+interval	1	0
+interval	5	4
+selectpath	$8
+kind	$4
+isnorm	$6
+apply	$11	$0
+defined	$13
+excepts	$11	0
+tosetenum	$1
+ppr	$16
+recn	_	$8	_	$0
+torcd	$7
+apply	$8	$3
+print	$7
+cmp	$2	$6
+except	$5	2	$7	$2	$1
+pprtext	m1	80
+cmp	$9	$19
+fcn	$4	$15	$3	$13	$4	$9	$3	$2
+pprtext	<<10, 0, 7, "abc", 10, "x", <<1, 2>>>>  	20
+excepts	$22	0
+eq	$3	$3
+torcd	$6
+size	$16
+domain	$11
+eq	$13	$13
+mem	$9	$18
+tuple	$17	$21	$15	$19

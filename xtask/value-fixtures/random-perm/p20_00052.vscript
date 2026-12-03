@@ -1,0 +1,37 @@
+mv	m1
+mv	p_a
+mv	p_b
+int	7
+int	5
+int	100
+str	cr\rhere
+str	_
+set
+rec
+rec	b	$1	c	$0
+rec	x	$0	a	$1	WF_f	$2	c	$0
+fcn
+permute	$2	2	$1	$0	$2	$1
+norm	$8
+deepnorm	$13
+cmp	$2	$13
+set	$0
+permute	$10	3	$0	$1	$1	$0	$2	$2
+cmp	$13	$13
+eq	$10	$15
+permute	$1	1	$0	$0
+fcni	1	$2	$0	$0	$1
+permute	$0	2	$0	$0	$2	$1
+permute	$17	3	$0	$1	$1	$2	$2	$0
+permute	$12	3	$0	$2	$1	$0	$2	$1
+fcni	0	$1	$1
+isnorm	$20
+permute	$14	2	$1	$1	$2	$0
+permute	$13	2	$0	$2	$1	$1
+cmp	$14	$22
+norm	$23
+cmp	$1	$16
+fcn
+deepnorm	$23
+print	$10
+eq	$12	$20

@@ -1,0 +1,36 @@
+str	y
+str	ffhere
+int	3
+undef
+str	SF_a
+bool	false
+bool	false
+rec	_	$2	x	$4	a	$3
+set	$4	$1	$0	$4
+setn
+setn	$1	$0	$1	$0
+setn
+setn
+interval	-2	-2
+tuple	$7	$7
+selectpath	$14	$4	$5
+domain	$14
+excepts	$7	1	1	$9	$11
+select	$7	$0
+tosetenum	$0
+mem	$16	$19
+set	$2	$2
+mem	$3	$3
+tosetenum	$18
+except	$8	1	$9	$11
+eq	$19	$12
+cmp	$3	$7
+select	$7	$0
+selectpath	$14	$0
+excepts	$9	2	0	$18	2	$5	$10	$4
+apply	$7	$0
+tofcn	$20
+eq	$20	$8
+mem	$9	$12
+mem	$24	$21
+cmp	$10	$12

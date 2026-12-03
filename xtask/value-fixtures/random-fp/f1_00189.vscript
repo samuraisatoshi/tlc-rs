@@ -1,0 +1,44 @@
+int	100
+str	c
+int	3
+int	2
+recn	x	$2	é	$2	WF_f	$2
+set	$2	$2	$2	$3	$0	$2
+fcn	$4	$1	$4	$2
+tuple
+set	$5	$3	$2	$0
+rec	val	$4	f_1	$1
+set	$3	$0	$3	$0	$0
+tofcn	$8
+fp	$0
+fpstate	$7	$10
+excepts	$3	2	2	$8	$3	$1	1	$8	$11
+fp	$7
+fp	$8
+eq	$9	$3
+cmp	$7	$7
+eq	$12	$12
+hash	$9
+hash	$4
+rec	WF_f	$12	b	$3	c	$6
+fcni	1	$13	$13	$9
+fcn
+totuple	$3
+eq	$16	$12
+apply	$13	$1
+tofcn	$14
+fcni	1	$12	$11	$18	$12
+fpstate
+totuple	$12
+select	$4	$1
+torcd	$21
+norm	$19
+hash	$17
+cmp	$11	$17
+fp	$1
+tuple	$21
+hash	$12
+fp	$8
+set
+fpx	long	4951824912548102644	cde3f406f0a7222
+tofcn	$8

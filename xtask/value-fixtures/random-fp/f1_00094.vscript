@@ -1,0 +1,24 @@
+str	back\\slash
+int	-2147483648
+str	a b
+str	z1
+mv	m2
+fcni	2	$1	$1
+recn	_	$1	b	$1
+fcn	$5	$0
+tuple	$1
+fcnn	$2	$4
+fcn	$8	$2	$0	$0
+fpx	int	100
+torcd	$8
+isnorm	$7
+totuple	$7
+recn	f_1	$1	a	$10	y	$0
+apply	$9	$13
+fp	$10
+domain	$5
+eq	$8	$8
+fp	$8
+fpstate	$5	$9
+hash	$2
+fp	$9

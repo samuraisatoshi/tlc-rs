@@ -1,0 +1,13 @@
+constraint	K
+constraint	L
+action-constraint	M
+action-constraint	N
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

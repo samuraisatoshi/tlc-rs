@@ -1,0 +1,26 @@
+int	1
+int	2
+str	a
+str	b
+set	$0	$1
+set	$2
+sofrcds	p	$4	q	$5
+set	$2
+set	$1	$0
+sofrcds	q	$7	p	$8
+set	$0
+set	$2
+sofrcds	p	$10	q	$11
+eq	$6	$9
+eq	$6	$12
+cmp	$6	$9
+cmp	$6	$12
+set
+set	$2
+sofrcds	p	$13	q	$14
+eq	$6	$15
+set
+sofrcds	w	$16
+eq	$15	$17
+empty	$15
+isnorm	$6

@@ -1,0 +1,23 @@
+mv	m1
+int	2147483647
+str	ffhere
+mv	q_c
+fcn
+recn	name	$1	val	$2	b	$3
+tuple	$5	$5	$0	$0
+setn
+tuple	$5
+interval	-2	1
+tuple	$7	$7
+recn	val	$2	name	$10	é	$4	a	$0
+set
+totuple	$5
+excepts	$5	1	0	$6
+domain	$6
+pprtext	{p_a, p_a, 100}	60
+pprtext	SUBSET {FALSE, m1, p_a, 4, -2, "tab\\there"}	60
+mem	$5	$11
+fcni	0	$6	$9	$9	$9
+rec
+torcd	$14
+tofcn	$10

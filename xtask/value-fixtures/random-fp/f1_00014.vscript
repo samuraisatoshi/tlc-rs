@@ -1,0 +1,36 @@
+str	cr\rhere
+int	5
+int	2
+str	Name
+str	A
+mv	q_c
+undef
+str	é
+fcni	1	$7	$1	$1	$2
+rec	val	$1
+setn	$5	$5
+interval	3	4
+interval	5	8
+hash	$8
+setn	$2	$2
+selectpath	$8	$0	$12
+fpx	char	36151	11706994ea4722dd
+hash	$2
+eq	$8	$1
+interval	3	4
+fp	$13
+excepts	$1	2	1	$13	$12	0	$11
+fpstate	$0
+apply	$8	$3
+rec	name	$13
+applyargs	$8	$3
+deepnorm	$8
+fpx	int	2
+domain	$8
+fp	$1
+torcd	$19
+cmp	$18	$18
+fp	$7
+hash	$3
+eq	$6	$16
+except	$1	2	$14	$1	$11

@@ -1,0 +1,9 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following labels were added:
+  Lbl_1 at line 33, column 21
+  Lbl_2 at line 36, column 34
+  Lbl_3 at line 37, column 34
+  Lbl_4 at line 42, column 21
+Parsing completed.
+Translation completed.
+New file ULQuicksortMacro.tla written.

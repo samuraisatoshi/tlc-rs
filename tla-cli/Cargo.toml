@@ -1,0 +1,24 @@
+[package]
+name = "tla-cli"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "O programa de linha de comando tlc-rs: a interface do TLC 2.19 sobre o verificador em Rust"
+
+[lib]
+name = "tla_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tlc-rs"
+path = "src/main.rs"
+
+# Só os núcleos do próprio projeto; sem dependências externas (decisão D9).
+[dependencies]
+tla-check = { path = "../tla-check" }
+tla-msg = { path = "../tla-msg" }
+tla-seal = { path = "../tla-seal" }
+
+# `cargo build --release -p tla-cli --features ir-stats` liga os contadores do IR.
+[features]
+ir-stats = ["tla-check/ir-stats"]

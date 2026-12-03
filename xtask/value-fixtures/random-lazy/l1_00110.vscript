@@ -1,0 +1,29 @@
+int	-1
+int	4
+int	1
+int	10
+str	foo
+str	bar
+str	A
+mv	r_xy
+set	$3	$1	$0	$3
+set	$5	$4	$6
+set
+interval	1	1
+tuple	$9	$6	$0
+tuple	$11	$2	$7
+tuple	$9	$4	$0
+norm	$11
+except	$11	1	$14	$0
+print	$9
+sofrcds	val	$8
+norm	$16
+set	$5	$4
+cup	$9	$10
+diff	$11	$9
+eq	$8	$10
+set	$5
+size	$20
+subseteq	$8	$11
+deepnorm	$8
+elemsn	$18

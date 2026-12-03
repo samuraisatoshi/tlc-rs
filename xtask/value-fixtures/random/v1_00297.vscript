@@ -1,0 +1,23 @@
+int	3
+bool	true
+int	-1
+fcn	$2	$0
+interval	3	1
+rec	c	$0	a	$3	x	$2	é	$3
+fcni	-1
+set
+rec	x	$0	name	$5
+size	$8
+cmp	$3	$3
+finite	$2
+torcd	$8
+eq	$0	$0
+mem	$4	$4
+deepnorm	$8
+applyargs	$8	$3	$7
+fcnn
+apply	$3	$10
+applyargs	$5	$10	$11
+excepts	$6	0
+tofcn	$7
+apply	$6	$15

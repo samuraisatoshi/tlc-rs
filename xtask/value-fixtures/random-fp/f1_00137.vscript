@@ -1,0 +1,44 @@
+int	0
+mv	m1
+mv	ab
+fcnn	$2	$2	$1	$1
+set	$1	$1	$2	$2	$1
+fcni	1	$1	$1	$1
+tuple	$0
+tuple	$2	$1
+fcni	0	$7	$7	$0	$0
+tofcn	$6
+print	$2
+eq	$9	$0
+norm	$2
+domain	$6
+except	$9	1	$9	$1
+cmp	$2	$2
+isnorm	$11
+deepnorm	$2
+fp	$4
+excepts	$6	0
+fpstate
+rec	x	$7	c	$7
+except	$8	1	$4	$7
+except	$3	0	$8
+fp	$2
+fpx	long	-8457876873956334781	83ec7c0138835479
+except	$13	0	$11
+hash	$7
+tosetenum	$1
+isnorm	$8
+hash	$8
+cmp	$15	$15
+cmp	$7	$17
+applyargs	$13	$3	$10
+fp	$5
+select	$3	$1
+fpx	long	0
+fpstate
+fp	$8
+except	$13	0	$9
+fp	$8
+print	$3
+totuple	$9
+fp	$5

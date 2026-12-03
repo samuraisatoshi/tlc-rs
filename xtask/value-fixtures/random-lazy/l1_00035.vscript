@@ -1,0 +1,57 @@
+int	0
+int	5
+int	4
+int	2
+int	7
+str	ab
+str	c
+str	bar
+mv	q_c
+setn	$5	$5	$5	$5
+set	$3	$1	$0
+set
+setn	$9	$9	$11	$10
+setn
+interval	1	3
+rec	name	$4	f_1	$10
+tuple	$13	$1	$2
+tuple	$16	$5	$9
+except	$0	1	$15	$12
+deepnorm	$11
+cap	$9	$13
+cap	$14	$11
+subset	$12
+mem	$3	$16
+eq	$11	$8
+cap	$9	$11
+defined	$20
+except	$21	1	$6	$10
+eq	$13	$10
+diff	$21	$21
+set
+norm	$19
+set	$7
+set	$12	$13	$10
+union	$27
+set	$25	$10	$10
+unionv	$29
+sofrcdsn	a	$20
+isnorm	$25
+setn
+fp	$21
+set
+unionv	$33
+print	$10
+setn	$3
+kind	$26
+cup	$30	$31
+eq	$12	$22
+set	$35	$26	$31
+union	$37
+subseteq	$12	$12
+deepnorm	$37
+subseteq	$31	$34
+diff	$27	$32
+set
+union	$40
+kind	$13

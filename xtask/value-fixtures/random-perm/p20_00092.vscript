@@ -1,0 +1,37 @@
+mv	m2
+mv	m4
+mv	p_a
+mv	p_b
+int	-2147483648
+int	100
+int	-1
+str	c
+fcn	$6	$0	$0	$0	$3	$3
+tuple
+fcni	0	$3	$1	$1	$2
+permute	$3	3	$1	$0	$2	$3	$3	$1
+isnorm	$11
+rec
+cmp	$3	$11
+cmp	$11	$11
+permute	$2	4	$0	$2	$1	$3	$2	$1	$3	$0
+permute	$11	2	$0	$0	$3	$2
+eq	$2	$13
+cmp	$2	$13
+set	$0	$3
+permute	$3	3	$0	$0	$1	$3	$2	$1
+fp	$13
+tuple	$2	$2
+eq	$16	$16
+print	$10
+permute	$15	2	$1	$1	$3	$3
+rec	b	$3	y	$18	f_1	$3
+fcn	$3	$5	$12	$3	$5	$0
+hash	$16
+print	$2
+permute	$0	4	$0	$3	$1	$0	$2	$1	$3	$2
+setn	$21	$3	$0	$2	$1
+print	$21
+eq	$0	$21
+permute	$0	3	$1	$2	$2	$3	$3	$0
+permute	$20	2	$0	$0	$3	$1

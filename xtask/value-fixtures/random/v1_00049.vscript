@@ -1,0 +1,39 @@
+str	Name
+str	z1
+str	foo
+int	5
+int	2147483647
+str	foo
+str	a_b
+str	A
+fcn	$5	$2	$1	$2	$6	$2	$5	$4
+setn	$2
+tuple	$7
+fcnn	$0	$5	$5	$9	$10	$5	$10	$0
+interval	-2	-4
+tuple	$2	$7	$12
+kind	$5
+isnorm	$5
+size	$12
+cmp	$6	$12
+pprtext	SUBSET {-2147483648, FALSE, -2, "a long string value", FALSE, "abc", "abc"}	40
+apply	$10	$4
+fcni	1
+norm	$12
+kind	$7
+deepnorm	$12
+pprtext	("x" :> "a long string value" @@ FALSE :> 7 @@ 0 :> 0 @@ 7 :> FALSE @@ "a long string value" :> "x")	60
+kind	$4
+except	$3	2	$9	$8	$7
+pprtext	[f0 |-> 1, f1 |-> "abc", f2 |-> "a long string value", f3 |-> 100, f4 |-> 2, f5 |-> 100, f6 |-> "a long string value", f7 |-> "a long string value", f8 |-> 5, f9 |-> "a long string value", f10 |-> 100, f11 |-> "x", f12 |-> 4, f13 |-> 2147483647, f14 |-> -2, f15 |-> p_a, f16 |-> 2147483647, f17 |-> -2147483648, f18 |-> 2147483647, f19 |-> 1..5, f20 |-> 0, f21 |-> TRUE, f22 |-> "abc"] extra	20
+tuple	$7
+select	$11	$2
+apply	$11	$7
+print	$11
+selectpath	$15	$10
+eq	$4	$0
+pprtext	("abc" :> "abc" @@ 100 :> "tab\\there" @@ "tab\\there" :> 100 @@ "abc" :> "abc")	100
+pprtext	{"a long string value", "abc", 1, 2147483647, "a long string value", -2147483648, FALSE, <<1, 2>>, -1, "x", p_a, -2, 4, "a long string value", FALSE, 7, 7, "abc", "x", "tab\\there"}	40
+except	$4	2	$12	$5	$7
+interval	0	0
+except	$8	1	$0	$4

@@ -1,0 +1,20 @@
+undef
+int	-1
+int	5
+mv	m2
+mv	m3
+str	A
+fcn
+set	$5	$5	$5
+interval	3	9
+fcn	$6	$5	$6	$0	$6	$0	$6	$0
+setn	$5	$5	$5	$5
+tuple	$2	$1	$2
+except	$6	0	$3
+selectpath	$11	$11
+mem	$13	$12
+pprtext	"abc"	100
+excepts	$2	2	2	$6	$8	$9	2	$2	$7	$12
+mem	$8	$8
+excepts	$7	2	0	$10	2	$13	$0	$14
+tosetenum	$0

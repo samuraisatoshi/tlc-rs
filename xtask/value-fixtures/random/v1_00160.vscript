@@ -1,0 +1,27 @@
+int	2147483647
+bool	true
+mv	m3
+setn	$2	$2
+fcni	1	$0	$0	$0	$0
+tuple	$4
+fcnn
+apply	$5	$0
+cmp	$7	$7
+cmp	$6	$4
+applyargs	$4	$0
+excepts	$6	1	2	$0	$0	$8
+select	$6	$6
+cmp	$3	$8
+tofcn	$10
+size	$4
+domain	$5
+excepts	$4	0
+eq	$12	$8
+fcn	$6	$10	$6	$8
+isnorm	$14
+norm	$3
+except	$1	2	$2	$12	$9
+pprtext	100	40
+torcd	$9
+isnorm	$2
+setn	$5

@@ -1,0 +1,37 @@
+str	b
+int	-2147483648
+int	2
+undef
+rec
+fcnn
+interval	-2	-1
+interval	0	0
+tuple	$3
+set
+set	$4	$4	$4	$4	$4
+fcni	-1	$9
+hash	$7
+fp	$3
+applyargs	$5	$6
+fp	$7
+except	$5	1	$4	$5
+except	$8	1	$0	$9
+excepts	$11	1	2	$14	$0	$7
+print	$4
+selectpath	$5	$11	$1
+isnorm	$10
+deepnorm	$9
+fp	$4
+excepts	$10	1	1	$3	$11
+rec	name	$6
+fpstate	$7	$18	$10	$1
+deepnorm	$18
+fp	$8
+fpstate	$11	$5	$17
+fp	$2
+fcni	1	$16	$16	$11	$11
+fp	$12
+fpstate	$6	$9	$4	$19
+fp	$10
+set	$1	$2	$2	$2	$2
+fpx	long	0

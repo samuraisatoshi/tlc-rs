@@ -1,0 +1,28 @@
+int	7
+int	2
+int	0
+int	10
+int	3
+str	c
+str	z1
+str	a
+str	
+mv	m2
+set	$0	$4	$2
+setn	$9	$9
+set
+set	$10
+set
+interval	2	2
+fcni	2	$5	$7
+softuples	$13	$13	$14
+setn
+ppr	$17
+set	$15	$10	$18
+union	$19
+norm	$18
+mem	$18	$11
+hash	$11
+fp	$17
+tosetenum	$20
+fp	$14

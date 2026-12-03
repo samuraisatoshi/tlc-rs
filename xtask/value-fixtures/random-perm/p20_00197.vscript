@@ -1,0 +1,30 @@
+mv	q_x
+mv	m4
+mv	p_a
+int	5
+str	a_b
+rec	é	$1	val	$1	y	$2
+tuple	$5	$0	$2
+set	$0
+fcnn	$0	$1
+tuple
+deepnorm	$5
+norm	$6
+tuple
+fcnn	$1	$2	$0	$2	$2	$1
+print	$2
+norm	$5
+deepnorm	$2
+set	$1	$9	$2	$2
+setn	$4	$1	$2
+print	$5
+norm	$2
+permute	$0	3	$0	$0	$1	$1	$2	$2
+eq	$0	$14
+deepnorm	$2
+print	$14
+permute	$1	1	$2	$2
+permute	$6	3	$0	$1	$1	$0	$2	$2
+tuple
+permute	$17	3	$0	$1	$1	$0	$2	$2
+rec

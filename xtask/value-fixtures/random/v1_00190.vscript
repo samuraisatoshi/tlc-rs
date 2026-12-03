@@ -1,0 +1,43 @@
+bool	false
+int	7
+int	7
+int	4
+interval	-2	-4
+recn	y	$2	_	$2	é	$0
+setn	$1	$2	$3	$3	$2
+rec
+setn
+set	$2
+set
+pprtext	("abc" :> "x" @@ "x" :> "abc")	100
+set
+except	$7	1	$10	$0
+print	$2
+fcn
+excepts	$7	1	0	$13
+apply	$7	$2
+mem	$7	$7
+except	$5	0	$6
+except	$9	0	$1
+deepnorm	$7
+totuple	$17
+pprtext	(7 :> <<1, 2>> @@ "x" :> "abc" @@ 5 :> 2 @@ "x" :> 2 @@ "x" :> 2 @@ 1..5 :> "abc" @@ "x" :> 7 @@ <<1, 2>> :> "a long string value" @@ "x" :> "tab\\there" @@ FALSE :> "abc" @@ "a long string value" :> TRUE @@ "tab\\there" :> 0 @@ "x" :> p_a @@ 10 :> 10 @@ p_a :> "x" @@ 0 :> "tab\\there" @@ TRUE :> "a long string value" @@ "abc" :> FALSE @@ "tab\\there" :> "x" @@ "a long string value" :> <<1, 2>> @@ 7 :> "x" @@ "abc" :> 1..5 @@ 2 :> "x" @@ 2 :> "x" @@ 2 :> 5 @@ "abc" :> "x" @@ <<1, 2>> :> 7)	80
+applyargs	$13	$13
+defined	$9
+torcd	$15
+eq	$20	$6
+eq	$2	$3
+finite	$9
+rec	WF_f	$19	f_1	$12	name	$18
+tosetenum	$2
+except	$6	0	$10
+domain	$5
+applyargs	$5	$16	$14
+tosetenum	$3
+mem	$18	$5
+eq	$23	$24
+elems	$9
+eq	$1	$10
+print	$19
+tosetenum	$1
+except	$13	1	$9	$12

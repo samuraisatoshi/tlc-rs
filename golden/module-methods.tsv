@@ -1,0 +1,122 @@
+#class	AnySet	5
+#method	AnySet	toString	public final	3	0		public final java.lang.StringBuffer tlc2.module.AnySet.toString(java.lang.StringBuffer,int,boolean)
+#method	AnySet	isFinite	public final	0	0		public final boolean tlc2.module.AnySet.isFinite()
+#method	AnySet	compareTo	public final	1	0		public final int tlc2.module.AnySet.compareTo(tlc2.value.impl.Value)
+#method	AnySet	member	public final	1	0		public final boolean tlc2.module.AnySet.member(tlc2.value.impl.Value)
+#method	AnySet	ANY	public static	0	0		public static tlc2.value.impl.Value tlc2.module.AnySet.ANY()
+#class	Bags	12
+#method	Bags	EmptyBag	public static	0	0		public static tlc2.value.impl.Value tlc2.module.Bags.EmptyBag()
+#method	Bags	IsABag	public static	1	0		public static tlc2.value.IBoolValue tlc2.module.Bags.IsABag(tlc2.value.impl.Value)
+#method	Bags	BagCardinality	public static	1	0		public static tlc2.value.impl.IntValue tlc2.module.Bags.BagCardinality(tlc2.value.impl.Value)
+#method	Bags	BagIn	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Bags.BagIn(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	CopiesIn	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Bags.CopiesIn(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	BagCup	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Bags.BagCup(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	BagDiff	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Bags.BagDiff(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	BagUnion	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Bags.BagUnion(tlc2.value.impl.Value)
+#method	Bags	SqSubseteq	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Bags.SqSubseteq(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	BagOfAll	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Bags.BagOfAll(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Bags	BagToSet	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Bags.BagToSet(tlc2.value.impl.Value)
+#method	Bags	SetToBag	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Bags.SetToBag(tlc2.value.impl.Value)
+#class	FiniteSets	2
+#method	FiniteSets	IsFiniteSet	public static	1	0		public static tlc2.value.IBoolValue tlc2.module.FiniteSets.IsFiniteSet(tlc2.value.impl.Value)
+#method	FiniteSets	Cardinality	public static	1	0		public static tlc2.value.impl.IntValue tlc2.module.FiniteSets.Cardinality(tlc2.value.impl.Value)
+#class	Integers	18
+#method	Integers	LE	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Integers.LE(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Integers	Nat	public static	0	0		public static tlc2.value.impl.Value tlc2.module.Integers.Nat()
+#method	Integers	Plus	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Plus(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	Minus	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Minus(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	Times	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Times(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	GEQ	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Integers.GEQ(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Integers	DotDot	public static	2	0		public static tlc2.value.impl.IntervalValue tlc2.module.Integers.DotDot(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	Divide	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Divide(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	Mod	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Mod(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	Expt	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Expt(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Integers	toString	public final	3	0		public final java.lang.StringBuffer tlc2.module.Integers.toString(java.lang.StringBuffer,int,boolean)
+#method	Integers	isFinite	public final	0	0		public final boolean tlc2.module.Integers.isFinite()
+#method	Integers	compareTo	public final	1	0		public final int tlc2.module.Integers.compareTo(tlc2.value.impl.Value)
+#method	Integers	member	public final	1	0		public final boolean tlc2.module.Integers.member(tlc2.value.impl.Value)
+#method	Integers	Int	public static	0	0		public static tlc2.value.impl.Value tlc2.module.Integers.Int()
+#method	Integers	LT	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Integers.LT(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Integers	GT	public static	2	0		public static tlc2.value.impl.BoolValue tlc2.module.Integers.GT(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Integers	Neg	public static	1	0		public static tlc2.value.impl.IntValue tlc2.module.Integers.Neg(tlc2.value.impl.IntValue)
+#class	Naturals	16
+#method	Naturals	LE	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Naturals.LE(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Naturals	Nat	public static	0	0		public static tlc2.value.impl.Value tlc2.module.Naturals.Nat()
+#method	Naturals	Plus	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Plus(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	Minus	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Minus(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	Times	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Times(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	GEQ	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Naturals.GEQ(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Naturals	DotDot	public static	2	0		public static tlc2.value.impl.IntervalValue tlc2.module.Naturals.DotDot(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	Divide	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Divide(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	Mod	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Mod(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	Expt	public static	2	0		public static tlc2.value.impl.IntValue tlc2.module.Naturals.Expt(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)
+#method	Naturals	toString	public final	3	0		public final java.lang.StringBuffer tlc2.module.Naturals.toString(java.lang.StringBuffer,int,boolean)
+#method	Naturals	isFinite	public final	0	0		public final boolean tlc2.module.Naturals.isFinite()
+#method	Naturals	compareTo	public final	1	0		public final int tlc2.module.Naturals.compareTo(tlc2.value.impl.Value)
+#method	Naturals	member	public final	1	0		public final boolean tlc2.module.Naturals.member(tlc2.value.impl.Value)
+#method	Naturals	LT	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Naturals.LT(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Naturals	GT	public static	2	0		public static tlc2.value.IBoolValue tlc2.module.Naturals.GT(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#class	Randomization	3
+#method	Randomization	RandomSubset	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Randomization.RandomSubset(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Randomization	RandomSetOfSubsets	public static	3	0		public static tlc2.value.impl.Value tlc2.module.Randomization.RandomSetOfSubsets(tlc2.value.impl.Value,tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Randomization	RandomSubsetSet	public static	3	0		public static tlc2.value.impl.Value tlc2.module.Randomization.RandomSubsetSet(tlc2.value.impl.Value,tlc2.value.impl.Value,tlc2.value.impl.Value)
+#class	Sequences	15
+#method	Sequences	Seq	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Seq(tlc2.value.impl.Value)
+#method	Sequences	Len	public static	1	0		public static tlc2.value.impl.IntValue tlc2.module.Sequences.Len(tlc2.value.impl.Value)
+#method	Sequences	Tail	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Tail(tlc2.value.impl.Value)
+#method	Sequences	Cons	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Cons(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	Append	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Append(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	Concat	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Concat(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	SelectInSeq	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Sequences.SelectInSeq(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	SubSeq	public static	3	0		public static tlc2.value.impl.Value tlc2.module.Sequences.SubSeq(tlc2.value.impl.Value,tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	SelectSeq	public static	2	0		public static tlc2.value.impl.Value tlc2.module.Sequences.SelectSeq(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	Insert	public static	3	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Insert(tlc2.value.impl.Value,tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	Sequences	toString	public final	3	0		public final java.lang.StringBuffer tlc2.module.Sequences.toString(java.lang.StringBuffer,int,boolean)
+#method	Sequences	isFinite	public final	0	0		public final boolean tlc2.module.Sequences.isFinite()
+#method	Sequences	compareTo	public final	1	0		public final int tlc2.module.Sequences.compareTo(tlc2.value.impl.Value)
+#method	Sequences	member	public final	1	0		public final boolean tlc2.module.Sequences.member(tlc2.value.impl.Value)
+#method	Sequences	Head	public static	1	0		public static tlc2.value.impl.Value tlc2.module.Sequences.Head(tlc2.value.impl.Value)
+#class	Strings	5
+#method	Strings	toString	public final	3	0		public final java.lang.StringBuffer tlc2.module.Strings.toString(java.lang.StringBuffer,int,boolean)
+#method	Strings	isFinite	public final	0	0		public final boolean tlc2.module.Strings.isFinite()
+#method	Strings	compareTo	public final	1	0		public final int tlc2.module.Strings.compareTo(tlc2.value.impl.Value)
+#method	Strings	member	public final	1	0		public final boolean tlc2.module.Strings.member(tlc2.value.impl.Value)
+#method	Strings	STRING	public static	0	0		public static tlc2.value.impl.Value tlc2.module.Strings.STRING()
+#class	TLC	16
+#method	TLC	PrintT	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.PrintT(tlc2.value.impl.Value)
+#method	TLC	ToString	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.ToString(tlc2.value.impl.Value)
+#method	TLC	Assert	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.Assert(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	TLC	JavaTime	public static	0	0		public static tlc2.value.impl.Value tlc2.module.TLC.JavaTime()
+#method	TLC	TLCGet	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.TLCGet(tlc2.value.impl.Value)
+#method	TLC	TLCGetStringValue	private static final	1	0		private static final tlc2.value.impl.Value tlc2.module.TLC.TLCGetStringValue(tlc2.value.impl.Value)
+#method	TLC	TLCSet	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.TLCSet(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	TLC	MakeFcn	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.MakeFcn(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	TLC	CombineFcn	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.CombineFcn(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	TLC	SortSeq	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.SortSeq(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#method	TLC	Permutations	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.Permutations(tlc2.value.impl.Value)
+#method	TLC	RandomElement	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.RandomElement(tlc2.value.impl.Value)
+#method	TLC	Any	public static	0	0		public static tlc2.value.impl.Value tlc2.module.TLC.Any()
+#method	TLC	TLCEval	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TLC.TLCEval(tlc2.value.impl.Value)
+#method	TLC	compare	private static	2	0		private static boolean tlc2.module.TLC.compare(tlc2.value.impl.Applicable,tlc2.value.impl.Value[])
+#method	TLC	Print	public static	2	0		public static tlc2.value.impl.Value tlc2.module.TLC.Print(tlc2.value.impl.Value,tlc2.value.impl.Value)
+#class	TransitiveClosure	1
+#method	TransitiveClosure	Warshall	public static	1	0		public static tlc2.value.impl.Value tlc2.module.TransitiveClosure.Warshall(tlc2.value.impl.Value)
+#registry	BagCup	\\oplus
+#registry	BagDiff	\\ominus
+#registry	CombineFcn	@@
+#registry	Concat	\\o
+#registry	Divide	\\div
+#registry	DotDot	..
+#registry	Expt	^
+#registry	GEQ	\\geq
+#registry	GT	>
+#registry	LE	\\leq
+#registry	LT	<
+#registry	MakeFcn	:>
+#registry	Minus	-
+#registry	Mod	%
+#registry	Neg	-.
+#registry	Plus	+
+#registry	SqSubseteq	\\sqsubseteq
+#registry	Times	*
+#end

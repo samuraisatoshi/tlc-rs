@@ -1,0 +1,26 @@
+int	1
+int	7
+int	5
+int	4
+int	0
+str	bar
+str	y
+str	ab
+set
+set	$8	$8	$8
+setn
+interval	2	4
+tuple	$8	$6	$5
+fcni	0
+fcni	1
+sofrcds	é	$9	WF_f	$8	c	$11
+except	$9	0	$5
+subseteq	$10	$8
+sofrcdsn	a	$15	f_1	$8
+print	$11
+cup	$15	$9
+sofcns	$17	$11
+sofcns	$11	$11
+set	$1	$2
+except	$11	1	$10	$11
+cup	$21	$8

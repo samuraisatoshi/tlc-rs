@@ -1,0 +1,26 @@
+int	100
+str	cr\rhere
+int	10
+fcn	$1	$1	$1	$0	$1	$2	$1	$2
+setn
+fcn
+fcnn
+fcni	1	$6	$4	$4	$4
+fcnn	$0	$6	$2	$6
+fcn	$1	$7	$1	$7	$1	$4
+fcn	$2	$2	$2	$2	$2	$3	$2	$8
+tuple	$2
+fcn
+fp	$11
+fpstate	$3	$12	$4
+fpx	char	217
+totuple	$5
+hash	$5
+fp	$6
+fp	$0
+domain	$8
+fcni	1	$1	$7
+except	$10	1	$0	$9
+applyargs	$8	$4
+fpx	long	0
+eq	$13	$8

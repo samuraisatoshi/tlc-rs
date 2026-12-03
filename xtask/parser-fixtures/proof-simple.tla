@@ -1,0 +1,4 @@
+---- MODULE M ----
+THEOREM T == TRUE
+PROOF OBVIOUS
+====

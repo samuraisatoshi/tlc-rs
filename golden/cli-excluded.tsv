@@ -1,0 +1,2 @@
+id	reason
+EWD840/MC06	nao reproduzivel no proprio jar: com `taskpolicy -b` o MESMO jar imprime a checagem periodica e reporta violacao de liveness (exit 13) em vez do deadlock (exit 11); em velocidade plena chega ao deadlock. O resultado depende da velocidade da maquina (CD-TLARS-045)

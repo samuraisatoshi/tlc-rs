@@ -1,0 +1,57 @@
+int	-1
+int	3
+int	5
+int	0
+int	4
+int	7
+str	z1
+str	
+str	y
+set
+set
+setn	$4
+setn
+interval	2	2
+rec
+tuple	$13	$14
+tuple	$1
+mem	$14	$9
+except	$10	1	$16	$0
+elems	$13
+mem	$16	$13
+empty	$10
+kind	$13
+elemsn	$11
+size	$13
+ppr	$11
+tosetenum	$9
+sofrcds	é	$10	_	$12
+subseteq	$10	$9
+set	$13
+union	$20
+sofcns	$13	$21
+set	$12	$9	$21
+unionv	$23
+fp	$13
+empty	$21
+finite	$18
+tosetenum	$9
+sofcns	$25	$9
+diff	$26	$21
+softuples	$27
+subset	$25
+cup	$27	$27
+empty	$24
+cmp	$29	$30
+eq	$23	$2
+norm	$21
+mem	$5	$25
+hash	$19
+empty	$28
+mem	$17	$24
+except	$23	0	$24
+sofcns	$20	$30
+diff	$13	$30
+mem	$14	$18
+kind	$4
+eq	$29	$23

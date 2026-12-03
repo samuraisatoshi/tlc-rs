@@ -1,0 +1,20 @@
+bool	true
+int	2147483647
+undef
+str	bar
+str	a_b
+interval	3	9
+interval	1	-1
+setn	$4	$3	$3	$3	$2
+norm	$5
+print	$1
+except	$1	2	$7	$0	$6
+print	$6
+print	$0
+mem	$6	$7
+print	$2
+cmp	$7	$6
+except	$7	0	$6
+print	$8
+eq	$1	$1
+pprtext	("a long string value" :> 7 @@ "x" :> 10 @@ -2 :> -2 @@ 7 :> -2 @@ "a long string value" :> p_a @@ FALSE :> "x" @@ TRUE :> "tab\\there" @@ "abc" :> "abc" @@ "a long string value" :> "x" @@ "x" :> "x" @@ <<1, 2>> :> 10 @@ m1 :> m1 @@ 10 :> <<1, 2>> @@ "x" :> "x" @@ "x" :> "a long string value" @@ "abc" :> "abc" @@ "tab\\there" :> TRUE @@ "x" :> FALSE @@ p_a :> "a long string value" @@ -2 :> 7 @@ -2 :> -2 @@ 10 :> "x" @@ 7 :> "a long string value")	20

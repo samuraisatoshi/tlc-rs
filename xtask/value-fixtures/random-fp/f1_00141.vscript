@@ -1,0 +1,22 @@
+mv	ab
+int	1
+mv	q_c
+int	4
+bool	true
+bool	true
+bool	false
+str	tab\there
+tuple	$4	$1	$5
+fcnn	$2	$4
+tuple
+fcni	1	$6
+fp	$2
+fp	$6
+fp	$8
+hash	$8
+fp	$4
+fp	$4
+excepts	$11	1	2	$7	$1	$4
+torcd	$11
+eq	$13	$7
+fpstate	$9	$2

@@ -1,0 +1,35 @@
+int	10
+int	1
+int	0
+int	-1
+str	bar
+str	c
+str	foo
+set
+setn	$3	$1	$0
+set	$6	$4	$5
+setn
+fcn	$5	$10	$4	$4	$1	$0
+tuple	$1	$4	$1
+fcn	$3	$4	$2	$8
+mem	$4	$8
+isnorm	$7
+set	$7	$10	$7
+union	$14
+cup	$15	$10
+setn	$3
+eq	$7	$17
+set	$7
+unionv	$18
+finite	$15
+sofrcdsn	c	$16	a	$17	name	$13
+set	$5	$4	$5	$5
+diff	$21	$7
+diff	$22	$21
+set	$17
+union	$24
+subset	$21
+sofrcds	b	$14	name	$20
+cup	$18	$24
+mem	$13	$28
+tosetenum	$0

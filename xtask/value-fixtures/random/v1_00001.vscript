@@ -1,0 +1,32 @@
+mv	ab
+int	1
+int	-1
+int	5
+set
+fcn	$3	$3	$2	$3	$2	$4	$2	$0
+set
+interval	5	5
+interval	3	1
+interval	5	11
+tofcn	$4
+eq	$7	$9
+mem	$3	$2
+norm	$6
+mem	$6	$4
+kind	$0
+mem	$6	$3
+except	$1	2	$10	$10	$10
+eq	$1	$1
+domain	$5
+deepnorm	$3
+eq	$8	$7
+mem	$2	$3
+applyargs	$5	$6	$0
+tosetenum	$9
+excepts	$2	0
+defined	$11
+mem	$12	$15
+except	$6	0	$10
+fcnn	$1	$6
+fcn
+size	$16

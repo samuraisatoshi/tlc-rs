@@ -1,0 +1,32 @@
+int	4
+int	0
+int	5
+int	1
+str	
+str	ab
+set	$4
+setn	$4	$5	$5	$4
+set	$7	$5	$3	$1
+interval	2	4
+rec
+fcn	$4	$0	$5	$6
+fcn	$4	$5
+softuples	$8	$8	$7
+isnorm	$7
+ppr	$7
+tosetenum	$13
+setn	$1
+tosetenum	$9
+set	$7
+union	$17
+elemsn	$14
+deepnorm	$13
+set	$1	$2	$0
+except	$15	0	$18
+mem	$4	$15
+finite	$9
+finite	$20
+kind	$16
+set	$4	$4	$4
+set	$6	$21	$19
+union	$22

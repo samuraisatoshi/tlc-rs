@@ -1,0 +1,29 @@
+str	A
+int	1
+str	q"t
+str	tab\there
+bool	true
+int	3
+int	1
+setn	$6	$6	$5	$6
+fcnn	$3	$0
+fcn
+set
+set	$3	$0	$2
+set	$4	$1	$1	$1	$8
+fcn	$3	$4	$0	$11
+set	$2	$0
+fcn	$3	$12	$0	$3	$3	$7
+isnorm	$4
+norm	$10
+kind	$6
+except	$13	2	$0	$12	$12
+mem	$2	$8
+print	$0
+elems	$2
+cmp	$7	$14
+ppr	$9
+except	$5	1	$1	$12
+applyargs	$13	$10
+pprtext	(10 :> TRUE @@ "x" :> -2 @@ 3 :> 3 @@ 2147483647 :> "x" @@ 1 :> "abc" @@ TRUE :> 2 @@ 2 :> TRUE @@ "abc" :> 1 @@ "x" :> 2147483647 @@ 3 :> 3 @@ -2 :> "x" @@ TRUE :> 10)	100
+elems	$7

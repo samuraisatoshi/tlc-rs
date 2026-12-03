@@ -1,0 +1,36 @@
+int	0
+int	7
+int	2
+int	4
+int	5
+int	-1
+str	bar
+str	foo
+setn
+set
+set	$4	$3
+set
+interval	1	4
+fcn
+sofrcds	é	$8	_	$12
+kind	$9
+subseteq	$8	$8
+softuples	$12
+set	$3	$4
+subset	$14
+mem	$2	$13
+softuples	$11	$9	$15
+cup	$8	$16
+tosetenum	$15
+sofrcds	a	$1	f_1	$14
+ppr	$0
+print	$11
+set
+eq	$17	$17
+isnorm	$22
+mem	$0	$12
+empty	$13
+sofrcds	c	$8	WF_f	$8
+defined	$22
+mem	$22	$21
+setn	$2	$11	$8	$10

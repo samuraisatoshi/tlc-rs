@@ -1,0 +1,28 @@
+int	1
+str	q"t
+int	10
+str	q"t
+str	a
+str	y
+tuple	$2	$2
+rec
+setn
+setn	$5	$3	$2
+tuple	$2	$0	$2	$2
+rec	val	$1	val	$1
+fcn
+fcn	$6	$3
+except	$13	1	$9	$8
+select	$7	$4
+fpx	int	-2147483648
+fp	$10
+except	$12	2	$4	$0	$3
+fpstate	$2	$7	$13	$11
+cmp	$1	$3
+applyargs	$7	$4	$6
+fpx	byte	171
+fp	$1
+fpx	int	2
+fp	$6
+deepnorm	$2
+norm	$13

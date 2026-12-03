@@ -1,0 +1,34 @@
+mv	p_a
+mv	q_y
+int	4
+int	-2
+int	-2147483648
+fcni	2
+rec	a	$1	é	$1	b	$0
+fcnn	$0	$0	$1	$0
+fcni	1	$6
+print	$8
+deepnorm	$5
+permute	$8	2	$0	$0	$1	$1
+cmp	$8	$9
+cmp	$8	$9
+permute	$0	2	$0	$0	$1	$1
+cmp	$8	$9
+permute	$6	1	$0	$0
+cmp	$6	$11
+permute	$7	2	$0	$0	$1	$1
+print	$11
+eq	$8	$9
+hash	$11
+fcn	$1	$0	$0	$0
+permute	$8	2	$0	$0	$1	$1
+deepnorm	$3
+eq	$8	$14
+set	$1
+permute	$5	2	$0	$1	$1	$0
+deepnorm	$3
+isnorm	$12
+norm	$12
+cmp	$8	$9
+eq	$14	$9
+print	$0

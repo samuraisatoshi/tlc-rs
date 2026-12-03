@@ -1,0 +1,25 @@
+int	2
+str	nl\nhere
+int	1
+tuple	$1	$2	$0
+set
+fcni	1	$1	$1	$4
+interval	0	3
+recn	name	$6
+rec	_	$4	name	$3	y	$0	f_1	$0
+setn	$6
+interval	0	-2
+select	$8	$1
+except	$5	2	$5	$8	$2
+selectpath	$8	$4	$10
+size	$13
+kind	$7
+apply	$3	$0
+pprtext	SUBSET {<<1, 2>>, 1..5}	40
+pprtext	{p_a, 7, 1..5, "a long string value", "abc", "tab\\there"}	80
+mem	$8	$7
+except	$7	0	$14
+totuple	$5
+apply	$8	$1
+fcnn	$4	$16	$1	$8
+norm	$13

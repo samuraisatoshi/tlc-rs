@@ -1,0 +1,25 @@
+int	1
+int	5
+int	7
+int	3
+str	ab
+str	x
+mv	x_
+undef
+set
+setn	$2	$0	$3
+setn	$4	$4	$4
+interval	1	1
+fcn
+fcni	1	$12	$0	$4
+isnorm	$11
+subseteq	$9	$9
+cup	$11	$9
+defined	$8
+softuples	$11
+except	$10	0	$1
+set	$6
+tosetenum	$14
+mem	$13	$9
+subset	$17
+tosetenum	$10

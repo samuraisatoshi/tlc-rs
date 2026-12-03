@@ -1,0 +1,28 @@
+int	1
+int	3
+int	2
+int	5
+str	
+str	bar
+str	c
+str	a
+mv	m3
+setn	$3	$1	$0	$3
+set
+set	$8
+tuple	$9	$6
+fcni	2	$9
+mem	$10	$3
+setn	$9	$9	$9
+except	$11	0	$4
+subset	$9
+sofrcds	x	$14
+subseteq	$16	$11
+norm	$9
+cmp	$10	$9
+eq	$0	$17
+tosetenum	$10
+cap	$14	$17
+isnorm	$11
+softuples	$14	$11
+empty	$17

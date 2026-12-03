@@ -1,0 +1,26 @@
+mv	m2
+mv	m4
+mv	ab
+int	5
+int	100
+int	10
+str	abc
+str	ffhere
+fcn	$4	$2	$0	$1	$1	$2
+tuple	$3	$3
+recn	b	$4	WF_f	$1	f_1	$7
+fcni	1	$0
+setn	$0	$0
+deepnorm	$0
+tuple	$4	$2	$0
+deepnorm	$2
+permute	$9	0
+permute	$10	3	$0	$2	$1	$1	$2	$0
+tuple	$0	$0	$0
+hash	$15
+permute	$9	3	$0	$0	$1	$1	$2	$2
+cmp	$14	$14
+permute	$9	2	$1	$2	$2	$0
+permute	$1	2	$0	$2	$1	$0
+eq	$14	$15
+permute	$11	3	$0	$2	$1	$0	$2	$1

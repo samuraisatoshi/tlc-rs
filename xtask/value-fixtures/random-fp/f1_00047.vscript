@@ -1,0 +1,28 @@
+str	é
+str	x
+bool	false
+int	10
+int	0
+str	cr\rhere
+set	$5	$1
+rec
+fcni	1	$5	$4	$2
+rec	c	$5	name	$8	_	$3
+setn	$5	$0
+recn	y	$3
+fcn	$3	$1
+set
+fcn
+deepnorm	$1
+cmp	$12	$8
+fpx	byte	180
+setn	$1	$0	$0	$5	$1	$0
+fpx	byte	-130
+fpstate	$5
+apply	$12	$3
+fp	$7
+selectpath	$9	$12	$4
+fp	$13
+fp	$2
+fp	$1
+fp	$13

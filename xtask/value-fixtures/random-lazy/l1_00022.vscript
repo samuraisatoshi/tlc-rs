@@ -1,0 +1,52 @@
+int	10
+int	2
+int	-1
+int	1
+int	5
+int	7
+str	y
+str	z1
+str	a
+mv	m2
+set	$3	$1	$5	$0
+set	$4	$5
+setn	$6	$7	$8	$7
+interval	-1	-1
+fcni	0
+cmp	$10	$10
+setn	$9	$9	$9
+deepnorm	$13
+cmp	$10	$13
+cap	$9	$15
+norm	$11
+diff	$12	$15
+cap	$10	$12
+elems	$17
+tosetenum	$16
+finite	$10
+eq	$10	$10
+ppr	$16
+except	$11	0	$1
+setn	$8	$8	$8
+cap	$17	$11
+set
+union	$23
+elems	$6
+elems	$22
+norm	$19
+norm	$10
+size	$9
+empty	$17
+set	$13	$18
+union	$25
+ppr	$21
+set	$9	$9	$9
+subset	$10
+cap	$10	$10
+mem	$8	$11
+finite	$23
+setn	$2	$0	$2
+set	$24	$13	$17
+unionv	$31
+mem	$7	$19
+finite	$12

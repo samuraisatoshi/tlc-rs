@@ -1,0 +1,3 @@
+#failed
+#error	***Parse Error***\nEncountered "3" at line 2, column 27 and token "OTHER" \n\nResidual stack trace follows:\nCase Other Arm starting at line 2, column 21.\nCASE Expression starting at line 2, column 6.\nExpression starting at line 2, column 6.\nDefinition starting at line 2, column 1.\nModule body starting at line 2, column 1.\n
+#stdout	***Parse Error***\nEncountered "3" at line 2, column 27 and token "OTHER" \n\nResidual stack trace follows:\nCase Other Arm starting at line 2, column 21.\nCASE Expression starting at line 2, column 6.\nExpression starting at line 2, column 6.\nDefinition starting at line 2, column 1.\nModule body starting at line 2, column 1.\n\n

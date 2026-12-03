@@ -1,0 +1,26 @@
+str	_
+mv	p_b
+str	WF_x
+int	-1
+int	10
+bool	true
+tuple	$1	$1	$1	$1
+fcnn	$2	$0	$4	$6	$6	$0	$0	$2
+interval	3	3
+fcn	$0	$3	$2	$5	$2	$1
+tuple	$2	$0
+interval	0	3
+set	$4	$3	$4	$4	$3
+mem	$9	$5
+excepts	$4	0
+excepts	$10	1	0	$1
+elems	$14
+select	$6	$4
+tofcn	$12
+apply	$6	$3
+except	$4	0	$7
+size	$9
+select	$10	$3
+defined	$7
+domain	$7
+kind	$13

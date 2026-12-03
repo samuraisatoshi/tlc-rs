@@ -1,0 +1,47 @@
+str	back\\slash
+str	c
+int	3
+int	4
+str	
+int	-2147483648
+interval	1	-1
+tuple	$5	$3	$0
+set	$2	$3	$2	$2	$2
+set
+fcn	$0	$7	$1	$4	$0	$4	$1	$1
+fcn
+excepts	$7	0
+deepnorm	$6
+totuple	$7
+except	$5	1	$13	$7
+except	$3	1	$12	$6
+applyargs	$10	$13	$4
+isnorm	$11
+deepnorm	$16
+fcn
+except	$17	0	$8
+selectpath	$11	$1	$10
+fcnn	$3	$14
+apply	$20	$16
+kind	$20
+size	$19
+totuple	$7
+ppr	$22
+pprtext	<<4, "a long string value", 0, "x", "abc">>	80
+applyargs	$17	$3
+tosetenum	$6
+excepts	$17	0
+pprtext	p_a	20
+elems	$3
+pprtext	SUBSET {"a long string value", 2, "tab\\there", 2, -2, m1, -1, -1, 2147483647, 1..5, 100, 10, 7, TRUE, 3, TRUE, "x", 10, -2, 10, p_a, "x", 2}	60
+excepts	$10	2	0	$1	2	$4	$3	$18
+print	$10
+cmp	$6	$2
+except	$2	0	$7
+eq	$19	$14
+fcn
+cmp	$28	$17
+kind	$14
+selectpath	$28	$12	$22
+ppr	$21
+mem	$5	$5

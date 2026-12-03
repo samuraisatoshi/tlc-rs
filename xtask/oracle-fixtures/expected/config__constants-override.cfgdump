@@ -1,0 +1,11 @@
+override	A	B
+override	C	D
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

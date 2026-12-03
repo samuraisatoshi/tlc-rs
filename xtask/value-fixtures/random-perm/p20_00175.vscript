@@ -1,0 +1,29 @@
+mv	m2
+mv	ab
+mv	q_y
+mv	p_c
+mv	p_a
+int	2
+int	4
+str	tab\there
+str	cr\rhere
+recn
+tuple	$4	$2	$1
+set	$9
+set	$3	$3	$0
+recn	val	$3	x	$4	y	$1	a	$6
+set	$1	$4
+recn	WF_f	$12	a	$1
+deepnorm	$9
+norm	$5
+print	$2
+permute	$11	5	$0	$2	$1	$1	$2	$0	$3	$3	$4	$4
+isnorm	$16
+permute	$13	5	$0	$0	$1	$3	$2	$2	$3	$1	$4	$4
+norm	$17
+fcni	1	$4	$1	$1	$2
+rec	name	$1	c	$4
+permute	$16	5	$0	$2	$1	$3	$2	$4	$3	$1	$4	$0
+isnorm	$16
+permute	$18	4	$0	$0	$1	$1	$2	$2	$3	$4
+eq	$13	$17

@@ -1,0 +1,37 @@
+str	b
+int	7
+str	abc
+int	-2
+int	5
+int	0
+str	bar
+bool	false
+interval	5	3
+recn	é	$3	b	$6	a	$8	val	$3
+setn	$6	$2	$0
+interval	0	3
+fcn
+interval	1	2
+interval	5	6
+interval	1	4
+interval	3	2
+cmp	$16	$11
+defined	$8
+applyargs	$9	$1
+mem	$14	$7
+mem	$15	$5
+cmp	$16	$12
+domain	$9
+pprtext	"x"	20
+cmp	$9	$9
+applyargs	$12	$15
+tofcn	$7
+selectpath	$12	$20	$18
+finite	$15
+excepts	$1	0
+select	$9	$6
+except	$9	2	$5	$6	$15
+set
+mem	$10	$10
+kind	$15
+domain	$12

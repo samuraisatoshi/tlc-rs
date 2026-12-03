@@ -1,0 +1,32 @@
+mv	p_a
+mv	q_y
+mv	m1
+mv	m3
+int	-1
+int	3
+setn
+set	$1	$1	$0	$2	$3
+rec	WF_f	$0
+fcni	0	$1	$3
+fcni	1	$6	$3	$2	$1
+fcni	0
+fcn	$3	$0
+rec	val	$0
+set	$1	$1	$2
+fcni	2	$0
+permute	$12	3	$0	$3	$1	$1	$3	$2
+permute	$3	3	$1	$1	$2	$3	$3	$2
+cmp	$17	$16
+eq	$3	$17
+permute	$15	3	$0	$1	$1	$3	$2	$0
+fcnn	$3	$5	$0	$3	$2	$2
+eq	$3	$17
+eq	$12	$16
+deepnorm	$17
+cmp	$3	$17
+permute	$14	4	$0	$3	$1	$1	$2	$0	$3	$2
+permute	$20	4	$0	$1	$1	$3	$2	$0	$3	$2
+eq	$18	$16
+eq	$21	$17
+eq	$14	$21
+eq	$18	$20

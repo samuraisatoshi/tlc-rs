@@ -1,0 +1,55 @@
+int	7
+int	3
+int	4
+int	10
+str	A
+str	foo
+mv	ab
+set
+set
+setn	$5	$4	$5	$4
+set	$6	$6	$6
+set	$2
+tuple	$8	$11	$6
+fcni	1
+fcni	1
+subseteq	$9	$10
+cap	$7	$11
+cup	$11	$10
+except	$10	0	$12
+set	$7	$16	$10
+unionv	$18
+eq	$19	$9
+tosetenum	$18
+softuples	$16	$9
+finite	$16
+set	$20	$8
+unionv	$22
+size	$19
+set	$2	$0	$1	$3
+mem	$24	$21
+set	$19
+union	$25
+deepnorm	$15
+elemsn	$21
+cmp	$11	$18
+deepnorm	$25
+kind	$8
+finite	$25
+subseteq	$21	$23
+defined	$16
+defined	$19
+softuples	$21
+softuples	$16	$23
+elemsn	$28
+set
+unionv	$29
+cmp	$10	$22
+diff	$9	$27
+cmp	$16	$11
+softuples	$11	$14	$11
+except	$7	1	$20	$16
+set	$3	$2	$1	$0
+softuples	$30	$20	$29
+eq	$32	$31
+deepnorm	$10

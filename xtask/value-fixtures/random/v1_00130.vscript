@@ -1,0 +1,46 @@
+str	ffhere
+int	1
+int	0
+str	c
+int	2147483647
+str	c
+int	2
+str	bar
+interval	-2	4
+fcn	$4	$1	$6	$3
+fcni	2
+fcni	1	$0	$7
+rec	x	$8	f_1	$1	c	$8	é	$2
+interval	3	6
+tuple	$9	$9
+applyargs	$14	$2
+apply	$10	$0
+except	$1	1	$7	$14
+except	$6	0	$10
+domain	$10
+except	$1	2	$4	$8	$5
+eq	$2	$17
+deepnorm	$17
+fcni	2	$8	$8
+except	$1	2	$6	$2	$4
+except	$2	0	$3
+tosetenum	$10
+norm	$13
+finite	$8
+except	$1	0	$14
+torcd	$21
+except	$12	2	$3	$6	$15
+except	$14	1	$17	$14
+elems	$17
+totuple	$26
+except	$12	0	$13
+except	$14	2	$30	$20	$25
+mem	$13	$13
+deepnorm	$3
+excepts	$2	2	2	$29	$18	$18	0	$15
+defined	$11
+fcnn	$4	$8	$1	$6
+norm	$25
+pprtext	[f0 |-> m1, f1 |-> 1, f2 |-> "x", f3 |-> p_a, f4 |-> "x", f5 |-> 100, f6 |-> 1..5, f7 |-> p_a, f8 |-> 1..5, f9 |-> p_a, f10 |-> "a long string value", f11 |-> "abc", f12 |-> "a long string value", f13 |-> FALSE, f14 |-> 3, f15 |-> 2147483647, f16 |-> 1..5, f17 |-> "a long string value", f18 |-> -2, f19 |-> 7, f20 |-> 2, f21 |-> "abc", f22 |-> m1, f23 |-> 0, f24 |-> 3, f25 |-> 0, f26 |-> 5, f27 |-> "abc", f28 |-> 10]  	80
+except	$4	1	$25	$0
+eq	$23	$2

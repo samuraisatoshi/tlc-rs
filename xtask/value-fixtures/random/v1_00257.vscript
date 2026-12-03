@@ -1,0 +1,36 @@
+int	-2147483648
+str	_
+int	4
+str	x
+tuple	$2	$0
+setn
+fcn
+set
+interval	3	2
+set	$5	$7
+set
+fcni	1	$9	$5	$5
+setn	$3
+ppr	$12
+pprtext	(FALSE :> "abc" @@ "a long string value" :> "tab\\there" @@ -2147483648 :> "a long string value" @@ "x" :> 7 @@ "x" :> "x" @@ 7 :> "x" @@ "a long string value" :> -2147483648 @@ "tab\\there" :> "a long string value" @@ "abc" :> FALSE)	20
+tofcn	$3
+mem	$8	$8
+mem	$13	$13
+size	$5
+print	$12
+torcd	$7
+print	$9
+pprtext	{-1, 7, "x", FALSE, 3, 3, 1, "abc", "abc", 1..5, 1, "tab\\there", 0, 5, 100, "tab\\there", "x", "x", 10, TRUE, 10}	60
+apply	$11	$11
+totuple	$14
+select	$11	$2
+eq	$15	$15
+kind	$2
+mem	$17	$12
+excepts	$12	1	2	$6	$2	$3
+applyargs	$6	$5
+pprtext	4	80
+deepnorm	$12
+except	$12	0	$19
+excepts	$6	2	1	$1	$13	1	$0	$6
+except	$2	0	$17

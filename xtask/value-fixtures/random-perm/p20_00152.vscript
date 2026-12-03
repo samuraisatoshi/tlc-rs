@@ -1,0 +1,27 @@
+mv	q_x
+mv	p_c
+mv	ab
+int	7
+int	10
+tuple
+set	$0
+tuple
+fcni	1	$0	$0
+set	$0	$2
+fcni	1	$0	$2
+rec	name	$0	x	$1
+fcn	$1	$1	$2	$10
+permute	$11	2	$0	$1	$1	$0
+isnorm	$13
+cmp	$13	$13
+cmp	$11	$13
+hash	$13
+fcni	2	$1
+fcn	$4	$0
+cmp	$11	$13
+eq	$11	$13
+rec
+cmp	$11	$13
+set	$1
+permute	$2	3	$0	$0	$1	$2	$2	$1
+cmp	$2	$18

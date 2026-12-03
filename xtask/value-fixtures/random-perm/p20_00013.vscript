@@ -1,0 +1,38 @@
+mv	ab
+mv	m1
+mv	m4
+int	100
+int	5
+str	ab
+fcn	$0	$2
+tuple
+set
+setn	$1	$2
+deepnorm	$5
+deepnorm	$9
+rec	f_1	$9	a	$3
+deepnorm	$7
+norm	$8
+deepnorm	$0
+norm	$7
+deepnorm	$2
+fcnn	$2	$1
+print	$4
+norm	$7
+deepnorm	$11
+print	$4
+permute	$8	1	$0	$0
+permute	$9	2	$0	$1	$2	$2
+cmp	$8	$12
+tuple
+permute	$8	2	$0	$2	$1	$0
+norm	$13
+permute	$1	2	$0	$2	$1	$0
+cmp	$15	$15
+permute	$0	2	$1	$1	$2	$0
+permute	$1	2	$0	$2	$2	$1
+eq	$17	$17
+cmp	$16	$17
+eq	$17	$12
+tuple
+permute	$14	3	$0	$2	$1	$0	$2	$1

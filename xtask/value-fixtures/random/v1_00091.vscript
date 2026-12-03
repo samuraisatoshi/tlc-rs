@@ -1,0 +1,27 @@
+mv	q_c
+bool	false
+int	2147483647
+fcni	1
+set
+interval	0	-1
+eq	$2	$2
+applyargs	$3	$1
+defined	$4
+eq	$0	$1
+deepnorm	$0
+fcn
+apply	$3	$2
+excepts	$7	1	0	$6
+eq	$7	$7
+mem	$5	$5
+elems	$7
+eq	$7	$3
+elems	$5
+domain	$7
+eq	$5	$5
+elems	$4
+except	$3	1	$10	$7
+ppr	$2
+cmp	$3	$3
+elems	$6
+selectpath	$7	$3

@@ -1,0 +1,19 @@
+mv	q_y
+mv	p_b
+mv	p_c
+int	2147483647
+str	a_b
+str	nl\nhere
+fcni	1
+rec	c	$1	é	$2
+set	$2
+fcn	$1	$3	$4	$2
+fcn	$2	$8	$0	$2	$1	$1
+fcni	1	$1	$0
+norm	$1
+fcn
+fcn
+fcn	$9	$1	$0	$0
+permute	$1	3	$0	$2	$1	$1	$2	$0
+isnorm	$15
+fcn	$0	$2	$1	$2	$2	$2

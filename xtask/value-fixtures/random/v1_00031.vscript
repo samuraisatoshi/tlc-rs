@@ -1,0 +1,22 @@
+int	10
+mv	r_xy
+undef
+setn	$2	$2	$2
+fcn	$0	$2	$0	$0	$0	$1
+set	$1	$1	$1
+fcnn	$1	$4	$1	$1
+set	$1	$1	$1
+tuple	$4	$7	$1	$1
+setn	$1
+interval	-2	-3
+fcnn	$0	$7
+torcd	$0
+excepts	$12	0
+pprtext	SUBSET {m1, 3, "abc", "abc", "tab\\there", 2, "abc", 2, TRUE, "abc", "a long string value", 3, 0, "a long string value", m1, 1, "tab\\there", <<1, 2>>, 1, 2, "a long string value", -2, "abc"}	60
+excepts	$13	2	1	$4	$8	0	$9
+excepts	$3	1	2	$7	$12	$2
+cmp	$10	$10
+defined	$13
+size	$14
+ppr	$15
+excepts	$5	0

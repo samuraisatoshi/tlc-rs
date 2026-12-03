@@ -1,0 +1,46 @@
+int	10
+int	-1
+int	3
+int	2
+str	x
+str	c
+str	bar
+str	z1
+undef
+setn
+setn	$6	$7
+setn	$5	$3	$4
+interval	0	0
+fcn	$5	$5	$3	$10
+rec	c	$1
+finite	$11
+kind	$2
+except	$9	1	$7	$3
+eq	$3	$9
+defined	$10
+except	$11	1	$4	$8
+setn	$6
+subset	$17
+subseteq	$9	$12
+subset	$18
+softuples	$10
+eq	$10	$9
+norm	$18
+eq	$17	$17
+subseteq	$13	$19
+setn	$4	$7	$4	$5
+cup	$17	$11
+except	$19	1	$4	$2
+sofrcdsn	y	$8
+cup	$11	$21
+empty	$18
+softuples	$22	$10
+sofrcdsn	é	$21	a	$9
+print	$20
+elemsn	$11
+eq	$9	$10
+diff	$27	$25
+elems	$11
+isnorm	$20
+cmp	$21	$28
+setn

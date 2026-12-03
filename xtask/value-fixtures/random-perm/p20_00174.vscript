@@ -1,0 +1,18 @@
+mv	p_b
+mv	p_a
+mv	m3
+mv	m2
+int	1
+str	SF_a
+set	$2	$0	$4	$3	$0
+tuple
+set	$2
+deepnorm	$0
+permute	$8	4	$0	$2	$1	$1	$2	$0	$3	$3
+deepnorm	$9
+fp	$9
+cmp	$8	$9
+cmp	$8	$9
+set	$3	$0	$1	$1
+fcnn	$3	$1	$2	$4
+setn

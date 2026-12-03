@@ -1,0 +1,12 @@
+constant	F	int:1	int:2
+constant	G	int:1	int:2	int:3
+constant	H	model:a	set:{model:b}	bool:true
+init	
+next	
+view	
+symmetry	
+spec	
+type	
+type-constraint	
+check-deadlock	true
+#parsed

@@ -1,0 +1,27 @@
+mv	m4
+mv	p_a
+mv	p_b
+int	1
+int	3
+setn	$2	$1
+fcn	$4	$1	$2	$0
+setn
+rec
+set	$2	$1
+fcni	1	$0	$0	$1	$4
+fcnn	$0	$8
+fcni	0	$2	$0	$0	$1
+permute	$10	3	$0	$1	$1	$0	$2	$2
+cmp	$10	$13
+fcn	$7	$0	$1	$9
+eq	$10	$13
+eq	$10	$13
+fp	$13
+permute	$12	3	$0	$0	$1	$1	$2	$2
+norm	$4
+cmp	$15	$13
+eq	$12	$15
+permute	$0	2	$0	$1	$1	$2
+permute	$1	3	$0	$2	$1	$0	$2	$1
+cmp	$15	$17
+permute	$5	2	$0	$2	$1	$0

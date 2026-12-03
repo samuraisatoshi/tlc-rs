@@ -1,0 +1,51 @@
+str	Name
+int	1
+str	ffhere
+str	A
+bool	false
+mv	r_xy
+set	$5	$5	$5	$5
+tuple
+set	$5
+rec	x	$2
+rec	y	$0	_	$3	name	$1	f_1	$6
+set	$7	$7	$7
+tuple	$9	$10	$0
+set	$2	$0	$3	$0
+eq	$12	$2
+apply	$12	$1
+setn
+except	$9	0	$4
+apply	$7	$1
+set	$15	$6	$13	$6	$13	$6
+excepts	$1	0
+cmp	$15	$18
+defined	$17
+apply	$7	$1
+applyargs	$7	$10	$18
+domain	$10
+eq	$5	$22
+kind	$7
+apply	$10	$3
+except	$1	2	$3	$8	$6
+fcnn	$1	$6
+elems	$1
+excepts	$6	0
+pprtext	"tab\\there"	60
+eq	$8	$25
+norm	$13
+isnorm	$16
+cmp	$2	$2
+except	$15	1	$17	$3
+except	$6	0	$22
+defined	$23
+pprtext	(2 :> 2)	80
+isnorm	$9
+cmp	$12	$12
+tosetenum	$7
+except	$7	0	$16
+except	$6	1	$29	$27
+isnorm	$16
+finite	$23
+rec
+kind	$9

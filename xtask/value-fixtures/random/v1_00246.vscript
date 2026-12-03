@@ -1,0 +1,27 @@
+int	7
+str	A
+str	WF_x
+bool	false
+str	abc
+str	a_b
+mv	r_xy
+set	$6
+fcnn	$6	$6	$6	$5	$6	$5	$6	$2	$6	$0
+fcn	$6	$2
+fcni	1	$3
+fcn	$0	$7	$0	$2	$0	$7
+excepts	$10	2	0	$0	0	$9
+applyargs	$10	$2	$12
+elems	$13
+tosetenum	$13
+deepnorm	$10
+print	$13
+except	$11	0	$10
+domain	$8
+ppr	$1
+mem	$9	$10
+except	$4	1	$3	$16
+isnorm	$9
+select	$11	$0
+torcd	$18
+norm	$5

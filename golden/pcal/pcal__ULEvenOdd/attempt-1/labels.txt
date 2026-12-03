@@ -1,0 +1,10 @@
+pcal.trans Version 1.11 of 31 December 2020
+The following labels were added:
+  Lbl_1 at line 5, column 14
+  Lbl_2 at line 15, column 13
+  Lbl_3 at line 18, column 13
+  Lbl_4 at line 21, column 11
+  Lbl_5 at line 22, column 11
+Parsing completed.
+Translation completed.
+New file ULEvenOdd.tla written.

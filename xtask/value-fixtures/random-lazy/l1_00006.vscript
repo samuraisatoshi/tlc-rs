@@ -1,0 +1,40 @@
+int	4
+int	0
+int	5
+int	7
+int	3
+str	A
+str	c
+str	
+str	x
+mv	p_a
+setn
+set
+setn
+set
+interval	1	1
+tuple	$13	$5
+tuple	$0
+isnorm	$13
+hash	$10
+tosetenum	$13
+eq	$14	$12
+setn	$5	$7	$6	$8
+eq	$12	$14
+set	$3	$1
+norm	$13
+mem	$12	$19
+finite	$16
+elems	$18
+mem	$8	$19
+except	$13	1	$11	$14
+sofrcds	_	$19	x	$12	WF_f	$19
+sofrcds	_	$11	f_1	$10
+norm	$21
+diff	$17	$22
+cmp	$12	$13
+cmp	$21	$23
+except	$17	0	$23
+setn
+subseteq	$5	$22
+diff	$25	$25

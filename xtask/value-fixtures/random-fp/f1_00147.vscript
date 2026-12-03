@@ -1,0 +1,46 @@
+bool	false
+str	b
+undef
+fcnn
+fcn
+set	$0	$0	$0	$4	$3	$4
+set	$1	$1	$1
+setn
+fp	$7
+torcd	$0
+hash	$1
+except	$3	0	$1
+fpx	str	y
+interval	1	7
+norm	$6
+norm	$7
+hash	$3
+fp	$3
+selectpath	$4	$3
+torcd	$2
+norm	$4
+excepts	$4	2	0	$6	2	$5	$4	$12
+cmp	$9	$2
+fcni	1
+fcn	$1	$4
+hash	$14
+fp	$6
+fpx	long	-929236749227080298
+cmp	$15	$3
+fpstate	$2	$15	$10	$10
+fp	$6
+except	$7	0	$7
+recn
+fpstate
+fp	$0
+tosetenum	$3
+fpstate	$15
+domain	$4
+fcnn
+fp	$7
+fp	$17
+fp	$3
+print	$19
+selectpath	$20
+fp	$0
+apply	$20	$0

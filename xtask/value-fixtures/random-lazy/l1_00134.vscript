@@ -1,0 +1,37 @@
+int	3
+int	7
+int	4
+int	2
+str	bar
+str	x
+mv	ab
+set	$1
+set	$6
+set
+fcni	2	$3
+fcn	$4	$10	$5	$4
+subseteq	$9	$7
+cup	$7	$7
+elems	$12
+subset	$7
+sofrcds	c	$13	name	$7
+print	$9
+except	$9	1	$12	$3
+sofcns	$9	$13
+set	$1	$0	$2
+tosetenum	$12
+defined	$18
+norm	$12
+diff	$17	$12
+sofrcds	name	$9	WF_f	$8
+cmp	$8	$12
+set	$5	$5
+tosetenum	$20
+set	$5	$4
+sofcns	$18	$12
+empty	$21
+set	$12	$13	$23
+union	$25
+kind	$17
+cup	$25	$23
+sofrcds	c	$18	val	$27	name	$12

@@ -1,0 +1,16 @@
+# Artefatos de build do Rust
+target
+
+# Clones de referência do código oficial (somente leitura, fora do repositório)
+.refs
+
+# Saídas do runner do oráculo (sandboxes, saídas brutas e normalizadas)
+.oracle-out
+
+# Estado local do ACVC
+.acvc-workspace
+.acvc-index
+.acvc/
+
+# Benchmarks de terceiros (clones somente leitura, fora do histórico)
+benchmark

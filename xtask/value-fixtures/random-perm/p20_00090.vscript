@@ -1,0 +1,43 @@
+mv	m4
+mv	q_y
+int	7
+int	7
+int	5
+str	abc
+tuple	$0	$4	$0	$0
+fcnn	$0	$0	$1	$0
+fcnn	$0	$1
+fcni	0	$7	$7	$0
+tuple	$1	$0	$0	$0
+fcni	0	$0	$1	$1
+rec	y	$1	_	$0	b	$0	a	$0
+norm	$3
+permute	$8	2	$0	$1	$1	$0
+norm	$13
+set
+permute	$14	2	$0	$1	$1	$0
+permute	$7	2	$0	$0	$1	$1
+rec	c	$4
+print	$8
+norm	$16
+set	$1	$0	$0	$0
+isnorm	$13
+eq	$16	$13
+set	$0
+cmp	$14	$15
+eq	$14	$15
+fp	$13
+set	$1	$1	$0	$0
+cmp	$14	$15
+permute	$12	2	$0	$1	$1	$0
+eq	$14	$15
+permute	$9	2	$0	$1	$1	$0
+cmp	$22	$16
+cmp	$12	$21
+permute	$0	2	$0	$1	$1	$0
+print	$15
+permute	$8	2	$0	$0	$1	$1
+fcn	$1	$14	$0	$20
+setn	$1	$1	$1	$0	$0
+permute	$6	2	$0	$0	$1	$1
+set	$0	$0

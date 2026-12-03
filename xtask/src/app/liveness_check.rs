@@ -1,0 +1,164 @@
+//! Régua da liveness: roda o jar pinado e o binário novo sobre a mesma spec, cada um no seu
+//! sandbox, com a mesma chamada determinística (`-workers 1 -fp 0 -seed 1 -lncheck final`), e
+//! compara a saída normalizada inteira e o término (card CD-TLARS-009, cardtask T07).
+//!
+//! Só entram os pares que o censo classifica como liveness. A comparação é viva (as duas vias
+//! rodam agora), então não depende de um golden que possa envelhecer; a única coisa que precisa
+//! estar certa é a chamada, que é a mesma dos outros regueses.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::app::cli_check::first_difference;
+use crate::domain::cli_census::canonical_text;
+use crate::domain::errors::{Result, XtaskError};
+use crate::domain::ports::{CommandRunner, Sandboxer};
+use crate::domain::run::RunStatus;
+use crate::domain::spec_case::SpecCase;
+
+/// A classe do censo cujos pares esta régua mede.
+pub const LIVENESS_CLASS: &str = "excluded:liveness-violation";
+
+/// O que a régua viu em cada par.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct LivenessReport {
+    /// Pares com a mesma saída normalizada e o mesmo término nas duas vias.
+    pub equal: Vec<String>,
+    /// Pares com saída diferente: o id e a primeira linha diferente.
+    pub different: Vec<(String, String)>,
+    /// Pares em que alguma das vias não terminou (timeout ou sinal): nunca contam como iguais.
+    pub incomplete: Vec<(String, String)>,
+    /// Pares do corpus que não são desta classe e ficaram de fora.
+    pub skipped: usize,
+    /// Pares da classe com exclusão declarada (id + motivo), fora da comparação.
+    pub excluded: Vec<(String, String)>,
+}
+
+pub struct LivenessChecker<'a> {
+    pub sandboxer: &'a dyn Sandboxer,
+    pub jar: &'a dyn CommandRunner,
+    pub binary: &'a dyn CommandRunner,
+    /// `None` imita a chamada do ASB (sem `-lncheck`, a checagem periódica do padrão);
+    /// `Some("final")` mede o verificador sem depender do tempo.
+    pub lncheck: Option<&'a str>,
+}
+
+impl LivenessChecker<'_> {
+    /// Mede cada par da classe de liveness: jar no sandbox 1, binário no sandbox 2.
+    pub fn check(
+        &self,
+        cases: &[SpecCase],
+        census: &BTreeMap<String, String>,
+        exclusions: &BTreeMap<String, String>,
+        progress: &mut dyn FnMut(&str),
+    ) -> Result<LivenessReport> {
+        let mut report = LivenessReport::default();
+        for case in cases {
+            if census.get(&case.id).map(String::as_str) != Some(LIVENESS_CLASS) {
+                report.skipped += 1;
+                continue;
+            }
+            if let Some(reason) = exclusions.get(&case.id) {
+                report.excluded.push((case.id.clone(), reason.clone()));
+                continue;
+            }
+            progress(&case.id);
+            let (jar_status, jar_text) = self.run_side(self.jar, case, 1)?;
+            let (binary_status, binary_text) = self.run_side(self.binary, case, 2)?;
+            match (jar_status, binary_status) {
+                (RunStatus::Exited(_), RunStatus::Exited(_)) => {
+                    if jar_text == binary_text {
+                        report.equal.push(case.id.clone());
+                    } else {
+                        report
+                            .different
+                            .push((case.id.clone(), first_difference(&jar_text, &binary_text)));
+                    }
+                }
+                (jar, binary) => report.incomplete.push((
+                    case.id.clone(),
+                    format!("jar {} e binário {}", jar.label(), binary.label()),
+                )),
+            }
+        }
+        Ok(report)
+    }
+
+    /// Uma via: sandbox próprio, a chamada determinística da régua, o texto canônico.
+    fn run_side(
+        &self,
+        runner: &dyn CommandRunner,
+        case: &SpecCase,
+        attempt: u32,
+    ) -> Result<(RunStatus, String)> {
+        let sandbox = self.sandboxer.stage(case, attempt)?;
+        let args = run_args(case, &sandbox.dir, &sandbox.metadir, self.lncheck)?;
+        let raw = runner.run(&args, &sandbox.dir)?;
+        let text = canonical_text(
+            &raw.status,
+            &String::from_utf8_lossy(&raw.stdout),
+            &String::from_utf8_lossy(&raw.stderr),
+            &sandbox.dir.display().to_string(),
+        );
+        Ok((raw.status, text))
+    }
+}
+
+/// A chamada da régua de liveness, idêntica à do `cli-check` mais com `-lncheck final`: a
+/// checagem periódica depende do tempo e não serve para comparar duas execuções.
+pub fn run_args(
+    case: &SpecCase,
+    dir: &Path,
+    metadir: &Path,
+    lncheck: Option<&str>,
+) -> Result<Vec<String>> {
+    if case.cfg.is_empty() {
+        return Err(XtaskError::Corpus(format!(
+            "o caso {} não tem .cfg: a régua de liveness precisa do par spec e configuração",
+            case.id
+        )));
+    }
+    let mut args: Vec<String> = vec![
+        "-workers".to_string(),
+        "1".into(),
+        "-fp".into(),
+        "0".into(),
+        "-seed".into(),
+        "1".into(),
+    ];
+    if let Some(mode) = lncheck {
+        args.push("-lncheck".into());
+        args.push(mode.into());
+    }
+    args.push("-metadir".into());
+    args.push(metadir.display().to_string());
+    args.push("-config".into());
+    args.push(dir.join(&case.cfg).display().to_string());
+    args.push(case.tla.clone());
+    Ok(args)
+}
+
+/// O resumo para o terminal.
+pub fn describe(report: &LivenessReport) -> String {
+    let mut lines = vec![format!(
+        "Liveness: iguais {} | diferentes {} | incompletos {} | excluídos {} | fora da classe {}",
+        report.equal.len(),
+        report.different.len(),
+        report.incomplete.len(),
+        report.excluded.len(),
+        report.skipped
+    )];
+    for (id, detail) in &report.different {
+        lines.push(format!("- {id}: {detail}"));
+    }
+    for (id, detail) in &report.incomplete {
+        lines.push(format!("! {id}: execução incompleta ({detail})"));
+    }
+    for (id, reason) in &report.excluded {
+        lines.push(format!("~ {id}: excluído ({reason})"));
+    }
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests;

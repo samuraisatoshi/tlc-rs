@@ -1,0 +1,1 @@
+#exception	tlc2.tool.ConfigFileException	TLC found an error in the configuration file at line 1\nThe keyword INIT was not followed by an identifier.

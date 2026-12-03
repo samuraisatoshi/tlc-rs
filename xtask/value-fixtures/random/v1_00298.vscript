@@ -1,0 +1,47 @@
+int	5
+str	_
+str	x
+int	3
+fcn	$0	$3	$0	$1	$3	$3	$0	$3
+interval	5	5
+recn
+fcni	0	$4
+fcn	$3	$1	$0	$1	$0	$6
+tuple
+rec	WF_f	$7	f_1	$7	b	$5	val	$1
+fcn
+fcni	1	$3
+deepnorm	$6
+eq	$7	$8
+cmp	$4	$11
+apply	$8	$12
+eq	$12	$2
+torcd	$10
+except	$1	1	$7	$2
+excepts	$7	2	2	$2	$14	$9	0	$5
+interval	-2	-2
+norm	$2
+except	$8	0	$10
+isnorm	$11
+excepts	$7	1	2	$3	$1	$5
+except	$11	2	$0	$3	$3
+pprtext	FALSE	40
+elems	$2
+except	$3	0	$16
+interval	0	1
+mem	$8	$12
+cmp	$1	$1
+excepts	$7	2	1	$19	$8	0	$11
+except	$11	2	$18	$7	$9
+select	$9	$3
+rec
+deepnorm	$10
+except	$26	1	$2	$11
+cmp	$0	$24
+cmp	$25	$23
+except	$11	1	$21	$16
+deepnorm	$16
+setn
+elems	$14
+excepts	$6	2	0	$23	2	$2	$4	$19
+selectpath	$9	$5	$4

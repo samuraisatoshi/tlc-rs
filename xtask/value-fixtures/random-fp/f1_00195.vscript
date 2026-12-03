@@ -1,0 +1,43 @@
+mv	m1
+int	1
+str	a
+str	a b
+int	10
+fcni	1
+set	$5	$5	$5	$5	$4
+set	$4	$2	$3
+interval	-2	-4
+set	$6	$6	$0	$0	$0
+set	$2	$2
+tuple	$2
+isnorm	$2
+hash	$4
+except	$6	2	$9	$3	$4
+torcd	$9
+totuple	$8
+fpstate	$5
+cmp	$1	$9
+cmp	$12	$13
+fpx	str	b
+interval	3	1
+hash	$15
+apply	$5	$3
+tosetenum	$9
+fp	$8
+fp	$9
+eq	$10	$9
+applyargs	$11	$12
+except	$1	0	$14
+fp	$11
+fp	$3
+except	$4	1	$11	$9
+fp	$1
+eq	$20	$0
+fpstate
+fp	$7
+tofcn	$2
+fpstate	$5
+totuple	$11
+fp	$3
+excepts	$9	0
+deepnorm	$17

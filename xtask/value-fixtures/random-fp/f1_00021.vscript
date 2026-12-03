@@ -1,0 +1,36 @@
+str	x
+str	z1
+str	back\\slash
+int	3
+mv	m3
+str	x
+fcni	2	$3	$1
+setn	$3
+fcnn	$1	$6	$2	$5
+fcn	$1	$4	$5	$0	$1	$8
+recn
+interval	5	4
+fcni	1
+fpx	int	2147483647	536f8ab7ef64a178
+tofcn	$10
+except	$7	0	$12
+fpstate	$5	$11	$4	$9
+fp	$5
+norm	$12
+fpstate	$2	$8	$8	$7
+interval	1	7
+eq	$0	$5
+fpstate	$5	$10
+excepts	$12	2	0	$0	1	$2	$1
+selectpath	$10	$14
+hash	$8
+except	$7	2	$11	$11	$13
+apply	$8	$17
+totuple	$2
+rec
+fp	$6
+fpstate	$6	$10
+except	$21	0	$11
+excepts	$10	2	1	$6	$16	1	$0	$10
+deepnorm	$15
+fp	$21

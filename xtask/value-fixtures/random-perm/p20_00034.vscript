@@ -1,0 +1,18 @@
+mv	m1
+mv	q_y
+int	2
+int	1
+str	a b
+str	bar
+tuple
+fcn	$3	$1	$0	$1	$1	$1
+recn	WF_f	$1	b	$0	é	$1
+set	$1
+fcnn	$0	$7	$1	$1
+norm	$7
+norm	$0
+rec	b	$1	WF_f	$0
+permute	$1	1	$1	$1
+permute	$6	2	$0	$0	$1	$1
+permute	$9	1	$1	$1
+permute	$10	1	$1	$1

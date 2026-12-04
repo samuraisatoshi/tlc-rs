@@ -97,12 +97,16 @@ fn verdict_of(output: &Output) -> (i32, Vec<String>) {
 #[test]
 fn the_pool_runs_the_requested_number_of_workers() {
     let folder = Folder::new("workers");
+    // O pool e limitado pelo numero de nucleos da maquina e por MAX_USEFUL_THREADS (4): no runner
+    // do CI, com menos nucleos, `-workers 4` roda menos. A linha carrega o numero que rodou.
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     for workers in [2, 4] {
         let output = folder.run("Diamond", workers, true);
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let expected = workers.min(4).min(cores);
         assert!(
-            stderr.contains(&format!("tlc-rs lock stats: workers={workers} ")),
-            "no pool line for -workers {workers}; the error output was:\n{stderr}"
+            stderr.contains(&format!("tlc-rs lock stats: workers={expected} ")),
+            "no pool line for -workers {workers} (expected {expected}); the error output was:\n{stderr}"
         );
     }
 }

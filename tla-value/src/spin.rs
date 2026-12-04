@@ -28,6 +28,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 /// disputa (`TLARS_LOCK_STATS`): o incremento fica no caminho lento, quando alguém espera.
 static CONTENDED: AtomicU64 = AtomicU64::new(0);
 
+/// Se a medição da disputa está ligada (`TLARS_LOCK_STATS`). Desligada, o caminho lento não toca
+/// num contador global: cada aquisição disputada virava um RMW na mesma linha de cache de todos os
+/// fios (CD-TLARS-128).
+fn stats_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("TLARS_LOCK_STATS").is_some())
+}
+
 /// As aquisições desta trava que encontraram a bandeira acesa.
 pub fn contended() -> u64 {
     CONTENDED.load(Ordering::Relaxed)
@@ -71,7 +79,9 @@ impl<T> Spin<T> {
             if !waited {
                 // Uma aquisição que esperou, contada uma vez (a medição da disputa).
                 waited = true;
-                CONTENDED.fetch_add(1, Ordering::Relaxed);
+                if stats_on() {
+                    CONTENDED.fetch_add(1, Ordering::Relaxed);
+                }
             }
             spins += 1;
             if spins < 64 {

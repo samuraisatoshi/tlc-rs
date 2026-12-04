@@ -40,3 +40,33 @@ A partir de 2026-11-29 o projeto vive em outro repositório, com outro históric
 - Denominadores depois da exclusão (2026-11-29): `check-check` 267 de 274, `eval-check` 297 de 305 (+1 excluída), `cli-check` 295 de 303, `sema-check` 382 de 382.
 - O commit `d66dfd8` diz "com teste", mas **não há `#[test]`** que exercite `is_skipped`/`drop_skipped`: a cobertura é indireta, pelos manifestos regerados e pelos denominadores das réguas. Fica registrado para uma cardtask própria (não havia card para tocar código nesta entrega).
 - Ver [[LIMITES-DECLARADOS]] (exclusão de escopo) e [[Estado-do-Projeto]] (números vigentes).
+
+## History restart — 2026-12-03
+
+**Problem:** the author e-mail of 284 of the 465 commits carried an organisation domain that must not
+stay in the repository.
+
+**Cause:** every commit up to `v0.2.2` had `julio.fabio@mc1global.com` as author or committer.
+
+**Effect:** the tree was clean of the string, but the history was not. The third acceptance criterion
+of card `CD-TLARS-059` said the history had no such domain, and the board had it marked as met. It was
+false.
+
+**Solution:** the owner authorised the removal of the historic commits.
+
+1. A full bundle was written first: `git bundle create /tmp/tlc-rs-antes-do-squash.bundle --all`,
+   then verified. It holds the complete old history, 3,3 MB.
+2. An orphan branch was created with the same tree, and committed once with a neutral author.
+3. The old branches and the 22 tags were deleted, and `main` and `staging` were force-pushed.
+4. A single tag, `v0.2.2`, was created on the new root.
+
+**Result:** the tree hash is identical before and after,
+`7394d35d1aa66114f6fcdef44763c3481d5d1207`. The repository has 3 commits, one author
+(`samuraisatoshi@users.noreply.github.com`), and `git grep -i mc1` returns nothing.
+
+**Cost:** every old SHA is gone from the remote. The release tags `v0.1.0` to `v0.2.1` exist only in
+the bundle. Any note, handoff or log that cites an old SHA now points at nothing.
+
+**Rule for the next time:** a criterion that names a command must be met with the output of that
+command. Card `CD-TLARS-059` was marked done on a criterion nobody ran.
+

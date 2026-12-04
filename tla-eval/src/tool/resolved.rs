@@ -34,6 +34,17 @@ pub(crate) struct NodeInfo {
     /// A variável lida por uma aplicação de arity 0 (`OpAppl` cujo operador é uma declaração de
     /// variável), quando é o caso; usada só quando o contexto não a liga.
     pub appl_var: Option<Nid>,
+    /// `(var, slot)` pré-resolvido para leitura direta da variável em `s0`.
+    pub appl_var_slot: Option<(Nid, u32)>,
+    /// `(var, slot)` pré-resolvido para atribuição de variável com linha (`x' = e` / `x' \in S`).
+    pub primed_var_slot: Option<(Nid, u32)>,
+    /// `tool.op_code_of(appl.operator)` pré-resolvido para `OP_APPL_KIND`.
+    pub appl_opcode: i32,
+    /// `false` quando a subárvore não contém `@` (`AT_NODE_KIND`).
+    pub has_at: bool,
+    /// Parâmetro formal único de arity 0 avaliado incondicionalmente antes de qualquer operação
+    /// falível num construtor de registro ou tupla (`ReqMessage(c) == [type |-> "req", clock |-> c]`).
+    pub strict_single_param: Option<Nid>,
     /// O valor de um literal (numeral, decimal ou cadeia), se o nó é um.
     pub literal: Option<Value>,
     /// O IR do operador puro, quando o corpo cabe na classe compilada (v2).
@@ -138,6 +149,43 @@ impl Resolved {
                 }
                 _ => None,
             };
+            let appl_var_slot = appl_var.and_then(|var| {
+                variables
+                    .iter()
+                    .position(|decl| *decl == var)
+                    .map(|slot| (var, slot as u32))
+            });
+            let appl_opcode = match &tool.sema.node(node).data {
+                Data::OpAppl(appl) => tool.op_code_of(appl.operator),
+                _ => 0,
+            };
+            let primed_var_slot = match &tool.sema.node(node).data {
+                Data::OpAppl(appl)
+                    if appl_opcode == crate::opcode::OPCODE_PRIME && appl.operands.len() == 1 =>
+                {
+                    let inner = appl.operands[0];
+                    match &tool.sema.node(inner).data {
+                        Data::OpAppl(inner_appl)
+                            if inner_appl.operands.is_empty()
+                                && tool.sema.kind(inner_appl.operator) == VARIABLE_DECL_KIND
+                                && tool.sema.arity(inner_appl.operator) == 0 =>
+                        {
+                            variables
+                                .iter()
+                                .position(|decl| *decl == inner_appl.operator)
+                                .map(|slot| (inner_appl.operator, slot as u32))
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            let has_at = may_use_at(&tool.sema, node);
+            let strict_single_param = if kind == USER_DEFINED_OP_KIND {
+                detect_strict_single_param(tool, node)
+            } else {
+                None
+            };
             let compiled = if kind == USER_DEFINED_OP_KIND {
                 let definition = tool.sema.op_def(node);
                 definition.params.as_deref().and_then(|params| {
@@ -157,6 +205,11 @@ impl Resolved {
                 thm_body,
                 var_slot,
                 appl_var,
+                appl_var_slot,
+                primed_var_slot,
+                appl_opcode,
+                has_at,
+                strict_single_param,
                 literal,
                 compiled,
             });
@@ -174,6 +227,52 @@ impl Resolved {
         let names = {
             let map = lock(&tool.names);
             (0..count as u32).map(|key| map.get(key)).collect()
+        };
+        Resolved {
+            info,
+            objects,
+            names,
+            frozen,
+        }
+    }
+
+    /// Uma cópia da tabela congelada com valores constantes independentes para uma thread de busca.
+    pub(crate) fn worker_copy(&self) -> Resolved {
+        let info = self
+            .info
+            .iter()
+            .map(|item| NodeInfo {
+                kind: item.kind,
+                is_op_def: item.is_op_def,
+                op_body: item.op_body,
+                tail: item.tail.as_ref().map(Obj::unshared_copy),
+                thm_body: item.thm_body,
+                var_slot: item.var_slot,
+                appl_var: item.appl_var,
+                appl_var_slot: item.appl_var_slot,
+                primed_var_slot: item.primed_var_slot,
+                appl_opcode: item.appl_opcode,
+                has_at: item.has_at,
+                strict_single_param: item.strict_single_param,
+                literal: item.literal.as_ref().map(Value::unshared_copy),
+                compiled: item.compiled.clone(),
+            })
+            .collect();
+        let objects = self
+            .objects
+            .iter()
+            .map(|opt| opt.as_ref().map(Obj::unshared_copy))
+            .collect();
+        let names = self.names.clone();
+        let frozen = Frozen {
+            actions: self.frozen.actions.clone(),
+            model_constraints: self.frozen.model_constraints.clone(),
+            action_constraints: self.frozen.action_constraints.clone(),
+            perms: self.frozen.perms.clone(),
+            view: self.frozen.view,
+            empty_state: crate::state::State::Mut(std::sync::Arc::new(
+                crate::state::StateMut::empty(),
+            )),
         };
         Resolved {
             info,
@@ -246,4 +345,81 @@ impl ToolInner {
             },
         }
     }
+}
+
+fn may_use_at(sema: &tla_sema::sema::Sema, node: Nid) -> bool {
+    if node.is_null() {
+        return false;
+    }
+    match sema.kind(node) {
+        AT_NODE_KIND => true,
+        LABEL_KIND => may_use_at(sema, sema.label_body(node)),
+        OP_APPL_KIND => {
+            let appl = sema.op_appl(node);
+            appl.operands.iter().any(|&arg| may_use_at(sema, arg))
+                || appl.ranges.iter().any(|&r| may_use_at(sema, r))
+        }
+        LET_IN_KIND => match &sema.node(node).data {
+            Data::LetIn(let_in) => {
+                may_use_at(sema, let_in.body)
+                    || let_in
+                        .op_defs
+                        .iter()
+                        .any(|&def| may_use_at(sema, sema.op_def(def).body))
+            }
+            _ => true,
+        },
+        SUBST_IN_KIND | AP_SUBST_IN_KIND => match &sema.node(node).data {
+            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
+                may_use_at(sema, subst.body)
+                    || subst.substs.iter().any(|sub| may_use_at(sema, sub.expr))
+            }
+            _ => true,
+        },
+        NUMERAL_KIND | DECIMAL_KIND | STRING_KIND => false,
+        _ => true,
+    }
+}
+
+fn detect_strict_single_param(tool: &ToolInner, op_def: Nid) -> Option<Nid> {
+    let def = tool.sema.op_def(op_def);
+    let [param] = def.params.as_deref()? else {
+        return None;
+    };
+    if tool.sema.arity(*param) != 0 {
+        return None;
+    }
+    let body = def.body;
+    if tool.sema.kind(body) != OP_APPL_KIND {
+        return None;
+    }
+    let appl = tool.sema.op_appl(body);
+    let opcode = tool.op_code_of(appl.operator);
+    if opcode == crate::opcode::OPCODE_RC {
+        let mut seen_param = false;
+        for pair_node in &appl.operands {
+            if tool.sema.kind(*pair_node) != OP_APPL_KIND {
+                return None;
+            }
+            let pair = &tool.sema.op_appl(*pair_node).operands;
+            if pair.len() != 2 {
+                return None;
+            }
+            let val_node = pair[1];
+            match tool.sema.kind(val_node) {
+                NUMERAL_KIND | DECIMAL_KIND | STRING_KIND => {}
+                OP_APPL_KIND => {
+                    let val_appl = tool.sema.op_appl(val_node);
+                    if !seen_param && val_appl.operator == *param && val_appl.operands.is_empty() {
+                        seen_param = true;
+                    } else {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        return seen_param.then_some(*param);
+    }
+    None
 }

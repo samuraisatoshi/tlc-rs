@@ -32,6 +32,13 @@ impl SetUnion {
             cache: LazyCache::default(),
         }
     }
+
+    pub fn unshared_copy(&self) -> SetUnion {
+        SetUnion {
+            set: self.set.unshared_copy(),
+            cache: self.cache.unshared_copy(),
+        }
+    }
 }
 
 impl LazySet for SetUnion {

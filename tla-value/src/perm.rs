@@ -3,8 +3,6 @@
 //! Derivado de `tlc2/value/impl/MVPerm.java e MVPerms.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
-use std::sync::Arc;
-
 use crate::error::{fail, VResult};
 use crate::model::{self, ModelValue};
 use crate::value::Value;
@@ -13,7 +11,7 @@ use crate::value::Value;
 /// nenhum se fica no lugar.
 #[derive(Debug, Clone)]
 pub struct MVPerm {
-    elems: Vec<Option<Arc<ModelValue>>>,
+    elems: Vec<Option<ModelValue>>,
     count: usize,
 }
 
@@ -32,25 +30,25 @@ impl MVPerm {
     }
 
     /// `get(k)`: para onde `k` vai, se vai.
-    pub fn get(&self, key: &ModelValue) -> Option<Arc<ModelValue>> {
-        self.elems[key.index as usize].clone()
+    pub fn get(&self, key: &ModelValue) -> Option<ModelValue> {
+        self.elems[key.index as usize]
     }
 
     /// `put(m1, m2)`: só registra se são diferentes e `m1` ainda não vai a lugar nenhum. A
     /// comparação é o `equals` dos valores de modelo, que recusa valores de tipos diferentes.
-    pub fn put(&mut self, key: &Arc<ModelValue>, value: &Arc<ModelValue>) -> VResult<()> {
-        let same = Value::Model(Arc::clone(key)).equals(&Value::Model(Arc::clone(value)))?;
+    pub fn put(&mut self, key: &ModelValue, value: &ModelValue) -> VResult<()> {
+        let same = Value::Model(*key).equals(&Value::Model(*value))?;
         if !same && self.elems[key.index as usize].is_none() {
-            self.elems[key.index as usize] = Some(Arc::clone(value));
+            self.elems[key.index as usize] = Some(*value);
             self.count += 1;
         }
         Ok(())
     }
 
-    fn put_at(&mut self, index: usize, value: Option<&Arc<ModelValue>>) {
+    fn put_at(&mut self, index: usize, value: Option<ModelValue>) {
         if self.elems[index].is_none() {
             if let Some(value) = value {
-                self.elems[index] = Some(Arc::clone(value));
+                self.elems[index] = Some(value);
                 self.count += 1;
             }
         }
@@ -62,9 +60,9 @@ impl MVPerm {
         let mut result = MVPerm::new();
         for (i, slot) in self.elems.iter().enumerate() {
             match slot {
-                None => result.put_at(i, other.elems[i].as_ref()),
-                Some(target) => match &other.elems[target.index as usize] {
-                    None => result.put_at(i, Some(target)),
+                None => result.put_at(i, other.elems[i]),
+                Some(target) => match other.elems[target.index as usize] {
+                    None => result.put_at(i, Some(*target)),
                     Some(next) => {
                         if mvs[i].val != next.val {
                             result.put_at(i, Some(next));
@@ -77,8 +75,8 @@ impl MVPerm {
     }
 
     /// `getAllModelValues()`.
-    pub fn all_model_values(&self) -> Vec<Arc<ModelValue>> {
-        self.elems.iter().flatten().cloned().collect()
+    pub fn all_model_values(&self) -> Vec<ModelValue> {
+        self.elems.iter().flatten().copied().collect()
     }
 }
 

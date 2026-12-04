@@ -13,7 +13,6 @@ use tla_value::record::Record;
 use tla_value::Value;
 
 use super::support::{cast_int, eval_error, ppr};
-use crate::state::StateMut;
 
 const MULTIPLIER: i64 = 0x5DEE_CE66D;
 const MASK: i64 = (1 << 48) - 1;
@@ -81,8 +80,8 @@ impl JavaRandom {
 /// thread (`IdThread.currentState`).
 struct Slot {
     rng: Option<JavaRandom>,
-    current: Option<(Arc<StateMut>, i64, u32)>,
-    initialized_for: Option<Arc<StateMut>>,
+    current: Option<(i64, u32)>,
+    initialized: bool,
 }
 
 impl Slot {
@@ -90,7 +89,7 @@ impl Slot {
         Slot {
             rng: None,
             current: None,
-            initialized_for: None,
+            initialized: false,
         }
     }
 }
@@ -141,7 +140,7 @@ pub fn reset_random() {
             &mut random.main
         };
         slot.rng = None;
-        slot.initialized_for = None;
+        slot.initialized = false;
     });
 }
 
@@ -154,7 +153,7 @@ pub fn set_random_worker(in_worker: bool) {
 /// `IdThread.setCurrentState(state)` e `resetCurrentState()`: o estado cujos sucessores a thread
 /// corrente gera, com a impressão digital e o nível dele. Sem ele (estados iniciais) o gerador do
 /// worker também segue a sequência da semente.
-pub fn set_current_state(state: Option<(Arc<StateMut>, u64, u32)>) {
+pub fn set_current_state(state: Option<(u64, u32)>) {
     RANDOM.with(|random| {
         let mut random = random.borrow_mut();
         let slot = if random.in_worker {
@@ -162,7 +161,8 @@ pub fn set_current_state(state: Option<(Arc<StateMut>, u64, u32)>) {
         } else {
             &mut random.main
         };
-        slot.current = state.map(|(state, fingerprint, level)| (state, fingerprint as i64, level));
+        slot.current = state.map(|(fingerprint, level)| (fingerprint as i64, level));
+        slot.initialized = false;
     });
 }
 
@@ -175,7 +175,7 @@ pub fn current_level() -> Option<u32> {
         } else {
             &random.main
         };
-        slot.current.as_ref().map(|(_, _, level)| *level)
+        slot.current.as_ref().map(|(_, level)| *level)
     })
 }
 
@@ -192,18 +192,15 @@ fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
         let Slot {
             rng,
             current,
-            initialized_for,
+            initialized,
         } = slot;
         let rng = rng.get_or_insert_with(|| JavaRandom::new(seed));
         if worker {
-            // `TLCStateRandom.initialize()`: um estado novo (por identidade) reinicia o gerador.
-            if let Some((state, fingerprint, _)) = current {
-                let already = initialized_for
-                    .as_ref()
-                    .is_some_and(|known| Arc::ptr_eq(known, state));
-                if !already {
+            // `TLCStateRandom.initialize()`: um estado novo reinicia o gerador.
+            if let Some((fingerprint, _)) = current {
+                if !*initialized {
                     *rng = JavaRandom::new(*fingerprint ^ seed);
-                    *initialized_for = Some(Arc::clone(state));
+                    *initialized = true;
                 }
             }
         }

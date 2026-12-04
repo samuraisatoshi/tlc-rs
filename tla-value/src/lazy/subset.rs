@@ -34,6 +34,14 @@ impl SetSubset {
         }
     }
 
+    pub fn unshared_copy(&self) -> SetSubset {
+        SetSubset {
+            set: self.set.unshared_copy(),
+            cache: self.cache.unshared_copy(),
+            empty_done: Arc::new(AtomicBool::new(self.empty_done.load(Ordering::Relaxed))),
+        }
+    }
+
     /// `elementsNormalized()`: os subconjuntos por tamanho e, dentro do tamanho, por índices
     /// crescentes, cada um já normalizado.
     fn elements_normalized(&self) -> VResult<Elements> {

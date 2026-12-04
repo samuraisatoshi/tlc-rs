@@ -24,21 +24,22 @@ impl ToolInner {
     /// `isInModel(state)`: o estado satisfaz as restrições de estado do modelo.
     pub fn is_in_model(&self, state: &State) -> VResult<bool> {
         match self.frozen() {
-            Some(frozen) => self.in_model(&frozen.model_constraints, state),
+            Some(frozen) => self.in_model(&frozen.model_constraints, state, &frozen.empty_state),
             None => {
                 let constraints = lock(&self.spec).model_constraints.clone();
-                self.in_model(&constraints, state)
+                let empty = self.empty_state();
+                self.in_model(&constraints, state, &empty)
             }
         }
     }
 
-    fn in_model(&self, constraints: &[Nid], state: &State) -> VResult<bool> {
+    fn in_model(&self, constraints: &[Nid], state: &State, empty: &State) -> VResult<bool> {
         for constraint in constraints {
             let bval = self.eval(
                 *constraint,
                 &Context::empty(),
                 state,
-                Some(&self.empty_state()),
+                Some(empty),
                 eval_control::CLEAR,
             )?;
             if !self.boolean_or_fail(bval, *constraint)? {
@@ -97,7 +98,10 @@ impl ToolInner {
 
     /// `isValid(act, state)`: o predicado vale no estado.
     pub fn is_valid_in(&self, act: &Action, state: &State) -> VResult<bool> {
-        self.is_valid(act, state, &self.empty_state())
+        match self.frozen() {
+            Some(frozen) => self.is_valid(act, state, &frozen.empty_state),
+            None => self.is_valid(act, state, &self.empty_state()),
+        }
     }
 
     /// `isValid(expr)`: a expressão vale sem estado algum.

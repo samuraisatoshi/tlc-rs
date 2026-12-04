@@ -79,11 +79,7 @@ impl Checker {
             };
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
-            tla_eval::modules::set_current_state(Some((
-                Arc::clone(&current.state),
-                fingerprint,
-                level,
-            )));
+            tla_eval::modules::set_current_state(Some((fingerprint, level)));
             self.publish();
             let before = self.generated;
             let state = State::Mut(Arc::clone(&current.state));
@@ -258,7 +254,9 @@ impl NextAdapter<'_> {
                 writer.successor(current_fp, fingerprint, &text, !seen, level, Some(&name));
             }
             // `isSeenState`: o sucessor entra no conjunto do liveness, visto ou não.
-            self.successors.push((Arc::clone(successor), fingerprint));
+            if self.checker.liveness.is_some() {
+                self.successors.push((Arc::clone(successor), fingerprint));
+            }
             if !seen {
                 // `Worker.isSeenState:391`: o estado novo conta na raiz da ação (CD-TLARS-049).
                 tla_eval::coverage::secondary(action.pred);
@@ -282,9 +280,12 @@ impl NextAdapter<'_> {
             return Err(ValueError::stop());
         }
         if let Some(loc) = location {
+            let record = self.checker.trace.record(loc);
             self.checker.queue.enqueue(Entry {
                 state: Arc::clone(successor),
                 loc,
+                fingerprint: record.fingerprint,
+                level: record.level,
             });
             self.checker.publish();
         }

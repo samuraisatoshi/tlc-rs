@@ -22,7 +22,7 @@ pub(super) const WORKER_STACK_BYTES: usize = 512 * 1024 * 1024;
 pub(super) const BATCH: usize = 32;
 /// Quantos pedaços o conjunto de impressões digitais tem por thread: mais pedaços que threads, para
 /// dois estados quentes não disputarem a mesma trava.
-pub(super) const SHARDS_PER_THREAD: usize = 4;
+pub(super) const SHARDS_PER_THREAD: usize = 16;
 /// O maior conjunto que baixa a parede nesta máquina, medido de novo em 2026-12-04 sobre o código de
 /// `main` (o teto anterior, 4, veio da branch `record/cd-108-pool`, que tinha outro código):
 /// `MCLamportMutex`, 724 274 estados, três execuções por ponto.
@@ -128,18 +128,6 @@ impl Shared {
         }
     }
 
-    /// Termina `remaining` estados em voo. O último avisa quem espera que a busca pode ter acabado.
-    pub(super) fn finish(&self, remaining: usize) {
-        if remaining == 0 {
-            return;
-        }
-        let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
-        work.inflight -= remaining;
-        if work.inflight == 0 {
-            self.available.notify_all();
-        }
-    }
-
     /// O conjunto de impressões digitais: `true` quando o estado já era conhecido.
     pub(super) fn put(&self, fingerprint: u64) -> bool {
         let shard = (fingerprint & self.fps_mask) as usize;
@@ -153,21 +141,26 @@ impl Shared {
         seen
     }
 
-    /// Põe na fila, numa tomada de trava só, os sucessores novos de um estado.
-    pub(super) fn enqueue_all(&self, entries: Vec<Entry>) {
-        if entries.is_empty() {
+    /// Põe na fila os sucessores novos de um estado e desconta o estado terminado numa tomada de
+    /// trava só.
+    pub(super) fn enqueue_and_finish(&self, entries: Vec<Entry>, done: usize) {
+        let count = entries.len();
+        if count == 0 && done == 0 {
             return;
         }
-        let count = entries.len();
         let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
-        work.queue.extend(entries);
-        // O contador sobe com a trava na mão: `take` subtrai com ela, e subir depois podia fazer a
-        // conta passar por baixo de zero (CD-TLARS-128).
-        self.queue_len.fetch_add(count, Ordering::Relaxed);
+        if count > 0 {
+            work.queue.extend(entries);
+            self.queue_len.fetch_add(count, Ordering::Relaxed);
+        }
+        work.inflight -= done;
+        let wake_all = work.inflight == 0 && work.queue.is_empty();
         drop(work);
-        // Um aviso basta: quem acorda tira um lote de até BATCH estados. `notify_all` acordava os
-        // oito fios para um só pegar o trabalho (CD-TLARS-128).
-        self.available.notify_one();
+        if wake_all {
+            self.available.notify_all();
+        } else if count > 0 {
+            self.available.notify_one();
+        }
     }
 
     /// `TLCGet("diameter")`, `"distinct"` e `"queue"`: o que a thread da expansão vê do total.

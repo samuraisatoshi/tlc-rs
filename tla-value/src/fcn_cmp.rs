@@ -51,61 +51,74 @@ impl Value {
                 other.ppr()?
             ));
         };
-        this.normalize()?;
-        fcn.normalize()?;
+        let (this_dom, this_vals) = this.normalized_parts()?;
+        let (other_dom, other_vals) = fcn.normalized_parts()?;
         if let Some(this_intv) = this.intv {
             if let Some(other_intv) = fcn.intv {
                 if !Value::Interval(this_intv).equals(&Value::Interval(other_intv))? {
                     return Ok(false);
                 }
-                for i in 0..this.raw_len() {
-                    if !this.value_at(i).equals(&fcn.value_at(i))? {
+                for (a, b) in this_vals.iter().zip(other_vals) {
+                    if !a.equals(b)? {
                         return Ok(false);
                     }
                 }
             } else {
-                if fcn.domain_len() as i32 != this_intv.size()? {
+                let o_dom = other_dom.unwrap_or_else(|| crate::value::npe());
+                if o_dom.len() as i32 != this_intv.size()? {
                     return Ok(false);
                 }
-                for i in 0..fcn.domain_len() {
-                    let d_elem = fcn.domain_at(i);
-                    let Value::Int(value) = d_elem else {
-                        return fail(format!(
-                            "Attempted to compare an integer with non-integer:\n{}.",
-                            d_elem.ppr()?
-                        ));
+                for (i, (d_elem, (a, b))) in o_dom
+                    .iter()
+                    .zip(this_vals.iter().zip(other_vals))
+                    .enumerate()
+                {
+                    let dom_eq = match d_elem {
+                        Value::Int(value) => *value == this_intv.low.wrapping_add(i as i32),
+                        _ => {
+                            return fail(format!(
+                                "Attempted to compare an integer with non-integer:\n{}.",
+                                d_elem.ppr()?
+                            ))
+                        }
                     };
-                    if value != this_intv.low.wrapping_add(i as i32)
-                        || !this.value_at(i).equals(&fcn.value_at(i))?
-                    {
+                    if !dom_eq || !a.equals(b)? {
                         return Ok(false);
                     }
                 }
             }
         } else {
-            if this.raw_len() != fcn.raw_len() {
+            if this_vals.len() != other_vals.len() {
                 return Ok(false);
             }
+            let t_dom = this_dom.unwrap_or_else(|| crate::value::npe());
             if let Some(other_intv) = fcn.intv {
-                for i in 0..this.domain_len() {
-                    let d_elem = this.domain_at(i);
-                    let Value::Int(value) = d_elem else {
-                        return fail(format!(
-                            "Attempted to compare an integer with non-integer:\n{}.",
-                            d_elem.ppr()?
-                        ));
+                for (i, (d_elem, (a, b))) in t_dom
+                    .iter()
+                    .zip(this_vals.iter().zip(other_vals))
+                    .enumerate()
+                {
+                    let dom_eq = match d_elem {
+                        Value::Int(value) => *value == other_intv.low.wrapping_add(i as i32),
+                        _ => {
+                            return fail(format!(
+                                "Attempted to compare an integer with non-integer:\n{}.",
+                                d_elem.ppr()?
+                            ))
+                        }
                     };
-                    if value != other_intv.low.wrapping_add(i as i32)
-                        || !this.value_at(i).equals(&fcn.value_at(i))?
-                    {
+                    if !dom_eq || !a.equals(b)? {
                         return Ok(false);
                     }
                 }
             } else {
-                for i in 0..this.domain_len() {
-                    if !this.domain_at(i).equals(&fcn.domain_at(i))?
-                        || !this.value_at(i).equals(&fcn.value_at(i))?
-                    {
+                let o_dom = other_dom.unwrap_or_else(|| crate::value::npe());
+                for ((da, db), (va, vb)) in t_dom
+                    .iter()
+                    .zip(o_dom)
+                    .zip(this_vals.iter().zip(other_vals))
+                {
+                    if !da.equals(db)? || !va.equals(vb)? {
                         return Ok(false);
                     }
                 }
@@ -118,24 +131,24 @@ impl Value {
 fn compare_other_interval(this: &FcnRcd, fcn: &FcnRcd) -> VResult<i32> {
     for i in 0..this.domain_len() {
         if let Some(other_intv) = fcn.intv {
-            let d_elem = this.domain_at(i);
-            let Value::Int(value) = d_elem else {
-                return fail(format!(
+            let result = this.with_domain_unlocked(i, |d_elem| match d_elem {
+                Value::Int(value) => Ok(value.wrapping_sub(other_intv.low.wrapping_add(i as i32))),
+                _ => fail(format!(
                     "Attempted to compare integer with non-integer\n{}.",
                     d_elem.ppr()?
-                ));
-            };
-            let result = value.wrapping_sub(other_intv.low.wrapping_add(i as i32));
+                )),
+            })?;
             if result != 0 {
                 return Ok(result);
             }
         } else {
-            let result = this.domain_at(i).compare_to(&fcn.domain_at(i))?;
+            let result =
+                this.with_domain_unlocked(i, |a| fcn.with_domain_unlocked(i, |b| a.compare_to(b)))?;
             if result != 0 {
                 return Ok(result);
             }
         }
-        let result = this.value_at(i).compare_to(&fcn.value_at(i))?;
+        let result = this.with_value(i, |a| fcn.with_value(i, |b| a.compare_to(b)))?;
         if result != 0 {
             return Ok(result);
         }
@@ -151,25 +164,24 @@ fn compare_to_interval(this: &FcnRcd, fcn: &FcnRcd) -> VResult<i32> {
             return Ok(result);
         }
         for i in 0..this.raw_len() {
-            let result = this.value_at(i).compare_to(&fcn.value_at(i))?;
+            let result = this.with_value(i, |a| fcn.with_value(i, |b| a.compare_to(b)))?;
             if result != 0 {
                 return Ok(result);
             }
         }
     } else {
         for i in 0..fcn.domain_len() {
-            let d_elem = fcn.domain_at(i);
-            let Value::Int(value) = d_elem else {
-                return fail(format!(
+            let result = fcn.with_domain_unlocked(i, |d_elem| match d_elem {
+                Value::Int(value) => Ok(this_intv.low.wrapping_add(i as i32).wrapping_sub(*value)),
+                _ => fail(format!(
                     "Attempted to compare integer with non-integer:\n{}.",
                     d_elem.ppr()?
-                ));
-            };
-            let result = this_intv.low.wrapping_add(i as i32).wrapping_sub(value);
+                )),
+            })?;
             if result != 0 {
                 return Ok(result);
             }
-            let result = this.value_at(i).compare_to(&fcn.value_at(i))?;
+            let result = this.with_value(i, |a| fcn.with_value(i, |b| a.compare_to(b)))?;
             if result != 0 {
                 return Ok(result);
             }

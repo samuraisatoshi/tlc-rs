@@ -44,11 +44,10 @@ impl Value {
                 crate::ppr("UNDEF")
             )),
             Value::Set(set) => {
-                set.normalize()?;
-                let len = set.raw_len();
-                let mut fp = fp64.extend_byte_int(fp, kind::SETENUMVALUE, len as i32);
-                for i in 0..len {
-                    fp = set.raw_at(i).fingerprint(fp64, fp)?;
+                let elems = set.normalized_elems()?;
+                let mut fp = fp64.extend_byte_int(fp, kind::SETENUMVALUE, elems.len() as i32);
+                for elem in elems {
+                    fp = elem.fingerprint(fp64, fp)?;
                 }
                 Ok(fp)
             }
@@ -68,38 +67,35 @@ impl Value {
                 Ok(fp)
             }
             Value::Record(record) => {
-                record.normalize()?;
-                let len = record.len();
-                let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, len as i32);
-                for i in 0..len {
+                let (names, values) = record.normalized_parts()?;
+                let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, names.len() as i32);
+                for (&name, value) in names.iter().zip(values) {
                     // o nome do campo entra pelo texto, não pelo número de internação
-                    fp = tla_intern::with_text(record.name_at(i), |name| {
-                        extend_string_value(fp64, fp, name)
-                    })
-                    .unwrap_or_else(|| extend_string_value(fp64, fp, ""));
-                    fp = record.with_value(i, |value| value.fingerprint(fp64, fp))?;
+                    fp = tla_intern::with_text(name, |text| extend_string_value(fp64, fp, text))
+                        .unwrap_or_else(|| extend_string_value(fp64, fp, ""));
+                    fp = value.fingerprint(fp64, fp)?;
                 }
                 Ok(fp)
             }
             Value::Fcn(fcn) => {
-                fcn.normalize()?;
-                let len = fcn.raw_len();
-                let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, len as i32);
+                let (domain, values) = fcn.normalized_parts()?;
+                let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, values.len() as i32);
                 match fcn.intv {
                     None => {
-                        for i in 0..len {
-                            fp = fcn.with_domain(i, |domain| domain.fingerprint(fp64, fp))?;
-                            fp = fcn.with_value(i, |value| value.fingerprint(fp64, fp))?;
+                        let dom = domain.unwrap_or_else(|| crate::value::npe());
+                        for (d, v) in dom.iter().zip(values) {
+                            fp = d.fingerprint(fp64, fp)?;
+                            fp = v.fingerprint(fp64, fp)?;
                         }
                     }
                     Some(intv) => {
-                        for i in 0..len {
+                        for (i, v) in values.iter().enumerate() {
                             fp = fp64.extend_byte_int(
                                 fp,
                                 kind::INTVALUE,
                                 (i as i32).wrapping_add(intv.low),
                             );
-                            fp = fcn.with_value(i, |value| value.fingerprint(fp64, fp))?;
+                            fp = v.fingerprint(fp64, fp)?;
                         }
                     }
                 }
@@ -123,7 +119,11 @@ impl Value {
 
 /// O que `StringValue` e os nomes de campo de `RecordValue` põem na impressão: o tipo cadeia, o
 /// comprimento em unidades UTF-16 e o texto.
+#[inline]
 fn extend_string_value(fp64: &Fp64, fp: u64, text: &str) -> u64 {
+    if text.is_ascii() {
+        return fp64.extend_ascii_str(fp, kind::STRINGVALUE, text.as_bytes());
+    }
     let fp = fp64.extend_byte_int(fp, kind::STRINGVALUE, text.encode_utf16().count() as i32);
     fp64.extend_str(fp, text)
 }

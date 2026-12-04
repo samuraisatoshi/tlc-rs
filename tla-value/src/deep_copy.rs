@@ -8,11 +8,68 @@ use std::sync::Arc;
 use crate::error::VResult;
 use crate::fcn_rcd::FcnRcd;
 use crate::record::Record;
+use crate::set_enum::SetEnum;
 use crate::spin::lock;
 use crate::tuple::Tuple;
 use crate::value::Value;
 
 impl Value {
+    /// Uma cópia profunda com objetos `Arc` novos para isolar as threads da busca em largura:
+    /// diferente de `deep_copy`, também descompartilha conjuntos enumerados, domínios de funções e
+    /// conjuntos preguiçosos para que duas threads não disputem a mesma contagem de referência.
+    pub fn unshared_copy(&self) -> Value {
+        match self {
+            Value::Set(set) => {
+                let elems = (0..set.raw_len())
+                    .map(|i| set.raw_at(i).unshared_copy())
+                    .collect();
+                Value::Set(Arc::new(SetEnum::new(elems, set.is_normalized())))
+            }
+            Value::Tuple(tuple) => {
+                let elems = tuple.elems.iter().map(Value::unshared_copy).collect();
+                Value::Tuple(Arc::new(Tuple { elems }))
+            }
+            Value::Record(record) => {
+                let values = (0..record.len())
+                    .map(|i| record.value_at(i).unshared_copy())
+                    .collect();
+                Value::Record(Arc::new(Record::new(
+                    record.names_vec(),
+                    values,
+                    record.is_normalized(),
+                )))
+            }
+            Value::Fcn(fcn) => {
+                let values = (0..fcn.raw_len())
+                    .map(|i| fcn.value_at(i).unshared_copy())
+                    .collect();
+                if let Some(intv) = fcn.intv {
+                    Value::Fcn(Arc::new(FcnRcd::from_interval(intv, values)))
+                } else {
+                    let domain = fcn
+                        .domain_vec()
+                        .into_iter()
+                        .map(|v| v.unshared_copy())
+                        .collect();
+                    Value::Fcn(Arc::new(FcnRcd::from_domain(
+                        domain,
+                        values,
+                        fcn.is_normalized(),
+                    )))
+                }
+            }
+            Value::Cup(set) => Value::Cup(Arc::new(set.unshared_copy())),
+            Value::Cap(set) => Value::Cap(Arc::new(set.unshared_copy())),
+            Value::Diff(set) => Value::Diff(Arc::new(set.unshared_copy())),
+            Value::Union(set) => Value::Union(Arc::new(set.unshared_copy())),
+            Value::Subset(set) => Value::Subset(Arc::new(set.unshared_copy())),
+            Value::SetOfFcns(set) => Value::SetOfFcns(Arc::new(set.unshared_copy())),
+            Value::SetOfRcds(set) => Value::SetOfRcds(Arc::new(set.unshared_copy())),
+            Value::SetOfTuples(set) => Value::SetOfTuples(Arc::new(set.unshared_copy())),
+            other => other.clone(),
+        }
+    }
+
     /// `deepCopy()`.
     pub fn deep_copy(&self) -> VResult<Value> {
         crate::source::guard(self, || self.deep_copy_unguarded())

@@ -150,7 +150,8 @@ fn worker(shared: &Shared, sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stre
     // função de impressão digital; a thread nova parte das mesmas.
     tla_eval::vars::install(shared.variables.clone());
     tla_value::model::install(shared.model.clone());
-    tla_eval::modules::set_fp64(Arc::clone(&shared.tool.fp64));
+    let tool = shared.tool.worker_copy();
+    tla_eval::modules::set_fp64(Arc::clone(&tool.fp64));
     tla_msg::sink::set_warnings(shared.warnings);
     tla_eval::modules::install_checker();
     tla_eval::modules::set_random_seed(shared.seed);
@@ -170,21 +171,21 @@ fn worker(shared: &Shared, sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stre
         }
         let mut rest = batch.into_iter();
         while let Some(entry) = rest.next() {
-            expand(shared, entry, &mut local);
+            let pending = expand(shared, &tool, entry, &mut local);
             // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
             if shared.stop.load(Ordering::Acquire) {
                 // O estado em mãos e os do lote que sobraram não serão expandidos: saem da conta.
-                shared.finish(rest.len() + 1);
+                shared.enqueue_and_finish(pending, rest.len() + 1);
                 break 'search;
             }
             if tla_eval::modules::stop_requested() {
                 shared.stop.store(true, Ordering::Release);
                 shared.available.notify_all();
-                shared.finish(rest.len() + 1);
+                shared.enqueue_and_finish(pending, rest.len() + 1);
                 break 'search;
             }
-            shared.finish(1);
+            shared.enqueue_and_finish(pending, 1);
         }
     }
     shared
@@ -205,31 +206,42 @@ fn flush_lines(sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>
 }
 
 /// Expande o estado: a mesma ordem de `Worker.addElement`, com o erro guardado em vez de impresso.
-fn expand(shared: &Shared, entry: Entry, local: &mut OutDegree) {
-    let (fingerprint, level) = {
-        let trace = shared.trace.lock().unwrap_or_else(|e| e.into_inner());
-        let record = trace.record(entry.loc);
-        (record.fingerprint, record.level)
-    };
-    tla_eval::modules::set_current_state(Some((Arc::clone(&entry.state), fingerprint, level)));
+fn expand(
+    shared: &Shared,
+    tool: &tla_eval::tool::Tool,
+    entry: Entry,
+    local: &mut OutDegree,
+) -> Vec<Entry> {
+    tla_eval::modules::set_current_state(Some((entry.fingerprint, entry.level)));
     // O `TLCGet` da expansão vê os totais vivos, como no `Worker` de um thread.
     shared.publish();
     let state = State::Mut(Arc::clone(&entry.state));
     let mut adapter = Adapter {
         shared,
+        tool,
         current: entry.clone(),
         unseen: 0,
         added: 0,
         failed: false,
+        drop_last_pending: false,
         pending: Vec::new(),
     };
-    let outcome = catch_throwable(|| shared.tool.get_next_states(&mut adapter, &state));
+    let outcome = catch_throwable(|| tool.get_next_states(&mut adapter, &state));
     let added = adapter.added;
     let unseen = adapter.unseen;
     let failed = adapter.failed;
-    let pending = std::mem::take(&mut adapter.pending);
+    let drop_last_pending = adapter.drop_last_pending;
+    let mut pending = std::mem::take(&mut adapter.pending);
     drop(adapter);
-    shared.enqueue_all(pending);
+    if !pending.is_empty() {
+        let mut trace = shared.trace.lock().unwrap_or_else(|e| e.into_inner());
+        for item in &mut pending {
+            item.loc = trace.write_successor(entry.loc, item.fingerprint);
+        }
+    }
+    if drop_last_pending {
+        pending.pop();
+    }
     match outcome {
         Ok(()) => {
             local.add_sample(unseen);
@@ -249,11 +261,13 @@ fn expand(shared: &Shared, entry: Entry, local: &mut OutDegree) {
             }
         }
     }
+    pending
 }
 
 /// `Worker` como quem recebe cada sucessor, escrevendo no estado partilhado.
 struct Adapter<'a> {
     shared: &'a Shared,
+    tool: &'a tla_eval::tool::Tool,
     current: Entry,
     /// Os sucessores novos deste estado, para o grau de saída.
     unseen: usize,
@@ -261,6 +275,8 @@ struct Adapter<'a> {
     added: usize,
     /// Uma `Fault` já foi guardada: o erro que sobe daqui não se classifica de novo.
     failed: bool,
+    /// O último sucessor novo falhou na invariante ou propriedade: entra no traço, mas não na fila.
+    drop_last_pending: bool,
     /// Os sucessores novos deste estado, que entram na fila numa tomada de trava só.
     pending: Vec<Entry>,
 }
@@ -295,7 +311,7 @@ impl Adapter<'_> {
         action: &Action,
         successor: &Arc<StateMut>,
     ) -> VResult<()> {
-        let tool = &self.shared.tool;
+        let tool = self.tool;
         let succ_state = State::Mut(Arc::clone(successor));
         if !tool.is_good_state(&succ_state) {
             self.failed = true;
@@ -309,41 +325,59 @@ impl Adapter<'_> {
         let in_model =
             tool.is_in_model(&succ_state)? && tool.is_in_actions(current, &succ_state)?;
         let mut unseen = true;
-        let mut location = None;
         if in_model {
             let fingerprint = tool.state_fingerprint(successor)?;
             let seen = self.shared.put(fingerprint);
             if !seen {
-                let (loc, level) = {
-                    let mut trace = self.shared.trace.lock().unwrap_or_else(|e| e.into_inner());
-                    let loc = trace.write_successor(self.current.loc, fingerprint);
-                    let level = trace.level(loc);
-                    (loc, level)
-                };
-                self.shared.max_level.fetch_max(level, Ordering::Relaxed);
+                let next_level = self.current.level.saturating_add(1);
+                if self.unseen == 0 {
+                    self.shared
+                        .max_level
+                        .fetch_max(next_level, Ordering::Relaxed);
+                }
                 self.unseen += 1;
-                location = Some(loc);
+                self.pending.push(Entry {
+                    state: Arc::clone(successor),
+                    loc: 0,
+                    fingerprint,
+                    level: next_level,
+                });
             }
             unseen = !seen;
         }
-        if unseen && self.check_invariants(&succ_state, successor)? {
-            return Err(ValueError::stop());
+        if unseen {
+            match self.check_invariants(&succ_state, successor) {
+                Ok(false) => {}
+                Ok(true) => {
+                    self.drop_last_pending = true;
+                    return Err(ValueError::stop());
+                }
+                Err(err) => {
+                    self.drop_last_pending = true;
+                    return Err(err);
+                }
+            }
         }
-        if self.check_implied(current, &succ_state, successor)? {
-            return Err(ValueError::stop());
+        match self.check_implied(current, &succ_state, successor) {
+            Ok(false) => Ok(()),
+            Ok(true) => {
+                if in_model && unseen {
+                    self.drop_last_pending = true;
+                }
+                Err(ValueError::stop())
+            }
+            Err(err) => {
+                if in_model && unseen {
+                    self.drop_last_pending = true;
+                }
+                Err(err)
+            }
         }
-        if let Some(loc) = location {
-            self.pending.push(Entry {
-                state: Arc::clone(successor),
-                loc,
-            });
-        }
-        Ok(())
     }
 
     /// `doNextCheckInvariants`: `true` se alguma invariante falhou ou não pôde ser avaliada.
     fn check_invariants(&mut self, succ_state: &State, successor: &Arc<StateMut>) -> VResult<bool> {
-        let tool = &self.shared.tool;
+        let tool = self.tool;
         for (action, name) in self.shared.invariants.iter() {
             match catch_throwable(|| tool.is_valid_in(action, succ_state)) {
                 Ok(true) => {}
@@ -385,7 +419,7 @@ impl Adapter<'_> {
         succ_state: &State,
         successor: &Arc<StateMut>,
     ) -> VResult<bool> {
-        let tool = &self.shared.tool;
+        let tool = self.tool;
         for (action, name) in self.shared.implied_actions.iter() {
             match catch_throwable(|| tool.is_valid(action, current_state, succ_state)) {
                 Ok(true) => {}

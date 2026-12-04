@@ -249,7 +249,12 @@ impl Checker {
                         // O `stateStack[curLevel]` do jar é sobrescrito: a pilha é o caminho.
                         stack.truncate(current + 1);
                         stack.push(Frame {
-                            entry: Entry { state, loc: 0 },
+                            entry: Entry {
+                                state,
+                                loc: 0,
+                                fingerprint: fp,
+                                level: (current + 2) as u32,
+                            },
                             fingerprint: fp,
                             successors: Vec::new(),
                         });

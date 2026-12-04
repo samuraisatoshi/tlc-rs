@@ -28,7 +28,7 @@ pub enum Value {
     Bool(bool),
     Int(i32),
     Str(Tok),
-    Model(Arc<ModelValue>),
+    Model(ModelValue),
     Undef,
     Set(Arc<SetEnum>),
     Interval(Interval),
@@ -57,6 +57,11 @@ pub enum Value {
     Null,
 }
 
+thread_local! {
+    static EMPTY_SET: Value = Value::Set(Arc::new(SetEnum::new(Vec::new(), true)));
+    static EMPTY_TUPLE: Value = Value::Tuple(Arc::new(Tuple { elems: Vec::new() }));
+}
+
 impl Value {
     /// Um valor que o avaliador define (`LazyValue`, `FcnLambdaValue`, ...).
     pub fn ext(object: impl ExtValue + 'static) -> Value {
@@ -75,6 +80,9 @@ impl Value {
 
     /// `new SetEnumValue(elems, isNorm)`.
     pub fn set(elems: Vec<Value>, is_norm: bool) -> Value {
+        if elems.is_empty() {
+            return EMPTY_SET.with(Value::clone);
+        }
         Value::Set(Arc::new(SetEnum::new(elems, is_norm)))
     }
 
@@ -85,6 +93,9 @@ impl Value {
 
     /// `new TupleValue(elems)`.
     pub fn tuple(elems: Vec<Value>) -> Value {
+        if elems.is_empty() {
+            return EMPTY_TUPLE.with(Value::clone);
+        }
         Value::Tuple(Arc::new(Tuple { elems }))
     }
 
@@ -164,7 +175,7 @@ impl Value {
             (Value::Str(a), Value::Str(b)) => a == b,
             (Value::Undef, Value::Undef) => true,
             (Value::Interval(a), Value::Interval(b)) => a == b,
-            (Value::Model(a), Value::Model(b)) => Arc::ptr_eq(a, b),
+            (Value::Model(a), Value::Model(b)) => a.val == b.val,
             (Value::Set(a), Value::Set(b)) => Arc::ptr_eq(a, b),
             (Value::Tuple(a), Value::Tuple(b)) => Arc::ptr_eq(a, b),
             (Value::Record(a), Value::Record(b)) => Arc::ptr_eq(a, b),

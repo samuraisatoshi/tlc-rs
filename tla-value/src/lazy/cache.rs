@@ -3,7 +3,7 @@
 //! Derivado de `tlc2/value/impl/SetCupValue.java (cupSet, convertAndCache), SetEnumValue.java (DummyEnum)` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::error::VResult;
 use crate::set_enum::SetEnum;
@@ -24,15 +24,16 @@ enum Cached {
 
 /// O campo `cupSet` (e `capSet`, `realSet`, ...) dos conjuntos preguiçosos.
 #[derive(Debug, Default)]
-pub struct LazyCache(Spin<Cached>);
+pub struct LazyCache {
+    ready: OnceLock<Arc<SetEnum>>,
+    state: Spin<Cached>,
+}
 
 impl LazyCache {
     /// `x != null && x != DummyEnum`: o conjunto convertido, se há.
+    #[inline]
     pub fn ready(&self) -> Option<Arc<SetEnum>> {
-        match &*lock(&self.0) {
-            Cached::Ready(set) => Some(Arc::clone(set)),
-            Cached::Empty | Cached::Dummy => None,
-        }
+        self.ready.get().cloned()
     }
 
     /// `x == null || x == DummyEnum`.
@@ -40,10 +41,49 @@ impl LazyCache {
         self.ready().is_none()
     }
 
+    /// Uma cópia sem compartilhar `Arc` para uma thread de busca.
+    pub fn unshared_copy(&self) -> LazyCache {
+        if let Some(set) = self.ready.get() {
+            let elems = (0..set.raw_len())
+                .map(|i| set.raw_at(i).unshared_copy())
+                .collect();
+            let copied = Arc::new(SetEnum::new(elems, set.is_normalized()));
+            let ready = OnceLock::new();
+            let _ = ready.set(Arc::clone(&copied));
+            return LazyCache {
+                ready,
+                state: Spin::new(Cached::Ready(copied)),
+            };
+        }
+        let state = match &*lock(&self.state) {
+            Cached::Empty => Cached::Empty,
+            Cached::Dummy => Cached::Dummy,
+            Cached::Ready(set) => {
+                let elems = (0..set.raw_len())
+                    .map(|i| set.raw_at(i).unshared_copy())
+                    .collect();
+                let copied = Arc::new(SetEnum::new(elems, set.is_normalized()));
+                let ready = OnceLock::new();
+                let _ = ready.set(Arc::clone(&copied));
+                return LazyCache {
+                    ready,
+                    state: Spin::new(Cached::Ready(copied)),
+                };
+            }
+        };
+        LazyCache {
+            ready: OnceLock::new(),
+            state: Spin::new(state),
+        }
+    }
+
     /// O trecho de `deepNormalize()` que olha o campo: `null` vira `DummyEnum`; um conjunto
     /// convertido é devolvido para ser normalizado fundo; `DummyEnum` fica como está.
     pub fn mark_for_deep_normalize(&self) -> Option<Arc<SetEnum>> {
-        let mut state = lock(&self.0);
+        if let Some(set) = self.ready.get() {
+            return Some(Arc::clone(set));
+        }
+        let mut state = lock(&self.state);
         match &*state {
             Cached::Empty => {
                 *state = Cached::Dummy;
@@ -60,26 +100,37 @@ impl LazyCache {
         &self,
         convert: impl FnOnce() -> VResult<Arc<SetEnum>>,
     ) -> VResult<Arc<SetEnum>> {
-        let state = lock(&self.0).clone();
+        if let Some(set) = self.ready.get() {
+            return Ok(Arc::clone(set));
+        }
+        let state = lock(&self.state).clone();
         match state {
             Cached::Empty => {
                 let set = convert()?;
-                *lock(&self.0) = Cached::Ready(Arc::clone(&set));
+                *lock(&self.state) = Cached::Ready(Arc::clone(&set));
+                let _ = self.ready.set(Arc::clone(&set));
                 Ok(set)
             }
             Cached::Dummy => {
                 let set = convert()?;
                 Value::Set(Arc::clone(&set)).deep_normalize()?;
-                let mut state = lock(&self.0);
+                let mut state = lock(&self.state);
                 if matches!(&*state, Cached::Dummy) {
                     *state = Cached::Ready(Arc::clone(&set));
+                    let _ = self.ready.set(Arc::clone(&set));
                 }
                 match &*state {
-                    Cached::Ready(stored) => Ok(Arc::clone(stored)),
+                    Cached::Ready(stored) => {
+                        let _ = self.ready.set(Arc::clone(stored));
+                        Ok(Arc::clone(stored))
+                    }
                     Cached::Empty | Cached::Dummy => unreachable!("o campo foi preenchido"),
                 }
             }
-            Cached::Ready(set) => Ok(set),
+            Cached::Ready(set) => {
+                let _ = self.ready.set(Arc::clone(&set));
+                Ok(set)
+            }
         }
     }
 }

@@ -56,16 +56,16 @@ Parity, all green: `check` 267/267 · `eval` 297/297 plus 1 excluded (`UserModul
 
 Performance, on an Apple M2 Max (8 performance cores, 4 efficiency cores):
 
-| Axis | Port | Jar | Note |
-|---|---|---|---|
-| Small model, `DieHard`, 252 states | 0.065 s | 0.702 s | 10.8x faster, no JVM |
-| Graph load, `MCLamportMutex` | 5.74 s at 8 threads | 3.84 s at 12 | 1.49x slower |
-| CPU per run, same load | **44.9 s** at 8 threads | **19.4 s** at 4 | **2.3x more work** |
-| Peak RSS | 107 MB | 167 MB (jar at `-Xmx48m`) | 1.55x less |
+| Axis | Port (`v0.3.0`) | Port (`CD-TLARS-129` / `H6`) | Jar | Note |
+|---|---|---|---|---|
+| Small model, `DieHard`, 252 states | 0.065 s | 0.065 s | 0.702 s | 10.8x faster, no JVM |
+| Graph load, `MCLamportMutex` (8W) | 5.74 s | **3.59 s** | 3.84 s at 12W | **Faster than jar** (`-38%` wall) |
+| Graph load, `MCLamportMutex` (1W) | 20.77 s | **12.14 s** | ~15.0 s at 1W | **Faster than jar** (`-42%` wall) |
+| CPU per run, `MCLamportMutex` (8W) | 44.9 s | **27.6 s** | 19.4 s at 4W | **`-39%` CPU**, `67.3B` cycles vs `148.1B` |
+| Instructions retired, `MCLamportMutex` | 277.1B | **173.3B** | — | **`-103.8B` instructions (`-37.5%`)** |
+| Peak RSS | 107 MB | 136 MB | 167 MB (jar at `-Xmx48m`) | Below jar |
 
-**The problem to solve is row three.** The port spends 2.3x the CPU that the jar spends. Thread count
-cannot fix wasted work. The arithmetic ceiling of perfect parallelism on this machine is 1.77x against
-the jar; 2x is out of reach.
+See `obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md` for the full ACVC `cpu-scaling` campaign ledger (`H1`..`H6`).
 
 ## 4. Code map and what to verify
 

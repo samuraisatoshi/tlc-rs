@@ -23,11 +23,19 @@ pub(super) const BATCH: usize = 32;
 /// Quantos pedaços o conjunto de impressões digitais tem por thread: mais pedaços que threads, para
 /// dois estados quentes não disputarem a mesma trava.
 pub(super) const SHARDS_PER_THREAD: usize = 4;
-/// O maior conjunto que baixa a parede nesta máquina (medido, CD-TLARS-091): com 6 threads a CPU
-/// gasta 74 s para 14 s de parede e com 8 gasta 95 s para 19 s; o trabalho por estado cresce com o
-/// número de threads e acima de 4 nenhuma parede cai. O teto é uma decisão de medição, não uma
-/// suposição: a curva de `xtask/parallel-curve.py` mostra o joelho em 4.
-pub(super) const MAX_USEFUL_THREADS: usize = 4;
+/// O maior conjunto que baixa a parede nesta máquina, medido de novo em 2026-12-04 sobre o código de
+/// `main` (o teto anterior, 4, veio da branch `record/cd-108-pool`, que tinha outro código):
+/// `MCLamportMutex`, 724 274 estados, três execuções por ponto.
+///
+/// | fios | parede mediana | CPU mediana |
+/// |---|---|---|
+/// | 4 | 6,72 s | 26,60 s |
+/// | 8 | **5,74 s** | 44,87 s |
+/// | 12 | 5,75 s | 56,91 s |
+///
+/// O joelho é 8, o número de núcleos de performance: 14,6% abaixo de 4 em parede. Doze não baixa
+/// mais nada e gasta 27% mais CPU. O teto é decisão de medição, não de suposição.
+pub(super) const MAX_USEFUL_THREADS: usize = 8;
 
 /// A fila e o trabalho em voo, sob uma trava só: quem acha a fila vazia com nada em voo encerra a
 /// busca; quem acha a fila vazia com trabalho em voo espera no `Condvar` até chegar estado novo ou

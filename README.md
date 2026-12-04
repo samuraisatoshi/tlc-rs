@@ -129,10 +129,13 @@ Documented `--tlcrs-*` options add memory, priority, history and limits.
 | Workers | Wall on `MCLamportMutex` | Against the port on one thread |
 |---|---|---|
 | 1 | 20,47 s | — |
-| 4 | **8,34 s** | **2,45× faster** |
+| 4 | 6,72 s | 3,05× faster |
+| **8** | **5,74 s** | **3,57× faster** |
+| 12 | 5,75 s | 3,56× faster, 27% more CPU |
 
-The pool starts at most four workers (`MAX_USEFUL_THREADS = 4`). Above four the wall rises on this
-machine.
+The pool starts at most eight workers (`MAX_USEFUL_THREADS = 8`), the number of performance cores.
+Twelve lowers the wall by nothing and costs a quarter more CPU. The constant is a measurement, and
+the table above is the measurement.
 
 The output of `-workers 1` is byte-identical to the sequential build. The rulers, the checkpoints and
 the liveness runs use one thread.
@@ -147,7 +150,7 @@ Measured on 2026-12-03 on an Apple M2 Max: 8 performance cores and 4 efficiency 
 | Axis | Port | Jar | Ratio |
 |---|---|---|---|
 | CPU per run, `MCLamportMutex` | 20,35 s one thread | 19,37 s four workers | 1,05 |
-| Wall, `MCLamportMutex` | 8,34 s four threads | 3,84 s twelve workers | 2,2× slower |
+| Wall, `MCLamportMutex` | 5,74 s eight threads | 3,84 s twelve workers | 1,49× slower |
 | Wall, `DieHard` (252 states) | 0,065 s | 0,702 s | **10,8× faster** |
 | Peak RSS, `MCLamportMutex` | 107 MB | 167 MB | 1,55× less |
 

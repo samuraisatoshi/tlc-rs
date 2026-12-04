@@ -79,11 +79,15 @@ pub(super) struct Shared {
 
 impl Shared {
     pub(super) fn fail(&self, fault: Fault) {
+        // A ordem importa: `stop` e o aviso saem com a trava da fila na mão. Sem ela, um fio que já
+        // conferiu `stop` e ainda não chamou `wait` perde o aviso e dorme para sempre (CD-TLARS-128).
+        let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
         let mut slot = self.fault.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
             *slot = Some(fault);
         }
         self.stop.store(true, Ordering::Release);
+        work.closed = true;
         self.available.notify_all();
     }
 
@@ -149,9 +153,13 @@ impl Shared {
         let count = entries.len();
         let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
         work.queue.extend(entries);
-        drop(work);
+        // O contador sobe com a trava na mão: `take` subtrai com ela, e subir depois podia fazer a
+        // conta passar por baixo de zero (CD-TLARS-128).
         self.queue_len.fetch_add(count, Ordering::Relaxed);
-        self.available.notify_all();
+        drop(work);
+        // Um aviso basta: quem acorda tira um lote de até BATCH estados. `notify_all` acordava os
+        // oito fios para um só pegar o trabalho (CD-TLARS-128).
+        self.available.notify_one();
     }
 
     /// `TLCGet("diameter")`, `"distinct"` e `"queue"`: o que a thread da expansão vê do total.

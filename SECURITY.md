@@ -15,7 +15,7 @@
 
 1. **Verification Soundness Defects**: Cases where `tlc-rs` emits a false `No error` verdict instead of matching `tla2tools.jar` (`tla-cli/src/refusal.rs:10`).
 2. **Memory Safety Defects**: Undefined behavior or data races in `unsafe` blocks (`obsidian-vault/04-Operations/SECURITY-POSTURE.md`).
-3. **Resource-Limit Escapes**: Bypasses of `--tlcrs-max-mem`, `--tlcrs-max-secs`, `--tlcrs-max-output`, or `--tlcrs-max-disk`.
+3. **Resource-Limit Escapes**: Bypasses of `--tlcrs-max-memory`, `--tlcrs-max-time`, `--tlcrs-max-output`, or `--tlcrs-max-disk`.
 4. **Integrity Seal Bypasses**: Bypasses of SHA-256 verification in `tla-seal`.
 
 ---

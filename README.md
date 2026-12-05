@@ -14,7 +14,7 @@ Full documentation of the port design and verification lives in the repository v
   [`obsidian-vault/00-Governanca/DNA-TLA-RS.md`](obsidian-vault/00-Governanca/DNA-TLA-RS.md)
 - **Declared oracle limits and measured exclusions**:
   [`obsidian-vault/00-Governanca/LIMITES-DECLARADOS.md`](obsidian-vault/00-Governanca/LIMITES-DECLARADOS.md)
-- **CPU scaling and zero-allocation hot-path campaign (`cpu-scaling`)**:
+- **CPU scaling and zero-allocation hot-path campaign (`cpu-scaling`, tracked with [ACVC](https://github.com/samuraisatoshi/acvc))**:
   [`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md)
 - **Project state dashboard and procedures**:
   [`obsidian-vault/09-Dashboards/Estado-do-Projeto.md`](obsidian-vault/09-Dashboards/Estado-do-Projeto.md)
@@ -28,7 +28,7 @@ Full documentation of the port design and verification lives in the repository v
 | **Differences from Java** | 1. Native AOT binary (`10.8x` faster startup on small specs).<br>2. `16-byte` `Value` with inline `8-byte` `Copy` `ModelValue` and `Interval`.<br>3. Stack `NextActs` (`Copy`, `32 B`), direct 1/2-var quantifier loops, borrowed `eval_borrowed`, and zero-allocation 1/2-level `EXCEPT`.<br>4. 8-byte ASCII string fingerprint step (`extend_ascii_str`) and in-place state fingerprinting.<br>5. Per-worker unshared `ToolInner::worker_copy`, bounded `SharedList` refcount splitting, lock-free `AtomicU64` fingerprint shards, and work-stealing queues. | [`ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md) |
 | **Result equivalence** | Identical `Fp64` irreducible polynomials and global `UniqueString` (`Tok`) numbering, main-thread deterministic fault replay (`fault::replay`), normalized MD5 gate on `-workers 1`, `tests/pool.rs` across `1..8` workers, and 12 automated `xtask` parity rulers. | [`PREMISSAS-E-EQUIVALENCIA.md`](obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md) |
 
-## Status, measured on 2026-12-04 at `v0.3.0` (`CD-TLARS-129`)
+## Status, measured on 2026-12-04 at `v0.4.0` (`CD-TLARS-129`)
 
 Each number is the output of a versioned command.
 The denominator and the reason of each exclusion are in `golden/`.
@@ -174,6 +174,28 @@ Measured on 2026-12-04 on an Apple M2 Max: 8 performance cores and 4 efficiency 
 The small-model number matches daily interactive debugging; the graph-load numbers reflect the ACVC `cpu-scaling` optimizations documented in
 [`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md) and
 [`obsidian-vault/12-Scope-Docs/CENSO-DESEMPENHO.md`](obsidian-vault/12-Scope-Docs/CENSO-DESEMPENHO.md).
+
+## Hypothesis-Driven Optimization with ACVC
+
+Every architectural and performance decision in `tlc-rs` is recorded, measured, and selected as a content-addressed hypothesis graph using [**ACVC** (`samuraisatoshi/acvc`)](https://github.com/samuraisatoshi/acvc).
+Instead of losing failed experiments in chat history or polluting Git with dead-end commits, ACVC stores a Merkle tree per variant (`seed`, `record`), appends hardware counter trials (`score`), preserves rejected premises with their falsifying measurements (`reject`), and computes the Pareto frontier (`frontier`).
+
+In the `cpu-scaling` campaign ([`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md)), four metrics (all `lower`) governed every step on `MCLamportMutex` (`724,274` distinct states, `2,729,079` generated): `inst_b` (instructions retired), `cycles_8w_b` (8-worker CPU cycles), `cpu_8w_s` (8-worker total CPU seconds), and `wall_8w_s` (8-worker wall-clock seconds).
+
+| Stage | Status in ACVC | 1W Inst (`B`) | 1W Cycles (`B`) | 8W Cycles (`B`) | 8W CPU (`s`) | 8W Wall (`s`) | Architectural Premise Tested |
+|---|---|---:|---:|---:|---:|---:|---|
+| **Seed (`v0.3.0`)** | `superseded` | `276,57` | `69,31` | `148,07` | `45,84` | `5,88` | Baseline (`2,3×` more CPU than Java; `+114%` multi-core cycle inflation) |
+| **H1** | `superseded` | `262,34` | `64,74` | `141,66` | `44,21` | `5,72` | Borrow `Tuple.elems` in `Sequences`, in-place domain comparisons (`SetEnum::with_elem`) |
+| **H2** | **`rejected`** | `261,96` | `64,70` | `140,48` | `44,62` | `5,80` | Unconditional 32-state delayed `enqueue_all` starved worker threads (`+0,27 s` median wall, `+8 MB` RSS) |
+| **H3** | `superseded` | `216,67` | `51,04` | `97,49` | `30,80` | `4,10` | Stack 1/2-var quantifier loops (`for_each_range_value`), borrowed `lookup_ref`, `FastOp::DotDot`, reuse `s1` |
+| **H4** | `superseded` | `183,11` | `40,66` | `87,39` | `26,99` | `3,52` | Stack `NextActs` (`Copy`, `32 B`), `eval_borrowed` + `FcnRcd::select_ref`, `enqueue_and_finish` |
+| **H5** | `superseded` | `184,20` | `40,24` | `66,37` | `27,63` | `3,59` | Inline `8-byte` `Copy` `ModelValue`, per-worker `ToolInner::worker_copy`, bounded `SharedList` refcount splitting |
+| **H6** | `superseded` | `172,31` | `38,51` | `66,38` | `27,64` | `3,60` | 8-byte ASCII fingerprint step (`extend_ascii_str`), pre-resolved `NodeInfo` slots/opcodes, 1/2-level `EXCEPT` |
+| **H7** | `superseded` | `172,31` | `38,51` | `65,73` | `27,38` | `3,47` | Lock-free `AtomicU64` range-partitioned (`fp >> 58`) fingerprint shards (`64` shards) + parallel worker sort |
+| **H8** | `superseded` | `172,06` | `38,51` | `54,25` | `22,59` | `2,86` | `128 B`-aligned per-worker queues (`WorkerQueue`) with level-ordered work stealing + adaptive batch `trace` commit |
+| **H9 (`v0.4.0`)** | **`on_frontier`** | **`171,62`** | **`38,51`** | **`38,96`** | **`16,22`** | **`2,05`** | Unshare `StateMut` on work-stealing + unshare `Action.con` per worker + borrow `&action.con` + batch counters (**`98,8%` 8-core cycle efficiency**) |
+
+Repository and documentation for ACVC: [**https://github.com/samuraisatoshi/acvc**](https://github.com/samuraisatoshi/acvc).
 
 ## Structure
 

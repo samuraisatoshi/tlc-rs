@@ -88,7 +88,11 @@ fn find_next(
 ) -> VResult<Option<Replayed>> {
     // `IdThread.setCurrentState(s)`: o sorteio recomeça da impressão digital do estado de origem,
     // e `TLCGet("level")` vale o nível dele.
-    tla_eval::modules::set_current_state(Some((tool.state_fingerprint(pred)?, level)));
+    tla_eval::modules::set_current_state(Some((
+        Arc::as_ptr(pred) as usize,
+        tool.state_fingerprint(pred)?,
+        level,
+    )));
     let state = State::Mut(Arc::clone(pred));
     let actions = lock(&tool.spec).actions.clone();
     for action in &actions {

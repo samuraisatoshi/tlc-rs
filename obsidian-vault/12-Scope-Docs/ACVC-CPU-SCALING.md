@@ -26,20 +26,21 @@ Variant `b627ee3725e75c9e9b46ccaa5cb49aaac7b15b170c3976b663d9dab3241cc5b9`.
 | **H3** | `9b8571a1...` | Superseded | `216.67` | `51.04` | `15.29` | `97.49` | `30.80` | `4.10` | Stack quantifier iteration (1-var/2-var), borrowed `Context::lookup_ref`, `FastOp::DotDot`, reuse `s1` |
 | **H4** | `7a1ed660...` | Superseded | `183.11` | `40.66` | `12.14` | `87.39` | `26.99` | `3.52` | Stack `NextActs` (zero `Arc<Item>`), `eval_borrowed` + `FcnRcd::select_ref`, `enqueue_and_finish`, 16 shards/thread |
 | **H5** | `9d726e68...` | Superseded | `184.20` | `40.24` | `16.79`* | `66.37` | `27.63`* | `3.59` | Inline `8 B` `Copy` `ModelValue`, per-worker `ToolInner::worker_copy`, bounded `SharedList` refcount splitting (`>256`), batched `trace` lock |
-| **H6** | `224d005f...` | **Frontier** | **`172.31`** | **`38.51`** | **`16.04`** (`12.1` cool) | **`67.34`** | **`28.04`** | **`3.60`** | `Fp64::extend_ascii_str` 8-byte step, direct normalized slice iteration, zero-alloc `fingerprint_plain`, pre-resolved `NodeInfo` opcodes/slots, zero-alloc 1/2-level `EXCEPT` |
+| **H6** | `224d005f...` | Superseded | `172.31` | `38.51` | `16.04` (`12.1` cool) | `66.38` | `27.64` | `3.60` | `Fp64::extend_ascii_str` 8-byte step, direct normalized slice iteration, zero-alloc `fingerprint_plain`, pre-resolved `NodeInfo` opcodes/slots, zero-alloc 1/2-level `EXCEPT` |
+| **H7** | `3529d1c8...` | Superseded | `172.31` | `38.51` | `12.14` | `65.73` | `27.38` | `3.47` | Lock-free `AtomicU64` range-partitioned (`fp >> 58`) fingerprint shards (`64` shards) + parallel 8-worker shard sort/min-distance (`127.0 MB` RSS, `-12 MB` vs H6) |
+| **H8** | `8d2a4181...` | **Frontier** | **`172.06`** | **`38.51`** | **`12.14`** | **`54.25`** | **`22.59`** (`0.05 s` sys) | **`2.86`** | `128 B`-aligned per-worker state queues (`WorkerQueue`) with level-ordered work stealing + adaptive 32-state batch `trace` and queue commits (`3,592` involuntary ctx switches vs `38,505` in Seed, `-91%`) |
 
-*\*Note: H5 and H6 were measured inside the sandbox where `Base` ran at `7.96 s` wall / `59.27 s` CPU / `142.43B` cycles and `H4` ran at `4.77 s` wall / `35.39 s` CPU / `85.04B` cycles.*
+*\*Note: In interleaved 8-worker runs inside the sandbox (`base, h6, h7, h8, h8, h7, h6, base`), `Base` ran at `7.27 s` wall / `57.20 s` CPU (`0.34 s` sys) / `137.34B` cycles / `38,505` involuntary context switches, while `H8` ran at `2.86 s` wall (`-60.7%`) / `22.59 s` CPU (`0.05 s` sys, `-85%` sys) / `54.25B` cycles (`-60.5%`) / `3,592` involuntary context switches (`-91%`) / `126.8 MB` RSS.*
 
 ## Parity Verification
 
 - `-workers 1` normalized output MD5: `a5873b981361887050cf2b804d6c18a3` (0 diff lines against `v0.3.0`).
+- `cargo test -p tla-cli --test pool`: green (`1, 2, 4, 8` workers match state counts, depth, and fault traces).
 - `cargo fmt --all --check`: green.
 - `cargo clippy --workspace --all-targets -- -D warnings`: green.
 - `cargo test --workspace`: green.
 - PlusCal rulers (`pcal-port`, `pcal-labels`, `pcal-ast-raw`, `pcal-gen`, `pcal-crc`): 5/5 green.
 
-## Next Architectural Steps (Stage 4)
+## Remaining Architectural Opportunity
 
-1. Unshare or arena-allocate `StateMut` variables across sibling states (`UNCHANGED`) when crossing worker threads.
-2. Replace `128` `Mutex<FingerprintSet>` shards with a lock-free `AtomicU64` open-addressed table.
-3. Replace the central `Mutex<VecDeque<Entry>>` with per-worker ring buffers and work stealing.
+1. Unshare or arena-allocate `StateMut` variables across sibling states (`UNCHANGED`) when crossing worker threads via work-stealing.

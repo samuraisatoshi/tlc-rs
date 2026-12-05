@@ -179,7 +179,7 @@ impl FcnRcd {
         Ok(self.find_domain_index(arg)?.map(|i| self.value_at(i)))
     }
 
-    /// A posição de `arg` no domínio em lista, se ele lá estiver.
+    /// A posição de `arg` no domínio em lista para `select` (`domain[i].equals(arg)`).
     #[inline]
     pub fn find_domain_index(&self, arg: &Value) -> VResult<Option<usize>> {
         let Some(domain) = &self.domain else {
@@ -213,6 +213,46 @@ impl FcnRcd {
         let len = domain.len();
         for i in 0..len {
             if domain.item(i).equals(arg)? {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
+    }
+
+    /// A posição de `arg` no domínio em lista para `takeExcept` (`arg.equals(domain[i])`).
+    #[inline]
+    pub fn find_domain_index_for_except(&self, arg: &Value) -> VResult<Option<usize>> {
+        let Some(domain) = &self.domain else {
+            return Ok(None);
+        };
+        if let Some(items) = domain.frozen() {
+            if let Value::Int(target) = arg {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Int(val) => {
+                            if val == target {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if arg.equals(element)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
+                }
+                return Ok(None);
+            }
+            for (i, element) in items.iter().enumerate() {
+                if arg.equals(element)? {
+                    return Ok(Some(i));
+                }
+            }
+            return Ok(None);
+        }
+        let len = domain.len();
+        for i in 0..len {
+            if arg.equals(&domain.item(i))? {
                 return Ok(Some(i));
             }
         }

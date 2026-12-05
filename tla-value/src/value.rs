@@ -80,7 +80,7 @@ impl Value {
 
     /// `new SetEnumValue(elems, isNorm)`.
     pub fn set(elems: Vec<Value>, is_norm: bool) -> Value {
-        if elems.is_empty() {
+        if elems.is_empty() && is_norm {
             return EMPTY_SET.with(Value::clone);
         }
         Value::Set(Arc::new(SetEnum::new(elems, is_norm)))

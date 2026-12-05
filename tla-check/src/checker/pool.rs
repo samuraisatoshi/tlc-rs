@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use tla_eval::action::Action;
 use tla_eval::tool::Tool;
 
-use crate::store::{FingerprintSet, OutDegree, TraceLog};
+use crate::store::{AtomicFpShard, FingerprintSet, OutDegree, TraceLog};
 
 use super::fault::Fault;
 use super::Entry;
@@ -20,9 +20,6 @@ use super::Entry;
 pub(super) const WORKER_STACK_BYTES: usize = 512 * 1024 * 1024;
 /// Quantos estados uma thread tira da fila por vez: um lote corta as tomadas da trava da fila.
 pub(super) const BATCH: usize = 32;
-/// Quantos pedaços o conjunto de impressões digitais tem por thread: mais pedaços que threads, para
-/// dois estados quentes não disputarem a mesma trava.
-pub(super) const SHARDS_PER_THREAD: usize = 16;
 /// O maior conjunto que baixa a parede nesta máquina, medido de novo em 2026-12-04 sobre o código de
 /// `main` (o teto anterior, 4, veio da branch `record/cd-108-pool`, que tinha outro código):
 /// `MCLamportMutex`, 724 274 estados, três execuções por ponto.
@@ -37,15 +34,27 @@ pub(super) const SHARDS_PER_THREAD: usize = 16;
 /// mais nada e gasta 27% mais CPU. O teto é decisão de medição, não de suposição.
 pub(super) const MAX_USEFUL_THREADS: usize = 8;
 
-/// A fila e o trabalho em voo, sob uma trava só: quem acha a fila vazia com nada em voo encerra a
-/// busca; quem acha a fila vazia com trabalho em voo espera no `Condvar` até chegar estado novo ou
-/// até o último estado em voo terminar. Uma thread que espera não queima CPU.
-pub(super) struct Work {
-    pub(super) queue: VecDeque<Entry>,
-    /// Os estados tirados da fila e ainda não terminados de expandir.
-    pub(super) inflight: usize,
-    /// A busca acabou (a fila esvaziou com tudo terminado).
-    pub(super) closed: bool,
+/// Uma fila por thread de busca, alinhada a 128 bytes para evitar falso compartilhamento entre
+/// núcleos, com o nível do primeiro elemento visível sem tomar a trava.
+#[repr(align(128))]
+pub(super) struct WorkerQueue {
+    pub(super) queue: Mutex<VecDeque<Entry>>,
+    pub(super) front_level: AtomicU32,
+}
+
+impl WorkerQueue {
+    pub(super) fn new() -> WorkerQueue {
+        WorkerQueue {
+            queue: Mutex::new(VecDeque::new()),
+            front_level: AtomicU32::new(u32::MAX),
+        }
+    }
+
+    #[inline]
+    fn refresh_front(q: &VecDeque<Entry>, front_level: &AtomicU32) {
+        let lvl = q.front().map_or(u32::MAX, |e| e.level);
+        front_level.store(lvl, Ordering::SeqCst);
+    }
 }
 
 /// O estado da busca partilhado por todas as threads.
@@ -59,12 +68,15 @@ pub(super) struct Shared {
     /// avaliador: cada thread da busca ganha uma cópia, porque os dois são da thread.
     pub(super) variables: tla_eval::vars::Variables,
     pub(super) model: tla_value::model::Snapshot,
-    /// A fila, o trabalho em voo e o aviso de que há estado novo.
-    pub(super) work: Mutex<Work>,
+    /// As filas locais por worker (com roubo de trabalho da frente de menor nível).
+    pub(super) queues: Vec<WorkerQueue>,
+    pub(super) inflight: AtomicUsize,
+    pub(super) waiting: AtomicUsize,
+    pub(super) wait_lock: Mutex<()>,
     pub(super) available: std::sync::Condvar,
-    /// Os pedaços do conjunto de impressões digitais (`SHARDS_PER_THREAD` por thread).
-    pub(super) fps: Vec<Mutex<FingerprintSet>>,
-    pub(super) fps_mask: u64,
+    /// Os fragmentos lock-free do conjunto de impressões digitais, particionados por `fp >> 58`.
+    pub(super) fps: Vec<AtomicFpShard>,
+    pub(super) finalize_next: AtomicUsize,
     /// O traço: a posição de cada estado escrito e o nível.
     pub(super) trace: Mutex<TraceLog>,
     /// `statesGenerated`: um contador por sucessor, de todas as threads.
@@ -87,80 +99,176 @@ pub(super) struct Shared {
 
 impl Shared {
     pub(super) fn fail(&self, fault: Fault) {
-        // A ordem importa: `stop` e o aviso saem com a trava da fila na mão. Sem ela, um fio que já
-        // conferiu `stop` e ainda não chamou `wait` perde o aviso e dorme para sempre (CD-TLARS-128).
-        let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut slot = self.fault.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
             *slot = Some(fault);
         }
-        self.stop.store(true, Ordering::Release);
-        work.closed = true;
+        self.stop.store(true, Ordering::SeqCst);
         self.available.notify_all();
     }
 
-    /// Tira até `n` estados da fila e conta cada um como em voo. Com a fila vazia e trabalho em voo,
-    /// espera no `Condvar` (a thread dorme, não gira); com a fila vazia e nada em voo, encerra.
-    pub(super) fn take(&self, n: usize) -> Vec<Entry> {
-        let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
+    fn try_pop_from(&self, idx: usize, n: usize, max_lvl: u32) -> Vec<Entry> {
+        let wq = &self.queues[idx];
+        if wq.front_level.load(Ordering::Acquire) > max_lvl {
+            return Vec::new();
+        }
+        let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(first) = q.front() else {
+            wq.front_level.store(u32::MAX, Ordering::Release);
+            return Vec::new();
+        };
+        if first.level > max_lvl {
+            wq.front_level.store(first.level, Ordering::Release);
+            return Vec::new();
+        }
+        let target_lvl = first.level;
+        let limit = n.min(q.len());
+        let mut taken = Vec::with_capacity(limit);
+        while taken.len() < limit {
+            match q.front() {
+                Some(entry) if entry.level == target_lvl => {
+                    taken.push(q.pop_front().expect("front conferido"));
+                }
+                _ => break,
+            }
+        }
+        if !taken.is_empty() {
+            self.inflight.fetch_add(taken.len(), Ordering::SeqCst);
+            self.queue_len.fetch_sub(taken.len(), Ordering::Relaxed);
+        }
+        WorkerQueue::refresh_front(&q, &wq.front_level);
+        drop(q);
+        taken
+    }
+
+    /// Tira até `n` estados do menor nível disponível (priorizando a própria fila `worker_id` e
+    /// roubando de outra quando ela tem nível menor ou quando a própria fila esvaziou).
+    pub(super) fn take(&self, worker_id: usize, n: usize) -> Vec<Entry> {
+        let count = self.queues.len();
         loop {
             if self.stop.load(Ordering::Acquire) {
                 return Vec::new();
             }
-            if !work.queue.is_empty() {
-                let mut taken = Vec::with_capacity(n.min(work.queue.len()));
-                while taken.len() < n {
-                    match work.queue.pop_front() {
-                        Some(entry) => taken.push(entry),
-                        None => break,
+            let mut min_lvl = u32::MAX;
+            for wq in &self.queues {
+                let lvl = wq.front_level.load(Ordering::Acquire);
+                if lvl < min_lvl {
+                    min_lvl = lvl;
+                }
+            }
+            if min_lvl < u32::MAX {
+                let taken = self.try_pop_from(worker_id, n, min_lvl);
+                if !taken.is_empty() {
+                    return taken;
+                }
+                for offset in 1..count {
+                    let peer = (worker_id + offset) % count;
+                    let stolen = self.try_pop_from(peer, n, min_lvl);
+                    if !stolen.is_empty() {
+                        return stolen;
                     }
                 }
-                work.inflight += taken.len();
-                self.queue_len.fetch_sub(taken.len(), Ordering::Relaxed);
-                return taken;
             }
-            if work.inflight == 0 {
-                work.closed = true;
+            let mut guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+            if self.stop.load(Ordering::SeqCst) {
+                return Vec::new();
+            }
+            self.waiting.fetch_add(1, Ordering::SeqCst);
+            let any_ready = self
+                .queues
+                .iter()
+                .any(|wq| wq.front_level.load(Ordering::SeqCst) < u32::MAX);
+            if any_ready {
+                self.waiting.fetch_sub(1, Ordering::SeqCst);
+                continue;
+            }
+            if self.inflight.load(Ordering::SeqCst) == 0 {
+                self.waiting.fetch_sub(1, Ordering::SeqCst);
+                self.stop.store(true, Ordering::SeqCst);
                 self.available.notify_all();
                 return Vec::new();
             }
-            work = self.available.wait(work).unwrap_or_else(|e| e.into_inner());
+            guard = self
+                .available
+                .wait(guard)
+                .unwrap_or_else(|e| e.into_inner());
+            self.waiting.fetch_sub(1, Ordering::SeqCst);
+            drop(guard);
         }
     }
 
     /// O conjunto de impressões digitais: `true` quando o estado já era conhecido.
+    #[inline]
     pub(super) fn put(&self, fingerprint: u64) -> bool {
-        let shard = (fingerprint & self.fps_mask) as usize;
-        let seen = self.fps[shard]
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .put(fingerprint);
+        let shard = AtomicFpShard::shard_index(fingerprint);
+        let seen = self.fps[shard].put(fingerprint);
         if !seen {
             self.distinct.fetch_add(1, Ordering::Relaxed);
         }
         seen
     }
 
-    /// Põe na fila os sucessores novos de um estado e desconta o estado terminado numa tomada de
-    /// trava só.
-    pub(super) fn enqueue_and_finish(&self, entries: Vec<Entry>, done: usize) {
-        let count = entries.len();
-        if count == 0 && done == 0 {
+    /// Grava no traço os estados novos acumulados em `entries` (onde `item.loc` traz o `loc` do
+    /// estado pai), descarta o último se falhou em invariante (`drop_last`), põe na fila local de
+    /// `worker_id` e desconta `done` estados expandidos.
+    pub(super) fn commit_batch(
+        &self,
+        worker_id: usize,
+        mut entries: Vec<Entry>,
+        done: usize,
+        drop_last: bool,
+    ) {
+        if entries.is_empty() && done == 0 {
             return;
         }
-        let mut work = self.work.lock().unwrap_or_else(|e| e.into_inner());
+        if !entries.is_empty() {
+            let mut trace = self.trace.lock().unwrap_or_else(|e| e.into_inner());
+            for item in &mut entries {
+                item.loc = trace.write_successor(item.loc, item.fingerprint);
+            }
+            drop(trace);
+            if drop_last {
+                entries.pop();
+            }
+        }
+        let count = entries.len();
         if count > 0 {
-            work.queue.extend(entries);
+            let wq = &self.queues[worker_id];
+            let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+            let new_lvl = entries[0].level;
+            if q.front().is_some_and(|front| new_lvl < front.level) {
+                for item in entries.into_iter().rev() {
+                    q.push_front(item);
+                }
+            } else {
+                q.extend(entries);
+            }
+            WorkerQueue::refresh_front(&q, &wq.front_level);
+            drop(q);
             self.queue_len.fetch_add(count, Ordering::Relaxed);
         }
-        work.inflight -= done;
-        let wake_all = work.inflight == 0 && work.queue.is_empty();
-        drop(work);
-        if wake_all {
+        let prev_inflight = if done > 0 {
+            self.inflight.fetch_sub(done, Ordering::SeqCst)
+        } else {
+            self.inflight.load(Ordering::SeqCst)
+        };
+        let now_zero = done > 0 && prev_inflight == done;
+        if now_zero || (count > 0 && self.waiting.load(Ordering::SeqCst) > 0) {
+            let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
             self.available.notify_all();
-        } else if count > 0 {
-            self.available.notify_one();
         }
+    }
+
+    /// Recolhe os estados que sobraram nas filas locais (quando a busca parou por erro ou limite).
+    pub(super) fn drain_queues(&self) -> VecDeque<Entry> {
+        let mut all = VecDeque::new();
+        for wq in &self.queues {
+            let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+            all.extend(std::mem::take(&mut *q));
+            wq.front_level.store(u32::MAX, Ordering::Release);
+        }
+        all
     }
 
     /// `TLCGet("diameter")`, `"distinct"` e `"queue"`: o que a thread da expansão vê do total.
@@ -172,15 +280,32 @@ impl Shared {
         });
     }
 
-    /// Esvazia os pedaços num conjunto só, para os totais e a mensagem de sucesso.
+    /// Reúne os 64 fragmentos já ordenados em paralelo pelas threads da busca.
     pub(super) fn merge_fps(&self) -> FingerprintSet {
-        let mut merged = FingerprintSet::new();
+        let mut shards = Vec::with_capacity(self.fps.len());
+        let mut min_dist = i64::MAX;
+        let mut total_len = 0usize;
+        let mut prev_high: Option<(u64, u64)> = None;
         for shard in &self.fps {
-            let taken = std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()));
-            for fingerprint in taken.fingerprints() {
-                let _ = merged.put(fingerprint);
+            let (vec, shard_min) = shard.take_finalized();
+            if shard_min < min_dist {
+                min_dist = shard_min;
             }
+            if let (Some(&first), Some(&last)) = (vec.first(), vec.last()) {
+                let half = first >> 63;
+                if let Some((p_half, p_last)) = prev_high {
+                    if p_half == half {
+                        let gap = (first - p_last) as i64;
+                        if gap < min_dist {
+                            min_dist = gap;
+                        }
+                    }
+                }
+                prev_high = Some((half, last));
+            }
+            total_len += vec.len();
+            shards.push(vec);
         }
-        merged
+        FingerprintSet::from_sorted_shards(shards, min_dist, total_len)
     }
 }

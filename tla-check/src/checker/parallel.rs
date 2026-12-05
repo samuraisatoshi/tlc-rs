@@ -16,10 +16,10 @@ use tla_eval::tool::NextStateFunctor;
 use tla_msg::ec;
 use tla_value::error::{catch_throwable, VResult, ValueError};
 
-use crate::store::{FingerprintSet, OutDegree, StateQueue};
+use crate::store::{AtomicFpShard, OutDegree, StateQueue, PARALLEL_FP_SHARDS};
 
 use super::fault::{self, Fault};
-use super::pool::{Shared, Work, BATCH, MAX_USEFUL_THREADS, SHARDS_PER_THREAD, WORKER_STACK_BYTES};
+use super::pool::{Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS, WORKER_STACK_BYTES};
 use super::thrown;
 use super::{Checker, Entry};
 
@@ -28,26 +28,26 @@ impl Checker {
     /// para o resumo e o relato de erro continuarem sendo os de `worker.rs`.
     pub(super) fn search_parallel(&mut self) {
         let threads = self.pool.clamp(1, MAX_USEFUL_THREADS);
-        let shards = if SHARDS_PER_THREAD <= 1 {
-            1
-        } else {
-            (threads * SHARDS_PER_THREAD).next_power_of_two()
-        };
-        let mask = (shards - 1) as u64;
-        // As impressões digitais dos estados iniciais já estão no conjunto; os pedaços começam com
-        // elas, senão um estado inicial seria contado e expandido outra vez como sucessor.
-        let fps: Vec<Mutex<FingerprintSet>> = (0..shards)
-            .map(|_| Mutex::new(FingerprintSet::new()))
+        // As impressões digitais dos estados iniciais já estão no conjunto; os fragmentos começam
+        // com elas, senão um estado inicial seria contado e expandido outra vez como sucessor.
+        let fps: Vec<AtomicFpShard> = (0..PARALLEL_FP_SHARDS)
+            .map(|_| AtomicFpShard::new())
             .collect();
         let initial = std::mem::take(&mut self.fps).fingerprints();
         for fingerprint in &initial {
-            let _ = fps[(fingerprint & mask) as usize]
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .put(*fingerprint);
+            let _ = fps[AtomicFpShard::shard_index(*fingerprint)].put(*fingerprint);
         }
-        let queue = self.queue.take_all();
-        let queue_len = queue.len();
+        let initial_items = self.queue.take_all();
+        let queue_len = initial_items.len();
+        let queues: Vec<WorkerQueue> = (0..threads).map(|_| WorkerQueue::new()).collect();
+        for (i, item) in initial_items.into_iter().enumerate() {
+            let wq = &queues[i % threads];
+            let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+            if q.is_empty() {
+                wq.front_level.store(item.level, Ordering::Release);
+            }
+            q.push_back(item);
+        }
         let shared = Arc::new(Shared {
             tool: Arc::clone(&self.tool),
             invariants: Arc::clone(&self.invariants),
@@ -56,14 +56,13 @@ impl Checker {
             seed: self.seed,
             variables: tla_eval::vars::snapshot(),
             model: tla_value::model::snapshot(),
-            work: Mutex::new(Work {
-                queue,
-                inflight: 0,
-                closed: false,
-            }),
+            queues,
+            inflight: AtomicUsize::new(0),
+            waiting: AtomicUsize::new(0),
+            wait_lock: Mutex::new(()),
             available: std::sync::Condvar::new(),
             fps,
-            fps_mask: mask,
+            finalize_next: AtomicUsize::new(0),
             trace: Mutex::new(std::mem::take(&mut self.trace)),
             generated: AtomicU64::new(0),
             distinct: AtomicU64::new(initial.len() as u64),
@@ -89,7 +88,7 @@ impl Checker {
             let handle = std::thread::Builder::new()
                 .name(format!("tla-worker-{index}"))
                 .stack_size(WORKER_STACK_BYTES)
-                .spawn(move || worker(&shared, &sender))
+                .spawn(move || worker(index, &shared, &sender))
                 .expect("criar a thread da busca");
             handles.push(handle);
         }
@@ -122,9 +121,7 @@ impl Checker {
             );
         }
         // Adota os resultados: sem thread viva, as travas são só do que sobrou.
-        self.queue = StateQueue::from_items(std::mem::take(
-            &mut shared.work.lock().unwrap_or_else(|e| e.into_inner()).queue,
-        ));
+        self.queue = StateQueue::from_items(shared.drain_queues());
         self.trace = std::mem::take(&mut *shared.trace.lock().unwrap_or_else(|e| e.into_inner()));
         self.fps = shared.merge_fps();
         self.generated = shared.generated.load(Ordering::Acquire);
@@ -145,7 +142,11 @@ impl Checker {
 
 /// O laço de uma thread: tira estados em lotes e expande cada um até a fila esvaziar (e nada estar
 /// em voo) ou a busca parar.
-fn worker(shared: &Shared, sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>) {
+fn worker(
+    worker_id: usize,
+    shared: &Shared,
+    sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
+) {
     // O avaliador guarda na thread a tabela de variáveis, o registro de valores de modelo e a
     // função de impressão digital; a thread nova parte das mesmas.
     tla_eval::vars::install(shared.variables.clone());
@@ -165,27 +166,58 @@ fn worker(shared: &Shared, sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stre
             shared.fail(Fault::Limit);
             break;
         }
-        let batch = shared.take(BATCH);
+        let batch = shared.take(worker_id, BATCH);
         if batch.is_empty() {
             break;
         }
         let mut rest = batch.into_iter();
+        let mut local_pending = Vec::new();
+        let mut done_since_commit = 0usize;
         while let Some(entry) = rest.next() {
-            let pending = expand(shared, &tool, entry, &mut local);
+            let (pending, drop_last_pending) = expand(shared, &tool, entry, &mut local);
+            done_since_commit += 1;
+            local_pending.extend(pending);
             // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
             if shared.stop.load(Ordering::Acquire) {
                 // O estado em mãos e os do lote que sobraram não serão expandidos: saem da conta.
-                shared.enqueue_and_finish(pending, rest.len() + 1);
+                shared.commit_batch(
+                    worker_id,
+                    local_pending,
+                    done_since_commit + rest.len(),
+                    drop_last_pending,
+                );
                 break 'search;
             }
             if tla_eval::modules::stop_requested() {
-                shared.stop.store(true, Ordering::Release);
+                let _guard = shared.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+                shared.stop.store(true, Ordering::SeqCst);
                 shared.available.notify_all();
-                shared.enqueue_and_finish(pending, rest.len() + 1);
+                drop(_guard);
+                shared.commit_batch(
+                    worker_id,
+                    local_pending,
+                    done_since_commit + rest.len(),
+                    drop_last_pending,
+                );
                 break 'search;
             }
-            shared.enqueue_and_finish(pending, 1);
+            let remaining = rest.len();
+            if remaining == 0
+                || drop_last_pending
+                || local_pending.len() >= BATCH
+                || (!local_pending.is_empty()
+                    && (shared.waiting.load(Ordering::Relaxed) > 0
+                        || shared.queue_len.load(Ordering::Relaxed) < 256))
+            {
+                shared.commit_batch(
+                    worker_id,
+                    std::mem::take(&mut local_pending),
+                    done_since_commit,
+                    drop_last_pending,
+                );
+                done_since_commit = 0;
+            }
         }
     }
     shared
@@ -193,6 +225,13 @@ fn worker(shared: &Shared, sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stre
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .merge(&local);
+    loop {
+        let idx = shared.finalize_next.fetch_add(1, Ordering::Relaxed);
+        if idx >= shared.fps.len() {
+            break;
+        }
+        shared.fps[idx].finalize();
+    }
     tla_eval::modules::set_current_state(None);
     flush_lines(sender);
     tla_eval::modules::remove_checker();
@@ -211,7 +250,7 @@ fn expand(
     tool: &tla_eval::tool::Tool,
     entry: Entry,
     local: &mut OutDegree,
-) -> Vec<Entry> {
+) -> (Vec<Entry>, bool) {
     tla_eval::modules::set_current_state(Some((entry.fingerprint, entry.level)));
     // O `TLCGet` da expansão vê os totais vivos, como no `Worker` de um thread.
     shared.publish();
@@ -231,17 +270,8 @@ fn expand(
     let unseen = adapter.unseen;
     let failed = adapter.failed;
     let drop_last_pending = adapter.drop_last_pending;
-    let mut pending = std::mem::take(&mut adapter.pending);
+    let pending = std::mem::take(&mut adapter.pending);
     drop(adapter);
-    if !pending.is_empty() {
-        let mut trace = shared.trace.lock().unwrap_or_else(|e| e.into_inner());
-        for item in &mut pending {
-            item.loc = trace.write_successor(entry.loc, item.fingerprint);
-        }
-    }
-    if drop_last_pending {
-        pending.pop();
-    }
     match outcome {
         Ok(()) => {
             local.add_sample(unseen);
@@ -261,7 +291,7 @@ fn expand(
             }
         }
     }
-    pending
+    (pending, drop_last_pending)
 }
 
 /// `Worker` como quem recebe cada sucessor, escrevendo no estado partilhado.
@@ -338,7 +368,7 @@ impl Adapter<'_> {
                 self.unseen += 1;
                 self.pending.push(Entry {
                     state: Arc::clone(successor),
-                    loc: 0,
+                    loc: self.current.loc,
                     fingerprint,
                     level: next_level,
                 });

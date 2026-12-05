@@ -7,7 +7,7 @@ mod outdegree;
 mod queue;
 mod trace;
 
-pub use fingerprints::FingerprintSet;
+pub use fingerprints::{AtomicFpShard, FingerprintSet, PARALLEL_FP_SHARDS};
 pub use outdegree::OutDegree;
 pub use queue::StateQueue;
 pub use trace::{TraceLog, TraceRecord};

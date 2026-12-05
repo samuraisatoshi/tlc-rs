@@ -56,16 +56,16 @@ Parity, all green: `check` 267/267 · `eval` 297/297 plus 1 excluded (`UserModul
 
 Performance, on an Apple M2 Max (8 performance cores, 4 efficiency cores):
 
-| Axis | Port (`v0.3.0`) | Port (`CD-TLARS-129` / `H6`) | Jar | Note |
+| Axis | Port (`v0.3.0`) | Port (`CD-TLARS-129` / `H8`) | Jar | Note |
 |---|---|---|---|---|
 | Small model, `DieHard`, 252 states | 0.065 s | 0.065 s | 0.702 s | 10.8x faster, no JVM |
-| Graph load, `MCLamportMutex` (8W) | 5.74 s | **3.59 s** | 3.84 s at 12W | **Faster than jar** (`-38%` wall) |
-| Graph load, `MCLamportMutex` (1W) | 20.77 s | **12.14 s** | ~15.0 s at 1W | **Faster than jar** (`-42%` wall) |
-| CPU per run, `MCLamportMutex` (8W) | 44.9 s | **27.6 s** | 19.4 s at 4W | **`-39%` CPU**, `67.3B` cycles vs `148.1B` |
-| Instructions retired, `MCLamportMutex` | 277.1B | **173.3B** | — | **`-103.8B` instructions (`-37.5%`)** |
-| Peak RSS | 107 MB | 136 MB | 167 MB (jar at `-Xmx48m`) | Below jar |
+| Graph load, `MCLamportMutex` (8W) | 5.74 s | **2.86 s** | 3.84 s at 12W | **1.34x faster than jar** (`-50%` wall vs `v0.3.0`) |
+| Graph load, `MCLamportMutex` (1W) | 20.77 s | **12.14 s** | ~15.0 s at 1W | **1.24x faster than jar** (`-42%` wall vs `v0.3.0`) |
+| CPU per run, `MCLamportMutex` (8W) | 44.9 s | **22.59 s** (`0.05 s` sys) | 19.4 s at 4W | **`-50%` CPU**, `54.25B` cycles vs `148.1B` (`-63%`) |
+| Instructions retired, `MCLamportMutex` | 277.1B | **172.1B** | — | **`-105.0B` instructions (`-37.9%`)** |
+| Peak RSS | 107 MB | **126.8 MB** | 167 MB (jar at `-Xmx48m`) | Below jar |
 
-See `obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md` for the full ACVC `cpu-scaling` campaign ledger (`H1`..`H6`).
+See `obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md` for the full ACVC `cpu-scaling` campaign ledger (`H1`..`H8`) and `obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md` for operating premises and equivalence guarantees.
 
 ## 4. Code map and what to verify
 

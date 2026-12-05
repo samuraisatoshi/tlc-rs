@@ -334,7 +334,7 @@ impl Value {
                     intv, new_values,
                 ))));
             }
-        } else if let Some(i) = fcn.find_domain_index(ex.current())? {
+        } else if let Some(i) = fcn.find_domain_index_for_except(ex.current())? {
             ex.advance();
             let updated = fcn.with_value(i, |val| val.take_except(ex))?;
             let new_values = fcn.replace_value(i, updated);

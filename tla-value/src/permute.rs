@@ -12,76 +12,81 @@ use crate::perm::MVPerm;
 use crate::record::Record;
 use crate::value::{npe, Value};
 
+#[inline]
+fn permute_slice(items: &[Value], perm: &MVPerm) -> VResult<Option<Vec<Value>>> {
+    for (i, elem) in items.iter().enumerate() {
+        if let Some(first_new) = elem.permute_opt(perm)? {
+            let mut vals = Vec::with_capacity(items.len());
+            vals.extend_from_slice(&items[..i]);
+            vals.push(first_new);
+            for rest in &items[i + 1..] {
+                match rest.permute_opt(perm)? {
+                    Some(v) => vals.push(v),
+                    None => vals.push(rest.clone()),
+                }
+            }
+            return Ok(Some(vals));
+        }
+    }
+    Ok(None)
+}
+
 impl Value {
     /// `permute(perm)`: o próprio valor se nada muda de lugar (o mesmo objeto), senão um valor
     /// novo.
     pub fn permute(&self, perm: &MVPerm) -> VResult<Value> {
-        crate::source::guard(self, || self.permute_unguarded(perm))
+        Ok(self.permute_opt(perm)?.unwrap_or_else(|| self.clone()))
     }
 
-    /// `permute` sem o embrulho da exceção (`source::guard`).
-    fn permute_unguarded(&self, perm: &MVPerm) -> VResult<Value> {
+    pub fn permute_opt(&self, perm: &MVPerm) -> VResult<Option<Value>> {
+        crate::source::guard(self, || self.permute_opt_unguarded(perm))
+    }
+
+    fn permute_opt_unguarded(&self, perm: &MVPerm) -> VResult<Option<Value>> {
         match self {
             Value::Null => npe(),
-            Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Interval(_) => Ok(self.clone()),
-            Value::Model(model) => Ok(match perm.get(model) {
-                Some(target) => Value::Model(target),
-                None => self.clone(),
-            }),
+            Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Interval(_) => Ok(None),
+            Value::Model(model) => Ok(perm.get(model).map(Value::Model)),
             Value::Undef => fail(format!(
                 "TLC has found a state in which the value of a variable contains {}",
                 self.ppr()?
             )),
             Value::Set(set) => {
+                if set.is_normalized() {
+                    let elems = unsafe { set.elems.peek_unlocked() };
+                    return Ok(permute_slice(elems, perm)?.map(|vals| Value::set(vals, false)));
+                }
                 let len = set.raw_len();
-                let mut vals = Vec::with_capacity(len);
-                let mut changed = false;
                 for i in 0..len {
                     let elem = set.raw_at(i);
-                    let permuted = elem.permute(perm)?;
-                    changed = changed || !permuted.same_object(&elem);
-                    vals.push(permuted);
+                    if let Some(first_new) = elem.permute_opt(perm)? {
+                        let mut vals = Vec::with_capacity(len);
+                        for prev in 0..i {
+                            vals.push(set.raw_at(prev));
+                        }
+                        vals.push(first_new);
+                        for rest_idx in (i + 1)..len {
+                            let rest = set.raw_at(rest_idx);
+                            match rest.permute_opt(perm)? {
+                                Some(v) => vals.push(v),
+                                None => vals.push(rest),
+                            }
+                        }
+                        return Ok(Some(Value::set(vals, false)));
+                    }
                 }
-                Ok(if changed {
-                    Value::set(vals, false)
-                } else {
-                    self.clone()
-                })
+                Ok(None)
             }
-            Value::Tuple(tuple) => {
-                let mut vals = Vec::with_capacity(tuple.elems.len());
-                let mut changed = false;
-                for elem in &tuple.elems {
-                    let permuted = elem.permute(perm)?;
-                    changed = changed || !permuted.same_object(elem);
-                    vals.push(permuted);
-                }
-                Ok(if changed {
-                    Value::tuple(vals)
-                } else {
-                    self.clone()
-                })
-            }
+            Value::Tuple(tuple) => Ok(permute_slice(&tuple.elems, perm)?.map(Value::tuple)),
             Value::Record(record) => {
-                record.normalize()?;
-                let len = record.len();
-                let mut vals = Vec::with_capacity(len);
-                let mut changed = false;
-                for i in 0..len {
-                    let value = record.value_at(i);
-                    let permuted = value.permute(perm)?;
-                    changed = changed || !permuted.same_object(&value);
-                    vals.push(permuted);
-                }
-                Ok(if changed {
+                let (_, values) = record.normalized_parts()?;
+                Ok(permute_slice(values, perm)?.map(|vals| {
                     Value::Record(Arc::new(Record::with_shared_names(
-                        record.share_names(),
+                        record.names_for_copy(),
                         vals,
                         true,
                     )))
-                } else {
-                    self.clone()
-                })
+                }))
             }
             Value::Fcn(fcn) => {
                 fcn.normalize()?;
@@ -90,50 +95,36 @@ impl Value {
                 if !fcn.has_domain_list() {
                     panic!("NullPointerException: Cannot read the array length because \"this.domain\" is null");
                 }
-                let flen = fcn.raw_len();
-                let mut vals = Vec::with_capacity(flen);
-                let mut vchanged = false;
-                for i in 0..flen {
-                    let value = fcn.value_at(i);
-                    let permuted = value.permute(perm)?;
-                    vchanged = vchanged || !permuted.same_object(&value);
-                    vals.push(permuted);
-                }
+                let (dom_opt_slice, val_slice) = fcn.normalized_parts()?;
+                let vals_changed = permute_slice(val_slice, perm)?;
                 match fcn.intv {
                     None => {
-                        let mut dom = Vec::with_capacity(flen);
-                        let mut dchanged = false;
-                        for i in 0..flen {
-                            let key = fcn.domain_at(i);
-                            let permuted = key.permute(perm)?;
-                            dchanged = dchanged || !permuted.same_object(&key);
-                            dom.push(permuted);
-                        }
-                        if dchanged {
-                            Ok(Value::fcn(dom, vals, false))
-                        } else if vchanged {
-                            let domain = fcn.share_domain();
-                            Ok(Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
-                                domain, vals, true,
-                            ))))
-                        } else {
-                            Ok(self.clone())
+                        let dom_slice = dom_opt_slice.expect("função sem intervalo tem domínio");
+                        let dom_changed = permute_slice(dom_slice, perm)?;
+                        match (dom_changed, vals_changed) {
+                            (Some(dom), Some(vals)) => Ok(Some(Value::fcn(dom, vals, false))),
+                            (Some(dom), None) => {
+                                Ok(Some(Value::fcn(dom, val_slice.to_vec(), false)))
+                            }
+                            (None, Some(vals)) => Ok(Some(Value::Fcn(Arc::new(
+                                FcnRcd::with_shared_domain(fcn.domain_for_copy(), vals, true),
+                            )))),
+                            (None, None) => Ok(None),
                         }
                     }
-                    Some(intv) => {
-                        if vchanged {
-                            Ok(Value::Fcn(Arc::new(FcnRcd::from_interval(intv, vals))))
-                        } else {
-                            Ok(self.clone())
-                        }
-                    }
+                    Some(intv) => Ok(vals_changed
+                        .map(|vals| Value::Fcn(Arc::new(FcnRcd::from_interval(intv, vals))))),
                 }
             }
             lazy_variants!() => {
                 let lazy = self.lazy().expect("um conjunto preguiçoso");
-                Value::Set(lazy.convert_and_cache(self)?).permute(perm)
+                let res = Value::Set(lazy.convert_and_cache(self)?).permute(perm)?;
+                Ok((!res.same_object(self)).then_some(res))
             }
-            Value::Ext(ext) => ext.permute(self, perm),
+            Value::Ext(ext) => {
+                let res = ext.permute(self, perm)?;
+                Ok((!res.same_object(self)).then_some(res))
+            }
         }
     }
 }

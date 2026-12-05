@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tla_intern::Tok;
 
 use crate::error::{fail, VResult};
-use crate::shared::SharedList;
+use crate::shared::{LocalSealedCache, SharedList};
 use crate::spin::{lock, Spin};
 use crate::value::Value;
 
@@ -23,11 +23,9 @@ pub struct Record {
     norm: AtomicBool,
 }
 
-type LocalNameSlot = (usize, Option<Arc<SharedList<Tok>>>);
-
 thread_local! {
-    static LOCAL_NAMES: std::cell::RefCell<[LocalNameSlot; 16]> =
-        const { std::cell::RefCell::new([const { (0, None) }; 16]) };
+    static LOCAL_NAMES: std::cell::RefCell<LocalSealedCache<Tok>> =
+        const { std::cell::RefCell::new(LocalSealedCache::new()) };
 }
 
 impl Record {
@@ -80,23 +78,11 @@ impl Record {
     #[inline]
     pub fn unshared_names(&self) -> Arc<SharedList<Tok>> {
         if self.is_normalized() {
-            if let Some(items) = self.names.frozen() {
-                let ptr = Arc::as_ptr(&self.names) as usize;
-                let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
-                return LOCAL_NAMES.with(|cell| {
-                    let mut guard = cell.borrow_mut();
-                    let slot = &mut guard[idx];
-                    if slot.0 == ptr {
-                        if let Some(local) = &slot.1 {
-                            if Arc::strong_count(local) <= 256 {
-                                return Arc::clone(local);
-                            }
-                        }
-                    }
-                    let local = Arc::new(SharedList::sealed(items.to_vec()));
-                    *slot = (ptr, Some(Arc::clone(&local)));
-                    local
-                });
+            if let Some(local) = LOCAL_NAMES.with(|cell| {
+                cell.borrow_mut()
+                    .get_or_insert(&self.names, <[Tok]>::to_vec)
+            }) {
+                return local;
             }
         }
         Arc::new(if self.is_normalized() {

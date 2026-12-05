@@ -33,8 +33,8 @@ impl Value {
                 let values = (0..record.len())
                     .map(|i| record.value_at(i).unshared_copy())
                     .collect();
-                Value::Record(Arc::new(Record::new(
-                    record.names_vec(),
+                Value::Record(Arc::new(Record::with_shared_names(
+                    record.unshared_names(),
                     values,
                     record.is_normalized(),
                 )))
@@ -46,13 +46,8 @@ impl Value {
                 if let Some(intv) = fcn.intv {
                     Value::Fcn(Arc::new(FcnRcd::from_interval(intv, values)))
                 } else {
-                    let domain = fcn
-                        .domain_vec()
-                        .into_iter()
-                        .map(|v| v.unshared_copy())
-                        .collect();
-                    Value::Fcn(Arc::new(FcnRcd::from_domain(
-                        domain,
+                    Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
+                        fcn.unshared_domain(),
                         values,
                         fcn.is_normalized(),
                     )))

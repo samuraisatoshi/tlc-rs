@@ -265,7 +265,12 @@ impl Resolved {
             .collect();
         let names = self.names.clone();
         let frozen = Frozen {
-            actions: self.frozen.actions.clone(),
+            actions: self
+                .frozen
+                .actions
+                .iter()
+                .map(Action::unshared_copy)
+                .collect(),
             model_constraints: self.frozen.model_constraints.clone(),
             action_constraints: self.frozen.action_constraints.clone(),
             perms: self.frozen.perms.clone(),

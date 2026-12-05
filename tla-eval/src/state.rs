@@ -115,6 +115,19 @@ impl StateMut {
         self.clone()
     }
 
+    /// Uma cópia profunda do estado com objetos `Arc` independentes para isolar uma thread quando
+    /// rouba trabalho de outra fila.
+    pub fn unshared_copy(&self) -> StateMut {
+        let values: Vec<Option<Value>> = self
+            .values
+            .iter()
+            .map(|slot| slot.as_ref().map(Value::unshared_copy))
+            .collect();
+        StateMut {
+            values: Arc::from(values.into_boxed_slice()),
+        }
+    }
+
     /// `allAssigned()`.
     pub fn all_assigned(&self) -> bool {
         self.values.iter().all(Option::is_some)

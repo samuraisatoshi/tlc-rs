@@ -153,7 +153,7 @@ Documented `--tlcrs-*` options add memory, priority, history and limits.
 | Workers | Wall on `MCLamportMutex` | CPU on `MCLamportMutex` | Against 1 worker |
 |---|---:|---:|---|
 | 1 | 12,14 s | 12,14 s | — |
-| **8** | **2,86 s** | **22,59 s** | **4,24× faster** |
+| **8** | **2,05 s** | **16,22 s** | **5,92× faster** |
 
 The pool starts at most eight workers (`MAX_USEFUL_THREADS = 8`), the number of performance cores.
 The output of `-workers 1` is byte-identical to the sequential build (`md5 a5873b981361887050cf2b804d6c18a3`).
@@ -163,13 +163,13 @@ The rulers, the checkpoints and the liveness runs use one thread.
 
 Measured on 2026-12-04 on an Apple M2 Max: 8 performance cores and 4 efficiency cores.
 
-| Axis | Port (`CD-TLARS-129` / `H8`) | Jar (`v1.7.4`) | Ratio |
+| Axis | Port (`CD-TLARS-129` / `H9`) | Jar (`v1.7.4`) | Ratio |
 |---|---|---|---|
 | Wall, `MCLamportMutex` (1 worker) | **12,14 s** | ~15,0 s | **1,24× faster** |
-| Wall, `MCLamportMutex` (multi-worker) | **2,86 s** (8 workers) | 3,84 s (12 workers) | **1,34× faster** |
-| CPU per run, `MCLamportMutex` (8 workers) | **22,59 s** (`54,25B` cycles) | 19,37 s (4 workers) | **`-51%` vs `v0.3.0`** (`45,84 s`) |
+| Wall, `MCLamportMutex` (multi-worker) | **2,05 s** (8 workers) | 3,84 s (12 workers) | **1,87× faster** |
+| CPU per run, `MCLamportMutex` (8 workers) | **16,22 s** (`38,96B` cycles) | 19,37 s (4 workers) | **1,19× less CPU than jar** (`-65%` vs `v0.3.0`) |
 | Wall, `DieHard` (252 states) | **0,065 s** | 0,702 s | **10,8× faster** |
-| Peak RSS, `MCLamportMutex` | **127 MB** | 167 MB (`-Xmx48m`) | **1,31× less** |
+| Peak RSS, `MCLamportMutex` | **129 MB** | 167 MB (`-Xmx48m`) | **1,29× less** |
 
 The small-model number matches daily interactive debugging; the graph-load numbers reflect the ACVC `cpu-scaling` optimizations documented in
 [`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md) and

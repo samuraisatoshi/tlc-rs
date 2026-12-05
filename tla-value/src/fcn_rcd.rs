@@ -328,16 +328,11 @@ impl FcnRcd {
         self.domain_list().to_vec()
     }
 
-    /// O domínio para um `takeExcept`: compartilhado se a função está normalizada, dividindo a
-    /// contagem de referência quando um mesmo domínio passa de 256 referências ativas, senão uma
-    /// cópia aberta.
+    /// O domínio isolado para a thread corrente (`unshared_copy`).
     #[inline]
-    pub fn domain_for_copy(&self) -> Arc<SharedList<Value>> {
+    pub fn unshared_domain(&self) -> Arc<SharedList<Value>> {
         if self.is_normalized() {
             let domain = self.domain_list();
-            if Arc::strong_count(domain) <= 256 {
-                return Arc::clone(domain);
-            }
             if let Some(items) = domain.frozen() {
                 let ptr = Arc::as_ptr(domain) as usize;
                 let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
@@ -357,10 +352,32 @@ impl FcnRcd {
                     local
                 });
             }
-            self.share_domain()
-        } else {
-            Arc::new(SharedList::open(self.domain_vec()))
         }
+        let elems = self
+            .domain_vec()
+            .into_iter()
+            .map(|v| v.unshared_copy())
+            .collect();
+        Arc::new(if self.is_normalized() {
+            SharedList::sealed(elems)
+        } else {
+            SharedList::open(elems)
+        })
+    }
+
+    /// O domínio para um `takeExcept`: compartilhado se a função está normalizada, dividindo a
+    /// contagem de referência quando um mesmo domínio passa de 256 referências ativas, senão uma
+    /// cópia aberta.
+    #[inline]
+    pub fn domain_for_copy(&self) -> Arc<SharedList<Value>> {
+        if self.is_normalized() {
+            let domain = self.domain_list();
+            if Arc::strong_count(domain) <= 256 {
+                return Arc::clone(domain);
+            }
+            return self.unshared_domain();
+        }
+        Arc::new(SharedList::open(self.domain_vec()))
     }
 
     /// O mesmo domínio, compartilhado (`permute`).

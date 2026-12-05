@@ -11,12 +11,22 @@
 
 ## Security Scope
 
-`tlc-rs` treats the following classes of defects as security or soundness vulnerabilities:
+`tlc-rs` treats the following classes of defects in the shipped binary as security or soundness vulnerabilities:
 
-1. **Verification Soundness Defects**: Cases where `tlc-rs` emits a false `No error` verdict instead of matching `tla2tools.jar` (`tla-cli/src/refusal.rs:10`).
-2. **Memory Safety Defects**: Undefined behavior or data races in `unsafe` blocks (`obsidian-vault/04-Operations/SECURITY-POSTURE.md`).
-3. **Resource-Limit Escapes**: Bypasses of `--tlcrs-max-memory`, `--tlcrs-max-time`, `--tlcrs-max-output`, or `--tlcrs-max-disk`.
-4. **Integrity Seal Bypasses**: Bypasses of SHA-256 verification in `tla-seal`.
+1. **Verification Soundness Defects**: Cases where `tlc-rs` emits a false `No error` verdict (`exit 0`) instead of matching `tla2tools.jar` or exiting with a non-verdict code (`EXIT_REFUSED = 2`, `EXIT_DEFECT = 3`, `EXIT_LIMIT = 4` in [`tla-cli/src/refusal.rs`](tla-cli/src/refusal.rs)).
+2. **Memory Safety Defects**: Undefined behavior or data races in the isolated `unsafe` modules ([`tla-value/src/spin.rs`](tla-value/src/spin.rs), [`tla-cli/src/allocator.rs`](tla-cli/src/allocator.rs), [`tla-msg/src/clock.rs`](tla-msg/src/clock.rs), [`tla-cli/src/diskspace.rs`](tla-cli/src/diskspace.rs), and [`tla-cli/src/priority.rs`](tla-cli/src/priority.rs)).
+3. **Resource-Limit Enforcement Defects**: Logic defects where `--tlcrs-max-memory`, `--tlcrs-max-time`, `--tlcrs-max-output`, or `--tlcrs-max-disk` fail to stop execution (`EXIT_LIMIT = 4`) when a model exceeds the configured threshold ([`tla-cli/src/limits.rs`](tla-cli/src/limits.rs)).
+4. **Integrity Seal Verification Defects**: Logic defects in [`tla-seal/src/verify.rs`](tla-seal/src/verify.rs) where single-target tampering of an embedded `--help-llm` topic or corpus passes verification against the compiled-in SHA-256 manifest.
+
+---
+
+## Out of Scope
+
+The following behaviors lie outside the `tlc-rs` threat model and do not qualify as vulnerabilities:
+
+1. **OS-Level Sandbox Isolation**: `--tlcrs-max-*` and `TLCRS_MAX_*` enforce cooperative user-space caps for automated CI and LLM verification loops. They do not replace kernel-level isolation (`cgroups`, `ulimit`, `seccomp`, or containers) when running untrusted inputs.
+2. **Local Binary Patching or Co-Modification**: `tla-seal` detects mismatches between embedded `--help-llm` texts and the compiled-in SHA-256 manifest ([`tla-seal/src/lib.rs`](tla-seal/src/lib.rs)). Attackers with write access to patch the executable or replace both the text and manifest together require external SHA-256 verification of the `tlc-rs` binary.
+3. **Offline Development Scripts**: Local corpus generators and oracle probes under `xtask/` ([`obsidian-vault/04-Operations/SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md)) run offline during development and do not ship in `tlc-rs`.
 
 ---
 

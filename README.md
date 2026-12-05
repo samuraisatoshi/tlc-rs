@@ -13,8 +13,8 @@ On interactive debugging models (`DieHard`, `252` states), `tlc-rs` finishes **`
 ## Why This Project Exists: Deterministic AI Software Engineering (`Agent-C` + `ACVC`)
 
 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))** created this repository to benchmark [**`MCP Agent-C`**](https://github.com/samuraisatoshi/agent-c) and [**`ACVC`**](https://github.com/samuraisatoshi/acvc).
-Unconstrained LLM coding fails on a `173,674`-line formal verification engine: agents hallucinate semantics, lose session context, and introduce regressions.
-`tlc-rs` governs every LLM turn through `3` deterministic engineering controls:
+Unconstrained LLM coding fails when porting a `173,674`-line Java formal verification engine into `119,851` lines of Rust: agents hallucinate semantics, lose session context, and introduce regressions.
+To build `tlc-rs`, the engineering workflow governed every LLM coding turn through `3` deterministic controls:
 
 1. **Contract-First Governance ([`samuraisatoshi/agent-c`](https://github.com/samuraisatoshi/agent-c))**:
    - `Agent-C` decomposes work into `Epic -> Sprint -> Card -> Cardtask` contracts with testable acceptance criteria before code edits.
@@ -23,7 +23,7 @@ Unconstrained LLM coding fails on a `173,674`-line formal verification engine: a
 2. **Executable Oracle Gates (`cargo xtask` vs `.refs/tla2tools.jar`)**:
    - The pinned `.refs/tla2tools.jar` (`v1.7.4`, SHA-256 `936a2620...`) serves as the sole behavioral oracle.
    - Prediction-first falsification governs external reviews: conventional LLM prose reviews on liveness produced `15 / 16` false positives.
-   - `tlc-rs` discards any review claim that lacks an executed command and pasted output.
+   - The review workflow discards any claim that lacks an executed command and pasted output.
 3. **Content-Addressed Variant Control ([`samuraisatoshi/acvc`](https://github.com/samuraisatoshi/acvc))**:
    - `ACVC` records each architectural and performance hypothesis as a BLAKE3 Merkle tree (`seed`, `record`).
    - Hardware counter trials (`score`), falsified dead ends (`reject`), and multi-metric selection (`frontier`) preserve the Pareto frontier.
@@ -145,7 +145,24 @@ See [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) fo
 
 ---
 
-## Build, Test, and Run
+## Install, Build, Test, and Run
+
+### Install Prebuilt Binary (No Compiler Required)
+
+Download the prebuilt archive and `SHA256SUMS.txt` for your platform (`x86_64` / `aarch64` Linux, `aarch64` / `x86_64` macOS, or `x86_64` Windows) from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest):
+
+```sh
+# Example (Linux x86_64 or macOS Apple Silicon: set TARGET accordingly)
+TAG="v0.4.1"
+TARGET="x86_64-unknown-linux-gnu"   # or aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
+curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
+curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"
+grep "tlc-rs-${TAG}-${TARGET}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -
+tar -xzf "tlc-rs-${TAG}-${TARGET}.tar.gz"
+install -m 0755 "tlc-rs-${TAG}-${TARGET}/tlc-rs" ~/.local/bin/tlc-rs
+```
+
+### Build from Source
 
 Run these `4` commands before any push:
 

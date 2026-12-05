@@ -48,6 +48,6 @@ Benchmarks run `MCLamportMutex` (`724,274` distinct states, `-fp 0 -seed 1`) on 
 ## 3. Benchmark Protocol Rules
 
 1. **Minimum jar heap**: Measure Java RSS at the smallest completing `-Xmx` (`-Xmx48m` = `167 MB`), never `-Xmx1g` (`1,069 MB`).
-2. **Idle machine**: Run benchmarks with `0` concurrent builds or background load (`AGENTS.md` §8).
+2. **Idle machine**: Run benchmarks with `0` concurrent builds or background load.
 3. **Interleaved A/B**: Execute at least `5` interleaved pairs (`base, new, new, base`) and report median, minimum, and spread.
 4. **Sequential hash gate**: Verify `md5` equality on normalized `-workers 1` output after every hot-path change.

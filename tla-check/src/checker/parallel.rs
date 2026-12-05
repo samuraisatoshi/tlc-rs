@@ -40,7 +40,8 @@ impl Checker {
         let initial_items = self.queue.take_all();
         let queue_len = initial_items.len();
         let queues: Vec<WorkerQueue> = (0..threads).map(|_| WorkerQueue::new()).collect();
-        for (i, item) in initial_items.into_iter().enumerate() {
+        for (i, mut item) in initial_items.into_iter().enumerate() {
+            item.state = Arc::new(item.state.unshared_copy());
             let wq = &queues[i % threads];
             let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
             if q.is_empty() {
@@ -152,6 +153,16 @@ fn worker(
     tla_eval::vars::install(shared.variables.clone());
     tla_value::model::install(shared.model.clone());
     let tool = shared.tool.worker_copy();
+    let invariants: Vec<(Action, String)> = shared
+        .invariants
+        .iter()
+        .map(|(act, name)| (act.unshared_copy(), name.clone()))
+        .collect();
+    let implied_actions: Vec<(Action, String)> = shared
+        .implied_actions
+        .iter()
+        .map(|(act, name)| (act.unshared_copy(), name.clone()))
+        .collect();
     tla_eval::modules::set_fp64(Arc::clone(&tool.fp64));
     tla_msg::sink::set_warnings(shared.warnings);
     tla_eval::modules::install_checker();
@@ -173,9 +184,18 @@ fn worker(
         let mut rest = batch.into_iter();
         let mut local_pending = Vec::new();
         let mut done_since_commit = 0usize;
+        let mut generated_since_commit = 0u64;
         while let Some(entry) = rest.next() {
-            let (pending, drop_last_pending) = expand(shared, &tool, entry, &mut local);
+            let (pending, added, drop_last_pending) = expand(
+                shared,
+                &tool,
+                &invariants,
+                &implied_actions,
+                entry,
+                &mut local,
+            );
             done_since_commit += 1;
+            generated_since_commit += added as u64;
             local_pending.extend(pending);
             // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
@@ -185,6 +205,7 @@ fn worker(
                     worker_id,
                     local_pending,
                     done_since_commit + rest.len(),
+                    generated_since_commit,
                     drop_last_pending,
                 );
                 break 'search;
@@ -198,6 +219,7 @@ fn worker(
                     worker_id,
                     local_pending,
                     done_since_commit + rest.len(),
+                    generated_since_commit,
                     drop_last_pending,
                 );
                 break 'search;
@@ -214,9 +236,11 @@ fn worker(
                     worker_id,
                     std::mem::take(&mut local_pending),
                     done_since_commit,
+                    generated_since_commit,
                     drop_last_pending,
                 );
                 done_since_commit = 0;
+                generated_since_commit = 0;
             }
         }
     }
@@ -248,9 +272,11 @@ fn flush_lines(sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>
 fn expand(
     shared: &Shared,
     tool: &tla_eval::tool::Tool,
+    invariants: &[(Action, String)],
+    implied_actions: &[(Action, String)],
     entry: Entry,
     local: &mut OutDegree,
-) -> (Vec<Entry>, bool) {
+) -> (Vec<Entry>, usize, bool) {
     tla_eval::modules::set_current_state(Some((
         Arc::as_ptr(&entry.state) as usize,
         entry.fingerprint,
@@ -262,6 +288,8 @@ fn expand(
     let mut adapter = Adapter {
         shared,
         tool,
+        invariants,
+        implied_actions,
         current: entry.clone(),
         unseen: 0,
         added: 0,
@@ -295,13 +323,15 @@ fn expand(
             }
         }
     }
-    (pending, drop_last_pending)
+    (pending, added, drop_last_pending)
 }
 
 /// `Worker` como quem recebe cada sucessor, escrevendo no estado partilhado.
 struct Adapter<'a> {
     shared: &'a Shared,
     tool: &'a tla_eval::tool::Tool,
+    invariants: &'a [(Action, String)],
+    implied_actions: &'a [(Action, String)],
     current: Entry,
     /// Os sucessores novos deste estado, para o grau de saída.
     unseen: usize,
@@ -323,7 +353,6 @@ impl NextStateFunctor for Adapter<'_> {
         successor: Arc<StateMut>,
     ) -> VResult<()> {
         self.added += 1;
-        self.shared.generated.fetch_add(1, Ordering::Relaxed);
         match catch_throwable(|| self.process(current, action, &successor)) {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -364,7 +393,7 @@ impl Adapter<'_> {
             let seen = self.shared.put(fingerprint);
             if !seen {
                 let next_level = self.current.level.saturating_add(1);
-                if self.unseen == 0 {
+                if self.unseen == 0 && next_level > self.shared.max_level.load(Ordering::Relaxed) {
                     self.shared
                         .max_level
                         .fetch_max(next_level, Ordering::Relaxed);
@@ -412,7 +441,7 @@ impl Adapter<'_> {
     /// `doNextCheckInvariants`: `true` se alguma invariante falhou ou não pôde ser avaliada.
     fn check_invariants(&mut self, succ_state: &State, successor: &Arc<StateMut>) -> VResult<bool> {
         let tool = self.tool;
-        for (action, name) in self.shared.invariants.iter() {
+        for (action, name) in self.invariants.iter() {
             match catch_throwable(|| tool.is_valid_in(action, succ_state)) {
                 Ok(true) => {}
                 Ok(false) => {
@@ -454,7 +483,7 @@ impl Adapter<'_> {
         successor: &Arc<StateMut>,
     ) -> VResult<bool> {
         let tool = self.tool;
-        for (action, name) in self.shared.implied_actions.iter() {
+        for (action, name) in self.implied_actions.iter() {
             match catch_throwable(|| tool.is_valid(action, current_state, succ_state)) {
                 Ok(true) => {}
                 Ok(false) => {

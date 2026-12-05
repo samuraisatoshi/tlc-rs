@@ -164,8 +164,11 @@ impl Shared {
                 }
                 for offset in 1..count {
                     let peer = (worker_id + offset) % count;
-                    let stolen = self.try_pop_from(peer, n, min_lvl);
+                    let mut stolen = self.try_pop_from(peer, n, min_lvl);
                     if !stolen.is_empty() {
+                        for item in &mut stolen {
+                            item.state = Arc::new(item.state.unshared_copy());
+                        }
                         return stolen;
                     }
                 }
@@ -202,11 +205,7 @@ impl Shared {
     #[inline]
     pub(super) fn put(&self, fingerprint: u64) -> bool {
         let shard = AtomicFpShard::shard_index(fingerprint);
-        let seen = self.fps[shard].put(fingerprint);
-        if !seen {
-            self.distinct.fetch_add(1, Ordering::Relaxed);
-        }
-        seen
+        self.fps[shard].put(fingerprint)
     }
 
     /// Grava no traço os estados novos acumulados em `entries` (onde `item.loc` traz o `loc` do
@@ -217,12 +216,19 @@ impl Shared {
         worker_id: usize,
         mut entries: Vec<Entry>,
         done: usize,
+        generated: u64,
         drop_last: bool,
     ) {
+        if generated > 0 {
+            self.generated.fetch_add(generated, Ordering::Relaxed);
+        }
         if entries.is_empty() && done == 0 {
             return;
         }
-        if !entries.is_empty() {
+        let unseen_total = entries.len();
+        if unseen_total > 0 {
+            self.distinct
+                .fetch_add(unseen_total as u64, Ordering::Relaxed);
             let mut trace = self.trace.lock().unwrap_or_else(|e| e.into_inner());
             for item in &mut entries {
                 item.loc = trace.write_successor(item.loc, item.fingerprint);

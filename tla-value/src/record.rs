@@ -76,14 +76,10 @@ impl Record {
         self.names.to_vec()
     }
 
-    /// Os nomes para um `takeExcept`: compartilhados se o registro está normalizado, dividindo a
-    /// contagem de referência quando passa de 256 referências ativas, senão uma cópia aberta.
+    /// Os nomes isolados para a thread corrente (`unshared_copy`).
     #[inline]
-    pub fn names_for_copy(&self) -> Arc<SharedList<Tok>> {
+    pub fn unshared_names(&self) -> Arc<SharedList<Tok>> {
         if self.is_normalized() {
-            if Arc::strong_count(&self.names) <= 256 {
-                return Arc::clone(&self.names);
-            }
             if let Some(items) = self.names.frozen() {
                 let ptr = Arc::as_ptr(&self.names) as usize;
                 let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
@@ -102,10 +98,25 @@ impl Record {
                     local
                 });
             }
-            self.share_names()
-        } else {
-            Arc::new(SharedList::open(self.names_vec()))
         }
+        Arc::new(if self.is_normalized() {
+            SharedList::sealed(self.names_vec())
+        } else {
+            SharedList::open(self.names_vec())
+        })
+    }
+
+    /// Os nomes para um `takeExcept`: compartilhados se o registro está normalizado, dividindo a
+    /// contagem de referência quando passa de 256 referências ativas, senão uma cópia aberta.
+    #[inline]
+    pub fn names_for_copy(&self) -> Arc<SharedList<Tok>> {
+        if self.is_normalized() {
+            if Arc::strong_count(&self.names) <= 256 {
+                return Arc::clone(&self.names);
+            }
+            return self.unshared_names();
+        }
+        Arc::new(SharedList::open(self.names_vec()))
     }
 
     /// O mesmo array de nomes, compartilhado (`permute`).

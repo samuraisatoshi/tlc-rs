@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security or Verification Soundness Vulnerability
+    url: https://github.com/samuraisatoshi/tlc-rs/security/advisories/new
+    about: Report memory-safety or verification-soundness defects privately via GitHub Security Advisories.

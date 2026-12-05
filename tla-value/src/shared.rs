@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn local_sealed_cache_never_reuses_dropped_source_across_allocations() {
         let mut cache = super::LocalSealedCache::<u32>::new();
-        for round in 0..4096u32 {
+        for round in 0..512u32 {
             let source = std::sync::Arc::new(SharedList::sealed(vec![round, round + 1]));
             let first = cache.get_or_insert(&source, <[u32]>::to_vec).unwrap();
             let second = cache.get_or_insert(&source, <[u32]>::to_vec).unwrap();

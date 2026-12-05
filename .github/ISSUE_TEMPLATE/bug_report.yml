@@ -1,0 +1,40 @@
+name: Parity or Functional Defect Report
+description: Report a behavioral divergence against tla2tools.jar (v1.7.4) or an internal defect (exit 3)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every defect report requires an executable reproduction command and comparison against the pinned `tla2tools.jar` (`v1.7.4`, rev `5a47802`) oracle.
+  - type: textarea
+    id: command
+    attributes:
+      label: Reproduction Command
+      description: Exact CLI command executed for both `tlc-rs` and `tla2tools.jar`.
+      placeholder: |
+        tlc-rs -workers 1 -fp 0 -seed 1 -config Spec.cfg Spec.tla
+        java -cp tla2tools.jar tlc2.TLC -workers 1 -fp 0 -seed 1 -config Spec.cfg Spec.tla
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Minimal TLA+ / PlusCal Specification and .cfg
+      description: Minimal `.tla` and `.cfg` files reproducing the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: outputs
+    attributes:
+      label: Observed Output (`tlc-rs` vs `tla2tools.jar`)
+      description: Paste exit codes and stdout/stderr from both engines.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (OS, CPU arch, commit SHA)
+      placeholder: "Linux x86_64, commit c2d8eaa, rustc 1.97.1"
+    validations:
+      required: true

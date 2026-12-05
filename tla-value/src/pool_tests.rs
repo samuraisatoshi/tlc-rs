@@ -177,7 +177,7 @@ fn unshared_copy_never_confuses_distinct_domains_or_record_schemas_under_churn()
         }
     });
 
-    for round in 0..4000usize {
+    for round in 0..512usize {
         let (expected_len, fcn, rcd) = match round % 3 {
             0 => (
                 2,

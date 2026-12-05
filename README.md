@@ -209,10 +209,13 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 ## Repository Governance Policy
 
-**Júlio Fábio Chagas (`samuraisatoshi`)** maintains this repository as a controlled benchmark artifact of [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) and [**ACVC**](https://github.com/samuraisatoshi/acvc):
+**Júlio Fábio Chagas (`samuraisatoshi`)** governs `tlc-rs` under open-source protected-`main` rules:
 
-- **No third-party direct modifications**: This repository rejects third-party direct pushes, issues, and pull requests to preserve benchmark integrity.
-- **Forks and derivative works**: Any copy, fork, or derivative work must retain all license attributions listed below.
+- **Protected `main` Branch**: Direct pushes, force-pushes, and branch deletions on `main` fail for all users, including administrators.
+- **Fork and Pull Request Workflow**: Contributors fork the repository, pass all CI and oracle gates, and follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Code Owner Approval**: Every pull request requires [`CODEOWNERS`](.github/CODEOWNERS) approval (`@samuraisatoshi`) and merges via Squash Merge.
+- **Responsible Security Disclosure**: Report memory-safety or verification-soundness defects privately per [`SECURITY.md`](SECURITY.md).
+- **Forks and Derivative Works**: Any copy, fork, or derivative work must retain all license attributions listed below.
 
 ---
 

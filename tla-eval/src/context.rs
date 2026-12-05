@@ -74,25 +74,31 @@ impl Context {
         self.mask() & bit(var) != 0
     }
 
-    /// `lookup(var)`: o valor mais recente do símbolo, se há.
+    /// `lookup(var)` por empréstimo: quem só inspeciona o objeto não paga a contagem de referência.
     #[inline]
-    pub fn lookup(&self, var: Nid) -> Option<Obj> {
+    pub fn lookup_ref(&self, var: Nid) -> Option<&Obj> {
         if self.mask() & bit(var) == 0 {
             return None;
         }
         let mut cur = self;
         while let Some(link) = &cur.0 {
             if link.name == Some(var) {
-                return link.value.clone();
+                return link.value.as_ref();
             }
             cur = &link.next;
         }
         None
     }
 
-    /// `lookup(var, cutoff)`: com `cutoff`, a busca para no marcador de ramo.
+    /// `lookup(var)`: o valor mais recente do símbolo, se há.
     #[inline]
-    pub fn lookup_cutoff(&self, var: Nid, cutoff: bool) -> Option<Obj> {
+    pub fn lookup(&self, var: Nid) -> Option<Obj> {
+        self.lookup_ref(var).cloned()
+    }
+
+    /// `lookup(var, cutoff)` por empréstimo.
+    #[inline]
+    pub fn lookup_cutoff_ref(&self, var: Nid, cutoff: bool) -> Option<&Obj> {
         if self.mask() & bit(var) == 0 {
             return None;
         }
@@ -101,7 +107,7 @@ impl Context {
             match link.name {
                 Some(name) => {
                     if name == var {
-                        return link.value.clone();
+                        return link.value.as_ref();
                     }
                 }
                 None => {
@@ -113,6 +119,12 @@ impl Context {
             cur = &link.next;
         }
         None
+    }
+
+    /// `lookup(var, cutoff)`: com `cutoff`, a busca para no marcador de ramo.
+    #[inline]
+    pub fn lookup_cutoff(&self, var: Nid, cutoff: bool) -> Option<Obj> {
+        self.lookup_cutoff_ref(var, cutoff).cloned()
     }
 }
 

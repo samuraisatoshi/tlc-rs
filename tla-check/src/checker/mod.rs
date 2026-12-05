@@ -38,6 +38,8 @@ use liveness::Liveness;
 pub(crate) struct Entry {
     pub state: Arc<StateMut>,
     pub loc: usize,
+    pub fingerprint: u64,
+    pub level: u32,
 }
 
 /// A parada guardada por `setErrState`: o estado que estava sendo expandido (`predErrState`) e se
@@ -428,9 +430,12 @@ impl Checker {
                 }
                 Err(error) => return Err(report::escaped(&error)),
             };
+            let record = self.trace.record(*location);
             self.queue.enqueue(Entry {
                 state,
                 loc: *location,
+                fingerprint: record.fingerprint,
+                level: record.level,
             });
         }
         sink::print_message_text_with(

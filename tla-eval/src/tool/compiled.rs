@@ -15,7 +15,7 @@ use crate::tool::{ir_stats, ToolInner};
 use crate::values::MethodValue;
 
 /// A árvore compilada. `Param(n)` é o n-ésimo parâmetro formal do operador.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Ir {
     Param(usize),
     Int(i32),

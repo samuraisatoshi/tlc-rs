@@ -25,6 +25,13 @@ impl SetOfTuples {
         }
     }
 
+    pub fn unshared_copy(&self) -> SetOfTuples {
+        SetOfTuples {
+            sets: self.sets.iter().map(Value::unshared_copy).collect(),
+            cache: self.cache.unshared_copy(),
+        }
+    }
+
     /// O produto dos tamanhos dos conjuntos, ou `None` se estoura um `int`.
     fn product(&self) -> VResult<Option<i64>> {
         let mut sz: i64 = 1;

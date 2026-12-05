@@ -199,6 +199,8 @@ impl InitFunctor<'_> {
                 self.checker.queue.enqueue(Entry {
                     state: Arc::clone(current),
                     loc,
+                    fingerprint,
+                    level: 1,
                 });
                 if let Some(liveness) = self.checker.liveness.as_mut() {
                     liveness.add_init_state(&tool, &state, fingerprint)?;

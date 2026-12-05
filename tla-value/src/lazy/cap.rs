@@ -25,6 +25,14 @@ impl SetCap {
             cache: LazyCache::default(),
         }
     }
+
+    pub fn unshared_copy(&self) -> SetCap {
+        SetCap {
+            set1: self.set1.unshared_copy(),
+            set2: self.set2.unshared_copy(),
+            cache: self.cache.unshared_copy(),
+        }
+    }
 }
 
 impl LazySet for SetCap {

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tla_intern::Tok;
 use tla_sema::graph::Nid;
 use tla_value::error::VResult;
-use tla_value::{state_fingerprint, Fp64, MVPerm, Value};
+use tla_value::{Fp64, MVPerm, Value};
 
 use crate::obj::Obj;
 use crate::vars;
@@ -136,12 +136,14 @@ impl StateMut {
     /// `fingerPrint()` sem simetria nem visão: as variáveis na ordem, a partir da semente. Uma
     /// variável sem valor é `NullPointerException`.
     pub fn fingerprint_plain(&self, fp64: &Fp64) -> VResult<u64> {
-        let values: Vec<Value> = self
-            .values
-            .iter()
-            .map(|value| value.clone().unwrap_or(Value::Null))
-            .collect();
-        state_fingerprint(fp64, &values)
+        let mut fp = fp64.new_fp();
+        for slot in self.values.iter() {
+            fp = match slot {
+                Some(value) => value.fingerprint(fp64, fp)?,
+                None => Value::Null.fingerprint(fp64, fp)?,
+            };
+        }
+        Ok(fp)
     }
 
     /// Os valores permutados, para escolher o representante da simetria.
@@ -315,6 +317,15 @@ impl State {
         }
     }
 
+    /// `lookup(var)` por posição, emprestando o valor sem clonar o `Arc`.
+    #[inline]
+    pub fn value_ref_at(&self, loc: usize) -> Option<Option<&Value>> {
+        match self {
+            State::Mut(state) => Some(state.value_at(loc)),
+            State::Fun(_) => None,
+        }
+    }
+
     /// `copy()` (de um `TLCStateFun` é a mesma lista).
     pub fn copy(&self) -> State {
         match self {
@@ -328,6 +339,24 @@ impl State {
         match self {
             State::Mut(state) => state.all_assigned(),
             State::Fun(_) => true,
+        }
+    }
+
+    /// O `Arc<StateMut>` interno de um estado mutável.
+    #[inline]
+    pub fn as_mut_arc(&self) -> &Arc<StateMut> {
+        match self {
+            State::Mut(state) => state,
+            State::Fun(_) => unreachable!("estado de geração de sucessores é sempre State::Mut"),
+        }
+    }
+
+    /// `Arc::make_mut` sobre o `StateMut` interno.
+    #[inline]
+    pub fn make_mut(&mut self) -> &mut StateMut {
+        match self {
+            State::Mut(state) => Arc::make_mut(state),
+            State::Fun(_) => unreachable!("estado de geração de sucessores é sempre State::Mut"),
         }
     }
 }

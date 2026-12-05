@@ -31,6 +31,7 @@ enum FastOp {
     Geq,
     Mod,
     Div,
+    DotDot,
 }
 
 impl FastOp {
@@ -57,6 +58,7 @@ impl FastOp {
             "GEQ" => FastOp::Geq,
             "Mod" => FastOp::Mod,
             "Divide" => FastOp::Div,
+            "DotDot" => FastOp::DotDot,
             _ => FastOp::None,
         }
     }
@@ -135,6 +137,7 @@ impl MethodValue {
                 }
                 Some(Value::Int(quotient))
             }
+            FastOp::DotDot => Some(Value::interval(a, b)),
             FastOp::None => None,
         }
     }

@@ -122,6 +122,9 @@ pub(crate) fn enter(node: Nid) -> Option<Frame> {
 /// `SubstInNode` de cada `INSTANCE` antes do predicado, na ordem do mais externo ao mais interno.
 /// A ação guarda as substituições fora do predicado, então os quadros se empilham aqui.
 pub(crate) fn enter_substs(nodes: &[Nid]) -> Vec<Option<Frame>> {
+    if nodes.is_empty() || !is_recording() {
+        return Vec::new();
+    }
     nodes.iter().map(|node| enter(*node)).collect()
 }
 

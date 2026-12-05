@@ -48,7 +48,7 @@ impl UserObj for SeqSet {
     }
 
     fn member(&self, s: &Value) -> VResult<bool> {
-        let Some(elems) = elements(s)? else {
+        let Some(Value::Tuple(tuple)) = s.to_tuple()? else {
             if let Value::Model(model) = s {
                 return model.model_value_member_of(&self.text()?);
             }
@@ -57,10 +57,10 @@ impl UserObj for SeqSet {
                 &[&ppr(s)?, &tla_value::ppr(&self.text()?)],
             ));
         };
-        if elems.len() as i64 > i64::from(self.size) {
+        if tuple.elems.len() as i64 > i64::from(self.size) {
             return Ok(false);
         }
-        for elem in &elems {
+        for elem in &tuple.elems {
             if !self.range.member(elem)? {
                 return Ok(false);
             }
@@ -131,12 +131,13 @@ pub fn seq(args: &[Value]) -> VResult<Value> {
 
 pub fn len(args: &[Value]) -> VResult<Value> {
     let s = &args[0];
-    if let Some(text) = string_text(s) {
-        return Ok(Value::Int(utf16_len(&text) as i32));
+    if let Value::Str(tok) = s {
+        let count = tla_intern::with_text(*tok, utf16_len).unwrap_or(0);
+        return Ok(Value::Int(count as i32));
     }
-    match elements(s)? {
-        Some(elems) => Ok(Value::Int(elems.len() as i32)),
-        None => Err(eval_error(
+    match s.to_tuple()? {
+        Some(Value::Tuple(tuple)) => Ok(Value::Int(tuple.elems.len() as i32)),
+        _ => Err(eval_error(
             ec::TLC_MODULE_ONE_ARGUMENT_ERROR,
             &["Len", "sequence", &ppr(s)?],
         )),
@@ -151,12 +152,12 @@ pub fn head(args: &[Value]) -> VResult<Value> {
         }
         return Ok(Value::string(&substring(&text, 0, 1)));
     }
-    match elements(s)? {
-        Some(elems) => match elems.first() {
+    match s.to_tuple()? {
+        Some(Value::Tuple(tuple)) => match tuple.elems.first() {
             Some(first) => Ok(first.clone()),
             None => Err(eval_error(ec::TLC_MODULE_APPLY_EMPTY_SEQ, &["Head"])),
         },
-        None => Err(eval_error(
+        _ => Err(eval_error(
             ec::TLC_MODULE_ONE_ARGUMENT_ERROR,
             &["Head", "sequence", &ppr(s)?],
         )),
@@ -171,14 +172,14 @@ pub fn tail(args: &[Value]) -> VResult<Value> {
         }
         return Ok(Value::string(&substring(&text, 1, utf16_len(&text))));
     }
-    match elements(s)? {
-        Some(elems) => {
-            if elems.is_empty() {
+    match s.to_tuple()? {
+        Some(Value::Tuple(tuple)) => {
+            if tuple.elems.is_empty() {
                 return Err(eval_error(ec::TLC_MODULE_APPLY_EMPTY_SEQ, &["Tail"]));
             }
-            Ok(Value::tuple(elems[1..].to_vec()))
+            Ok(Value::tuple(tuple.elems[1..].to_vec()))
         }
-        None => Err(eval_error(
+        _ => Err(eval_error(
             ec::TLC_MODULE_ONE_ARGUMENT_ERROR,
             &["Tail", "sequence", &ppr(s)?],
         )),

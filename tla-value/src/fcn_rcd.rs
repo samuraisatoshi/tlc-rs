@@ -23,6 +23,13 @@ pub struct FcnRcd {
     norm: AtomicBool,
 }
 
+type LocalDomainSlot = (usize, Option<Arc<SharedList<Value>>>);
+
+thread_local! {
+    static LOCAL_DOMAINS: std::cell::RefCell<[LocalDomainSlot; 16]> =
+        const { std::cell::RefCell::new([const { (0, None) }; 16]) };
+}
+
 impl FcnRcd {
     /// `new FcnRcdValue(domain, values, isNorm)`.
     pub fn from_domain(domain: Vec<Value>, values: Vec<Value>, is_norm: bool) -> FcnRcd {
@@ -94,6 +101,10 @@ impl FcnRcd {
         self.read_values(|values| values[index].clone())
     }
 
+    pub fn read_values_vec(&self) -> Vec<Value> {
+        self.read_values(<[Value]>::to_vec)
+    }
+
     /// O valor da posição `index`, lido no lugar: quem só lê não paga a cópia.
     pub fn with_value<R>(
         &self,
@@ -101,6 +112,18 @@ impl FcnRcd {
         read: impl FnOnce(&Value) -> VResult<R>,
     ) -> VResult<R> {
         self.read_values(|values| read(&values[index]))
+    }
+
+    /// Normaliza a função e empresta o domínio (quando em lista) e os valores de uma só vez.
+    #[inline]
+    pub fn normalized_parts(&self) -> VResult<(Option<&[Value]>, &[Value])> {
+        self.normalize()?;
+        let domain = self
+            .domain
+            .as_ref()
+            .map(|d| d.frozen().expect("função normalizada sela o domínio"));
+        let values = unsafe { self.values.peek_unlocked() };
+        Ok((domain, values))
     }
 
     /// O domínio é uma lista (`domain != null`), e não um intervalo.
@@ -149,14 +172,191 @@ impl FcnRcd {
         self.domain.as_ref().map_or(0, |domain| domain.len())
     }
 
+    /// O valor associado a `arg` num domínio em lista: quando o domínio já está selado, percorre a
+    /// fatia direto sem reconsultar `OnceLock` a cada posição.
+    #[inline]
+    pub fn select_domain(&self, arg: &Value) -> VResult<Option<Value>> {
+        Ok(self.find_domain_index(arg)?.map(|i| self.value_at(i)))
+    }
+
+    /// A posição de `arg` no domínio em lista para `select` (`domain[i].equals(arg)`).
+    #[inline]
+    pub fn find_domain_index(&self, arg: &Value) -> VResult<Option<usize>> {
+        let Some(domain) = &self.domain else {
+            return Ok(None);
+        };
+        if let Some(items) = domain.frozen() {
+            if let Value::Int(target) = arg {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Int(val) => {
+                            if val == target {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if element.equals(arg)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
+                }
+                return Ok(None);
+            }
+            for (i, element) in items.iter().enumerate() {
+                if element.equals(arg)? {
+                    return Ok(Some(i));
+                }
+            }
+            return Ok(None);
+        }
+        let len = domain.len();
+        for i in 0..len {
+            if domain.item(i).equals(arg)? {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
+    }
+
+    /// A posição de `arg` no domínio em lista para `takeExcept` (`arg.equals(domain[i])`).
+    #[inline]
+    pub fn find_domain_index_for_except(&self, arg: &Value) -> VResult<Option<usize>> {
+        let Some(domain) = &self.domain else {
+            return Ok(None);
+        };
+        if let Some(items) = domain.frozen() {
+            if let Value::Int(target) = arg {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Int(val) => {
+                            if val == target {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if arg.equals(element)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
+                }
+                return Ok(None);
+            }
+            for (i, element) in items.iter().enumerate() {
+                if arg.equals(element)? {
+                    return Ok(Some(i));
+                }
+            }
+            return Ok(None);
+        }
+        let len = domain.len();
+        for i in 0..len {
+            if arg.equals(&domain.item(i))? {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
+    }
+
+    /// O valor associado a `arg` por empréstimo direto quando a função e o domínio já estão
+    /// normalizados/selados (`Some(Some(val))` encontrado, `Some(None)` fora do domínio, `None` se
+    /// a função ainda não está normalizada).
+    #[inline]
+    pub fn select_ref(&self, arg: &Value) -> VResult<Option<Option<&Value>>> {
+        if !self.is_normalized() {
+            return Ok(None);
+        }
+        let values = unsafe { self.values.peek_unlocked() };
+        if let Some(intv) = self.intv {
+            let Value::Int(idx) = arg else {
+                return fail(format!(
+                    "Attempted to apply function with integer domain to the non-integer argument {}",
+                    arg.ppr()?
+                ));
+            };
+            if *idx >= intv.low && *idx <= intv.high {
+                return Ok(Some(Some(&values[(*idx - intv.low) as usize])));
+            }
+            return Ok(Some(None));
+        }
+        let Some(domain) = &self.domain else {
+            return Ok(Some(None));
+        };
+        let Some(items) = domain.frozen() else {
+            return Ok(None);
+        };
+        if let Value::Int(target) = arg {
+            for (i, element) in items.iter().enumerate() {
+                match element {
+                    Value::Int(val) => {
+                        if val == target {
+                            return Ok(Some(Some(&values[i])));
+                        }
+                    }
+                    _ => {
+                        if element.equals(arg)? {
+                            return Ok(Some(Some(&values[i])));
+                        }
+                    }
+                }
+            }
+            return Ok(Some(None));
+        }
+        for (i, element) in items.iter().enumerate() {
+            if element.equals(arg)? {
+                return Ok(Some(Some(&values[i])));
+            }
+        }
+        Ok(Some(None))
+    }
+
+    /// Copia o vetor de valores substituindo a posição `index` por `updated` sem clonar o valor
+    /// antigo daquela posição.
+    pub fn replace_value(&self, index: usize, updated: Value) -> Vec<Value> {
+        self.read_values(|values| {
+            let mut out = Vec::with_capacity(values.len());
+            out.extend_from_slice(&values[..index]);
+            out.push(updated);
+            out.extend_from_slice(&values[index + 1..]);
+            out
+        })
+    }
+
     /// Uma cópia dos elementos do domínio em lista.
     pub fn domain_vec(&self) -> Vec<Value> {
         self.domain_list().to_vec()
     }
 
-    /// O domínio para um `takeExcept`: compartilhado se a função está normalizada, senão uma cópia.
+    /// O domínio para um `takeExcept`: compartilhado se a função está normalizada, dividindo a
+    /// contagem de referência quando um mesmo domínio passa de 256 referências ativas, senão uma
+    /// cópia aberta.
+    #[inline]
     pub fn domain_for_copy(&self) -> Arc<SharedList<Value>> {
         if self.is_normalized() {
+            let domain = self.domain_list();
+            if Arc::strong_count(domain) <= 256 {
+                return Arc::clone(domain);
+            }
+            if let Some(items) = domain.frozen() {
+                let ptr = Arc::as_ptr(domain) as usize;
+                let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
+                return LOCAL_DOMAINS.with(|cell| {
+                    let mut guard = cell.borrow_mut();
+                    let slot = &mut guard[idx];
+                    if slot.0 == ptr {
+                        if let Some(local) = &slot.1 {
+                            if Arc::strong_count(local) <= 256 {
+                                return Arc::clone(local);
+                            }
+                        }
+                    }
+                    let elems: Vec<Value> = items.iter().map(Value::unshared_copy).collect();
+                    let local = Arc::new(SharedList::sealed(elems));
+                    *slot = (ptr, Some(Arc::clone(&local)));
+                    local
+                });
+            }
             self.share_domain()
         } else {
             Arc::new(SharedList::open(self.domain_vec()))

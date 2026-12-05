@@ -115,6 +115,7 @@ impl Fp64 {
     }
 
     /// The same as extending by each byte of `bytes`, eight bytes per table step.
+    #[inline]
     pub fn extend_bytes(&self, fp: u64, bytes: &[u8]) -> u64 {
         let mut fp = fp;
         let (words, rest) = bytes.as_chunks::<8>();
@@ -122,10 +123,69 @@ impl Fp64 {
             let word = u64::from_le_bytes(*c);
             fp = self.slice::<8>(fp, word);
         }
-        for &byte in rest {
-            fp = self.step(fp, byte);
+        match rest.len() {
+            0 => fp,
+            1 => self.step(fp, rest[0]),
+            2 => self.slice::<2>(fp, u64::from(u16::from_le_bytes([rest[0], rest[1]]))),
+            3 => self.slice::<3>(
+                fp,
+                u64::from(rest[0]) | (u64::from(rest[1]) << 8) | (u64::from(rest[2]) << 16),
+            ),
+            4 => self.slice::<4>(
+                fp,
+                u64::from(u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]])),
+            ),
+            5 => self.slice::<5>(
+                fp,
+                u64::from(u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]))
+                    | (u64::from(rest[4]) << 32),
+            ),
+            6 => self.slice::<6>(
+                fp,
+                u64::from(u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]))
+                    | (u64::from(u16::from_le_bytes([rest[4], rest[5]])) << 32),
+            ),
+            7 => self.slice::<7>(
+                fp,
+                u64::from(u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]))
+                    | (u64::from(u16::from_le_bytes([rest[4], rest[5]])) << 32)
+                    | (u64::from(rest[6]) << 48),
+            ),
+            _ => unreachable!(),
         }
-        fp
+    }
+
+    /// Estende `fp` com `kind::STRINGVALUE`, o comprimento `bytes.len()` e os bytes ASCII de uma
+    /// cadeia, combinando o cabeçalho de 5 bytes com os primeiros até 3 caracteres num único passo.
+    #[inline]
+    pub fn extend_ascii_str(&self, fp: u64, kind: u8, bytes: &[u8]) -> u64 {
+        let len = bytes.len();
+        let header = u64::from(kind) | (u64::from(len as u32) << 8);
+        match len {
+            0 => self.slice::<5>(fp, header),
+            1 => self.slice::<6>(fp, header | (u64::from(bytes[0]) << 40)),
+            2 => self.slice::<7>(
+                fp,
+                header | (u64::from(bytes[0]) << 40) | (u64::from(bytes[1]) << 48),
+            ),
+            3 => self.slice::<8>(
+                fp,
+                header
+                    | (u64::from(bytes[0]) << 40)
+                    | (u64::from(bytes[1]) << 48)
+                    | (u64::from(bytes[2]) << 56),
+            ),
+            _ => {
+                let first = self.slice::<8>(
+                    fp,
+                    header
+                        | (u64::from(bytes[0]) << 40)
+                        | (u64::from(bytes[1]) << 48)
+                        | (u64::from(bytes[2]) << 56),
+                );
+                self.extend_bytes(first, &bytes[3..])
+            }
+        }
     }
 
     /// A kind byte and then an int, the most common pair in a state: five bytes in one step.

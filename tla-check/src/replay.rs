@@ -89,7 +89,7 @@ fn find_next(
     // `IdThread.setCurrentState(s)`: o sorteio recomeça da impressão digital do estado de origem,
     // e `TLCGet("level")` vale o nível dele.
     tla_eval::modules::set_current_state(Some((
-        Arc::clone(pred),
+        Arc::as_ptr(pred) as usize,
         tool.state_fingerprint(pred)?,
         level,
     )));

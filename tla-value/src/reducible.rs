@@ -13,14 +13,23 @@ impl Value {
         matches!(self, Value::Set(_) | Value::Interval(_))
     }
 
-    /// Os elementos na ordem em que o `Reducible` os guarda, sem normalizar: o vetor do conjunto
-    /// enumerado (lido uma vez, como o tamanho do laço do original) ou os inteiros do intervalo.
-    fn reducible_elements(&self) -> Vec<Value> {
+    /// Percorre os elementos na ordem em que o `Reducible` os guarda, sem normalizar e sem alocar
+    /// um vetor intermediário.
+    fn for_each_reducible(&self, mut visit: impl FnMut(Value) -> VResult<()>) -> VResult<()> {
         match self {
-            Value::Set(set) => (0..set.raw_len()).map(|i| set.raw_at(i)).collect(),
-            Value::Interval(interval) => (i64::from(interval.low)..=i64::from(interval.high))
-                .map(|i| Value::Int(i as i32))
-                .collect(),
+            Value::Set(set) => {
+                let len = set.raw_len();
+                for i in 0..len {
+                    visit(set.raw_at(i))?;
+                }
+                Ok(())
+            }
+            Value::Interval(interval) => {
+                for i in i64::from(interval.low)..=i64::from(interval.high) {
+                    visit(Value::Int(i as i32))?;
+                }
+                Ok(())
+            }
             _ => unreachable!("conferido por is_reducible"),
         }
     }
@@ -50,12 +59,13 @@ impl Value {
     /// herda a marca que tem depois do laço.
     fn filter_into_set(&self, val: &Value, keep_members: bool) -> VResult<Value> {
         let mut kept = Vec::new();
-        for elem in self.reducible_elements() {
+        self.for_each_reducible(|elem| {
             if val.member(&elem)? == keep_members {
                 check_room(kept.len())?;
                 kept.push(elem);
             }
-        }
+            Ok(())
+        })?;
         let normalized = match self {
             Value::Interval(_) => true,
             _ => self.is_normalized(),
@@ -81,10 +91,11 @@ impl Value {
         }
         if set.is_reducible() {
             let mut cup_elems = Vec::new();
-            for elem in self.reducible_elements() {
+            self.for_each_reducible(|elem| {
                 check_room(cup_elems.len())?;
                 cup_elems.push(elem);
-            }
+                Ok(())
+            })?;
             let mut elements = set.elements()?.unwrap_or_else(|| npe());
             while let Some(elem) = elements.next_element()? {
                 if !self.member(&elem)? {

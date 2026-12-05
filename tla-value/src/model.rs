@@ -5,28 +5,27 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use tla_intern::Tok;
 
 use crate::error::{fail, VResult};
 use crate::value::Value;
 
-/// Um valor de modelo. O índice é a ordem de criação (`count++`); `ty` é a letra de um nome da
-/// forma `x_str` (tipado) ou `\0` (sem tipo).
-#[derive(Debug, PartialEq, Eq)]
+/// Um valor de modelo. O índice é a ordem de criação (`count++`); `ty` é a unidade UTF-16 de um
+/// nome da forma `x_str` (tipado) ou `0` (sem tipo), mantendo `ModelValue` em 8 bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelValue {
     pub val: Tok,
-    pub index: u32,
-    pub ty: char,
+    pub index: u16,
+    pub ty: u16,
 }
 
 #[derive(Default, Clone)]
 struct Registry {
-    by_name: HashMap<String, Arc<ModelValue>>,
-    count: u32,
+    by_name: HashMap<String, ModelValue>,
+    count: u16,
     /// `ModelValue.mvs`: os valores de modelo por índice, depois de `set_values`.
-    mvs: Vec<Arc<ModelValue>>,
+    mvs: Vec<ModelValue>,
 }
 
 thread_local! {
@@ -43,14 +42,14 @@ pub fn init() {
 pub fn set_values() {
     REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
-        let mut all: Vec<Arc<ModelValue>> = registry.by_name.values().cloned().collect();
+        let mut all: Vec<ModelValue> = registry.by_name.values().copied().collect();
         all.sort_by_key(|model| model.index);
         registry.mvs = all;
     });
 }
 
 /// `ModelValue.mvs`.
-pub fn values_by_index() -> Vec<Arc<ModelValue>> {
+pub fn values_by_index() -> Vec<ModelValue> {
     REGISTRY.with(|registry| registry.borrow().mvs.clone())
 }
 
@@ -71,7 +70,7 @@ pub fn install(snapshot: Snapshot) {
 
 /// `ModelValue.make(str)`: o valor de modelo do nome, criado (e o nome internado) na primeira vez.
 pub fn make(name: &str) -> Value {
-    let existing = REGISTRY.with(|registry| registry.borrow().by_name.get(name).cloned());
+    let existing = REGISTRY.with(|registry| registry.borrow().by_name.get(name).copied());
     if let Some(model) = existing {
         return Value::Model(model);
     }
@@ -79,21 +78,19 @@ pub fn make(name: &str) -> Value {
     let val = tla_intern::intern(name);
     let units: Vec<u16> = name.encode_utf16().collect();
     let ty = if units.len() > 2 && units[1] == u16::from(b'_') {
-        char::from_u32(u32::from(units[0])).unwrap_or('\0')
+        units[0]
     } else {
-        '\0'
+        0
     };
     let model = REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
-        let model = Arc::new(ModelValue {
+        let model = ModelValue {
             val,
             index: registry.count,
             ty,
-        });
+        };
         registry.count += 1;
-        registry
-            .by_name
-            .insert(name.to_string(), Arc::clone(&model));
+        registry.by_name.insert(name.to_string(), model);
         model
     });
     Value::Model(model)
@@ -110,7 +107,7 @@ impl ModelValue {
     /// `modelValueEquals(obj)`: igual a um valor que não é de modelo; é falso se este não tem tipo
     /// e erro se tem. O texto de `obj` só é calculado no erro, como no original.
     pub fn model_value_equals(&self, obj: &Value) -> VResult<bool> {
-        if self.ty != '\0' {
+        if self.ty != 0 {
             return fail(format!(
                 "Attempted to check equality of the typed model value {} and the non-model value\n{}",
                 crate::ppr(&self.text()),
@@ -127,7 +124,7 @@ impl ModelValue {
 
     /// `modelValueMember(obj)` quando só se tem o texto de `obj.toString()` (um `UserObj`).
     pub fn model_value_member_of(&self, shown: &str) -> VResult<bool> {
-        if self.ty != '\0' {
+        if self.ty != 0 {
             return fail(format!(
                 "Attempted to check if the typed model value {} is an element of\n{}",
                 crate::ppr(&self.text()),
@@ -154,7 +151,7 @@ mod tests {
             panic!("valores de modelo")
         };
         assert_eq!((a.index, b.index), (0, 1));
-        assert!(Arc::ptr_eq(&a, &again));
+        assert_eq!(a, again);
         assert_eq!(a.val.get(), 1, "o nome foi internado na primeira criação");
     }
 
@@ -172,8 +169,8 @@ mod tests {
         let Value::Model(plain) = make("one") else {
             panic!()
         };
-        assert_eq!(typed.ty, 'p');
-        assert_eq!(short.ty, '\0', "o nome precisa ter mais de dois caracteres");
-        assert_eq!(plain.ty, '\0');
+        assert_eq!(typed.ty, u16::from(b'p'));
+        assert_eq!(short.ty, 0, "o nome precisa ter mais de dois caracteres");
+        assert_eq!(plain.ty, 0);
     }
 }

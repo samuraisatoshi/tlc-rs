@@ -31,6 +31,14 @@ impl SetOfFcns {
         }
     }
 
+    pub fn unshared_copy(&self) -> SetOfFcns {
+        SetOfFcns {
+            domain: self.domain.unshared_copy(),
+            range: self.range.unshared_copy(),
+            cache: self.cache.unshared_copy(),
+        }
+    }
+
     /// O número de funções, ou `None` se estoura um `int`; o laço de `size()` e do `toString`.
     fn product(&self) -> VResult<Option<i64>> {
         let dsz = self.domain.size()?;
@@ -81,10 +89,49 @@ impl LazySet for SetOfFcns {
         match fcn.intv {
             None => {
                 fcn.normalize()?;
-                let fdom = Value::set(fcn.domain_vec(), true);
-                if self.domain.equals(&fdom)? {
+                let dom_matches = match &self.domain {
+                    Value::Set(dom_set) => {
+                        dom_set.normalize()?;
+                        let dlen = fcn.domain_len();
+                        if dom_set.raw_len() != dlen {
+                            false
+                        } else {
+                            let mut all_eq = true;
+                            for i in 0..dlen {
+                                if !dom_set.with_elem(i, |a| {
+                                    fcn.with_domain_unlocked(i, |b| a.equals(b))
+                                })? {
+                                    all_eq = false;
+                                    break;
+                                }
+                            }
+                            all_eq
+                        }
+                    }
+                    Value::Interval(intv) => {
+                        let dlen = fcn.domain_len();
+                        if intv.size()? != dlen as i32 {
+                            false
+                        } else {
+                            let mut all_eq = true;
+                            for i in 0..dlen {
+                                let target = Value::Int(intv.low.wrapping_add(i as i32));
+                                if !fcn.with_domain_unlocked(i, |b| target.equals(b))? {
+                                    all_eq = false;
+                                    break;
+                                }
+                            }
+                            all_eq
+                        }
+                    }
+                    _ => {
+                        let fdom = Value::set(fcn.domain_vec(), true);
+                        self.domain.equals(&fdom)?
+                    }
+                };
+                if dom_matches {
                     for i in 0..fcn.raw_len() {
-                        if !self.range.member(&fcn.value_at(i))? {
+                        if !fcn.with_value(i, |val| self.range.member(val))? {
                             return Ok(false);
                         }
                     }
@@ -94,7 +141,7 @@ impl LazySet for SetOfFcns {
             Some(intv) => {
                 if Value::Interval(intv).equals(&self.domain)? {
                     for i in 0..fcn.raw_len() {
-                        if !self.range.member(&fcn.value_at(i))? {
+                        if !fcn.with_value(i, |val| self.range.member(val))? {
                             return Ok(false);
                         }
                     }

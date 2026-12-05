@@ -3,8 +3,6 @@
 //! Derivado de `tlc2/value/impl/*Value.java (compareTo e equals de cada tipo)` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
-use std::sync::Arc;
-
 use crate::enumerate::lazy_variants;
 use crate::error::{fail, VResult};
 use crate::model::ModelValue;
@@ -72,15 +70,14 @@ impl Value {
                 let Value::Set(other_set) = other_set else {
                     unreachable!("toSetEnum devolve um conjunto")
                 };
-                set.normalize()?;
-                other_set.normalize()?;
-                let size = set.raw_len();
-                let cmp = size as i32 - other_set.raw_len() as i32;
+                let elems = set.normalized_elems()?;
+                let other_elems = other_set.normalized_elems()?;
+                let cmp = elems.len() as i32 - other_elems.len() as i32;
                 if cmp != 0 {
                     return Ok(cmp);
                 }
-                for i in 0..size {
-                    let cmp = set.raw_at(i).compare_to(&other_set.raw_at(i))?;
+                for (a, b) in elems.iter().zip(other_elems) {
+                    let cmp = a.compare_to(b)?;
                     if cmp != 0 {
                         return Ok(cmp);
                     }
@@ -133,17 +130,20 @@ impl Value {
                         other.ppr()?
                     ));
                 };
-                record.normalize()?;
-                other_record.normalize()?;
-                let len = record.len();
-                let mut cmp = len as i32 - other_record.len() as i32;
+                let (names, values) = record.normalized_parts()?;
+                let (other_names, other_values) = other_record.normalized_parts()?;
+                let mut cmp = names.len() as i32 - other_names.len() as i32;
                 if cmp == 0 {
-                    for i in 0..len {
-                        cmp = record.name_at(i).compare(other_record.name_at(i));
+                    for ((&na, &nb), (va, vb)) in names
+                        .iter()
+                        .zip(other_names)
+                        .zip(values.iter().zip(other_values))
+                    {
+                        cmp = na.compare(nb);
                         if cmp != 0 {
                             break;
                         }
-                        cmp = record.value_at(i).compare_to(&other_record.value_at(i))?;
+                        cmp = va.compare_to(vb)?;
                         if cmp != 0 {
                             break;
                         }
@@ -212,14 +212,13 @@ impl Value {
                 let Value::Set(other_set) = other_set else {
                     unreachable!("toSetEnum devolve um conjunto")
                 };
-                set.normalize()?;
-                other_set.normalize()?;
-                let size = set.raw_len();
-                if size != other_set.raw_len() {
+                let elems = set.normalized_elems()?;
+                let other_elems = other_set.normalized_elems()?;
+                if elems.len() != other_elems.len() {
                     return Ok(false);
                 }
-                for i in 0..size {
-                    if !set.raw_at(i).equals(&other_set.raw_at(i))? {
+                for (a, b) in elems.iter().zip(other_elems) {
+                    if !a.equals(b)? {
                         return Ok(false);
                     }
                 }
@@ -264,16 +263,13 @@ impl Value {
                         other.ppr()?
                     ));
                 };
-                record.normalize()?;
-                other_record.normalize()?;
-                let len = record.len();
-                if len != other_record.len() {
+                let (names, values) = record.normalized_parts()?;
+                let (other_names, other_values) = other_record.normalized_parts()?;
+                if names != other_names {
                     return Ok(false);
                 }
-                for i in 0..len {
-                    if record.name_at(i) != other_record.name_at(i)
-                        || !record.value_at(i).equals(&other_record.value_at(i))?
-                    {
+                for (a, b) in values.iter().zip(other_values) {
+                    if !a.equals(b)? {
                         return Ok(false);
                     }
                 }
@@ -290,17 +286,17 @@ impl Value {
 }
 
 /// `((ModelValue) obj).modelValueEquals(this)`: `this` é o valor que não é de modelo.
-fn model_equals(model: &Arc<ModelValue>, this: &Value, _other: &Value) -> VResult<bool> {
+fn model_equals(model: &ModelValue, this: &Value, _other: &Value) -> VResult<bool> {
     model.model_value_equals(this)
 }
 
 /// `ModelValue.equals(obj)`: igualdade de valores de modelo, com as regras dos tipados.
-fn model_equals_model(model: &Arc<ModelValue>, this: &Value, other: &Value) -> VResult<bool> {
-    if model.ty == '\0' {
+fn model_equals_model(model: &ModelValue, this: &Value, other: &Value) -> VResult<bool> {
+    if model.ty == 0 {
         return Ok(matches!(other, Value::Model(o) if model.val == o.val));
     }
     if let Value::Model(other_model) = other {
-        if other_model.ty == model.ty || other_model.ty == '\0' {
+        if other_model.ty == model.ty || other_model.ty == 0 {
             return Ok(other_model.val == model.val);
         }
         return fail(format!(

@@ -13,7 +13,6 @@ use tla_value::record::Record;
 use tla_value::Value;
 
 use super::support::{cast_int, eval_error, ppr};
-use crate::state::StateMut;
 
 const MULTIPLIER: i64 = 0x5DEE_CE66D;
 const MASK: i64 = (1 << 48) - 1;
@@ -81,8 +80,8 @@ impl JavaRandom {
 /// thread (`IdThread.currentState`).
 struct Slot {
     rng: Option<JavaRandom>,
-    current: Option<(Arc<StateMut>, i64, u32)>,
-    initialized_for: Option<Arc<StateMut>>,
+    current: Option<(usize, i64, u32)>,
+    initialized_for: Option<usize>,
 }
 
 impl Slot {
@@ -154,7 +153,7 @@ pub fn set_random_worker(in_worker: bool) {
 /// `IdThread.setCurrentState(state)` e `resetCurrentState()`: o estado cujos sucessores a thread
 /// corrente gera, com a impressão digital e o nível dele. Sem ele (estados iniciais) o gerador do
 /// worker também segue a sequência da semente.
-pub fn set_current_state(state: Option<(Arc<StateMut>, u64, u32)>) {
+pub fn set_current_state(state: Option<(usize, u64, u32)>) {
     RANDOM.with(|random| {
         let mut random = random.borrow_mut();
         let slot = if random.in_worker {
@@ -162,7 +161,8 @@ pub fn set_current_state(state: Option<(Arc<StateMut>, u64, u32)>) {
         } else {
             &mut random.main
         };
-        slot.current = state.map(|(state, fingerprint, level)| (state, fingerprint as i64, level));
+        slot.current =
+            state.map(|(state_id, fingerprint, level)| (state_id, fingerprint as i64, level));
     });
 }
 
@@ -197,13 +197,10 @@ fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
         let rng = rng.get_or_insert_with(|| JavaRandom::new(seed));
         if worker {
             // `TLCStateRandom.initialize()`: um estado novo (por identidade) reinicia o gerador.
-            if let Some((state, fingerprint, _)) = current {
-                let already = initialized_for
-                    .as_ref()
-                    .is_some_and(|known| Arc::ptr_eq(known, state));
-                if !already {
+            if let Some((state_id, fingerprint, _)) = current {
+                if *initialized_for != Some(*state_id) {
                     *rng = JavaRandom::new(*fingerprint ^ seed);
-                    *initialized_for = Some(Arc::clone(state));
+                    *initialized_for = Some(*state_id);
                 }
             }
         }

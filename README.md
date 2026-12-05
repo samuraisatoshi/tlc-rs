@@ -52,6 +52,7 @@ All technical documentation follows the **ASD-STE100** standard and reflects the
 - **Declared platform and oracle limits**: [`obsidian-vault/02-Verification/DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md)
 - **ACVC `cpu-scaling` campaign (`Seed` to `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
 - **Performance design space census and rejected dead ends**: [`obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md`](obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md)
+- **Complex systems verification and cloud infrastructure impact**: [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md)
 - **Measured project status and CI runbooks**: [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
 - **Zero-dependency supply chain and SAST posture**: [`obsidian-vault/04-Operations/SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md)
 
@@ -103,6 +104,20 @@ Benchmark hardware: Apple M2 Max (`8` performance cores and `4` efficiency cores
 | **Peak RSS, `MCLamportMutex`** | `134 MB` | **`129 MB`** | `167 MB` (`-Xmx48m`) | **`1.29x` less memory than jar** |
 
 `-workers 1` stays byte-identical to the sequential engine (`md5 a5873b981361887050cf2b804d6c18a3`).
+
+---
+
+## Complex Systems Verification and Infrastructure Impact
+
+Large distributed state machines generate millions of composite states where Peak RAM (`GiB`) and memory-time (`GiB·s`) dominate cloud billing.
+See [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md) for the `x86_64` cloud audit (`5.69M` transitions) and VM sizing tables:
+
+| Metric (`2`-vCPU Xeon Cloud Audit) | `tlc-rs` vs `tla2tools.jar` (`v1.7.4`) | Infrastructure Impact |
+|---|---|---|
+| **Peak RSS Density** | **`134.8 – 168.1 B / state`** vs `622.3 – 1,408.4 B / state` | Cuts container and VM memory footprint by **`4.61x` to `28.96x`** |
+| **Memory-Time Cost (`GiB·s`)** | **`1.08 GiB·s`** vs `12.57 GiB·s` (`UploadPipeline`, `3.01M` transitions) | Cuts RAM-billed container cost (`Fargate` / `K8s`) by **`4.66x` to `75.80x`** |
+| **Constrained Heap Floor** | **`19.03 s` (`117.4 MiB`)** vs Java `-Xmx64m` **`OutOfMemoryError`** (`153.8 MiB`) | Eliminates JVM GC thrashing (`-Xmx128m` `+43.5%` wall) and heap OOM aborts |
+| **Cloud Instance Sizing (`10M–50M` states)** | **`2 – 16 GiB`** compute VMs (`c7i`) vs **`16 – 128 GiB`** memory VMs (`r7i`) | Downsizes cloud infrastructure tiers by **`4x` to `8x`** with `100%` `TLC 2.19` precision |
 
 ---
 

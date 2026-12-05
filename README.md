@@ -257,12 +257,12 @@ Outside macOS, the disk-full scenario of `limits-check` stops with a printed rea
 
 ---
 
-## Repository Policy (Public Read & Fork Only)
+## Repository Governance Policy
 
-This repository is published as a **public benchmark artifact** of the [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) and [**ACVC**](https://github.com/samuraisatoshi/acvc) engineering methodology:
+This repository is maintained as a **controlled benchmark artifact** of the [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) and [**ACVC**](https://github.com/samuraisatoshi/acvc) engineering methodology:
 
-- **Unrestricted Use & Forking**: Anyone is free to read, clone, fork, use, and build derivative works from this repository under the terms of the open-source license below.
-- **No Third-Party Direct Modifications**: To preserve the integrity of the benchmark history, direct pushes, issues, and pull requests from third parties are disabled/closed on this upstream repository. If you wish to customize or extend `tlc-rs`, please create a **fork** and retain the required attributions.
+- **No Third-Party Direct Modifications**: To preserve the integrity of the benchmark history, direct pushes, issues, and pull requests from third parties are not accepted on this repository.
+- **Forks & Derivative Works**: Any authorized copy, fork, or derivative work must retain the attributions required by the license below.
 
 ---
 

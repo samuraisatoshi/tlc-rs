@@ -64,6 +64,18 @@ impl Action {
     pub fn display_node(&self) -> Nid {
         self.substs.first().copied().unwrap_or(self.pred)
     }
+
+    /// Uma cópia da ação com cadeia de `Context` independente para uma thread de busca.
+    pub fn unshared_copy(&self) -> Action {
+        Action {
+            pred: self.pred,
+            con: self.con.unshared_copy(),
+            name: self.name,
+            op_def: self.op_def,
+            substs: self.substs.clone(),
+            id: self.id,
+        }
+    }
 }
 
 const UNNAMED_ACTION: &str = "UnnamedAction";

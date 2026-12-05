@@ -38,6 +38,19 @@ impl Context {
         Context(None)
     }
 
+    /// Uma cópia da cadeia de contexto com elos e valores `Arc` independentes para uma thread de
+    /// busca.
+    pub fn unshared_copy(&self) -> Context {
+        Context(self.0.as_ref().map(|link| {
+            Arc::new(Link {
+                name: link.name,
+                value: link.value.as_ref().map(Obj::unshared_copy),
+                next: link.next.unshared_copy(),
+                mask: link.mask,
+            })
+        }))
+    }
+
     /// `Context.branch(base)`: um marcador de ramo sobre `base`; `lookup` com corte para nele.
     pub fn branch(base: &Context) -> Context {
         Context(Some(Arc::new(Link {

@@ -87,10 +87,14 @@ impl ToolInner {
 
     /// `isValid(act, s0, s1)`: o predicado da ação vale no par de estados.
     pub fn is_valid(&self, act: &Action, s0: &State, s1: &State) -> VResult<bool> {
-        let con = self.action_context(act, true);
         // O invariante conta como avaliação da raiz dele (`Tool.isValid` passa `act.cm`).
         let entered = crate::coverage::enter(act.pred);
-        let val = self.eval(act.pred, &con, s0, Some(s1), eval_control::CLEAR);
+        let val = if act.substs.is_empty() {
+            self.eval(act.pred, &act.con, s0, Some(s1), eval_control::CLEAR)
+        } else {
+            let con = self.action_context(act, true);
+            self.eval(act.pred, &con, s0, Some(s1), eval_control::CLEAR)
+        };
         crate::coverage::exit(entered);
         let val = val?;
         self.boolean_or_fail(val, act.display_node())

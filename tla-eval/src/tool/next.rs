@@ -113,21 +113,33 @@ impl ToolInner {
         for action in actions {
             let entered = crate::coverage::enter(action.pred);
             crate::coverage::descend(action.pred);
-            let con = self.action_context(action, false);
             let mut counter = Counting {
                 inner: functor,
                 n: 0,
             };
             let _frames = crate::callstack::enter_substs(&action.substs);
-            let result = self.get_next_states_node(
-                action,
-                action.pred,
-                &NextActs::empty(),
-                &con,
-                state,
-                &mut s1,
-                &mut counter,
-            );
+            let result = if action.substs.is_empty() {
+                self.get_next_states_node(
+                    action,
+                    action.pred,
+                    &NextActs::empty(),
+                    &action.con,
+                    state,
+                    &mut s1,
+                    &mut counter,
+                )
+            } else {
+                let con = self.action_context(action, false);
+                self.get_next_states_node(
+                    action,
+                    action.pred,
+                    &NextActs::empty(),
+                    &con,
+                    state,
+                    &mut s1,
+                    &mut counter,
+                )
+            };
             // `Tool.getNextStates:846` e `Worker.addElement:332`: uma por sucessor produzido.
             crate::coverage::next_invocations(counter.n);
             crate::coverage::exit(entered);

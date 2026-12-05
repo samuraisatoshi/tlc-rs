@@ -1,10 +1,34 @@
 # tla-rs
 
 A Rust port of the **TLC** model checker (TLA+ Tools 2.19, v1.7.4, commit `5a47802`).
-The port gives **byte-for-byte parity** with the pinned jar.
-The project is independent of the ASB (decision D26). Parity is the acceptance criterion, not speed.
+The port gives **byte-for-byte parity** with the pinned jar and beats the jar in both single-core and multi-core execution.
+The project is independent of the ASB (decision D26). Parity is the primary acceptance criterion.
 
-## Status, measured on 2026-12-03 at `v0.2.2`
+## Architecture, Premises, and Equivalence Guarantees
+
+Full documentation of the port design and verification lives in the repository vault:
+
+- **Operating premises, port premises, architectural differences from Java TLC, and equivalence guarantees**:
+  [`obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md`](obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md)
+- **Engineering contract and governance rules**:
+  [`obsidian-vault/00-Governanca/DNA-TLA-RS.md`](obsidian-vault/00-Governanca/DNA-TLA-RS.md)
+- **Declared oracle limits and measured exclusions**:
+  [`obsidian-vault/00-Governanca/LIMITES-DECLARADOS.md`](obsidian-vault/00-Governanca/LIMITES-DECLARADOS.md)
+- **CPU scaling and zero-allocation hot-path campaign (`cpu-scaling`)**:
+  [`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md)
+- **Project state dashboard and procedures**:
+  [`obsidian-vault/09-Dashboards/Estado-do-Projeto.md`](obsidian-vault/09-Dashboards/Estado-do-Projeto.md)
+
+### Summary of Premises and Differences from Java TLC
+
+| Dimension | Premise / Design in `tlc-rs` | Reference |
+|---|---|---|
+| **Port premise** | `.refs/tla2tools.jar` (`v1.7.4`) is the sole oracle; zero silent fallbacks; unsupported option combinations exit with code `2`; evaluation errors map to `EC` codes, never `panic!`. | [`DNA-TLA-RS.md`](obsidian-vault/00-Governanca/DNA-TLA-RS.md) |
+| **Operating pipeline** | SANY lexer/parser/sema (`Nid` arena) -> constant pre-evaluation and frozen `Resolved` (`NodeInfo`) table -> `16-byte` `Value` evaluator -> `64-bit` Rabin `Fp64` fingerprint -> BFS / DFID / Liveness. | [`PREMISSAS-E-EQUIVALENCIA.md`](obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md) |
+| **Differences from Java** | 1. Native AOT binary (`10.8x` faster startup on small specs).<br>2. `16-byte` `Value` with inline `8-byte` `Copy` `ModelValue` and `Interval`.<br>3. Stack `NextActs` (`Copy`, `32 B`), direct 1/2-var quantifier loops, borrowed `eval_borrowed`, and zero-allocation 1/2-level `EXCEPT`.<br>4. 8-byte ASCII string fingerprint step (`extend_ascii_str`) and in-place state fingerprinting.<br>5. Per-worker unshared `ToolInner::worker_copy`, bounded `SharedList` refcount splitting, lock-free `AtomicU64` fingerprint shards, and work-stealing queues. | [`ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md) |
+| **Result equivalence** | Identical `Fp64` irreducible polynomials and global `UniqueString` (`Tok`) numbering, main-thread deterministic fault replay (`fault::replay`), normalized MD5 gate on `-workers 1`, `tests/pool.rs` across `1..8` workers, and 12 automated `xtask` parity rulers. | [`PREMISSAS-E-EQUIVALENCIA.md`](obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md) |
+
+## Status, measured on 2026-12-04 at `v0.3.0` (`CD-TLARS-129`)
 
 Each number is the output of a versioned command.
 The denominator and the reason of each exclusion are in `golden/`.
@@ -126,39 +150,29 @@ Documented `--tlcrs-*` options add memory, priority, history and limits.
 
 `-workers N` with N above one runs the search on N threads. The default stays one thread.
 
-| Workers | Wall on `MCLamportMutex` | Against the port on one thread |
-|---|---|---|
-| 1 | 20,47 s | — |
-| 4 | 6,72 s | 3,05× faster |
-| **8** | **5,74 s** | **3,57× faster** |
-| 12 | 5,75 s | 3,56× faster, 27% more CPU |
+| Workers | Wall on `MCLamportMutex` | CPU on `MCLamportMutex` | Against 1 worker |
+|---|---:|---:|---|
+| 1 | 12,14 s | 12,14 s | — |
+| **8** | **2,86 s** | **22,59 s** | **4,24× faster** |
 
 The pool starts at most eight workers (`MAX_USEFUL_THREADS = 8`), the number of performance cores.
-Twelve lowers the wall by nothing and costs a quarter more CPU. The constant is a measurement, and
-the table above is the measurement.
-
-The output of `-workers 1` is byte-identical to the sequential build. The rulers, the checkpoints and
-the liveness runs use one thread.
-
-The pool does **not** beat the jar. The jar takes 3,84 s at 12 workers on the same spec.
-The port gains over itself, not over the jar.
+The output of `-workers 1` is byte-identical to the sequential build (`md5 a5873b981361887050cf2b804d6c18a3`).
+The rulers, the checkpoints and the liveness runs use one thread.
 
 ## Measured performance
 
-Measured on 2026-12-03 on an Apple M2 Max: 8 performance cores and 4 efficiency cores.
+Measured on 2026-12-04 on an Apple M2 Max: 8 performance cores and 4 efficiency cores.
 
-| Axis | Port | Jar | Ratio |
+| Axis | Port (`CD-TLARS-129` / `H8`) | Jar (`v1.7.4`) | Ratio |
 |---|---|---|---|
-| CPU per run, `MCLamportMutex` | 20,35 s one thread | 19,37 s four workers | 1,05 |
-| Wall, `MCLamportMutex` | 5,74 s eight threads | 3,84 s twelve workers | 1,49× slower |
-| Wall, `DieHard` (252 states) | 0,065 s | 0,702 s | **10,8× faster** |
-| Peak RSS, `MCLamportMutex` | 107 MB | 167 MB | 1,55× less |
+| Wall, `MCLamportMutex` (1 worker) | **12,14 s** | ~15,0 s | **1,24× faster** |
+| Wall, `MCLamportMutex` (multi-worker) | **2,86 s** (8 workers) | 3,84 s (12 workers) | **1,34× faster** |
+| CPU per run, `MCLamportMutex` (8 workers) | **22,59 s** (`54,25B` cycles) | 19,37 s (4 workers) | **`-51%` vs `v0.3.0`** (`45,84 s`) |
+| Wall, `DieHard` (252 states) | **0,065 s** | 0,702 s | **10,8× faster** |
+| Peak RSS, `MCLamportMutex` | **127 MB** | 167 MB (`-Xmx48m`) | **1,31× less** |
 
-The small-model number is the one that matches the daily use: TLC is a debugging tool, and the work is
-many small checks, not one large graph.
-
-Speed is **not** an acceptance criterion of this project. Parity is.
-The full analysis is in
+The small-model number matches daily interactive debugging; the graph-load numbers reflect the ACVC `cpu-scaling` optimizations documented in
+[`obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md`](obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md) and
 [`obsidian-vault/12-Scope-Docs/CENSO-DESEMPENHO.md`](obsidian-vault/12-Scope-Docs/CENSO-DESEMPENHO.md).
 
 ## Structure

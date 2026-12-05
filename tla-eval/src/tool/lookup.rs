@@ -152,9 +152,9 @@ impl ToolInner {
         if matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
             let appl = self.sema.op_appl(expr);
             let operator = appl.operator;
-            if let Some(Obj::Value(value)) = c.lookup(operator) {
-                if LazyValue::of(&value).is_some() {
-                    return Obj::Value(value);
+            if let Some(Obj::Value(value)) = c.lookup_ref(operator) {
+                if LazyValue::of(value).is_some() {
+                    return Obj::Value(value.clone());
                 }
                 // Um argumento que é só o nome de um parâmetro ou de uma variável ligada que o
                 // contexto já tem como valor concreto valeria, avaliado de novo, esse mesmo valor:
@@ -163,9 +163,9 @@ impl ToolInner {
                 // corte do contexto e do estado em que se avalia.
                 if appl.operands.is_empty()
                     && self.sema.kind(operator) != VARIABLE_DECL_KIND
-                    && is_concrete(&value)
+                    && is_concrete(value)
                 {
-                    return Obj::Value(value);
+                    return Obj::Value(value.clone());
                 }
             }
             return Obj::Value(LazyValue::new(&self.handle(), expr, c.clone(), cachable));

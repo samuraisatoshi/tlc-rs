@@ -5,14 +5,22 @@
 // aninhados, e cada um guarda `fp & 0x7FFF...` (`MultiFPSet.java:109`). Duas impressões que só
 // diferem nesse bit são, portanto, dois estados, e a distância mínima de `checkFPs` é medida
 // dentro de cada conjunto (CD-TLARS-109).
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
+
 const INITIAL_CAPACITY: usize = 16;
 const HASH_MULTIPLIER: u64 = 0x9E37_79B1_85EB_CA87;
+/// Quantos fragmentos ordenados por faixa (`fp >> 58`) a busca paralela usa.
+pub const PARALLEL_FP_SHARDS: usize = 64;
+const SHARD_LEVEL0_CAP: usize = 32_768;
 
 #[derive(Debug)]
 pub struct FingerprintSet {
     slots: Vec<u64>,
     used: Vec<u64>,
     len: usize,
+    sorted_shards: Option<Vec<Vec<u64>>>,
+    cached_min_distance: Option<i64>,
 }
 
 impl Default for FingerprintSet {
@@ -21,6 +29,8 @@ impl Default for FingerprintSet {
             slots: vec![0; INITIAL_CAPACITY],
             used: vec![0; INITIAL_CAPACITY.div_ceil(64)],
             len: 0,
+            sorted_shards: None,
+            cached_min_distance: None,
         }
     }
 }
@@ -30,9 +40,47 @@ impl FingerprintSet {
         FingerprintSet::default()
     }
 
+    /// Constrói o conjunto a partir dos 64 fragmentos já ordenados por faixa (`fp >> 58`) e da
+    /// menor distância já calculada em paralelo.
+    pub fn from_sorted_shards(
+        shards: Vec<Vec<u64>>,
+        min_distance: i64,
+        len: usize,
+    ) -> FingerprintSet {
+        FingerprintSet {
+            slots: Vec::new(),
+            used: Vec::new(),
+            len,
+            sorted_shards: Some(shards),
+            cached_min_distance: Some(min_distance),
+        }
+    }
+
+    fn materialize_shards(&mut self) {
+        let Some(shards) = self.sorted_shards.take() else {
+            return;
+        };
+        self.cached_min_distance = None;
+        let needed = (self.len.saturating_mul(10) / 7)
+            .max(INITIAL_CAPACITY)
+            .next_power_of_two();
+        self.slots = vec![0; needed];
+        self.used = vec![0; needed.div_ceil(64)];
+        for shard in shards {
+            for fp in shard {
+                let slot = self.find_slot(fp);
+                self.slots[slot] = fp;
+                self.mark_used(slot);
+            }
+        }
+    }
+
     /// `FPSet.put`: devolve `true` se a impressão já estava no conjunto (estado visto); senão a
     /// insere e devolve `false`.
     pub fn put(&mut self, fingerprint: u64) -> bool {
+        if self.sorted_shards.is_some() {
+            self.materialize_shards();
+        }
         let mut slot = self.find_slot(fingerprint);
         if self.used_at(slot) {
             return true;
@@ -49,6 +97,12 @@ impl FingerprintSet {
 
     /// `FPSet.contains`.
     pub fn contains(&self, fingerprint: u64) -> bool {
+        if let Some(shards) = &self.sorted_shards {
+            let idx = (fingerprint >> 58) as usize;
+            return shards
+                .get(idx)
+                .is_some_and(|s| s.binary_search(&fingerprint).is_ok());
+        }
         let slot = self.find_slot(fingerprint);
         self.used_at(slot)
     }
@@ -61,6 +115,13 @@ impl FingerprintSet {
     /// Todas as impressões guardadas, em ordem: o que um ponto de checagem grava para o conjunto
     /// voltar idêntico (`recover`).
     pub fn fingerprints(&self) -> Vec<u64> {
+        if let Some(shards) = &self.sorted_shards {
+            let mut all = Vec::with_capacity(self.len);
+            for shard in shards {
+                all.extend_from_slice(shard);
+            }
+            return all;
+        }
         let mut all = Vec::with_capacity(self.len);
         for (slot, fingerprint) in self.slots.iter().enumerate() {
             if self.used_at(slot) {
@@ -80,6 +141,9 @@ impl FingerprintSet {
     /// seu bit mais alto; a distância é medida só dentro do grupo. Um conjunto com menos de duas
     /// impressões devolve `Long.MAX_VALUE`, e o mínimo também.
     pub fn min_distance(&self) -> i64 {
+        if let Some(dist) = self.cached_min_distance {
+            return dist;
+        }
         let sorted = self.fingerprints();
         sorted
             .windows(2)
@@ -123,6 +187,126 @@ impl FingerprintSet {
                 self.mark_used(new_slot);
             }
         }
+    }
+}
+
+/// Um fragmento lock-free (`AtomicU64`) para a faixa `(fp >> 58) == shard_idx` da busca paralela.
+pub struct AtomicFpShard {
+    has_zero: AtomicBool,
+    level0: Box<[AtomicU64]>,
+    used_chunks: [AtomicU64; 8],
+    overflow: Mutex<FingerprintSet>,
+    finalized: Mutex<(Vec<u64>, i64)>,
+}
+
+impl Default for AtomicFpShard {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AtomicFpShard {
+    pub fn new() -> AtomicFpShard {
+        let level0 = (0..SHARD_LEVEL0_CAP)
+            .map(|_| AtomicU64::new(0))
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        AtomicFpShard {
+            has_zero: AtomicBool::new(false),
+            level0,
+            used_chunks: [const { AtomicU64::new(0) }; 8],
+            overflow: Mutex::new(FingerprintSet::new()),
+            finalized: Mutex::new((Vec::new(), i64::MAX)),
+        }
+    }
+
+    #[inline]
+    pub fn shard_index(fingerprint: u64) -> usize {
+        (fingerprint >> 58) as usize
+    }
+
+    /// Insere `fingerprint` sem trava na tabela aberta `level0` (até 64 sondagens lineares);
+    /// devolve `true` se já estava presente.
+    #[inline]
+    pub fn put(&self, fingerprint: u64) -> bool {
+        if fingerprint == 0 {
+            return self.has_zero.swap(true, Ordering::Relaxed);
+        }
+        let mask = SHARD_LEVEL0_CAP - 1;
+        let mut slot = ((fingerprint.wrapping_mul(HASH_MULTIPLIER)) >> 16) as usize & mask;
+        for _ in 0..64 {
+            let cur = self.level0[slot].load(Ordering::Relaxed);
+            if cur == fingerprint {
+                return true;
+            }
+            if cur == 0 {
+                loop {
+                    match self.level0[slot].compare_exchange_weak(
+                        0,
+                        fingerprint,
+                        Ordering::Relaxed,
+                        Ordering::Relaxed,
+                    ) {
+                        Ok(_) => {
+                            let block = slot >> 6;
+                            self.used_chunks[block >> 6]
+                                .fetch_or(1u64 << (block & 63), Ordering::Relaxed);
+                            return false;
+                        }
+                        Err(actual) if actual == fingerprint => return true,
+                        Err(0) => continue,
+                        Err(_) => break,
+                    }
+                }
+            }
+            slot = (slot + 1) & mask;
+        }
+        self.overflow
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .put(fingerprint)
+    }
+
+    /// Extrai, ordena e calcula a menor distância interna deste fragmento (executado em paralelo
+    /// pelos workers no fim da busca).
+    pub fn finalize(&self) {
+        let mut all = Vec::new();
+        if self.has_zero.load(Ordering::Relaxed) {
+            all.push(0);
+        }
+        for (chunk_idx, chunk_atom) in self.used_chunks.iter().enumerate() {
+            let mut mask = chunk_atom.load(Ordering::Relaxed);
+            while mask != 0 {
+                let bit = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                let base = ((chunk_idx << 6) | bit) << 6;
+                for slot in &self.level0[base..base + 64] {
+                    let fp = slot.load(Ordering::Relaxed);
+                    if fp != 0 {
+                        all.push(fp);
+                    }
+                }
+            }
+        }
+        let overflow =
+            std::mem::take(&mut *self.overflow.lock().unwrap_or_else(|e| e.into_inner()));
+        if !overflow.is_empty() {
+            all.extend(overflow.fingerprints());
+        }
+        all.sort_unstable();
+        let min_dist = all
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]) as i64)
+            .min()
+            .unwrap_or(i64::MAX);
+        *self.finalized.lock().unwrap_or_else(|e| e.into_inner()) = (all, min_dist);
+    }
+
+    pub fn take_finalized(&self) -> (Vec<u64>, i64) {
+        std::mem::replace(
+            &mut *self.finalized.lock().unwrap_or_else(|e| e.into_inner()),
+            (Vec::new(), i64::MAX),
+        )
     }
 }
 

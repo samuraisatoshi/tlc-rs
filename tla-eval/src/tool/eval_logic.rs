@@ -143,12 +143,32 @@ impl ToolInner {
                 }
             }
             OPCODE_EQ => {
+                if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
+                    if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                        return Ok(Value::Bool(arg1.equals(arg2)?));
+                    }
+                    let arg2 = self.eval(args[1], c, s0, s1, control)?;
+                    return Ok(Value::Bool(arg1.equals(&arg2)?));
+                }
                 let arg1 = self.eval(args[0], c, s0, s1, control)?;
+                if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(arg1.equals(arg2)?));
+                }
                 let arg2 = self.eval(args[1], c, s0, s1, control)?;
                 Ok(Value::Bool(arg1.equals(&arg2)?))
             }
             OPCODE_NOTEQ => {
+                if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
+                    if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                        return Ok(Value::Bool(!arg1.equals(arg2)?));
+                    }
+                    let arg2 = self.eval(args[1], c, s0, s1, control)?;
+                    return Ok(Value::Bool(!arg1.equals(&arg2)?));
+                }
                 let arg1 = self.eval(args[0], c, s0, s1, control)?;
+                if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(!arg1.equals(arg2)?));
+                }
                 let arg2 = self.eval(args[1], c, s0, s1, control)?;
                 Ok(Value::Bool(!arg1.equals(&arg2)?))
             }
@@ -167,12 +187,32 @@ impl ToolInner {
                 }
             }
             OPCODE_IN => {
+                if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
+                    if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                        return Ok(Value::Bool(arg2.member(arg1)?));
+                    }
+                    let arg2 = self.eval(args[1], c, s0, s1, control)?;
+                    return Ok(Value::Bool(arg2.member(arg1)?));
+                }
                 let arg1 = self.eval(args[0], c, s0, s1, control)?;
+                if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(arg2.member(&arg1)?));
+                }
                 let arg2 = self.eval(args[1], c, s0, s1, control)?;
                 Ok(Value::Bool(arg2.member(&arg1)?))
             }
             OPCODE_NOTIN => {
+                if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
+                    if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                        return Ok(Value::Bool(!arg2.member(arg1)?));
+                    }
+                    let arg2 = self.eval(args[1], c, s0, s1, control)?;
+                    return Ok(Value::Bool(!arg2.member(arg1)?));
+                }
                 let arg1 = self.eval(args[0], c, s0, s1, control)?;
+                if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(!arg2.member(&arg1)?));
+                }
                 let arg2 = self.eval(args[1], c, s0, s1, control)?;
                 Ok(Value::Bool(!arg2.member(&arg1)?))
             }

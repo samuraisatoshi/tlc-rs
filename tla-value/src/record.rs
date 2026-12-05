@@ -23,6 +23,13 @@ pub struct Record {
     norm: AtomicBool,
 }
 
+type LocalNameSlot = (usize, Option<Arc<SharedList<Tok>>>);
+
+thread_local! {
+    static LOCAL_NAMES: std::cell::RefCell<[LocalNameSlot; 16]> =
+        const { std::cell::RefCell::new([const { (0, None) }; 16]) };
+}
+
 impl Record {
     /// `new RecordValue(names, values, isNorm)`.
     pub fn new(names: Vec<Tok>, values: Vec<Value>, is_norm: bool) -> Record {
@@ -69,9 +76,32 @@ impl Record {
         self.names.to_vec()
     }
 
-    /// Os nomes para um `takeExcept`: compartilhados se o registro está normalizado, senão uma cópia.
+    /// Os nomes para um `takeExcept`: compartilhados se o registro está normalizado, dividindo a
+    /// contagem de referência quando passa de 256 referências ativas, senão uma cópia aberta.
+    #[inline]
     pub fn names_for_copy(&self) -> Arc<SharedList<Tok>> {
         if self.is_normalized() {
+            if Arc::strong_count(&self.names) <= 256 {
+                return Arc::clone(&self.names);
+            }
+            if let Some(items) = self.names.frozen() {
+                let ptr = Arc::as_ptr(&self.names) as usize;
+                let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
+                return LOCAL_NAMES.with(|cell| {
+                    let mut guard = cell.borrow_mut();
+                    let slot = &mut guard[idx];
+                    if slot.0 == ptr {
+                        if let Some(local) = &slot.1 {
+                            if Arc::strong_count(local) <= 256 {
+                                return Arc::clone(local);
+                            }
+                        }
+                    }
+                    let local = Arc::new(SharedList::sealed(items.to_vec()));
+                    *slot = (ptr, Some(Arc::clone(&local)));
+                    local
+                });
+            }
             self.share_names()
         } else {
             Arc::new(SharedList::open(self.names_vec()))
@@ -113,6 +143,14 @@ impl Record {
         self.read_values(|values| values[index].clone())
     }
 
+    /// O valor do campo `name`, se existe, lendo a lista de nomes numa só passagem.
+    pub fn select(&self, name: Tok) -> Option<Value> {
+        let index = self
+            .names
+            .with(|names| names.iter().position(|&n| n == name))?;
+        Some(self.value_at(index))
+    }
+
     /// O valor da posição `index`, lido no lugar: quem só lê (a impressão digital, a comparação)
     /// não paga a cópia.
     pub fn with_value<R>(
@@ -121,6 +159,18 @@ impl Record {
         read: impl FnOnce(&Value) -> VResult<R>,
     ) -> VResult<R> {
         self.read_values(|values| read(&values[index]))
+    }
+
+    /// Normaliza o registro e empresta as fatias de nomes e valores de uma só vez.
+    #[inline]
+    pub fn normalized_parts(&self) -> VResult<(&[Tok], &[Value])> {
+        self.normalize()?;
+        let names = self
+            .names
+            .frozen()
+            .expect("registro normalizado sela os nomes");
+        let values = unsafe { self.values.peek_unlocked() };
+        Ok((names, values))
     }
 
     fn text_of(name: Tok) -> String {

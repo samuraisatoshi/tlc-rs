@@ -172,12 +172,24 @@ impl ToolInner {
                     check_room_with_capacity(vals.len(), args.len())?;
                     vals.push(value);
                 }
-                Ok(set_source(expr, Value::set(vals, false)))
+                let is_norm = vals.len() <= 1;
+                Ok(set_source(expr, Value::set(vals, is_norm)))
             }
             OPCODE_SOA => {
                 let mut vals = Vec::new();
-                let mut contexts = self.contexts(expr, c, s0, s1, control)?;
                 let body = args[0];
+                if self
+                    .for_each_range_value(expr, c, s0, s1, control, |c1| {
+                        let val = self.eval(body, &c1, s0, s1, control)?;
+                        check_room(vals.len())?;
+                        vals.push(val);
+                        Ok(false)
+                    })?
+                    .is_some()
+                {
+                    return Ok(set_source(expr, Value::set(vals, false)));
+                }
+                let mut contexts = self.contexts(expr, c, s0, s1, control)?;
                 while let Some(c1) = contexts.next_context()? {
                     let val = self.eval(body, &c1, s0, s1, control)?;
                     check_room(vals.len())?;

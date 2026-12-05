@@ -48,6 +48,14 @@ impl SetOfRcds {
         Ok(set)
     }
 
+    pub fn unshared_copy(&self) -> SetOfRcds {
+        SetOfRcds {
+            names: Arc::new(Spin::new(lock(&self.names).clone())),
+            values: self.values.iter().map(Value::unshared_copy).collect(),
+            cache: self.cache.unshared_copy(),
+        }
+    }
+
     /// `sortByNames()`: a ordenação por inserção do original, no lugar.
     fn sort_by_names(&mut self) -> VResult<()> {
         let mut names = lock(&self.names);

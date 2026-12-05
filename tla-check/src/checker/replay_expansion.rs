@@ -115,6 +115,8 @@ impl Checker {
                     self.queue.enqueue(Entry {
                         state: Arc::clone(&successor),
                         loc: UNRECORDED,
+                        fingerprint: 0,
+                        level: current.level.saturating_add(1),
                     });
                     self.publish();
                 }

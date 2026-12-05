@@ -48,14 +48,13 @@ impl ToolInner {
         // Leitura de variável de estado (card CD-TLARS-025, item 5): com o símbolo fora de todos os
         // elos do contexto, o valor é o do estado e não há operador a aplicar; valores definidos
         // pelo avaliador (`Value::Ext`) continuam no caminho geral.
-        if let Some(var) = self.info(expr).and_then(|info| info.appl_var) {
+        let expr_info = self.info(expr);
+        if let Some((var, slot)) = expr_info.and_then(|info| info.appl_var_slot) {
             if !c.may_bind(var) {
-                if let Some(slot) = self.info(var).and_then(|info| info.var_slot) {
-                    if let Some(Some(value)) = s0.value_at(slot as usize) {
-                        match &value {
-                            Value::Ext(_) => {}
-                            _ => return Ok(value),
-                        }
+                if let Some(Some(value)) = s0.value_at(slot as usize) {
+                    match &value {
+                        Value::Ext(_) => {}
+                        _ => return Ok(value),
                     }
                 }
             }
@@ -63,81 +62,156 @@ impl ToolInner {
         let appl = self.sema.op_appl(expr);
         let args = &appl.operands;
         let op_node = appl.operator;
-        let mut opcode = self.op_code_of(op_node);
+        let mut opcode = match expr_info {
+            Some(info) => info.appl_opcode,
+            None => self.op_code_of(op_node),
+        };
         if opcode == 0 {
-            let mut val = self.lookup_in_state(op_node, c, s0, eval_control::is_primed(control));
-            if let Obj::Value(value) = &val {
-                if let Some(lazy) = LazyValue::of(value) {
-                    let (lexpr, lcon) = (lazy.expr, lazy.con.clone());
-                    let evaluated = match s1 {
-                        None => self.eval(lexpr, &lcon, s0, None, control)?,
-                        Some(next) => {
-                            if lazy.is_uncachable() || eval_control::is_enabled(control) {
-                                self.eval(lexpr, &lcon, s0, Some(next), control)?
-                            } else {
-                                match lazy.get_value() {
-                                    Some(stored) => stored,
-                                    None => {
-                                        let res =
-                                            self.eval(lexpr, &lcon, s0, Some(next), control)?;
-                                        let level = self.sema.node(lexpr).lvl.level;
-                                        if (eval_control::is_init(control)
-                                            && level <= CONSTANT_LEVEL)
-                                            || (!eval_control::is_init(control)
-                                                && level <= VARIABLE_LEVEL)
-                                        {
-                                            lazy.set_value(res.clone());
-                                        }
-                                        res
-                                    }
-                                }
+            let cutoff = eval_control::is_primed(control);
+            if let Some(info) = self.info(op_node) {
+                let borrowed = c
+                    .lookup_cutoff_ref(op_node, cutoff && info.kind == VARIABLE_DECL_KIND)
+                    .or(info.tail.as_ref());
+                match borrowed {
+                    Some(Obj::Value(value)) => {
+                        if let Some(lazy) = LazyValue::of(value) {
+                            let evaluated = self.eval_lazy(lazy, s0, s1, control)?;
+                            return self.finish_value_appl(evaluated, args, c, s0, s1, control);
+                        }
+                        if args.is_empty() {
+                            if MethodValue::of(value).is_some() {
+                                return value.apply_args_with(&[], eval_control::CLEAR);
+                            }
+                            return Ok(value.clone());
+                        }
+                        if value.is_op_value() {
+                            return self.apply_op_value(value, args, c, s0, s1, control);
+                        }
+                        return Ok(value.clone());
+                    }
+                    None if info.kind == USER_DEFINED_OP_KIND => {
+                        if let Some(value) =
+                            self.eval_compiled(op_node, args, c, s0, s1, control)?
+                        {
+                            return Ok(value);
+                        }
+                        if let Some(param) = info.strict_single_param {
+                            if args.len() == 1
+                                && !crate::callstack::recording_threads()
+                                && !crate::coverage::enabled()
+                            {
+                                let val = self.eval(args[0], c, s0, s1, control)?;
+                                let c1 = c.cons(param, Obj::Value(val));
+                                return self.eval(info.op_body, &c1, s0, s1, control);
                             }
                         }
-                    };
-                    val = Obj::Value(evaluated);
-                }
-            }
-            let mut res: Option<Value> = None;
-            match &val {
-                Obj::Node(node) if self.is_op_def(*node) => {
-                    if let Some(value) = self.eval_compiled(*node, args, c, s0, s1, control)? {
-                        return Ok(value);
-                    }
-                    opcode = self.op_code_of(*node);
-                    if opcode == 0 {
-                        let c1 = self.get_op_context(*node, args, c, true);
-                        let body = self.op_body(*node);
-                        res = Some(self.eval(body, &c1, s0, s1, control)?);
-                    }
-                }
-                Obj::Value(value) => {
-                    let mut result = value.clone();
-                    if args.is_empty() {
-                        if MethodValue::of(value).is_some() {
-                            result = value.apply_args_with(&[], eval_control::CLEAR)?;
+                        opcode = self.op_code_of(op_node);
+                        if opcode == 0 {
+                            let c1 = self.get_op_context(op_node, args, c, true);
+                            return self.eval(info.op_body, &c1, s0, s1, control);
                         }
-                    } else if value.is_op_value() {
-                        result = self.apply_op_value(value, args, c, s0, s1, control)?;
                     }
-                    res = Some(result);
-                }
-                Obj::Node(node) if self.thm_body(*node).is_some() => {
-                    let c1 = self.get_thm_op_context(*node, args, c, true);
-                    let body = self.thm_body(*node).expect("ThmOrAssumpDefNode");
-                    return self.eval(body, &c1, s0, s1, control);
-                }
-                Obj::Node(_) => {
-                    return fail_params(
-                        ec::TLC_CONFIG_UNDEFINED_OR_NO_OPERATOR,
-                        &[self.sema.name(op_node).to_string(), self.node_text(expr)],
-                    )
+                    _ => {}
                 }
             }
             if opcode == 0 {
-                return Ok(res.expect("o operador resolvido tem resultado"));
+                let mut val = self.lookup_in_state(op_node, c, s0, cutoff);
+                if let Obj::Value(value) = &val {
+                    if let Some(lazy) = LazyValue::of(value) {
+                        let evaluated = self.eval_lazy(lazy, s0, s1, control)?;
+                        val = Obj::Value(evaluated);
+                    }
+                }
+                let mut res: Option<Value> = None;
+                match val {
+                    Obj::Node(node) if self.is_op_def(node) => {
+                        if let Some(value) = self.eval_compiled(node, args, c, s0, s1, control)? {
+                            return Ok(value);
+                        }
+                        opcode = self.op_code_of(node);
+                        if opcode == 0 {
+                            let c1 = self.get_op_context(node, args, c, true);
+                            let body = self.op_body(node);
+                            res = Some(self.eval(body, &c1, s0, s1, control)?);
+                        }
+                    }
+                    Obj::Value(value) => {
+                        res = Some(self.finish_value_appl(value, args, c, s0, s1, control)?);
+                    }
+                    Obj::Node(node) if self.thm_body(node).is_some() => {
+                        let c1 = self.get_thm_op_context(node, args, c, true);
+                        let body = self.thm_body(node).expect("ThmOrAssumpDefNode");
+                        return self.eval(body, &c1, s0, s1, control);
+                    }
+                    Obj::Node(_) => {
+                        return fail_params(
+                            ec::TLC_CONFIG_UNDEFINED_OR_NO_OPERATOR,
+                            &[self.sema.name(op_node).to_string(), self.node_text(expr)],
+                        )
+                    }
+                }
+                if opcode == 0 {
+                    return Ok(res.expect("o operador resolvido tem resultado"));
+                }
             }
         }
         self.eval_builtin(opcode, expr, c, s0, s1, control)
+    }
+
+    #[inline]
+    fn eval_lazy(
+        &self,
+        lazy: &LazyValue,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> VResult<Value> {
+        let lexpr = lazy.expr;
+        let lcon = &lazy.con;
+        match s1 {
+            None => self.eval(lexpr, lcon, s0, None, control),
+            Some(next) => {
+                if lazy.is_uncachable() || eval_control::is_enabled(control) {
+                    self.eval(lexpr, lcon, s0, Some(next), control)
+                } else {
+                    match lazy.get_value() {
+                        Some(stored) => Ok(stored),
+                        None => {
+                            let res = self.eval(lexpr, lcon, s0, Some(next), control)?;
+                            let level = self.sema.node(lexpr).lvl.level;
+                            if (eval_control::is_init(control) && level <= CONSTANT_LEVEL)
+                                || (!eval_control::is_init(control) && level <= VARIABLE_LEVEL)
+                            {
+                                lazy.set_value(res.clone());
+                            }
+                            Ok(res)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn finish_value_appl(
+        &self,
+        value: Value,
+        args: &[Nid],
+        c: &Context,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> VResult<Value> {
+        if args.is_empty() {
+            if MethodValue::of(&value).is_some() {
+                return value.apply_args_with(&[], eval_control::CLEAR);
+            }
+            return Ok(value);
+        }
+        if value.is_op_value() {
+            return self.apply_op_value(&value, args, c, s0, s1, control);
+        }
+        Ok(value)
     }
 
     /// `OpValue.eval(tool, args, c, s0, s1, control)`: avalia os argumentos e aplica o operador.
@@ -150,21 +224,29 @@ impl ToolInner {
         s1: Option<&State>,
         control: i32,
     ) -> VResult<Value> {
-        if let (2, Some(method)) = (args.len(), MethodValue::of(value)) {
-            if method.has_fast_binary() {
-                let left = self.eval(args[0], c, s0, s1, control)?;
-                let right = self.eval(args[1], c, s0, s1, control)?;
-                return match method.fast_binary(&left, &right) {
-                    Some(result) => Ok(result),
-                    None => value.apply_args_with(&[left, right], control),
-                };
+        match args {
+            [only] => {
+                let arg = self.eval(*only, c, s0, s1, control)?;
+                value.apply_args_with(std::slice::from_ref(&arg), control)
+            }
+            [first, second] => {
+                let left = self.eval(*first, c, s0, s1, control)?;
+                let right = self.eval(*second, c, s0, s1, control)?;
+                if let Some(method) = MethodValue::of(value) {
+                    if let Some(result) = method.fast_binary(&left, &right) {
+                        return Ok(result);
+                    }
+                }
+                value.apply_args_with(&[left, right], control)
+            }
+            _ => {
+                let mut arg_vals = Vec::with_capacity(args.len());
+                for arg in args {
+                    arg_vals.push(self.eval(*arg, c, s0, s1, control)?);
+                }
+                value.apply_args_with(&arg_vals, control)
             }
         }
-        let mut arg_vals = Vec::with_capacity(args.len());
-        for arg in args {
-            arg_vals.push(self.eval(*arg, c, s0, s1, control)?);
-        }
-        value.apply_args_with(&arg_vals, control)
     }
 
     /// O `switch (opcode)` de `evalAppl`: os operadores embutidos.

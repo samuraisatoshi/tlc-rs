@@ -12,7 +12,7 @@ use tla_sema::graph::{Data, Nid};
 use tla_value::error::{fail, fail_params, VResult};
 use tla_value::Value;
 
-use crate::action::{item_kind, Action, ActionItemList};
+use crate::action::{item_kind, Action};
 use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::*;
@@ -21,6 +21,65 @@ use crate::tool::{NextStateFunctor, ToolInner};
 use crate::values::LazyValue;
 
 type Next<'a> = &'a mut dyn NextStateFunctor;
+
+/// A pilha de itens de ação na geração de sucessores: vive na pilha de chamadas, sem alocar `Arc`
+/// nem clonar `Context` a cada conjunção ou `UNCHANGED <<...>>`.
+#[derive(Clone, Copy)]
+pub(super) enum NextActs<'a> {
+    Empty,
+    Slice {
+        preds: &'a [Nid],
+        con: &'a Context,
+        kind: i32,
+        next: &'a NextActs<'a>,
+    },
+    Many {
+        items: &'a [(Nid, Context)],
+        next: &'a NextActs<'a>,
+    },
+}
+
+impl<'a> NextActs<'a> {
+    #[inline]
+    pub const fn empty() -> NextActs<'a> {
+        NextActs::Empty
+    }
+
+    #[inline]
+    pub fn split(&self) -> Option<(Nid, &'a Context, i32, NextActs<'a>)> {
+        match *self {
+            NextActs::Empty => None,
+            NextActs::Slice {
+                preds,
+                con,
+                kind,
+                next,
+            } => {
+                let (&first, rest) = preds.split_first()?;
+                let tail = if rest.is_empty() {
+                    *next
+                } else {
+                    NextActs::Slice {
+                        preds: rest,
+                        con,
+                        kind: if kind > 0 { kind + 1 } else { kind },
+                        next,
+                    }
+                };
+                Some((first, con, kind, tail))
+            }
+            NextActs::Many { items, next } => {
+                let ((first_pred, first_con), rest) = items.split_first()?;
+                let tail = if rest.is_empty() {
+                    *next
+                } else {
+                    NextActs::Many { items: rest, next }
+                };
+                Some((*first_pred, first_con, item_kind::PRED, tail))
+            }
+        }
+    }
+}
 
 impl ToolInner {
     /// `getNextStates(functor, state)`: os sucessores de `state` por cada ação do `Next`.
@@ -50,10 +109,10 @@ impl ToolInner {
                 self.inner.add_next(current, action, successor)
             }
         }
+        let mut s1 = State::Mut(Arc::new(StateMut::empty()));
         for action in actions {
             let entered = crate::coverage::enter(action.pred);
             crate::coverage::descend(action.pred);
-            let mut s1 = Arc::new(StateMut::empty());
             let con = self.action_context(action, false);
             let mut counter = Counting {
                 inner: functor,
@@ -63,7 +122,7 @@ impl ToolInner {
             let result = self.get_next_states_node(
                 action,
                 action.pred,
-                &ActionItemList::empty(),
+                &NextActs::empty(),
                 &con,
                 state,
                 &mut s1,
@@ -100,13 +159,13 @@ impl ToolInner {
         let entered = crate::coverage::enter(action.pred);
         crate::coverage::descend(action.pred);
         let mut collected = Collect(Vec::new());
-        let mut s1 = Arc::new(StateMut::empty());
+        let mut s1 = State::Mut(Arc::new(StateMut::empty()));
         let con = self.action_context(action, false);
         let _frames = crate::callstack::enter_substs(&action.substs);
         let result = self.get_next_states_node(
             action,
             action.pred,
-            &ActionItemList::empty(),
+            &NextActs::empty(),
             &con,
             state,
             &mut s1,
@@ -124,13 +183,16 @@ impl ToolInner {
         &self,
         action: &Action,
         pred: Nid,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
         crate::callstack::guard()?;
+        if !crate::callstack::recording_threads() {
+            return self.get_next_states_node_impl(action, pred, acts, c, s0, s1, nss);
+        }
         let _frame = crate::callstack::enter(pred);
         let result = self.get_next_states_node_impl(action, pred, acts, c, s0, s1, nss);
         if let Err(error) = &result {
@@ -143,10 +205,10 @@ impl ToolInner {
         &self,
         action: &Action,
         pred: Nid,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
         match self.sema.kind(pred) {
@@ -173,10 +235,10 @@ impl ToolInner {
         &self,
         action: &Action,
         pred: Nid,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
         let (substs, body) = match &self.sema.node(pred).data {
@@ -207,31 +269,27 @@ impl ToolInner {
     pub(super) fn get_next_states_acts(
         &self,
         action: &Action,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
-        if acts.is_empty() {
+        let Some((pred, c, kind, acts1)) = acts.split() else {
             // O sucessor fica com a fotografia; a próxima escrita da travessia copia-a
             // (`Arc::make_mut`), que é a cópia que o original faz ao entregar o estado.
-            nss.add_next(s0, action, Arc::clone(s1))?;
+            nss.add_next(s0, action, Arc::clone(s1.as_mut_arc()))?;
             return Ok(());
-        }
+        };
         if s1.all_assigned() {
             return self.get_next_states_all_assigned(action, acts, s0, s1, nss);
         }
-        let kind = acts.car_kind();
-        let pred = acts.car_pred();
-        let c = acts.car_context_ref();
-        let acts1 = acts.cdr_ref();
         if kind > 0 || kind == item_kind::PRED {
-            return self.get_next_states_node(action, pred, acts1, c, s0, s1, nss);
+            return self.get_next_states_node(action, pred, &acts1, c, s0, s1, nss);
         }
         if kind == item_kind::UNCHANGED {
-            return self.process_unchanged(action, pred, acts1, c, s0, s1, nss);
+            return self.process_unchanged(action, pred, &acts1, c, s0, s1, nss);
         }
-        self.get_next_states_changed(action, pred, acts1, c, s0, s1, nss)
+        self.get_next_states_changed(action, pred, &acts1, c, s0, s1, nss)
     }
 
     /// O item `<<A>>_v` da lista: o passo só vale se `v` mudou. Raro, e fora de
@@ -242,20 +300,15 @@ impl ToolInner {
         &self,
         action: &Action,
         pred: Nid,
-        acts1: &ActionItemList,
+        acts1: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
-        let v1 = self.eval(pred, c, s0, Some(&self.empty_state()), eval_control::CLEAR)?;
-        let v2 = self.eval(
-            pred,
-            c,
-            &State::Mut(Arc::clone(s1)),
-            Some(&self.empty_state()),
-            eval_control::CLEAR,
-        )?;
+        let empty = self.empty_state();
+        let v1 = self.eval(pred, c, s0, Some(&empty), eval_control::CLEAR)?;
+        let v2 = self.eval(pred, c, s1, Some(&empty), eval_control::CLEAR)?;
         if !v1.equals(&v2)? {
             return self.get_next_states_acts(action, acts1, s0, s1, nss);
         }
@@ -280,24 +333,15 @@ impl ToolInner {
     fn get_next_states_all_assigned(
         &self,
         action: &Action,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
-        let mut rest = acts;
-        while !rest.is_empty() {
-            let kind = rest.car_kind();
-            let pred = rest.car_pred();
-            let c = rest.car_context_ref();
+        let mut rest = *acts;
+        while let Some((pred, c, kind, next_rest)) = rest.split() {
             if kind > 0 || kind == item_kind::PRED {
-                let bval = self.eval(
-                    pred,
-                    c,
-                    s0,
-                    Some(&State::Mut(Arc::clone(s1))),
-                    eval_control::CLEAR,
-                )?;
+                let bval = self.eval(pred, c, s0, Some(s1), eval_control::CLEAR)?;
                 let Value::Bool(flag) = bval else {
                     return self.next_not_boolean_guard(pred, &bval);
                 };
@@ -305,23 +349,18 @@ impl ToolInner {
                     return Ok(());
                 }
             } else if kind == item_kind::UNCHANGED {
-                return self.process_unchanged(action, pred, rest.cdr_ref(), c, s0, s1, nss);
+                return self.process_unchanged(action, pred, &next_rest, c, s0, s1, nss);
             } else {
-                let v1 = self.eval(pred, c, s0, Some(&self.empty_state()), eval_control::CLEAR)?;
-                let v2 = self.eval(
-                    pred,
-                    c,
-                    &State::Mut(Arc::clone(s1)),
-                    Some(&self.empty_state()),
-                    eval_control::CLEAR,
-                )?;
+                let empty = self.empty_state();
+                let v1 = self.eval(pred, c, s0, Some(&empty), eval_control::CLEAR)?;
+                let v2 = self.eval(pred, c, s1, Some(&empty), eval_control::CLEAR)?;
                 if v1.equals(&v2)? {
                     return Ok(());
                 }
             }
-            rest = rest.cdr_ref();
+            rest = next_rest;
         }
-        nss.add_next(s0, action, Arc::clone(s1))?;
+        nss.add_next(s0, action, Arc::clone(s1.as_mut_arc()))?;
         Ok(())
     }
 
@@ -338,13 +377,16 @@ impl ToolInner {
         &self,
         action: &Action,
         expr: Nid,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
         crate::callstack::guard()?;
+        if !crate::callstack::recording_threads() {
+            return self.process_unchanged_impl(action, expr, acts, c, s0, s1, nss);
+        }
         let _frame = crate::callstack::enter(expr);
         let result = self.process_unchanged_impl(action, expr, acts, c, s0, s1, nss);
         if let Err(error) = &result {
@@ -357,12 +399,40 @@ impl ToolInner {
         &self,
         action: &Action,
         expr: Nid,
-        acts: &ActionItemList,
+        acts: &NextActs<'_>,
         c: &Context,
         s0: &State,
-        s1: &mut Arc<StateMut>,
+        s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
+        if let Some((var, slot)) = self.info(expr).and_then(|info| info.appl_var_slot) {
+            if !c.may_bind(var) {
+                let loc = slot as usize;
+                if let Some(val0) = s0.value_at(loc) {
+                    match s1.as_mut_arc().value_at_owned(loc) {
+                        None => {
+                            s1.make_mut().bind_opt_at(loc, val0);
+                            self.get_next_states_acts(action, acts, s0, s1, nss)?;
+                            s1.make_mut().unbind_at(loc);
+                        }
+                        Some(val1) => {
+                            let Some(val0) = val0 else {
+                                panic!("NullPointerException: o valor da variável no estado de origem é nulo");
+                            };
+                            if val0.equals(&val1)? {
+                                self.get_next_states_acts(action, acts, s0, s1, nss)?;
+                            } else {
+                                tla_msg::sink::print_warning(
+                                    ec::TLC_UNCHANGED_VARIABLE_CHANGED,
+                                    &[self.sema.name(var).to_string(), self.node_text(expr)],
+                                );
+                            }
+                        }
+                    }
+                    return Ok(());
+                }
+            }
+        }
         if let Some(var) = self.get_var(expr, c, false) {
             let slot = self
                 .info(var)
@@ -376,19 +446,19 @@ impl ToolInner {
                 None => s0.lookup(var_name),
             };
             let val1 = match slot {
-                Some(loc) => s1.value_at_owned(loc),
-                None => s1.lookup_owned(var_name),
+                Some(loc) => s1.as_mut_arc().value_at_owned(loc),
+                None => s1.as_mut_arc().lookup_owned(var_name),
             };
             match val1 {
                 None => {
                     match slot {
-                        Some(loc) => Arc::make_mut(s1).bind_opt_at(loc, val0),
-                        None => Arc::make_mut(s1).bind_opt(var_name, val0),
+                        Some(loc) => s1.make_mut().bind_opt_at(loc, val0),
+                        None => s1.make_mut().bind_opt(var_name, val0),
                     }
                     self.get_next_states_acts(action, acts, s0, s1, nss)?;
                     match slot {
-                        Some(loc) => Arc::make_mut(s1).unbind_at(loc),
-                        None => Arc::make_mut(s1).unbind(var_name),
+                        Some(loc) => s1.make_mut().unbind_at(loc),
+                        None => s1.make_mut().unbind(var_name),
                     }
                 }
                 Some(val1) => {
@@ -417,10 +487,16 @@ impl ToolInner {
             let opcode = self.op_code_of(op_node);
             if opcode == OPCODE_TUP {
                 if alen != 0 {
-                    let mut acts1 = acts.clone();
-                    for i in (1..alen).rev() {
-                        acts1 = acts1.cons(args[i], c.clone(), item_kind::UNCHANGED);
-                    }
+                    let acts1 = if alen > 1 {
+                        NextActs::Slice {
+                            preds: &args[1..],
+                            con: c,
+                            kind: item_kind::UNCHANGED,
+                            next: acts,
+                        }
+                    } else {
+                        *acts
+                    };
                     return self.process_unchanged(action, args[0], &acts1, c, s0, s1, nss);
                 }
                 return self.get_next_states_acts(action, acts, s0, s1, nss);
@@ -450,13 +526,7 @@ impl ToolInner {
         }
         let empty = self.empty_state();
         let v0 = self.eval(expr, c, s0, Some(&empty), eval_control::CLEAR)?;
-        let v1 = self.eval(
-            expr,
-            c,
-            &State::Mut(Arc::clone(s1)),
-            None,
-            eval_control::CLEAR,
-        )?;
+        let v1 = self.eval(expr, c, s1, None, eval_control::CLEAR)?;
         if v0.equals(&v1)? {
             return self.get_next_states_acts(action, acts, s0, s1, nss);
         }

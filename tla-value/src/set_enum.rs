@@ -74,6 +74,22 @@ impl SetEnum {
         self.read_elems(|elems| elems[index].clone())
     }
 
+    /// O elemento da posição `index`, lido no lugar.
+    pub fn with_elem<R>(
+        &self,
+        index: usize,
+        read: impl FnOnce(&Value) -> VResult<R>,
+    ) -> VResult<R> {
+        if self.is_normalized() {
+            // SAFETY: normalizado, o vetor não muda mais (`normalize` devolve cedo quando a marca
+            // está ligada).
+            read(unsafe { &self.elems.peek_unlocked()[index] })
+        } else {
+            let elem = lock(&self.elems)[index].clone();
+            read(&elem)
+        }
+    }
+
     /// `normalize()`: ordena e tira as repetições; erro se dois elementos não se comparam. Num
     /// erro o vetor pode ter ficado reordenado pela metade e a marca continua desligada, como no
     /// original. Quem ordena segura a trava dos elementos do começo ao fim: outra thread que
@@ -91,6 +107,14 @@ impl SetEnum {
     pub fn size(&self) -> VResult<usize> {
         self.normalize()?;
         Ok(self.raw_len())
+    }
+
+    /// Normaliza o conjunto e empresta a fatia de elementos, sem reconsultar `is_normalized` a cada
+    /// índice.
+    #[inline]
+    pub fn normalized_elems(&self) -> VResult<&[Value]> {
+        self.normalize()?;
+        Ok(unsafe { self.elems.peek_unlocked() })
     }
 
     /// `member(elem)`: `elems.search(elem, isNorm)`, sem normalizar.

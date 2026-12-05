@@ -24,7 +24,7 @@ impl Value {
                 if let Value::Int(x) = elem {
                     return Ok(*x >= interval.low && *x <= interval.high);
                 }
-                let typed_model = matches!(elem, Value::Model(model) if model.ty != '\0');
+                let typed_model = matches!(elem, Value::Model(model) if model.ty != 0);
                 if interval.low <= interval.high
                     && (!matches!(elem, Value::Model(_)) || typed_model)
                 {

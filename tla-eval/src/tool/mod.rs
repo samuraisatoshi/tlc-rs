@@ -103,7 +103,7 @@ pub struct SpecData {
 /// Os dados do avaliador.
 pub struct ToolInner {
     me: Weak<ToolInner>,
-    pub sema: Sema,
+    pub sema: Arc<Sema>,
     pub fp64: Arc<Fp64>,
     objects: Spin<DenseMap<Obj>>,
     defns: Spin<FastMap<Tok, Obj>>,
@@ -132,7 +132,7 @@ impl ToolInner {
             .collect();
         Arc::new_cyclic(|me| ToolInner {
             me: me.clone(),
-            sema,
+            sema: Arc::new(sema),
             fp64,
             objects: Spin::new(DenseMap::with_capacity(node_count)),
             defns: Spin::new(FastMap::default()),
@@ -141,6 +141,34 @@ impl ToolInner {
             spec: Spin::new(SpecData::default()),
             names: Spin::new(DenseMap::with_capacity(node_count)),
             resolved: OnceLock::new(),
+        })
+    }
+
+    /// Uma cópia do avaliador para uma thread de busca: compartilha o grafo semântico imutável, mas
+    /// tem a sua própria contagem de referência (`Arc<ToolInner>`) e cópias independentes dos
+    /// valores constantes da tabela congelada.
+    pub fn worker_copy(&self) -> Tool {
+        let node_count = self.sema.node_count();
+        let opcodes = self
+            .opcodes
+            .iter()
+            .map(|cell| AtomicI32::new(cell.load(Ordering::Relaxed)))
+            .collect();
+        let resolved = OnceLock::new();
+        if let Some(frozen_resolved) = self.resolved.get() {
+            let _ = resolved.set(frozen_resolved.worker_copy());
+        }
+        Arc::new_cyclic(|me| ToolInner {
+            me: me.clone(),
+            sema: Arc::clone(&self.sema),
+            fp64: Arc::clone(&self.fp64),
+            objects: Spin::new(DenseMap::with_capacity(node_count)),
+            defns: Spin::new(FastMap::default()),
+            opcodes,
+            empty_state: Spin::new(Some(State::Mut(Arc::new(StateMut::empty())))),
+            spec: Spin::new(SpecData::default()),
+            names: Spin::new(DenseMap::with_capacity(node_count)),
+            resolved,
         })
     }
 

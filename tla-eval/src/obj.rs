@@ -30,4 +30,12 @@ impl Obj {
             Obj::Value(_) => None,
         }
     }
+
+    /// Uma cópia com objetos `Arc` novos quando é um valor.
+    pub fn unshared_copy(&self) -> Obj {
+        match self {
+            Obj::Value(value) => Obj::Value(value.unshared_copy()),
+            Obj::Node(node) => Obj::Node(*node),
+        }
+    }
 }

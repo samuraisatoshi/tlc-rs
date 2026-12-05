@@ -111,7 +111,7 @@ impl ToolInner {
         let mut subgroup = None;
         if offenders == 0 {
             let group = permutation_subgroup(&fcns)?;
-            let mut members: HashSet<(u32, u32)> = HashSet::new();
+            let mut members: HashSet<(u32, u16)> = HashSet::new();
             for perm in &group {
                 for model in perm.all_model_values() {
                     members.insert((model.val.get(), model.index));
@@ -141,7 +141,7 @@ impl ToolInner {
     }
 
     /// `getSetEnumValueFromArgumentNode(node)` e a procura de um valor de modelo do subgrupo nele.
-    fn symmetry_set_has_member(&self, node: Nid, members: &HashSet<(u32, u32)>) -> VResult<bool> {
+    fn symmetry_set_has_member(&self, node: Nid, members: &HashSet<(u32, u16)>) -> VResult<bool> {
         let Some(set) = self.permuted_set_of(node) else {
             return Ok(true);
         };

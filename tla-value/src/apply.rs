@@ -11,7 +11,6 @@ use crate::error::{fail, VResult};
 use crate::except::ValueExcept;
 use crate::fcn_rcd::FcnRcd;
 use crate::record::Record;
-use crate::spin::lock;
 use crate::tuple::Tuple;
 use crate::value::Value;
 
@@ -161,9 +160,7 @@ impl Value {
                         arg.ppr()?
                     ));
                 };
-                Ok((0..record.len())
-                    .find(|&i| record.name_at(i) == *name)
-                    .map(|i| record.value_at(i)))
+                Ok(record.select(*name))
             }
             Value::Fcn(fcn) => {
                 if let Some(intv) = fcn.intv {
@@ -178,12 +175,7 @@ impl Value {
                     }
                     return Ok(None);
                 }
-                for i in 0..fcn.domain_len() {
-                    if fcn.with_domain_unlocked(i, |element| element.equals(arg))? {
-                        return Ok(Some(fcn.value_at(i)));
-                    }
-                }
-                Ok(None)
+                fcn.select_domain(arg)
             }
             _ => Err(crate::error::ValueError::wrong_invocation(
                 "select de um valor que não é uma função",
@@ -193,20 +185,39 @@ impl Value {
 
     /// `Value.select(path)`: desce pelo caminho; `None` se algum passo sai do domínio.
     pub fn select(&self, path: &[Value]) -> VResult<Option<Value>> {
-        let mut result = self.clone();
+        let mut borrowed: Option<&Value> = Some(self);
+        let mut owned: Option<Value> = None;
         for elem in path {
-            if !result.is_applicable() {
+            let receiver = borrowed.unwrap_or_else(|| owned.as_ref().expect("valor em curso"));
+            if !receiver.is_applicable() {
                 return fail(format!(
                     "Attempted to apply EXCEPT construct to the value {}.",
-                    result.ppr()?
+                    receiver.ppr()?
                 ));
             }
-            match result.select_one(elem)? {
-                Some(next) => result = next,
+            if let Value::Fcn(fcn) = receiver {
+                if let Some(selected) = fcn.select_ref(elem)? {
+                    match selected {
+                        Some(next) if !matches!(next, Value::Null) => {
+                            borrowed = Some(next);
+                            continue;
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+            }
+            match receiver.select_one(elem)? {
+                Some(next) => {
+                    borrowed = None;
+                    owned = Some(next);
+                }
                 None => return Ok(None),
             }
         }
-        Ok(Some(result))
+        Ok(Some(match borrowed {
+            Some(val) => val.clone(),
+            None => owned.unwrap_or_else(|| self.clone()),
+        }))
     }
 
     /// `Applicable.getDomain()`: o conjunto dos argumentos.
@@ -278,7 +289,7 @@ impl Value {
                 for i in 0..rlen {
                     if record.name_at(i) == name {
                         ex.advance();
-                        new_values.push(record.value_at(i).take_except(ex)?);
+                        new_values.push(record.with_value(i, |val| val.take_except(ex))?);
                     } else {
                         new_values.push(record.value_at(i));
                     }
@@ -304,38 +315,35 @@ impl Value {
             return Ok(ex.value.clone());
         }
         let flen = fcn.raw_len();
-        let mut new_values: Vec<Value> = lock(&fcn.values).clone();
-        let arg = ex.current().clone();
         if let Some(intv) = fcn.intv {
-            if let Value::Int(idx) = arg {
-                if idx >= intv.low && idx <= intv.high {
+            if let Value::Int(idx) = *ex.current() {
+                let new_values = if idx >= intv.low && idx <= intv.high {
                     let vidx = (idx - intv.low) as usize;
                     ex.advance();
                     // O original grava em `newValues[idx]` (e não em `[vidx]`): fora do array é
                     // `ArrayIndexOutOfBoundsException`, e dentro dele pode ser a posição errada.
-                    let updated = fcn.value_at(vidx).take_except(ex)?;
+                    let updated = fcn.with_value(vidx, |val| val.take_except(ex))?;
                     let at = usize::try_from(idx).ok().filter(|&at| at < flen).unwrap_or_else(|| {
                         panic!("ArrayIndexOutOfBoundsException: Index {idx} out of bounds for length {flen}")
                     });
-                    new_values[at] = updated;
-                }
+                    fcn.replace_value(at, updated)
+                } else {
+                    fcn.read_values_vec()
+                };
                 return Ok(Value::Fcn(Arc::new(FcnRcd::from_interval(
                     intv, new_values,
                 ))));
             }
-        } else {
-            for i in 0..flen {
-                if fcn.with_domain_unlocked(i, |element| arg.equals(element))? {
-                    ex.advance();
-                    new_values[i] = new_values[i].take_except(ex)?;
-                    let new_domain = fcn.domain_for_copy();
-                    return Ok(Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
-                        new_domain,
-                        new_values,
-                        fcn.is_normalized(),
-                    ))));
-                }
-            }
+        } else if let Some(i) = fcn.find_domain_index_for_except(ex.current())? {
+            ex.advance();
+            let updated = fcn.with_value(i, |val| val.take_except(ex))?;
+            let new_values = fcn.replace_value(i, updated);
+            let new_domain = fcn.domain_for_copy();
+            return Ok(Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
+                new_domain,
+                new_values,
+                fcn.is_normalized(),
+            ))));
         }
         Ok(self.clone())
     }

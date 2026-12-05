@@ -39,12 +39,12 @@ jobs:
             ext: ""
             native: true
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
             archive: tar.gz
             ext: ""
             native: true
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-latest
             archive: tar.gz
             ext: ""
             native: false
@@ -55,6 +55,11 @@ jobs:
             native: true
 
     steps:
+      - name: Preserve LF line endings on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.autocrlf false
+
       - name: Checkout release tag
         uses: actions/checkout@v4
         with:

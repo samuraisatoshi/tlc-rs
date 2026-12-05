@@ -4,6 +4,7 @@
 //! NOTICE.
 
 mod behavior;
+mod chkpt;
 mod dfid;
 mod errors;
 mod fault;
@@ -25,7 +26,7 @@ use tla_eval::state::StateMut;
 use tla_eval::tool::Tool;
 use tla_msg::{ec, sink};
 
-use crate::checkpoint::{self, Found};
+use crate::checkpoint;
 use crate::report;
 use crate::store::{FingerprintSet, OutDegree, StateQueue, TraceLog};
 
@@ -218,11 +219,22 @@ impl Checker {
     /// Entrega ao avaliador os totais da busca neste instante, para `TLCGet("diameter")`,
     /// `TLCGet("distinct")` e `TLCGet("queue")`.
     pub(crate) fn publish(&self) {
+        let max_level = self.trace.max_level();
+        let front_level = self.queue.iter().next().map_or(max_level, |e| e.level);
         tla_eval::modules::publish_counts(tla_eval::modules::Counts {
-            diameter: i64::from(self.trace.max_level()),
+            diameter: i64::from(max_level),
             distinct: self.fps.len() as i64,
             queue: self.queue.len() as i64,
         });
+        tla_msg::telemetry::state().publish(
+            self.total_generated(),
+            self.fps.len() as u64,
+            self.queue.len() as u64,
+            front_level,
+            max_level,
+            1,
+            1,
+        );
     }
 
     /// `modelCheck()`: o código do resultado, ou o `errorCode` quando a busca não devolveu erro
@@ -270,6 +282,7 @@ impl Checker {
     fn model_check_impl(&mut self) -> i32 {
         // `TLC.isBFS()`: com `-dfid` o jar constrói o `DFIDModelChecker`, e o caminho é outro.
         if let Some(max) = self.dfid {
+            tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Dfid);
             return self.dfid_model_check(max);
         }
         sink::debug_line("entering modelCheck()");
@@ -297,6 +310,7 @@ impl Checker {
                 return assumptions;
             }
             sink::debug_line("doInit(false)");
+            tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Init);
             report::computing_initial_states();
             match self.do_init() {
                 InitEnd::Returned(code) if code != ec::NO_ERROR => {
@@ -336,6 +350,7 @@ impl Checker {
         } else {
             // `startWorkers` e só então o `wait(3000)` da periódica: o relógio dela começa aqui.
             self.periodic_started = std::time::Instant::now();
+            tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Bfs);
             self.search();
         }
         if self.stopped_by_limit {
@@ -349,6 +364,7 @@ impl Checker {
                 // devolve com `done`), e repetir a checagem imprimiria um segundo traço.
                 if self.live_counterexample.is_none() {
                     if self.liveness.is_some() {
+                        tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Liveness);
                         sink::debug_line("checking liveness");
                     }
                     let started = std::time::Instant::now();
@@ -382,6 +398,7 @@ impl Checker {
                 self.error_code
             }
             Some(error) if error.keep_call_stack => {
+                tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Replay);
                 let pred = error
                     .pred
                     .clone()
@@ -397,144 +414,29 @@ impl Checker {
         result
     }
 
-    /// `ModelChecker.recover()`: as mensagens e o que volta do ponto de checagem.
-    fn recover_states(&mut self) -> Result<(), i32> {
-        let Some(from) = self.recover.clone() else {
-            return Ok(());
-        };
-        sink::print_message_text_with(
-            ec::TLC_CHECKPOINT_RECOVER_START,
-            &format!("Starting recovery from checkpoint {from}"),
-            std::slice::from_ref(&from),
-        );
-        let checkpoint = match checkpoint::read(&from) {
-            Found::Ready(checkpoint) => checkpoint,
-            // A linha de comando já conferiu o arquivo antes da linha de início; um arquivo que
-            // sumiu no meio do caminho é o aviso geral do jar.
-            Found::Missing(message) | Found::Foreign(message) => {
-                return Err(sink::print_error(ec::GENERAL, &[message]))
-            }
-        };
-        self.trace = checkpoint::trace_of(&checkpoint);
-        for fingerprint in &checkpoint.fingerprints {
-            let _ = self.fps.put(*fingerprint);
-        }
-        for location in &checkpoint.queue {
-            let state = match crate::replay::state_at(&self.tool, &self.trace, *location) {
-                Ok(Some(state)) => state,
-                Ok(None) => {
-                    return Err(sink::print_error(
-                        ec::GENERAL,
-                        &[format!("tlc-rs could not restore the state at {location}")],
-                    ))
-                }
-                Err(error) => return Err(report::escaped(&error)),
-            };
-            let record = self.trace.record(*location);
-            self.queue.enqueue(Entry {
-                state,
-                loc: *location,
-                fingerprint: record.fingerprint,
-                level: record.level,
-            });
-        }
-        sink::print_message_text_with(
-            ec::TLC_CHECKPOINT_RECOVER_END,
-            &format!(
-                "Recovery completed. {} states examined. {} states on queue.",
-                self.fps.len(),
-                self.queue.len()
-            ),
-            &[self.fps.len().to_string(), self.queue.len().to_string()],
-        );
-        // `numberOfInitialStates = this.theFPSet.size()`: os totais da execução retomada partem do
-        // conjunto recuperado.
-        self.initial_states = self.fps.len() as u64;
-        self.recovered = true;
-        self.publish();
-        Ok(())
-    }
-
-    /// `ModelChecker.cleanup(success)`: com o ponto de checagem ligado, um erro que parou a busca
-    /// e deixou estados na fila grava o ponto antes de sair (`vetoCleanup`); sem ponto, o metadir é
-    /// apagado (`FileUtil.deleteDir(this.metadir, success)`, `ModelChecker.java:823-825`).
-    fn cleanup(&mut self, success: bool) {
-        // `DFIDModelChecker.cleanup` não tem o ponto de checagem do `ModelChecker.cleanup`: no
-        // aprofundamento iterativo ele só existe no trabalho periódico (a cada `chkptDuration`
-        // minutos), e uma busca que termina antes disso não grava ponto nenhum.
-        if self.dfid.is_some() {
-            if let Some(dir) = &self.metadir {
-                checkpoint::remove(dir, success);
-            }
-            return;
-        }
-        let point = (self.error.is_some() || self.init_error_state.is_some())
-            && !self.queue.is_empty()
-            && self
-                .checkpoint
-                .as_ref()
-                .is_some_and(|settings| settings.explicitly_enabled());
-        if point {
-            self.write_checkpoint();
-            return;
-        }
-        if let Some(dir) = &self.metadir {
-            checkpoint::remove(dir, success);
-        }
-    }
-
-    /// A parada por um limite de execução (card 019): a mensagem do limite atingido e os totais
-    /// parciais, fora da conta do limite de saída (que pode ser justamente o que foi atingido), sem
-    /// a frase de sucesso. O resultado do `modelCheck()` fica "sem erro"; quem chama olha o limite.
     pub(crate) fn stopped_by_limit_now(&mut self) -> i32 {
         self.stopped_by_limit = true;
         self.done = true;
         if let Some(hit) = tla_msg::limits::state().hit() {
+            if hit.kind == tla_msg::limits::Kind::Pause && self.dfid.is_none() {
+                tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Checkpoint);
+                let target = tla_msg::telemetry::state()
+                    .take_pause_dir()
+                    .or_else(|| self.checkpoint.as_ref().map(|s| s.dir.clone()))
+                    .or_else(|| self.metadir.clone());
+                if let Some(dir) = target {
+                    if self.metadir.as_ref() == Some(&dir) {
+                        self.leave_metadir = true;
+                    }
+                    tla_msg::limits::unmetered(|| self.write_checkpoint_to(&dir));
+                    tla_msg::telemetry::state().record_saved_checkpoint(dir);
+                }
+            }
             tla_msg::limits::unmetered(|| {
                 report::limit_reached(&hit);
                 self.print_summary(false);
             });
         }
         ec::NO_ERROR
-    }
-
-    /// `ModelChecker.checkpoint()`: as duas mensagens e o ponto gravado. A gravação acontece entre
-    /// elas, como no jar (o `Checkpointing completed` sai mesmo que a gravação demore).
-    pub(crate) fn write_checkpoint(&mut self) {
-        let Some(settings) = self.checkpoint.clone() else {
-            return;
-        };
-        sink::print_message_text_with(
-            ec::TLC_CHECKPOINT_START,
-            &format!("Checkpointing of run {}", settings.dir.display()),
-            &[settings.dir.display().to_string()],
-        );
-        let point = checkpoint::Checkpoint {
-            fingerprints: self.fps.fingerprints(),
-            records: self.trace.records().to_vec(),
-            queue: self.queue.iter().map(|entry| entry.loc).collect(),
-        };
-        match point.write(&settings.dir) {
-            Ok(()) => sink::print_message_text_with(
-                ec::TLC_CHECKPOINT_END,
-                &format!("Checkpointing completed at ({})", tla_msg::clock::now()),
-                &[],
-            ),
-            Err(message) => {
-                sink::print_error(ec::GENERAL, &[message]);
-            }
-        }
-        self.last_checkpoint = std::time::Instant::now();
-    }
-
-    /// `TLCGlobals.doCheckPoint()`: o ponto periódico, conferido a cada estado expandido (o jar o
-    /// confere a cada `progressInterval`; o instante é do relógio nos dois casos).
-    pub(crate) fn maybe_checkpoint(&mut self) {
-        let Some(settings) = self.checkpoint.clone() else {
-            return;
-        };
-        if settings.explicitly_enabled() && settings.due(self.last_checkpoint) {
-            self.write_checkpoint();
-        }
     }
 }

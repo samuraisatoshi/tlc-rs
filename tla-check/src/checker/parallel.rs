@@ -96,10 +96,15 @@ impl Checker {
         drop(sender);
         // Repassa as linhas enquanto as threads trabalham; depois de todas terminarem, o canal
         // fecha e o resto sai no laço.
+        let mut ticks = 0u32;
         loop {
             match receiver.recv_timeout(std::time::Duration::from_millis(1)) {
                 Ok((stream, text)) => tla_msg::sink::push_record(stream, &text),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    ticks = ticks.wrapping_add(1);
+                    if ticks.is_multiple_of(50) {
+                        shared.publish_telemetry(self.initial_states, threads);
+                    }
                     if handles.iter().all(|handle| handle.is_finished()) {
                         break;
                     }
@@ -200,11 +205,14 @@ fn worker(
             // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
             if shared.stop.load(Ordering::Acquire) {
-                // O estado em mãos e os do lote que sobraram não serão expandidos: saem da conta.
+                let remaining = rest.len();
+                if tla_msg::telemetry::state().pause_requested() {
+                    local_pending.extend(rest);
+                }
                 shared.commit_batch(
                     worker_id,
                     local_pending,
-                    done_since_commit + rest.len(),
+                    done_since_commit + remaining,
                     generated_since_commit,
                     drop_last_pending,
                 );
@@ -302,7 +310,7 @@ fn expand(
     let unseen = adapter.unseen;
     let failed = adapter.failed;
     let drop_last_pending = adapter.drop_last_pending;
-    let pending = std::mem::take(&mut adapter.pending);
+    let mut pending = std::mem::take(&mut adapter.pending);
     drop(adapter);
     match outcome {
         Ok(()) => {
@@ -320,6 +328,9 @@ fn expand(
         Err(error) => {
             if !failed {
                 fault::record_thrown(shared, &entry, error);
+            }
+            if tla_msg::telemetry::state().pause_requested() {
+                pending.push(entry);
             }
         }
     }

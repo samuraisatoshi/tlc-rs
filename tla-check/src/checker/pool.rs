@@ -286,6 +286,27 @@ impl Shared {
         });
     }
 
+    pub(super) fn publish_telemetry(&self, initial_states: u64, threads: usize) {
+        let max_level = self.max_level.load(Ordering::Relaxed);
+        let front_level = self
+            .queues
+            .iter()
+            .map(|wq| wq.front_level.load(Ordering::Relaxed))
+            .filter(|&lvl| lvl != u32::MAX)
+            .min()
+            .unwrap_or(max_level);
+        let waiting = self.waiting.load(Ordering::Relaxed).min(threads);
+        tla_msg::telemetry::state().publish(
+            initial_states + self.generated.load(Ordering::Relaxed),
+            self.distinct.load(Ordering::Relaxed),
+            self.queue_len.load(Ordering::Relaxed) as u64,
+            front_level,
+            max_level,
+            (threads - waiting) as u32,
+            threads as u32,
+        );
+    }
+
     /// Reúne os 64 fragmentos já ordenados em paralelo pelas threads da busca.
     pub(super) fn merge_fps(&self) -> FingerprintSet {
         let mut shards = Vec::with_capacity(self.fps.len());

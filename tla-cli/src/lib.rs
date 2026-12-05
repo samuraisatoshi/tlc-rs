@@ -9,22 +9,26 @@ mod diskspace;
 mod help;
 mod history;
 mod limits;
+pub mod live;
+pub mod llm;
 mod options;
 mod priority;
 mod refusal;
+mod request;
 mod watchdog;
 mod workers;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 use tla_check::exit_status::exit_status;
-use tla_check::{Outcome, ProcessOptions, ProcessRequest};
+use tla_check::Outcome;
 use tla_msg::limits::Settings;
 use tla_msg::{ec, sink};
 
 use options::{Parsed, RunOptions};
+use request::{request_of, spec_folder};
 
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
 
@@ -166,15 +170,6 @@ fn usage_error(notes: &[String], message: String) -> i32 {
     1
 }
 
-/// A pasta da especificação (o disco que o limite em percentual mede): a do módulo dado, ou a
-/// pasta atual quando o módulo vem sem pasta.
-fn spec_folder(main_file: &str) -> PathBuf {
-    match Path::new(main_file).parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
-        _ => PathBuf::from("."),
-    }
-}
-
 /// `TLC.main` depois da leitura da linha de comando: a linha de versão, a de início, a
 /// verificação e a de fim (que o jar escreve mesmo quando a verificação falha). Com o histórico
 /// ligado (card 020), cada linha escrita também vai para a pasta gerenciada.
@@ -185,8 +180,7 @@ fn execute(
     history: Option<history::recorder::Settings>,
 ) -> i32 {
     let started = Instant::now();
-    // `-userFile`: o jar abre (e trunca) o arquivo durante a leitura da linha, antes de qualquer
-    // outra saída; um caminho que não abre é erro de uso com esta mensagem (`TLC.java:723-740`).
+    tla_msg::telemetry::state().reset();
     if let Some(file) = &options.user_file {
         if let Err(message) = sink::set_user_output(Path::new(file)) {
             return usage_error(&options.notes, message);
@@ -206,9 +200,16 @@ fn execute(
         Some(Err(message)) => return usage_error(&options.notes, message),
         None => None,
     };
-    let watchdog = start_limits(limits, started, recorder.clone());
-    if let Some(recorder) = &recorder {
-        sink::set_tee(Some(recorder.tee()));
+    let collector = options.llm_ux.active().then(llm::Collector::new);
+    let watchdog = start_limits(limits, started, recorder.clone(), options);
+    match (&recorder, &collector) {
+        (Some(rec), Some(col)) => sink::set_tee(Some(llm::ChainedTee::boxed(rec.tee(), col.tee()))),
+        (Some(rec), None) => sink::set_tee(Some(rec.tee())),
+        (None, Some(col)) => sink::set_tee(Some(col.tee())),
+        (None, None) => {}
+    }
+    if options.llm_ux.suppress_stdout() {
+        sink::set_echo(false);
     }
     // `TLCGlobals.tool = true`: o protocolo do Toolbox (CD-TLARS-049).
     sink::set_tool(options.tool);
@@ -258,14 +259,18 @@ fn execute(
                 sink::print_error(tla_msg::ec::GENERAL, &[text]);
                 banner::print_finished(started.elapsed().as_millis());
                 let exit = exit_status(tla_msg::ec::GENERAL);
-                history::wiring::finish(recorder, finish_with(exit, "verdict", None));
+                let fin = finish_with(exit, "verdict", None);
+                emit_llm_ux(options, &collector, &recorder, started, 0, 1, fin);
+                history::wiring::finish(recorder, fin);
                 return exit;
             }
             tla_check::RecoverProbe::Foreign(message) => {
                 for line in refusal::foreign_checkpoint(&message) {
                     sink::eprintln(&line);
                 }
-                history::wiring::finish(recorder, finish_with(EXIT_REFUSED, "refused", None));
+                let fin = finish_with(EXIT_REFUSED, "refused", None);
+                emit_llm_ux(options, &collector, &recorder, started, 0, 1, fin);
+                history::wiring::finish(recorder, fin);
                 return EXIT_REFUSED;
             }
         }
@@ -296,8 +301,68 @@ fn execute(
             (EXIT_DEFECT, finish_with(EXIT_DEFECT, "defect", None))
         }
     };
+    emit_llm_ux(
+        options, &collector, &recorder, started, fp_index, seed, finish,
+    );
     history::wiring::finish(recorder, finish);
     code
+}
+
+fn emit_llm_ux(
+    options: &RunOptions,
+    collector: &Option<llm::Collector>,
+    recorder: &Option<history::recorder::Recorder>,
+    started: Instant,
+    fp_index: usize,
+    seed: i64,
+    finish: history::recorder::Finish,
+) {
+    let Some(collector) = collector else {
+        return;
+    };
+    let captured = collector.snapshot();
+    let cfg = options.config_file.as_deref().unwrap_or(&options.main_file);
+    let ctx = llm::parse::RunContext {
+        spec: options.main_file.clone(),
+        cfg: format!("{}.cfg", cfg.strip_suffix(".cfg").unwrap_or(cfg)),
+        fp_index,
+        seed,
+        workers: options.workers,
+        simulate: options.simulate,
+        dfid: options.dfid,
+        elapsed_ms: started.elapsed().as_millis(),
+        run_id: recorder.as_ref().map(|r| r.id()),
+        ram_bytes: allocator::live_bytes(),
+        checkpoint_dir: tla_msg::telemetry::state().saved_checkpoint(),
+        stage: tla_msg::telemetry::state().snapshot().stage.as_str(),
+    };
+    let digest = llm::parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
+    if let Some(target) = &options.llm_ux.llm {
+        let text = llm::render::render_5w2h(&digest);
+        match target {
+            llm::LlmTarget::Off => {}
+            llm::LlmTarget::Stdout => {
+                sink::set_tee(None);
+                sink::set_echo(true);
+                tla_msg::limits::unmetered(|| {
+                    for line in text.lines() {
+                        sink::println(line);
+                    }
+                });
+            }
+            llm::LlmTarget::File(path) => {
+                if let Err(err) = llm::write_atomic(path, &text) {
+                    eprintln!("tlc-rs: {err}");
+                }
+            }
+        }
+    }
+    if let Some(path) = &options.llm_ux.html {
+        let html = llm::html::render_html(&digest);
+        if let Err(err) = llm::write_atomic(path, &html) {
+            eprintln!("tlc-rs: {err}");
+        }
+    }
 }
 
 fn finish_with(
@@ -356,107 +421,29 @@ fn start_limits(
     limits: Settings,
     started: Instant,
     recorder: Option<history::recorder::Recorder>,
+    options: &RunOptions,
 ) -> Option<watchdog::Watchdog> {
     let state = tla_msg::limits::state();
     state.configure(limits);
-    allocator::set_metered(limits.memory_bytes.is_some());
+    allocator::set_metered(
+        limits.memory_bytes.is_some() || recorder.is_some() || options.llm_ux.active(),
+    );
+    let live = recorder.as_ref().map(|rec| {
+        live::LiveTracker::new(rec.run_dir(), options.main_file.clone(), rec.id(), limits)
+    });
     let before_exit = recorder.map(history::wiring::hard_stop_hook);
     watchdog::start(
         state,
-        watchdog::Config::program(limits, started, before_exit),
+        watchdog::Config::program(limits, started, before_exit, live),
     )
-}
-
-/// Os caminhos do módulo e do `.cfg`. Um módulo dado por caminho absoluto tem a pasta dele como
-/// pasta de trabalho do jar (`ToolIO.setUserDir`): um `.cfg` relativo se lê dali. Nos outros casos
-/// os caminhos valem a partir da pasta atual.
-fn request_of(
-    options: &RunOptions,
-    fp_index: usize,
-    seed: i64,
-    metadir: Option<PathBuf>,
-) -> ProcessRequest {
-    let main = Path::new(&options.main_file);
-    let (base, module) = match (main.is_absolute(), main.parent(), main.file_name()) {
-        (true, Some(parent), Some(name)) => (
-            Some(parent.to_path_buf()),
-            name.to_string_lossy().into_owned(),
-        ),
-        _ => (None, options.main_file.clone()),
-    };
-    let tla = match &base {
-        Some(base) => base.join(format!("{module}.tla")),
-        None => PathBuf::from(format!("{module}.tla")),
-    };
-    let config = options
-        .config_file
-        .clone()
-        .unwrap_or_else(|| module.clone());
-    let cfg_display = format!("{config}.cfg");
-    let cfg = match &base {
-        Some(base) if !Path::new(&config).is_absolute() => base.join(&cfg_display),
-        _ => PathBuf::from(&cfg_display),
-    };
-    ProcessRequest {
-        tla,
-        cfg,
-        cfg_display,
-        standard_modules: Some(standard_modules_location()),
-        options: ProcessOptions {
-            mode: if options.simulate {
-                tla_check::Mode::Simulate {
-                    trace_num: options.trace_num,
-                }
-            } else {
-                tla_check::Mode::ModelCheck
-            },
-            depth: options.depth,
-            dfid: options.dfid,
-            checkpoint: options
-                .checkpoint
-                .map(|minutes| tla_check::checkpoint::Settings {
-                    dir: metadir.clone().unwrap_or_default(),
-                    minutes: i64::from(minutes),
-                }),
-            recover: options
-                .recover
-                .as_deref()
-                .map(tla_check::checkpoint::from_chkpt),
-            metadir: metadir.clone(),
-            fp_index,
-            seed,
-            check_deadlock: options.check_deadlock,
-            workers: options.workers,
-            pool: options.pool,
-            max_set_size: options.max_set_size,
-            warnings: options.warnings,
-            lncheck: options.lncheck,
-            terse: options.terse,
-            continuation: options.continuation,
-            use_view: options.use_view,
-            difftrace: options.difftrace,
-            tool: options.tool,
-            debug: options.debug,
-            generate_spec_te: options.generate_spec_te,
-            aril: options.aril,
-            coverage: options.coverage,
-            dump: options.dump.clone(),
-        },
-    }
-}
-
-/// Onde estão os módulos padrão: o jar os lê de dentro do `.jar` e escreve o caminho dele; aqui
-/// estão embutidos no executável, e o caminho dele aparece no mesmo formato de URL.
-fn standard_modules_location() -> String {
-    let executable = std::env::current_exe()
-        .and_then(std::fs::canonicalize)
-        .map_or_else(|_| "tlc-rs".to_string(), |path| path.display().to_string());
-    format!("jar:file:{executable}!/tla2sany/StandardModules")
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
+    use crate::request::standard_modules_location;
 
     fn options(main: &str, config: Option<&str>) -> RunOptions {
         RunOptions {
@@ -493,6 +480,7 @@ mod tests {
             limits: limits::Requested::default(),
             history: history::request::Requested::default(),
             priority: None,
+            llm_ux: llm::Requested::default(),
             hashed: Vec::new(),
         }
     }

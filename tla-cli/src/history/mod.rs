@@ -4,6 +4,7 @@ pub mod command;
 pub mod home;
 pub mod id;
 pub mod job;
+pub mod live_cmd;
 pub mod meta;
 pub mod recorder;
 pub mod request;

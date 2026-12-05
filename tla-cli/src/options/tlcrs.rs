@@ -22,6 +22,19 @@ impl Reader<'_> {
             self.priority = Some(priority::parse(&text, priority::OPTION).map_err(Stop::Usage)?);
             return Ok(());
         }
+        if name == crate::llm::OPTION_LLM {
+            return self
+                .llm_ux
+                .apply_llm(inline.as_deref(), crate::llm::OPTION_LLM)
+                .map_err(Stop::Usage);
+        }
+        if name == crate::llm::OPTION_HTML {
+            let val = inline.or_else(|| self.value());
+            return self
+                .llm_ux
+                .apply_html(val.as_deref(), crate::llm::OPTION_HTML)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

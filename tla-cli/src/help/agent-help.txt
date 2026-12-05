@@ -33,7 +33,8 @@ TOPICS
   accepted, no effect:   -modelcheck, -gzip, -fpbits, -fpmem
   refused (exit 2):   none of the options (only some forms and combinations; topic refused-options)
   limits (off by default):   --tlcrs-max-time, --tlcrs-max-output, --tlcrs-max-memory, --tlcrs-max-disk and the variables TLCRS_MAX_TIME, TLCRS_MAX_OUTPUT, TLCRS_MAX_MEMORY, TLCRS_MAX_DISK
-  history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show and clean
+  history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
+  llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-report-html and the variables TLCRS_LLM, TLCRS_REPORT_HTML
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
 
 OPTIONS TLC 2.19 HAS AND THIS PROGRAM ALSO RUNS
@@ -130,11 +131,17 @@ Not covered: a process killed by the system leaves an incomplete run (listed as 
 
 @topic --tlcrs-runs
 tlc-rs --tlcrs-runs <command> [options]
-It must be the first argument and needs no module. Commands (each has a topic):
+It must be the first argument and needs no module. Commands:
   list [<hash>] [--limit N]
   show <hash> [<run>] [--stdout | --stderr]
+  summary <hash> [<run>]
+  query [<run>]
+  stop [<run>]
+  pause [<run>]
+  watch [<run>] [--once]
   clean (--hash <hash> | --run <run> | --older-than <duration> | --all) [--dry-run]
 --tlcrs-home <dir> may appear anywhere after the command and picks the managed folder (else TLCRS_HOME, else the default).
+query prints live 5W2H ASD-STE100 telemetry (WHAT, WHY, WHERE, WHEN, WHO, HOW_MUCH, HOW with DECISION=KEEP|PAUSE|STOP|STOP_OR_PAUSE) for an active run, or the final 5W2H summary if the run already finished. stop requests a cooperative stop (exit code 4).
 A hash is given whole or as a unique prefix of at least 4 lowercase hexadecimal characters; an ambiguous prefix is a usage error that names the candidates.
 Output is plain text: tables in tab-separated form with a header line, and summary lines that start with #. Exit code 0; exit code 1 for a usage error and when something asked for was refused. See topic history.
 
@@ -146,6 +153,18 @@ Prints the header hash, run, started, exit, outcome, duration_ms, bytes, spec (t
 @topic show
 tlc-rs --tlcrs-runs show <hash> [<run>] [--stdout | --stderr]
 Without --stdout and --stderr: a line "dir<TAB><path>" and then the lines of meta.tsv (key<TAB>value). The run defaults to the most recent one of the hash. With --stdout or --stderr it prints that saved file as it is.
+
+@topic summary
+tlc-rs --tlcrs-runs summary <hash> [<run>]
+Prints the token-efficient ASD-STE100 5W2H report (WHAT, WHY, WHERE, WHEN, WHO, HOW_MUCH, HOW) and STEP_DELTA variable changes for a saved run. Defaults to the latest run of the hash.
+
+@topic pause
+tlc-rs --tlcrs-runs pause [<run>]
+Signals a running execution to save a recovery checkpoint under its run folder and stop cleanly with exit code 4. When one run is active, <run> is optional.
+
+@topic watch
+tlc-rs --tlcrs-runs watch [<run>] [--once]
+Displays a live terminal monitor for an active run (or one snapshot frame with --once). Shows stage, frontier novelty, queue rate, memory ETA and the recommended decision.
 
 @topic clean
 tlc-rs --tlcrs-runs clean (--hash <hash> | --run <run> | --older-than <duration> | --all) [--dry-run]
@@ -323,6 +342,15 @@ low yields to the tasks that compete for the processor but keeps running, and on
 background runs only on what is left. On macOS it is the background class of the whole process (the efficiency cores at a reduced pace, and low priority for disk and network); on Linux it is nice 19. It is slower even on an idle machine, and on a machine whose cores are all busy it may not advance at all.
 The option wins over the variable; an empty variable counts as unset; any other value is a usage error (exit code 1, no search). The program asks the system whether the request took effect and refuses to run if it did not; the one exception is low on macOS, where the system does not let a process read its own QoS limit, so the program only checks that taskpolicy relaunched it. On a system that supports neither, low and background are usage errors. Output, exit code and the order of the states do not change; only the speed can.
 
+@topic --tlcrs-llm
+--tlcrs-llm[=on|off|stdout|<file>]   (or TLCRS_LLM)
+Off by default. Emits a token-efficient ASD-STE100 5W2H report (WHAT, WHY, WHERE, WHEN, WHO, HOW_MUCH, HOW) plus STEP_DELTA state diffs and dead-action vacuity warnings.
+Bare --tlcrs-llm (or =on, =stdout, =-) replaces verbose standard output with the 5W2H report while keeping exact exit codes. --tlcrs-llm=<file> keeps standard TLC output on stdout and writes the 5W2H report to <file>.
+
+@topic --tlcrs-report-html
+--tlcrs-report-html <file>   (or --tlcrs-report-html=<file>, or TLCRS_REPORT_HTML)
+Off by default. Writes a self-contained HTML report for engineers with verdict badges, vacuity warnings, state metrics and a step-delta counterexample timeline. Standard output and exit code do not change.
+
 @alias TLCRS_MAX_TIME --tlcrs-max-time
 @alias TLCRS_MAX_OUTPUT --tlcrs-max-output
 @alias TLCRS_MAX_MEMORY --tlcrs-max-memory
@@ -332,6 +360,8 @@ The option wins over the variable; an empty variable counts as unset; any other 
 @alias TLCRS_HISTORY_KEEP --tlcrs-history-keep
 @alias TLCRS_HISTORY_MAX_SIZE --tlcrs-history-max-size
 @alias TLCRS_PRIORITY --tlcrs-priority
+@alias TLCRS_LLM --tlcrs-llm
+@alias TLCRS_REPORT_HTML --tlcrs-report-html
 
 # Synonyms (card CD-TLARS-028): words that lead to a topic by the loose match of --help-llm.
 # A term for more than one topic is ambiguous on purpose (--help-llm lists the topics).

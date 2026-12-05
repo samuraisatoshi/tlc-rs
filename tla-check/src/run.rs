@@ -246,16 +246,13 @@ fn run(request: &CheckRequest) -> CheckRun {
 /// por ele, mesmo que a busca tenha terminado por outro caminho: a mensagem do limite sai e o
 /// resultado é `Stopped`.
 pub fn process(request: &ProcessRequest) -> Outcome {
-    // Uma verificação é uma JVM do jar: a tabela de nomes é uma só para o processo (decisão D20),
-    // então a verificação toma a trava de quem conta com ela vazia. A análise que ela chama toma a
-    // mesma trava e o `reset` dela deixa a tabela da verificação como a de uma JVM nova.
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {
         tla_intern::reset();
     }
+    tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Parse);
     let outcome = process_unlimited(request);
-    // O relatório dos contadores do IR vai ao erro padrão, e só com a feature `ir-stats` ligada e
-    // `TLARS_IR_STATS=1` (CD-TLARS-089). Sem a feature, esta chamada compila para nada.
+    tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Done);
     tla_eval::tool::ir_stats::report();
     match (&outcome, tla_msg::limits::state().hit()) {
         (Outcome::Finished(_), Some(hit)) => {
@@ -348,6 +345,7 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                         "Error: tlc-rs does not support -simulate on a model with temporal properties (TLC 2.19 checks each simulated trace against them).".to_string(),
                     );
                 }
+                tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Simulate);
                 let settings = crate::simulator::Settings::from_options(
                     trace_num,
                     request.options.depth,

@@ -14,6 +14,8 @@ pub enum Kind {
     Output,
     Memory,
     Disk,
+    Client,
+    Pause,
 }
 
 impl Kind {
@@ -23,6 +25,8 @@ impl Kind {
             Kind::Output => "output",
             Kind::Memory => "memory",
             Kind::Disk => "disk",
+            Kind::Client => "client",
+            Kind::Pause => "pause",
         }
     }
 
@@ -32,6 +36,8 @@ impl Kind {
             Kind::Output => 2,
             Kind::Memory => 3,
             Kind::Disk => 4,
+            Kind::Client => 5,
+            Kind::Pause => 6,
         }
     }
 
@@ -41,6 +47,8 @@ impl Kind {
             2 => Some(Kind::Output),
             3 => Some(Kind::Memory),
             4 => Some(Kind::Disk),
+            5 => Some(Kind::Client),
+            6 => Some(Kind::Pause),
             _ => None,
         }
     }
@@ -61,6 +69,14 @@ impl Hit {
             Kind::Time => format!(
                 "Error: tlc-rs stopped: the time limit of {} seconds was reached ({} seconds elapsed).",
                 self.limit, self.observed
+            ),
+            Kind::Client => format!(
+                "Error: tlc-rs stopped: a client requested stop ({} seconds elapsed).",
+                self.observed
+            ),
+            Kind::Pause => format!(
+                "Error: tlc-rs paused: checkpoint saved and search stopped ({} seconds elapsed).",
+                self.observed
             ),
             kind => format!(
                 "Error: tlc-rs stopped: the {} limit of {} bytes was reached ({} bytes {}).",

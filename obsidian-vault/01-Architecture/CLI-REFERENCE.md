@@ -58,7 +58,9 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-home` | `TLCRS_HOME` | Directory path | Overrides the managed run-history root directory |
 | `--tlcrs-history-keep` | `TLCRS_HISTORY_KEEP` | Positive integer `N` | Retains at most `N` recorded runs |
 | `--tlcrs-history-max-size` | `TLCRS_HISTORY_MAX_SIZE` | Byte size up to `1 TiB` | Prunes oldest recorded runs above total byte budget |
-| `--tlcrs-runs` | — | `list`, `show <h>`, `clean (--hash <h>\|--run <r>\|--older-than <d>\|--all)` | Queries or deletes recorded runs (`--tlcrs-runs` must be argument `1`) |
+| `--tlcrs-llm` | `TLCRS_LLM` | `on`, `off`, `stdout`, `<file>` | Emits ASD-STE100 `5W2H` and `STEP_DELTA` report to stdout or `<file>` |
+| `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with delta timeline and vacuity warnings |
+| `--tlcrs-runs` | — | `list`, `show`, `summary`, `query`, `stop`, `pause`, `watch`, `clean` | Queries live or saved runs and sends cooperative `stop` or `pause` signals |
 | `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
 | `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |
 
@@ -69,4 +71,14 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 - **Unknown tokens**: `--help-llm` exits `1` on unknown words and truncates echoed input at `40` characters.
 - **SHA-256 verification**: Before printing, `tla-seal::verify` (`tla-seal/src/lib.rs:13`) checks corpus and topic SHA-256 digests against `golden/help-seals.tsv`.
 - **Tamper refusal**: On hash mismatch, `tlc-rs` suppresses stdout, prints `help_tampered` (`tla-cli/src/refusal.rs:38`), and exits with code `3`.
-- **Regeneration**: Edit `agent-help.txt`, run `cargo xtask help-seal`, and verify `242 / 242` requests with `cargo xtask help-check`.
+- **Regeneration**: Edit `agent-help.txt`, run `cargo xtask help-seal`, and verify all requests with `cargo xtask help-check`.
+
+## 5. ASD-STE100 `5W2H` LLM Protocol and Live Control
+
+`tlc-rs` emits plain-ASCII `KEY<TAB>VALUE` records in ASD-STE100 active voice with zero external dependencies.
+
+- **Post-run summary (`--tlcrs-llm` / `--tlcrs-runs summary`)**: Prints `WHAT`, `WHY`, `WHERE`, `WHEN`, `WHO`, `HOW_MUCH`, `HOW`, and `STEP_DELTA` rows.
+- **Vacuity detection**: `WHY` and `WHO` report actions that generated `0` states when `-coverage` is active.
+- **Live query (`--tlcrs-runs query [<run>]`)**: Reads `incoming/<run>/live.tsv` and reports `signal` plus `DECISION=KEEP|PAUSE|STOP|STOP_OR_PAUSE`.
+- **Cooperative control (`--tlcrs-runs pause|stop [<run>]`)**: `pause` saves a recovery checkpoint before exiting `4`; `stop` halts cleanly with partial totals.
+- **Engineer UX (`--tlcrs-runs watch` / `--tlcrs-report-html`)**: Renders a live terminal monitor or a standalone HTML delta-timeline report.

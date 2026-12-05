@@ -154,6 +154,14 @@ impl Recorder {
         Box::new(RecorderTee(Arc::clone(&self.shared)))
     }
 
+    pub fn id(&self) -> String {
+        lock(&self.shared).id.clone()
+    }
+
+    pub fn run_dir(&self) -> PathBuf {
+        lock(&self.shared).dir.clone()
+    }
+
     /// Fecha a execução: grava o `meta.tsv`, move a pasta para `runs/` e aplica a retenção.
     pub fn finish(&self, finish: Finish) -> Result<Stored, String> {
         lock(&self.shared).finish(finish)
@@ -284,6 +292,9 @@ impl Inner {
         create_private_dir(&hash_dir).map_err(|e| self.incomplete(e))?;
         let final_id = self.free_name_in(&hash_dir);
         let meta = self.meta(&hash, &final_id, finish);
+        let _ = fs::remove_file(self.dir.join(crate::live::LIVE_FILE));
+        let _ = fs::remove_file(self.dir.join(crate::live::CONTROL_FILE));
+        let _ = fs::remove_file(self.dir.join("live.tsv.tmp"));
         self.write_meta(&meta)?;
         let destination = hash_dir.join(&final_id);
         fs::rename(&self.dir, &destination).map_err(|e| {

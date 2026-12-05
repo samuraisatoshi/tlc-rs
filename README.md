@@ -8,7 +8,7 @@ A high-performance Rust port and architectural redesign of the **TLC** model che
 
 ## Why This Project Exists: A Real-World Benchmark for Deterministic AI Software Engineering (`Agent-C` + `ACVC`)
 
-This repository was created specifically as a **benchmark to prove the viability of [`MCP Agent-C` (`samuraisatoshi/agent-c`)](https://github.com/samuraisatoshi/agent-c)** and [**`ACVC` (`samuraisatoshi/acvc`)**](https://github.com/samuraisatoshi/acvc) — both authored by [`@samuraisatoshi`](https://github.com/samuraisatoshi).
+This repository was created specifically as a **benchmark to prove the viability of [`MCP Agent-C` (`samuraisatoshi/agent-c`)](https://github.com/samuraisatoshi/agent-c)** and [**`ACVC` (`samuraisatoshi/acvc`)**](https://github.com/samuraisatoshi/acvc) — both authored by **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))**.
 
 Porting a 25-year-old industrial formal verification engine (lexer, indentation-sensitive parser, semantic analyzer, PlusCal translator, 64-bit Rabin fingerprinting, BFS/DFID state-space explorer, and tableau/SCC temporal liveness checker) with **zero silent behavioral divergence** is a task where unconstrained LLM coding fails: agents hallucinate semantics, lose context across sessions, accept plausible-sounding code reviews that contradict the runtime, and introduce regressions while optimizing.
 
@@ -271,7 +271,7 @@ This repository is maintained as a **controlled benchmark artifact** of the [**M
 This project is open-source software released under the **MIT License** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) for the full text and file-by-file provenance.
 
 - **Rust Implementation & Architectural Redesign (`tlc-rs` / `tla-rs`)**:
-  Copyright (c) 2026 **Julio Cesar ([`@samuraisatoshi`](https://github.com/samuraisatoshi))** — [`https://github.com/samuraisatoshi/tlc-rs`](https://github.com/samuraisatoshi/tlc-rs)
+  Copyright (c) 2026 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))** — [`https://github.com/samuraisatoshi/tlc-rs`](https://github.com/samuraisatoshi/tlc-rs)
   Engineered with [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) and [**ACVC**](https://github.com/samuraisatoshi/acvc).
 - **Original TLA+ Tools (`tla2tools.jar`, SANY, PlusCal, TLC — `v1.7.4`, commit `5a47802`)**:
   [`https://github.com/tlaplus/tlaplus`](https://github.com/tlaplus/tlaplus) (MIT License)
@@ -281,7 +281,7 @@ This project is open-source software released under the **MIT License** — see 
   - Created and authored by **Leslie Lamport** (creator of TLA+ and PlusCal), **Yuan Yu** (original author of TLC), **Markus Alexander Kuppe**, and the **TLA+ Tools contributors**.
 
 Unrestricted use, copying, modification, distribution, and derivative works are permitted under the MIT License, **provided that any copy, fork, redistribution, or derivative work retains explicit attribution and copyright notices for both**:
-1. This project and its author (**Julio Cesar / `@samuraisatoshi`**, [`samuraisatoshi/tlc-rs`](https://github.com/samuraisatoshi/tlc-rs)); and
+1. This project and its author (**Júlio Fábio Chagas (`samuraisatoshi`)**, [`samuraisatoshi/tlc-rs`](https://github.com/samuraisatoshi/tlc-rs)); and
 2. The original **TLA+ Tools** ([`tlaplus/tlaplus`](https://github.com/tlaplus/tlaplus)), **Leslie Lamport**, **Yuan Yu**, **Compaq Corporation**, and **Microsoft Corporation / Microsoft Research**.
 
 The pinned `tla2tools.jar` is used strictly as an external verification oracle and is not redistributed in this repository.

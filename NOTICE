@@ -1,5 +1,5 @@
 tlc-rs (tla-rs)
-Copyright (c) 2026 Julio Cesar (@samuraisatoshi)
+Copyright (c) 2026 Júlio Fábio Chagas (samuraisatoshi)
 Repository: https://github.com/samuraisatoshi/tlc-rs
 
 1. Attribution and Relationship to Original Work
@@ -33,7 +33,7 @@ redistribution, or derivative work of this repository must retain the copyright
 and attribution notices of both:
   (a) the original TLA+ Tools, Leslie Lamport, Yuan Yu, Compaq Corporation, and
       Microsoft Corporation / Microsoft Research; and
-  (b) this Rust implementation and its author, Julio Cesar (@samuraisatoshi,
+  (b) this Rust implementation and its author, Júlio Fábio Chagas (samuraisatoshi,
       https://github.com/samuraisatoshi/tlc-rs).
 
 2. Provenance of Derived Material
@@ -85,7 +85,7 @@ stack action/quantifier/EXCEPT evaluators, lock-free AtomicU64 range-partitioned
 fingerprint shards, 128-byte-aligned per-worker work-stealing queues, main-thread
 deterministic fault replay, LLM-oriented help system (tla-cli/src/help/agent-help.txt,
 sealed in golden/help-seals.tsv), and the 12 automated xtask parity rulers — are
-original work Copyright (c) 2026 Julio Cesar (@samuraisatoshi), released under
+original work Copyright (c) 2026 Júlio Fábio Chagas (samuraisatoshi), released under
 the MIT License.
 
 This project was engineered as a benchmark case study using:

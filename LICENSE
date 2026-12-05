@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Julio Cesar (@samuraisatoshi) — https://github.com/samuraisatoshi/tlc-rs
+Copyright (c) 2026 Júlio Fábio Chagas (samuraisatoshi) — https://github.com/samuraisatoshi/tlc-rs
 Derived from TLA+ Tools (https://github.com/tlaplus/tlaplus, tag v1.7.4, commit 5a47802):
   Copyright (c) 2003 Compaq Corporation. All rights reserved.
   Portions Copyright (c) 2003, 2017 Microsoft Corporation. All rights reserved.
@@ -16,7 +16,7 @@ copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
 The above copyright notices, the attribution to both the tlc-rs author
-(@samuraisatoshi) and the original TLA+ Tools / Leslie Lamport (see NOTICE),
+(Júlio Fábio Chagas / samuraisatoshi) and the original TLA+ Tools / Leslie Lamport (see NOTICE),
 and this permission notice shall be included in all copies, derivative works,
 or substantial portions of the Software.
 

@@ -1,27 +1,23 @@
 # golden/pcal-gen
 
-O módulo TLA+ que o `pcal.trans` do jar pinado escreve, por spec do corpus.
+`pcal.trans` in the pinned jar writes these translated TLA+ modules for each corpus spec.
 
-Comando, por spec, num sandbox novo com os `.tla` irmãos: o `pcal.trans` reescreve o
-arquivo de entrada e deixa `<spec>.old`, então nem o `.old` nem o `.cfg` entram no
-golden.
+Run each spec inside a fresh sandbox containing sibling `.tla` files (`pcal.trans` rewrites `<spec>.tla` and leaves `<spec>.old`):
 
 ```sh
 java -cp <jar> pcal.trans -nocfg <spec>.tla
 ```
 
-Cada pasta é o id da spec com `/` trocado por `__` (o slug de `golden/pcal`) e tem:
+Each folder uses the `golden/pcal` slug (`/` replaced by `__`) and stores `3` files:
 
-- `<Modulo>.tla`: o arquivo como o jar o deixou, com o bloco de tradução;
-- `saida.txt`: as linhas que o `pcal.trans` imprimiu;
-- `oraculo.txt`: o término, se o jar escreveu o módulo e, quando não escreveu, o motivo.
+- `<Module>.tla`: the rewritten file containing the `BEGIN TRANSLATION` block.
+- `saida.txt`: stdout lines from `pcal.trans`.
+- `oraculo.txt`: exit code, module-written flag, and failure cause when omitted.
 
-O banner do módulo tem espaço no fim da linha e a linha do bloco traz o hash do código
-PCal (`the hash of the PCal code: PCal-<32 hex>`): nenhuma normalização de espaço, a
-comparação com `cargo xtask pcal-gen` é byte a byte.
+`cargo xtask pcal-gen` compares generated modules byte-for-byte, preserving trailing spaces and `PCal-<32 hex>` hashes.
 
 jar: .refs/tla2tools.jar
 
 sha256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 
-specs: 93 (88 com módulo, 5 sem módulo)
+specs: 93 (88 with module, 5 without module)

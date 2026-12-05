@@ -51,56 +51,76 @@ impl ToolInner {
             })?;
             return Ok(fp);
         }
-        let values: Vec<Value> = state.with_values(|slots| {
-            slots
-                .iter()
-                .map(|value| value.clone().unwrap_or(Value::Null))
-                .collect::<Vec<Value>>()
-        });
-        let size = values.len();
-        // Sem simetria (`perms` ausente) o menor representante é o próprio estado: `min_vals` só
-        // existe para a comparação entre imagens, e clonar todos os valores a cada estado custava.
-        let mut min_vals: Vec<Value> = Vec::new();
-        let mut min_is_original = true;
-        if let Some(perms) = perms {
-            min_vals = values.clone();
-            'next_perm: for perm in perms {
-                let mut vals: Vec<Value> = Vec::with_capacity(size);
-                let mut cmp = 0;
-                for j in 0..size {
-                    vals.push(values[j].permute(perm)?);
-                    // Depois de achar uma diferença os valores restantes ainda se permutam, mas
-                    // não se comparam; uma imagem maior que a menor até agora não serve.
-                    if cmp == 0 {
-                        cmp = vals[j].compare_to(&min_vals[j])?;
-                        if cmp > 0 {
-                            continue 'next_perm;
+        let (min_vals, min_is_original) =
+            state.with_values(|slots| -> VResult<(Vec<Value>, bool)> {
+                let size = slots.len();
+                let mut min_vals: Vec<Value> = Vec::new();
+                let mut min_is_original = true;
+                if let Some(perms) = perms {
+                    let mut vals: Vec<Value> = Vec::with_capacity(size);
+                    'next_perm: for perm in perms {
+                        vals.clear();
+                        if vals.capacity() < size {
+                            vals.reserve(size);
+                        }
+                        let mut cmp = 0;
+                        for j in 0..size {
+                            let orig_j = slots[j].as_ref().unwrap_or(&Value::Null);
+                            let permuted_j = orig_j.permute_opt(perm)?;
+                            if cmp == 0 {
+                                let cand_ref = permuted_j.as_ref().unwrap_or(orig_j);
+                                let min_ref = if min_is_original {
+                                    orig_j
+                                } else {
+                                    &min_vals[j]
+                                };
+                                cmp = cand_ref.compare_to(min_ref)?;
+                                if cmp > 0 {
+                                    continue 'next_perm;
+                                }
+                            }
+                            vals.push(permuted_j.unwrap_or_else(|| orig_j.clone()));
+                        }
+                        if cmp < 0 {
+                            std::mem::swap(&mut min_vals, &mut vals);
+                            min_is_original = false;
                         }
                     }
                 }
-                if cmp < 0 {
-                    min_vals = vals;
-                    min_is_original = false;
-                }
-            }
-        }
+                Ok((min_vals, min_is_original))
+            })?;
         let mut fp = self.fp64.new_fp();
         match view {
             None => {
-                let chosen: &[Value] = if perms.is_some() { &min_vals } else { &values };
-                for value in chosen {
-                    fp = value.fingerprint(&self.fp64, fp)?;
-                }
-                if !min_is_original {
-                    for value in &values {
-                        value.deep_normalize()?;
+                if min_is_original {
+                    state.with_values(|slots| -> VResult<()> {
+                        for slot in slots {
+                            fp = slot
+                                .as_ref()
+                                .unwrap_or(&Value::Null)
+                                .fingerprint(&self.fp64, fp)?;
+                        }
+                        Ok(())
+                    })?;
+                } else {
+                    for value in &min_vals {
+                        fp = value.fingerprint(&self.fp64, fp)?;
                     }
+                    state.with_values(|slots| -> VResult<()> {
+                        for slot in slots {
+                            slot.as_ref().unwrap_or(&Value::Null).deep_normalize()?;
+                        }
+                        Ok(())
+                    })?;
                 }
             }
             Some(view) => {
-                for value in &values {
-                    value.deep_normalize()?;
-                }
+                state.with_values(|slots| -> VResult<()> {
+                    for slot in slots {
+                        slot.as_ref().unwrap_or(&Value::Null).deep_normalize()?;
+                    }
+                    Ok(())
+                })?;
                 let target = if min_is_original {
                     Arc::clone(state)
                 } else {

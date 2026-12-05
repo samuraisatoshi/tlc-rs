@@ -218,11 +218,10 @@ pub fn sort(vec: &Spin<Vec<Value>>, no_dup: bool) -> VResult<()> {
     let count = data.len();
     let mut new_count = usize::from(count != 0);
     for i in 1..count {
-        let elem = data[i].clone();
         let (mut cmp, mut idx, mut low, mut high) = (0, 0usize, 0usize, new_count);
         while low < high {
             idx = (low + high) >> 1;
-            cmp = elem.compare_to(&data[idx])?;
+            cmp = data[i].compare_to(&data[idx])?;
             if cmp == 0 {
                 break;
             }
@@ -234,10 +233,13 @@ pub fn sort(vec: &Spin<Vec<Value>>, no_dup: bool) -> VResult<()> {
         }
         if cmp != 0 || !no_dup {
             idx = if cmp < 0 { idx } else { idx + 1 };
-            for j in (idx + 1..=new_count).rev() {
-                data[j] = data[j - 1].clone();
+            if new_count == i {
+                data[idx..=i].rotate_right(1);
+            } else {
+                let elem = data[i].clone();
+                data[idx..=new_count].rotate_right(1);
+                data[idx] = elem;
             }
-            data[idx] = elem;
             new_count += 1;
         }
     }

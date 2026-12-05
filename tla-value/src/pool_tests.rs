@@ -150,3 +150,75 @@ fn a_reader_that_sees_the_normalized_mark_sees_the_final_values() {
         }
     }
 }
+
+#[test]
+fn unshared_copy_never_confuses_distinct_domains_or_record_schemas_under_churn() {
+    let _gate = fresh();
+    let w1 = Value::model("w1");
+    let w2 = Value::model("w2");
+    let r1 = Value::model("r1");
+    let r2 = Value::model("r2");
+    let r3 = Value::model("r3");
+    let f_a = tla_intern::intern("slots");
+    let f_b = tla_intern::intern("readers");
+    let f_c = tla_intern::intern("writers");
+
+    let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Value, Value)>(64);
+    let consumer = std::thread::spawn(move || {
+        while let Ok((expected_len, fcn_val, rcd_val)) = rx.recv() {
+            let unshared_f = fcn_val.unshared_copy();
+            let fcn = fcn_of(&unshared_f);
+            assert_eq!(fcn.domain_len(), expected_len);
+            assert_eq!(fcn.raw_len(), expected_len);
+
+            let unshared_r = rcd_val.unshared_copy();
+            let rcd = record_of(&unshared_r);
+            assert_eq!(rcd.len(), expected_len);
+        }
+    });
+
+    for round in 0..512usize {
+        let (expected_len, fcn, rcd) = match round % 3 {
+            0 => (
+                2,
+                Value::fcn(vec![w1.clone(), w2.clone()], ints(&[-1, -1]), true),
+                Value::record(vec![f_a, f_b], ints(&[1, 2]), true),
+            ),
+            1 => (
+                3,
+                Value::fcn(
+                    vec![r1.clone(), r2.clone(), r3.clone()],
+                    ints(&[0, 0, 0]),
+                    true,
+                ),
+                Value::record(vec![f_a, f_b, f_c], ints(&[1, 2, 3]), true),
+            ),
+            _ => (
+                5,
+                Value::fcn(
+                    vec![w1.clone(), w2.clone(), r1.clone(), r2.clone(), r3.clone()],
+                    ints(&[1, 2, 3, 4, 5]),
+                    true,
+                ),
+                Value::record(
+                    vec![
+                        tla_intern::intern("a"),
+                        tla_intern::intern("b"),
+                        tla_intern::intern("c"),
+                        tla_intern::intern("d"),
+                        tla_intern::intern("e"),
+                    ],
+                    ints(&[1, 2, 3, 4, 5]),
+                    true,
+                ),
+            ),
+        };
+        fcn.normalize().unwrap();
+        rcd.normalize().unwrap();
+        tx.send((expected_len, fcn, rcd)).unwrap();
+    }
+    drop(tx);
+    consumer
+        .join()
+        .expect("consumer thread panicked on ABA domain/record mismatch");
+}

@@ -1,10 +1,44 @@
 //! A list that several owners share. It becomes read-only when it is final.
-//! Design: obsidian-vault/12-Scope-Docs/CD-TLARS-104-lock-free-reads.md
+//! Design: obsidian-vault/01-Architecture/ARCHITECTURE.md
 
 use std::fmt;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, Weak};
 
 use crate::spin::{lock, Spin};
+
+type SealedCacheSlot<T> = Option<(Weak<SharedList<T>>, Arc<SharedList<T>>)>;
+
+pub(crate) struct LocalSealedCache<T> {
+    slots: [SealedCacheSlot<T>; 16],
+}
+
+impl<T> LocalSealedCache<T> {
+    pub(crate) const fn new() -> Self {
+        Self {
+            slots: [const { None }; 16],
+        }
+    }
+
+    #[inline]
+    pub(crate) fn get_or_insert(
+        &mut self,
+        source: &Arc<SharedList<T>>,
+        clone_items: impl FnOnce(&[T]) -> Vec<T>,
+    ) -> Option<Arc<SharedList<T>>> {
+        let items = source.frozen()?;
+        let ptr = Arc::as_ptr(source);
+        let addr = ptr as usize;
+        let idx = ((addr >> 4) ^ (addr >> 12)) & 15;
+        if let Some((weak, local)) = &self.slots[idx] {
+            if Weak::as_ptr(weak) == ptr && Arc::strong_count(local) <= 256 {
+                return Some(Arc::clone(local));
+            }
+        }
+        let local = Arc::new(SharedList::sealed(clone_items(items)));
+        self.slots[idx] = Some((Arc::downgrade(source), Arc::clone(&local)));
+        Some(local)
+    }
+}
 
 /// The domain of a function or the names of a record.
 /// While it is open, a read takes the lock. After `seal`, a read takes no lock.
@@ -207,5 +241,26 @@ mod tests {
     fn a_shared_list_costs_48_bytes_of_inline_size() {
         assert_eq!(std::mem::size_of::<SharedList<u32>>(), 48);
         assert_eq!(std::mem::size_of::<SharedList<tla_intern::Tok>>(), 48);
+    }
+
+    #[test]
+    fn local_sealed_cache_never_reuses_dropped_source_across_allocations() {
+        let mut cache = super::LocalSealedCache::<u32>::new();
+        for round in 0..512u32 {
+            let source = std::sync::Arc::new(SharedList::sealed(vec![round, round + 1]));
+            let first = cache.get_or_insert(&source, <[u32]>::to_vec).unwrap();
+            let second = cache.get_or_insert(&source, <[u32]>::to_vec).unwrap();
+            assert!(std::sync::Arc::ptr_eq(&first, &second));
+            assert_eq!(first.to_vec(), vec![round, round + 1]);
+            drop(source);
+
+            let distinct = std::sync::Arc::new(SharedList::sealed(vec![
+                round + 100,
+                round + 200,
+                round + 300,
+            ]));
+            let out = cache.get_or_insert(&distinct, <[u32]>::to_vec).unwrap();
+            assert_eq!(out.to_vec(), vec![round + 100, round + 200, round + 300]);
+        }
     }
 }

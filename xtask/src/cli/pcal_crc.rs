@@ -162,7 +162,7 @@ fn fatal_cause(output: &str) -> String {
     }
 }
 
-/// O texto do README.md: o comando medido, o hash do jar e a divisao por classe.
+/// Builds `README.md` with the measured command, jar SHA-256, and spec breakdown.
 fn readme_text(
     total: usize,
     with_warning: usize,
@@ -172,19 +172,18 @@ fn readme_text(
 ) -> String {
     format!(
         "# golden/pcal-crc\n\n\
-         As janelas do validador PlusCal, medidas com o jar pinado.\n\n\
-         Comando, por spec, num diretorio temporario com os `.tla` irmaos:\n\n\
+         `pcal.Validator` writes these warning windows on the pinned jar.\n\n\
+         Run `1` spec per temporary directory containing sibling `.tla` modules:\n\n\
          ```sh\n\
          java -cp <jar> tla2sany.SANY <spec>.tla\n\
          ```\n\n\
-         A janela sao as linhas que o validador escreve logo depois de\n\
-         `Parsing file .../<spec>.tla` - `Labels added.`, `Warning: symbols were renamed.` e os\n\
-         avisos `!! WARNING:` - e acaba na primeira linha que nao for uma delas. Nenhuma\n\
-         normalizacao de espaco: a comparacao com `cargo xtask pcal-crc` e byte a byte.\n\n\
-         Cada pasta tem `oraculo.txt` com o exit do jar. Quando o jar falha e a janela sai\n\
-         vazia, a spec nao conta como paridade: a regua a classifica como execucao incompleta.\n\n\
+         Each window captures contiguous validator lines after `Parsing file .../<spec>.tla` \
+         (`Labels added.`, `Warning: symbols were renamed.`, and `!! WARNING:`).\n\
+         `cargo xtask pcal-crc` compares each window byte-for-byte without whitespace normalization.\n\n\
+         Each spec folder stores `janela.txt` (validator window) and `oraculo.txt` (jar exit status and failure cause).\n\
+         When the jar fails with an empty `janela.txt`, `pcal-crc` classifies the run as incomplete rather than parity.\n\n\
          jar: {}\n\nsha256: {sha256}\n\n\
-         specs: {total} ({with_warning} com aviso, {} sem aviso, {incomplete} sem janela do jar)\n",
+         specs: {total} ({with_warning} with warning, {} without warning, {incomplete} without jar window)\n",
         jar.display(),
         total - with_warning - incomplete
     )

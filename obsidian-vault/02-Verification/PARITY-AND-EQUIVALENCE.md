@@ -1,0 +1,80 @@
+---
+title: Operating Premises and Equivalence Guarantees
+project: tlc-rs
+version: v0.4.0
+updated: 2026-12-04
+---
+
+# Operating Premises and Equivalence Guarantees
+
+`tlc-rs` enforces byte-for-byte result parity against the pinned `TLA+ Tools 2.19` (`v1.7.4`) Java implementation.
+Speed optimizations never alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
+
+## 1. Reference Oracle Pin
+
+| Property | Value |
+|---|---|
+| Upstream repository | `https://github.com/tlaplus/tlaplus` |
+| Tag and commit | `v1.7.4`, commit `5a47802b5c391f59ecdd44117981f4ff8c0656ba` |
+| Banner string | `TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)` |
+| Local oracle path | `.refs/tla2tools.jar` (`2,274,532 B`) |
+| Oracle SHA-256 | `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
+| Benchmark corpus commit | `tlaplus/Examples` at `334c3983a2f44ac78fce89d1d20aa79ceb3e6987` (`xtask/src/domain/fetch_oracle.rs:22`) |
+
+Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doctor` to verify all hashes before running jar rulers.
+
+## 2. Core Port Premises
+
+1. **Single source of truth**: `.refs/tla2tools.jar` decides every semantic, formatting, and error-reporting detail.
+2. **Byte-for-byte parity**: Normalized stdout/stderr, exit codes, generated/distinct state counts, search depth, outdegree statistics, and error traces match the jar.
+3. **Zero silent fallback**: Unsupported option combinations terminate immediately with exit code `2` (`tla-cli/src/refusal.rs:6`) and never emit the completion banner.
+4. **Errors as values**: Specification evaluation faults map to `EC` codes and `ValueError`; unhandled panics classify as `EXIT_DEFECT` (`3`).
+
+## 3. Mathematical Equivalence Mechanisms
+
+- **`Fp64` polynomial identity**: `tla-value/src/generated/fp64_polys.rs` embeds the exact `131` irreducible polynomials (`-fp 0..130`) from `tlc2.util.FP64`.
+- **Algebraic wide steps**: Multi-byte `Fp64` steps (`4 B`, `5 B`, `8 B`) match single-byte stepping across all lengths and seeds.
+- **Global `Tok` numbering**: `tla-intern` assigns sequential `Tok` IDs (`1..N`) matching SANY builtin, module, and `.cfg` load order.
+- **Sequential determinism**: `-workers 1` executes `tla-check/src/checker/worker.rs` exclusively (`MCLamportMutex` normalized MD5 `a5873b981361887050cf2b804d6c18a3`).
+- **Multi-worker invariance**: `tla-cli/tests/pool.rs` checks `1, 2, 4, 8` workers for identical exit codes, state totals, depths, and trace lengths.
+
+## 4. Output Normalization Contract
+
+`xtask/src/domain/normalizer.rs:40` (`normalize`) masks only machine-dependent or clock-dependent fields on both sides:
+
+- **Startup banner**: `normalize` replaces `fp <n>`, `seed <n>`, core count, heap/offheap MB, `pid`, `<ENV>`, and queue/FPSet class names.
+- **Timestamps and durations**: `normalize` masks wall-clock timestamps, `Finished in <duration>`, and periodic `Progress(...)` lines.
+- **Filesystem paths**: `normalize` replaces sandbox paths with `<SPECDIR>`, standard-module temp paths with `<STDLIB>`, and jar URLs with `<JAR>`.
+- **Collision probability values**: `normalize` masks floating-point `val = <p>` numbers only on the `2` TLC collision-probability lines.
+- **Multi-worker robustness comparison**: `concurrent_text` (`xtask/src/domain/robust.rs:276`) compares exit codes, verdicts, and state totals while omitting race-dependent depth.
+
+## 5. Automated Parity Rulers (`cargo xtask`)
+
+### 5.1 Primary Release Rulers (`12` Rulers)
+
+| Ruler | Mode | Measured `v0.4.0` Result | What `xtask` Verifies |
+|---|---|---|---|
+| `check-check` | Golden + `.refs/` (`golden/check-corpus.tsv`) | `267 / 267` | Safety BFS state totals, depths, exit codes, and error traces |
+| `eval-check` | Golden + `.refs/` (`golden/eval-corpus.tsv`) | `297 / 297` (`1` excluded) | Bounded BFS (`1,000` states) fingerprints and successor order |
+| `cli-check` | Golden + `.refs/` (`golden/cli-corpus.tsv`, `0` JVMs) | `295 / 295`, decisions `294 / 294`, directed `87 / 0` | Full `tlc-rs` process CLI output and exit codes |
+| `pcal-port` | Golden (`corpus/pcal-test-model`) | `89 / 89` comparable | PlusCal parser AST parity |
+| `pcal-labels` | Golden (`corpus/pcal-test-model`) | `93 / 93` | `-reportLabels` output and symbol rename reports |
+| `pcal-ast-raw` | Golden (`corpus/pcal-test-model`) | `89 / 89` | `AST.toString()` byte-for-byte comparison |
+| `pcal-gen` | Golden (`corpus/pcal-test-model`) | `88 / 88` | Generated TLA+ `BEGIN TRANSLATION` module byte-for-byte |
+| `pcal-crc` | Golden (`corpus/pcal-examples`) | `10 / 10` | `pcal.Validator` warning windows in SANY output |
+| `help-check` | Binary vs `golden/help-seals.tsv` | `242 / 242` | Sealed LLM help topics, aliases, and `--help-llm` queries |
+| `liveness-check` | Live jar (`-lncheck final`) | `27 / 27` (`1` excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
+| `limits-check` | Live jar (`xtask/limit-fixtures`) | `18 / 18` (`0` diffs) | Memory, time, output, disk, invalid-option, and signal limits |
+| `robust-check` | Live jar (`--specs 27 --concurrent-specs 18`) | `699` cases (`671` equal, `0` diffs, `0` panics) | `29` deterministic mutation recipes plus multi-worker runs |
+
+### 5.2 Layer and Corpus Rulers
+
+| Command | Verified Target |
+|---|---|
+| `lexer-check` | Token stream parity across `test-model` (`golden/lexer-corpus.tsv`) and `83` edge fixtures |
+| `config-check` | `ModelConfig` `.cfg` parity across `golden/config-corpus.tsv` and `110` edge fixtures |
+| `parser-check` | Syntax tree parity across `golden/parser-corpus.tsv`, `10` standard modules, and `110` fixtures |
+| `sema-check` | Canonical SANY semantic graph across `golden/sema-corpus.tsv` (`382 / 382`) and `601` fixtures |
+| `intern-check` | `UniqueString` `Tok` table order across `golden/intern-corpus.tsv` and `601` fixtures |
+| `value-check` | `Value` operations and `Values.ppr` formatting across `964 / 964` `.vscript` cases |
+| `bench-check` | `tlaplus/Examples` parity (`140` comparable specs in `8` shards against `golden/bench-baseline.tsv`) |

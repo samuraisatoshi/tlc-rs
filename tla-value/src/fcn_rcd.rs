@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::error::{fail, VResult};
 use crate::interval::Interval;
-use crate::shared::SharedList;
+use crate::shared::{LocalSealedCache, SharedList};
 use crate::spin::{lock, Spin};
 use crate::value::Value;
 
@@ -23,11 +23,9 @@ pub struct FcnRcd {
     norm: AtomicBool,
 }
 
-type LocalDomainSlot = (usize, Option<Arc<SharedList<Value>>>);
-
 thread_local! {
-    static LOCAL_DOMAINS: std::cell::RefCell<[LocalDomainSlot; 16]> =
-        const { std::cell::RefCell::new([const { (0, None) }; 16]) };
+    static LOCAL_DOMAINS: std::cell::RefCell<LocalSealedCache<Value>> =
+        const { std::cell::RefCell::new(LocalSealedCache::new()) };
 }
 
 impl FcnRcd {
@@ -333,24 +331,12 @@ impl FcnRcd {
     pub fn unshared_domain(&self) -> Arc<SharedList<Value>> {
         if self.is_normalized() {
             let domain = self.domain_list();
-            if let Some(items) = domain.frozen() {
-                let ptr = Arc::as_ptr(domain) as usize;
-                let idx = ((ptr >> 4) ^ (ptr >> 12)) & 15;
-                return LOCAL_DOMAINS.with(|cell| {
-                    let mut guard = cell.borrow_mut();
-                    let slot = &mut guard[idx];
-                    if slot.0 == ptr {
-                        if let Some(local) = &slot.1 {
-                            if Arc::strong_count(local) <= 256 {
-                                return Arc::clone(local);
-                            }
-                        }
-                    }
-                    let elems: Vec<Value> = items.iter().map(Value::unshared_copy).collect();
-                    let local = Arc::new(SharedList::sealed(elems));
-                    *slot = (ptr, Some(Arc::clone(&local)));
-                    local
-                });
+            if let Some(local) = LOCAL_DOMAINS.with(|cell| {
+                cell.borrow_mut().get_or_insert(domain, |items| {
+                    items.iter().map(Value::unshared_copy).collect()
+                })
+            }) {
+                return local;
             }
         }
         let elems = self

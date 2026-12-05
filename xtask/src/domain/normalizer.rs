@@ -1,6 +1,6 @@
 //! Normalização da saída do TLC: remove o que varia entre execuções ou máquinas.
 //!
-//! Contrato: vault `03-Especificacao/Escopo-e-Contrato-de-Compatibilidade`. Cada formato
+//! Contrato: `obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`. Cada formato
 //! abaixo foi observado na saída real do jar pinado. Uma linha que não bate com o formato
 //! esperado fica intacta, de modo que a diferença apareça na checagem de determinismo
 //! em vez de ser escondida.

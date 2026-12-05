@@ -94,7 +94,7 @@ def main():
     names = startup_names(config)
     lines = [
         "//! Os nomes que `SANY.frontEndInitialize` interna ao carregar a configuração padrão, na ordem",
-        "//! em que os interna (veja a decisão D20 do vault).",
+        "//! em que os interna (`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`).",
         "//!",
         "//! Gerado por `xtask/generators/gen_intern_startup.py` a partir de `ConfigConstants.java` do",
         "//! TLA+ Tools, tag v1.7.4 (commit 5a47802b). Código derivado do original, licenciado sob a",

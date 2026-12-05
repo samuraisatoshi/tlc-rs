@@ -172,26 +172,23 @@ pub fn first_difference(actual: &str, expected: &str) -> String {
     "sem diferença de linha (só o tamanho)".to_string()
 }
 
-/// O `README.md` do golden: o comando medido, o hash do jar e a divisão por classe.
+/// Builds `README.md` with the measured command, jar SHA-256, and spec breakdown.
 pub fn readme_text(total: usize, with_module: usize, jar: &Path, sha256: &str) -> String {
     format!(
         "# golden/pcal-gen\n\n\
-         O módulo TLA+ que o `pcal.trans` do jar pinado escreve, por spec do corpus.\n\n\
-         Comando, por spec, num sandbox novo com os `.tla` irmãos: o `pcal.trans` reescreve o\n\
-         arquivo de entrada e deixa `<spec>.old`, então nem o `.old` nem o `.cfg` entram no\n\
-         golden.\n\n\
+         `pcal.trans` in the pinned jar writes these translated TLA+ modules for each corpus spec.\n\n\
+         Run each spec inside a fresh sandbox containing sibling `.tla` files \
+         (`pcal.trans` rewrites `<spec>.tla` and leaves `<spec>.old`):\n\n\
          ```sh\n\
          java -cp <jar> pcal.trans -nocfg <spec>.tla\n\
          ```\n\n\
-         Cada pasta é o id da spec com `/` trocado por `__` (o slug de `golden/pcal`) e tem:\n\n\
-         - `<Modulo>.tla`: o arquivo como o jar o deixou, com o bloco de tradução;\n\
-         - `saida.txt`: as linhas que o `pcal.trans` imprimiu;\n\
-         - `oraculo.txt`: o término, se o jar escreveu o módulo e, quando não escreveu, o motivo.\n\n\
-         O banner do módulo tem espaço no fim da linha e a linha do bloco traz o hash do código\n\
-         PCal (`the hash of the PCal code: PCal-<32 hex>`): nenhuma normalização de espaço, a\n\
-         comparação com `cargo xtask pcal-gen` é byte a byte.\n\n\
+         Each folder uses the `golden/pcal` slug (`/` replaced by `__`) and stores `3` files:\n\n\
+         - `<Module>.tla`: the rewritten file containing the `BEGIN TRANSLATION` block.\n\
+         - `saida.txt`: stdout lines from `pcal.trans`.\n\
+         - `oraculo.txt`: exit code, module-written flag, and failure cause when omitted.\n\n\
+         `cargo xtask pcal-gen` compares generated modules byte-for-byte, preserving trailing spaces and `PCal-<32 hex>` hashes.\n\n\
          jar: {}\n\nsha256: {sha256}\n\n\
-         specs: {total} ({with_module} com módulo, {} sem módulo)\n",
+         specs: {total} ({with_module} with module, {} without module)\n",
         jar.display(),
         total - with_module
     )

@@ -7,6 +7,7 @@ updated: 2026-12-04
 
 # ACVC campaign `cpu-scaling`
 
+Tracked with [**ACVC** (`samuraisatoshi/acvc`)](https://github.com/samuraisatoshi/acvc).
 Metrics: `inst_b`, `cycles_8w_b`, `cpu_8w_s`, `wall_8w_s` (lower is better).
 Load: `MCLamportMutex` (`724,274` distinct states, `2,729,079` generated), `-fp 0 -seed 1`, 1 worker and 8 workers.
 

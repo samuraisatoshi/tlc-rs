@@ -16,7 +16,7 @@ Documentos complementares:
 - Contrato e regras de engenharia: [`DNA-TLA-RS.md`](DNA-TLA-RS.md)
 - Exclusões e limites medidos contra o jar: [`LIMITES-DECLARADOS.md`](LIMITES-DECLARADOS.md)
 - Estado medido do projeto e procedimentos: [`../09-Dashboards/Estado-do-Projeto.md`](../09-Dashboards/Estado-do-Projeto.md)
-- Campanha ACVC de escalabilidade de CPU (1 core e 8 cores): [`../12-Scope-Docs/ACVC-CPU-SCALING.md`](../12-Scope-Docs/ACVC-CPU-SCALING.md)
+- Campanha [ACVC](https://github.com/samuraisatoshi/acvc) de escalabilidade de CPU (1 core e 8 cores): [`../12-Scope-Docs/ACVC-CPU-SCALING.md`](../12-Scope-Docs/ACVC-CPU-SCALING.md)
 - Censo de técnicas de desempenho testadas: [`../12-Scope-Docs/CENSO-DESEMPENHO.md`](../12-Scope-Docs/CENSO-DESEMPENHO.md)
 
 ---

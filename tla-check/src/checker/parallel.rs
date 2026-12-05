@@ -251,7 +251,11 @@ fn expand(
     entry: Entry,
     local: &mut OutDegree,
 ) -> (Vec<Entry>, bool) {
-    tla_eval::modules::set_current_state(Some((entry.fingerprint, entry.level)));
+    tla_eval::modules::set_current_state(Some((
+        Arc::as_ptr(&entry.state) as usize,
+        entry.fingerprint,
+        entry.level,
+    )));
     // O `TLCGet` da expansão vê os totais vivos, como no `Worker` de um thread.
     shared.publish();
     let state = State::Mut(Arc::clone(&entry.state));

@@ -80,8 +80,8 @@ impl JavaRandom {
 /// thread (`IdThread.currentState`).
 struct Slot {
     rng: Option<JavaRandom>,
-    current: Option<(i64, u32)>,
-    initialized: bool,
+    current: Option<(usize, i64, u32)>,
+    initialized_for: Option<usize>,
 }
 
 impl Slot {
@@ -89,7 +89,7 @@ impl Slot {
         Slot {
             rng: None,
             current: None,
-            initialized: false,
+            initialized_for: None,
         }
     }
 }
@@ -140,7 +140,7 @@ pub fn reset_random() {
             &mut random.main
         };
         slot.rng = None;
-        slot.initialized = false;
+        slot.initialized_for = None;
     });
 }
 
@@ -153,7 +153,7 @@ pub fn set_random_worker(in_worker: bool) {
 /// `IdThread.setCurrentState(state)` e `resetCurrentState()`: o estado cujos sucessores a thread
 /// corrente gera, com a impressão digital e o nível dele. Sem ele (estados iniciais) o gerador do
 /// worker também segue a sequência da semente.
-pub fn set_current_state(state: Option<(u64, u32)>) {
+pub fn set_current_state(state: Option<(usize, u64, u32)>) {
     RANDOM.with(|random| {
         let mut random = random.borrow_mut();
         let slot = if random.in_worker {
@@ -161,8 +161,8 @@ pub fn set_current_state(state: Option<(u64, u32)>) {
         } else {
             &mut random.main
         };
-        slot.current = state.map(|(fingerprint, level)| (fingerprint as i64, level));
-        slot.initialized = false;
+        slot.current =
+            state.map(|(state_id, fingerprint, level)| (state_id, fingerprint as i64, level));
     });
 }
 
@@ -175,7 +175,7 @@ pub fn current_level() -> Option<u32> {
         } else {
             &random.main
         };
-        slot.current.as_ref().map(|(_, level)| *level)
+        slot.current.as_ref().map(|(_, _, level)| *level)
     })
 }
 
@@ -192,15 +192,15 @@ fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
         let Slot {
             rng,
             current,
-            initialized,
+            initialized_for,
         } = slot;
         let rng = rng.get_or_insert_with(|| JavaRandom::new(seed));
         if worker {
-            // `TLCStateRandom.initialize()`: um estado novo reinicia o gerador.
-            if let Some((fingerprint, _)) = current {
-                if !*initialized {
+            // `TLCStateRandom.initialize()`: um estado novo (por identidade) reinicia o gerador.
+            if let Some((state_id, fingerprint, _)) = current {
+                if *initialized_for != Some(*state_id) {
                     *rng = JavaRandom::new(*fingerprint ^ seed);
-                    *initialized = true;
+                    *initialized_for = Some(*state_id);
                 }
             }
         }

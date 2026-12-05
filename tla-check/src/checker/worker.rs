@@ -79,7 +79,11 @@ impl Checker {
             };
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
-            tla_eval::modules::set_current_state(Some((fingerprint, level)));
+            tla_eval::modules::set_current_state(Some((
+                Arc::as_ptr(&current.state) as usize,
+                fingerprint,
+                level,
+            )));
             self.publish();
             let before = self.generated;
             let state = State::Mut(Arc::clone(&current.state));

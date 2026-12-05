@@ -172,8 +172,7 @@ impl ToolInner {
                     check_room_with_capacity(vals.len(), args.len())?;
                     vals.push(value);
                 }
-                let is_norm = vals.len() <= 1;
-                Ok(set_source(expr, Value::set(vals, is_norm)))
+                Ok(set_source(expr, Value::set(vals, false)))
             }
             OPCODE_SOA => {
                 let mut vals = Vec::new();

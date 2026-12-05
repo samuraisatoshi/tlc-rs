@@ -1,128 +1,90 @@
-# HANDOFF
+# HANDOFF — `tlc-rs` (`v0.4.0`)
 
-You are taking over a Rust port of the TLC model checker. This file has everything you need. It does not assume any MCP server.
+`tlc-rs` operates as a self-contained Rust workspace with `0` MCP server dependencies.
 
-Repository root: `/Users/jfoc/Documents/DevLabs/rea/tla-rs`
-Release: `v0.3.0`, commit `ab37fbf`. Branches `main` and `staging`. CI green. Working tree clean.
+## 1. Project Identity
 
-## 1. What the project is
+`tlc-rs` ports **TLC 2.19**, **SANY**, and **PlusCal** (`TLA+ Tools v1.7.4`, commit `5a47802`) to Rust.
+The pinned `.refs/tla2tools.jar` (`SHA-256 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) is the sole behavioral oracle.
 
-A byte-for-byte Rust port of **TLC** (TLA+ Tools 2.19 / v1.7.4, commit `5a47802`).
-The pinned jar at `.refs/tla2tools.jar` is the only oracle. **Parity is the acceptance criterion.**
-Speed is not. The port is independent of any other system.
+Read [`obsidian-vault/`](obsidian-vault/README.md) in this order:
 
-Read first, in this order:
+1. [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) — `v0.4.0` parity, benchmarks, platforms, and CI gates.
+2. [`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) — oracle contract, normalization, and `12` rulers.
+3. [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) — `11` crates, data layouts, and lock-free search.
+4. [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) — flags, exit codes, `--tlcrs-*` limits, and `tla-seal`.
+5. [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md) and [`PERFORMANCE-CENSUS.md`](obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md) — `H1`..`H9` frontier and dead ends.
 
-1. `obsidian-vault/09-Dashboards/Estado-do-Projeto.md` — state, numbers, procedures.
-2. `obsidian-vault/12-Scope-Docs/CENSO-DESEMPENHO.md` — 34 techniques, each with a verdict.
-3. `obsidian-vault/12-Scope-Docs/ONTOLOGIA-CAMINHO-QUENTE.md` — the axiom the hot path breaks.
-4. `obsidian-vault/12-Scope-Docs/DOSSIE-DESEMPENHO-2026-12-03.md` — what the port is, with numbers.
-5. `obsidian-vault/12-Scope-Docs/PARALELO-PLANO.md` — the open plan, sprint by sprint.
-
-Inspiration that matters: Lamport, *Specifying Systems*. TLC is a debugging tool. The real loop is many
-small checks while the spec is written, not one large graph.
-
-## 2. Build, test, run
+## 2. Build, Test, and Run
 
 ```sh
-cargo build --release            # target/release/tlc-rs
+cargo build --release
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-Run a spec:
+Run sequential or `8`-worker BFS model checking:
 
 ```sh
 target/release/tlc-rs -config MySpec.cfg MySpec.tla
-target/release/tlc-rs -workers 8 -config MySpec.cfg MySpec.tla   # parallel search
+target/release/tlc-rs -workers 8 -config MySpec.cfg MySpec.tla
 ```
 
-Load used for every number below:
+Standard benchmark command (`724,274` distinct states, `2,729,079` generated):
 
 ```sh
-cd benchmark/tlaplus-examples/specifications/lamport_mutex
-/usr/bin/time -l target/release/tlc-rs -workers 8 -fp 0 -seed 1 -metadir /tmp/md \
-  -config MCLamportMutex.cfg MCLamportMutex.tla
+target/release/tlc-rs -workers 8 -fp 0 -seed 1 -metadir /tmp/md \
+  -config benchmark/tlaplus-examples/specifications/lamport_mutex/MCLamportMutex.cfg \
+  benchmark/tlaplus-examples/specifications/lamport_mutex/MCLamportMutex.tla
 ```
-Expected: `724274 distinct states found`. Wall 5.74 s, CPU 44.9 s, RSS 107 MB on 8 threads.
 
-## 3. State, measured on 2026-12-04
+## 3. Measured Baseline at `v0.4.0` (`2026-12-04`)
 
-Parity, all green: `check` 267/267 · `eval` 297/297 plus 1 excluded (`UserModuleOverride`) ·
-`cli` 295/295, decisions 294/294, directed 87/0 · `liveness` 27/27 plus 1 excluded · `help` 242/242 ·
-`limits` 18 scenarios, 0 differences · `robust` 699 cases, 671 equal, 0 different, 0 panics ·
-`pcal` 89/89, 93/93, 89/89, 88/88, 10/10.
+All `12` `xtask` parity rulers pass with `0` regressions (see [`PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) for full counts).
 
-Performance, on an Apple M2 Max (8 performance cores, 4 efficiency cores):
+| Workload & Metric (Apple M2 Max) | `v0.3.0` | `v0.4.0` (`H9`) | `tla2tools.jar` | `v0.4.0` vs Jar |
+|---|---:|---:|---:|---|
+| `DieHard` (`252` states, `1`W wall) | `0.065 s` | `0.065 s` | `0.702 s` | `10.8x` faster (`0` JVM startup) |
+| `MCLamportMutex` (`1`W wall) | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` faster** (`-41.6%` vs `v0.3.0`) |
+| `MCLamportMutex` (`8`W wall) | `5.88 s` | **`2.05 s`** | `3.84 s` (`12`W) | **`1.87x` faster** (`-65.1%` vs `v0.3.0`) |
+| `MCLamportMutex` (`8`W total CPU) | `45.84 s` | **`16.22 s`** | `19.37 s` (`4`W) | **`1.19x` less CPU** (`98.8%` cycle efficiency) |
+| `MCLamportMutex` (instructions) | `277.07 B` | **`171.62 B`** | — | **`-38.1%`** (`IPC 4.41`) |
+| `MCLamportMutex` (peak RSS) | `134 MB` | **`129 MB`** | `167 MB` (`-Xmx48m`) | **`1.29x` less RAM** |
 
-| Axis | Port (`v0.3.0`) | Port (`CD-TLARS-129` / `H9`) | Jar | Note |
-|---|---|---|---|---|
-| Small model, `DieHard`, 252 states | 0.065 s | 0.065 s | 0.702 s | 10.8x faster, no JVM |
-| Graph load, `MCLamportMutex` (8W) | 5.74 s | **2.05 s** (`2.20 s` med) | 3.84 s at 12W | **1.87x faster than jar** (`-64%` wall vs `v0.3.0`) |
-| Graph load, `MCLamportMutex` (1W) | 20.77 s | **12.14 s** | ~15.0 s at 1W | **1.24x faster than jar** (`-42%` wall vs `v0.3.0`) |
-| CPU per run, `MCLamportMutex` (8W) | 44.9 s | **16.22 s** (`0.04 s` sys) | 19.4 s at 4W | **1.19x less CPU than jar** (`38.96B` cycles vs `148.1B`, `-74%`) |
-| Instructions retired, `MCLamportMutex` | 277.1B | **171.6B** | — | **`-105.5B` instructions (`-38.1%`)** |
-| Peak RSS | 107 MB | **128.8 MB** | 167 MB (jar at `-Xmx48m`) | Below jar |
+## 4. Hot-Path Code Map (`v0.4.0`)
 
-See `obsidian-vault/12-Scope-Docs/ACVC-CPU-SCALING.md` for the full ACVC `cpu-scaling` campaign ledger (`H1`..`H9`) and `obsidian-vault/00-Governanca/PREMISSAS-E-EQUIVALENCIA.md` for operating premises and equivalence guarantees.
+| # | File | Symbol | Design Invariant |
+|---:|---|---|---|
+| `1` | `tla-value/src/value.rs:27` | `enum Value` | `16 B` inline (`Option<Value>` = `16 B` niche); scalar and `ModelValue` (`8 B` `Copy`) allocate `0 B` |
+| `2` | `tla-value/src/shared.rs:11` | `SharedList<T>` | `48 B` inline (`Spin<Box<[T]>>` + `OnceLock<Box<[T]>>`); lock-free reads after `seal()`, splits above `256` refs |
+| `3` | `tla-value/src/fp64.rs:161` | `Fp64::extend_ascii_str` | Packs `STRINGVALUE` + `4 B` length + `3` ASCII bytes into `1` `8 B` polynomial step |
+| `4` | `tla-eval/src/tool/resolved.rs:69` | `Resolved` / `NodeInfo` | Pre-resolves builtin opcodes, state slots, constants, and pure integer IR once before search |
+| `5` | `tla-eval/src/tool/next.rs:28` | `NextActs<'a>` | `40 B` `Copy` stack continuation slice replacing heap `ActionItemList` nodes |
+| `6` | `tla-eval/src/state.rs:26` | `StateMut` | `Arc<[Option<Value>]>`; calls `unshared_copy` (`:120`) on cross-worker steal and `fingerprint_plain` (`:151`) |
+| `7` | `tla-check/src/checker/pool.rs:40` | `WorkerQueue` / `Shared` | `128 B`-aligned per-worker queues (`MAX_USEFUL_THREADS = 8`, `BATCH = 32`) with level-ordered stealing |
+| `8` | `tla-check/src/store/fingerprints.rs:194` | `AtomicFpShard` | `64` lock-free `AtomicU64` open-addressed shards (`fp >> 58`) sorted in parallel at completion |
+| `9` | `tla-check/src/checker/fault.rs:48` | `fault::replay` | Reconstructs error messages, call stacks, and counterexample traces sequentially on the main thread |
+| `10` | `tla-cli/src/allocator.rs` | `Counting` | Thread-local `32 KiB` slab allocator with live-byte accounting for `--tlcrs-max-memory` |
 
-## 4. Code map and what to verify
+## 5. Falsified Dead Ends
 
-| # | File | Entity | Suspect |
-|---|---|---|---|
-| 1 | `tla-value/src/value.rs` | `enum Value` | 16 bytes by design. `Option<Value>` is also 16 (niche). A bitmask saves 0 bytes: measured, do not try |
-| 2 | `tla-value/src/spin.rs` | `Spin::lock`, `Drop` | lines 78-84 spin 64 times then call `yield_now()`; lines 143-147 release the flag without waking anyone. Prime suspect for the CPU burn |
-| 3 | `tla-check/src/checker/pool.rs` | `Shared`, `take`, `enqueue_all`, `finish`, `fail` | one `Mutex<Work>` plus `Condvar`, batch of 32, sharded fingerprint set, trace under one `Mutex`. `MAX_USEFUL_THREADS` is 8 |
-| 4 | `tla-check/src/checker/parallel.rs` | the worker loop | one trace write and one fingerprint `put` per state; both take a lock |
-| 5 | `tla-check/src/store/trace.rs` | `TraceRecord` | fingerprint, `u32` predecessor, `u32` level, in one `Vec` behind a `Mutex`. A per-worker trace was proposed, never built |
-| 6 | `tla-intern/src/lib.rs` | the intern table | one process-wide `RwLock` table, read for every string in every fingerprint |
-| 7 | `tla-eval/src/state.rs` | `StateMut` | `Arc<[Option<Value>]>`, copy-on-write; reads borrow |
-| 8 | `tla-cli/src/allocator.rs` | slab free lists | 32 KiB chunks per thread, never returned to the system |
+Do not reopen any row below without a new falsifiable premise:
 
-## 5. Dead ends, with the number
-
-Do not reopen any of these without a new measurement that contradicts the number.
-
-| Idea | Result |
+| Rejected Idea | Measured Result |
 |---|---|
-| Arena of value indices | 2.13x CPU, 59x RSS |
-| Compiled IR | 12,539,583 attempts, 0 hits |
-| Skip the value lock on normalized reads | +4.5% CPU at 4 threads, wall flat |
-| Pad the four shared atomics to 128-byte lines | +7% CPU, +9.5% wall |
-| Spin budget on the queue before parking | +9% wall |
-| mimalloc instead of the project slab | 21% slower, 7% more memory |
-| Give the jar `-Xmx1g` and compare memory | the jar completes at `-Xmx48m`; the real ratio is 1.55x, not 9.7x |
+| Value index arena replacing `Arc` trees | `2.13x` CPU, `59x` RSS |
+| Bitmask replacing `Option<Value>` | `0 B` saved (`Option<Value>` already uses niche) |
+| Compiled IR on stateful graph models | `12,539,583` attempts, `0` hits |
+| Unconditional `32`-state delayed `enqueue_all` (`H2`) | `+0.27 s` wall, `+8 MB` RSS (worker starvation) |
+| `mimalloc` replacing `tla-cli` slab allocator | `+21%` wall, `+7%` RSS |
+| Returning slab free lists above `256` blocks to OS | `-2.3%` RSS, `+13.0%` CPU |
+| Comparing memory against `-Xmx1g` jar | Invalid baseline; jar completes `MCLamportMutex` at `-Xmx48m` (`167 MB` RSS) |
 
-## 6. Measurement protocol
+## 6. Verification Protocol
 
-1. Run `fmt`, `clippy -D warnings`, `test --workspace` and the five PlusCal rulers before any push.
-   The CI runner has fewer cores than this machine. Two tests broke CI by comparing against a constant
-   core count.
-2. Interleaved A/B: `base, new, new, base`, at least 5 repetitions. Report median, minimum, spread and
-   `uptime`. If the dispersion exceeds the effect, the effect is **unmeasurable**. Say so.
-3. `-workers 1` output must stay byte-identical. Prove it with an md5 of the normalized output.
-4. When the question is speed, measure the PGO build: `xtask/generators/build_pgo.sh` gives -16.3%.
-   The default build is not the shipped one.
-5. A golden must come from the pinned jar, in the mode the ruler compares: `cli-check` uses
-   `-lncheck final` for the `compare` class, so `oracle-run` must be told `--lncheck final` too.
-
-## 7. Open plan
-
-Sprint order, each card with its falsifier:
-
-1. One deque per worker with stealing. Falsifier: 8 workers not below 5.74 s.
-2. Value wait rescoped: a per-value parking lot is the untried path.
-3. Trace per worker. Falsifier: 4-worker CPU falls less than 3.5 s.
-4. Intern names per thread. Falsifier: 4-worker CPU falls less than 1.0 s.
-5. Freeze the value before publication. Falsifier: 1-worker CPU falls less than 5%.
-
-## 8. Your first question
-
-Why does the port need **44.9 s of CPU** where the jar needs **19.4 s**?
-
-Profile at **4 threads**, not 1. Start from `Spin::lock` (`spin.rs:78-84`): a thread that cannot get the
-flag calls `yield_now()` and stays runnable, so it keeps burning CPU while the holder is descheduled.
-The `Drop` at `spin.rs:143-147` does not wake anyone, so a real park needs a waiting path first.
-
-Write down the number before and after. A claim without a command and its output does not count.
+1. Run `fmt --check`, `clippy -D warnings`, `test --workspace`, and the `5` Tier 1 PlusCal rulers before pushing.
+2. Never hardcode host CPU core counts in tests; CI runners expose fewer cores than `12`-core workstations.
+3. Run `>= 5` interleaved A/B pairs (`base, new, new, base`) on an idle machine and report median, minimum, and spread.
+4. Verify `-workers 1` output invariance (`md5 a5873b981361887050cf2b804d6c18a3` on `MCLamportMutex`) after any evaluator or checker edit.
+5. Measure PGO speedups with `xtask/generators/build_pgo.sh` (`-16.3%` CPU).

@@ -1,0 +1,33 @@
+---
+title: Technical Documentation Index
+project: tlc-rs
+version: v0.4.0
+updated: 2026-12-04
+---
+
+# `tlc-rs` Technical Documentation
+
+`tlc-rs` ports the SANY semantic analyzer, PlusCal translator, and TLC 2.19 model checker to Rust.
+The pinned `.refs/tla2tools.jar` (`v1.7.4`, commit `5a47802`) defines behavioral correctness.
+All documents in this vault follow the ASD-STE100 Simplified Technical English standard.
+
+## Document Map
+
+| Area | Document | Scope |
+|---|---|---|
+| **Architecture** | [`01-Architecture/ARCHITECTURE.md`](01-Architecture/ARCHITECTURE.md) | `11` workspace crates, execution pipeline, data layouts, and lock-free search |
+| **CLI & Seals** | [`01-Architecture/CLI-REFERENCE.md`](01-Architecture/CLI-REFERENCE.md) | `tlc2.TLC` flags, exit codes, `--tlcrs-*` extensions, and `tla-seal` help |
+| **Verification** | [`02-Verification/PARITY-AND-EQUIVALENCE.md`](02-Verification/PARITY-AND-EQUIVALENCE.md) | Oracle pin, `Fp64` and `Tok` invariants, normalization, and `12` `xtask` rulers |
+| **Limits** | [`02-Verification/DECLARED-LIMITS.md`](02-Verification/DECLARED-LIMITS.md) | Platform boundaries, non-deterministic jar cases, exit-`2` refusals, and filters |
+| **CPU Scaling** | [`03-Performance/CPU-SCALING-CAMPAIGN.md`](03-Performance/CPU-SCALING-CAMPAIGN.md) | ACVC `cpu-scaling` campaign ledger (`Seed` through `H9` at `v0.4.0`) |
+| **Census** | [`03-Performance/PERFORMANCE-CENSUS.md`](03-Performance/PERFORMANCE-CENSUS.md) | Measured optimizations, rejected dead ends, and benchmark rules |
+| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Measured `v0.4.0` status, verified platforms, and CI runbooks |
+| **Security** | [`04-Operations/SECURITY-POSTURE.md`](04-Operations/SECURITY-POSTURE.md) | Zero-dependency supply chain (`Cargo.lock`) and static analysis baseline |
+
+## Reading Order
+
+1. Read [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) for current parity numbers, performance metrics, and CI gates.
+2. Read [`02-Verification/PARITY-AND-EQUIVALENCE.md`](02-Verification/PARITY-AND-EQUIVALENCE.md) for the oracle contract and equivalence proofs.
+3. Read [`01-Architecture/ARCHITECTURE.md`](01-Architecture/ARCHITECTURE.md) and [`01-Architecture/CLI-REFERENCE.md`](01-Architecture/CLI-REFERENCE.md) before modifying code.
+4. Read [`02-Verification/DECLARED-LIMITS.md`](02-Verification/DECLARED-LIMITS.md) before triaging corpus exclusions or CLI refusals.
+5. Read [`03-Performance/CPU-SCALING-CAMPAIGN.md`](03-Performance/CPU-SCALING-CAMPAIGN.md) and [`03-Performance/PERFORMANCE-CENSUS.md`](03-Performance/PERFORMANCE-CENSUS.md) before proposing optimizations.

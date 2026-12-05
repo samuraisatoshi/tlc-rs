@@ -1,106 +1,89 @@
-# AGENTS.md — tla-rs
+# AGENTS.md — `tlc-rs` (`tla-rs`)
 
-Complementa `/Users/jfoc/AGENTS.md` (regras gerais do dono). Aqui só o que é **deste** repositório.
-Leia as duas coisas antes de tocar em arquivo.
+Read `/Users/jfoc/AGENTS.md` alongside the repository rules below before editing any file in this workspace.
 
-## 1. Objetivo do projeto
+## 1. Project Objective
 
-Porte em Rust do TLC (TLA+ Tools 2.19 / v1.7.4, commit `5a47802`). O critério é **paridade byte a byte**
-com o jar pinado. O ASB não é critério de correção. O jar de referência está em `.refs/tlaplus-v1.7.4`
-e é a fonte da verdade quando o código Rust e a intuição discordarem.
+`tlc-rs` ports TLC (`TLA+ Tools 2.19` / `v1.7.4`, commit `5a47802`) to Rust.
+**Byte-for-byte parity** with `.refs/tla2tools.jar` is the sole acceptance criterion.
+The reference source in `.refs/tlaplus-v1.7.4` overrides intuition whenever Rust code and expectations disagree.
 
-## 2. Board (MCP ASB kanban)
+## 2. Board Governance (MCP Agent-C / ASB Kanban)
 
-`workspace_id` = `TLA-RS` · épico = `EP-TLA-RS` · cards `CD-TLARS-NNN` · cardtasks `CD-TLARS-NNN-TNN`
-· sprints `SP-TLARS-NNN`.
+Workspace ID: `TLA-RS` · Epic: `EP-TLA-RS` · Cards: `CD-TLARS-NNN` · Cardtasks: `CD-TLARS-NNN-TNN` · Sprints: `SP-TLARS-NNN`.
 
-Hierarquia: **épico → sprint → card → cardtask**. Um card só entra em sprint ativa; um cardtask só
-entra em `doing` com o contrato preenchido. Nada de trabalho sem card.
+Hierarchy: **epic -> sprint -> card -> cardtask**.
+Do not edit code without an active sprint card and a cardtask in `doing`.
 
-Antes de escrever qualquer linha:
+Before writing any line of code:
 
-1. `domainmap.query` — provar que a entidade não existe (estender antes de inventar).
-2. Card no sprint ativo, com escopo (problema + valor + fronteiras, **sem** nome de classe/método),
-   ≥ 2 critérios de aceite testáveis, estimativa e épico.
-3. `cardtask.decompose` e a cardtask alvo em `doing`.
-4. `context.session-start` da sprint (ver §4).
-5. Todos da cardtask registrados (`context.todo-add`) antes do primeiro commit.
+1. Run `domainmap.query` to verify that no equivalent entity already exists.
+2. Create a card in the active sprint with scope, `>= 2` testable acceptance criteria, estimate, and epic.
+3. Run `cardtask.decompose` and transition the target cardtask to `doing`.
+4. Start or reuse the sprint context session via `context.session-start` (see Section 4).
+5. Register cardtask todos via `context.todo-add` before creating the first commit.
 
-## 3. Branches
+## 3. Branch Lifecycle
 
-`sprint/SP-TLARS-NNN` → `staging` → `main` (release, com tag `vX.Y.Z`).
+Promotion flow: `sprint/SP-TLARS-NNN` -> `staging` -> `main` (tagged `vX.Y.Z`).
 
-- Trabalho acontece na branch da sprint; `feature/CD-TLARS-NNN-…` pode ser cortada dela para um card.
-- Card em `done`: merge na branch da sprint. Sprint fechada: merge em `staging`.
-- **`staging` é onde roda a regressão completa** (as 11 réguas); só depois de verde vai para `main`.
-- `main` recebe tag de release (`v0.1.0` é a primeira). Nunca commitar direto em `staging` nem em `main`.
-- CI: camada 1 em todo push (fmt, clippy, test, 5 réguas de PlusCal); camada 2 noturna em `main`
-  (jar + dois corpus + check/eval/cli/liveness/help); bench em 8 fatias, semanal ou manual.
-- Sem push nem force-push sem aprovação explícita do dono.
+- Cut `feature/CD-TLARS-NNN-...` from the active sprint branch when needed.
+- Merge completed cards into the sprint branch; merge closed sprints into `staging`.
+- Run the full `12`-ruler regression suite on `staging` before merging into `main`.
+- Tag releases on `main` (`vX.Y.Z`); never commit directly to `staging` or `main`.
+- Never run `git push` or `git push --force` without explicit owner approval.
 
-### 3.1 A branch that is not active work is a tag (CD-TLARS-101)
+### 3.1 Inactive Branches Become Tags
 
-On 2026-12-01 the repository carried **62 local branches and 29 on `origin`**, and nobody could say
-which one was live. Branches are for work in flight, not for history.
+Branches hold active work in flight, never historical records.
 
-- The repository keeps three things only: `main`, `staging`, and the branches of the **active**
-  sprint. Nothing else, locally or on `origin`.
-- A finished branch becomes a tag, and then it is deleted:
-  | Tag | For |
-  |---|---|
-  | `vX.Y.Z` | a release merged into `main` |
-  | `record/CD-TLARS-NNN` | an experiment that did not enter `main`; the tag holds the code |
-  | `archive/<name>-<date>` | old lines folded into one commit with `git merge -s ours` |
-- A branch with no owner and no open card is deleted. The card, the vault note and the tag carry
-  the reason; the branch carries nothing.
-- To fold old lines without losing a commit: `git merge --no-ff -s ours --allow-unrelated-histories
-  <branch>` on one archive branch, tag that commit, delete the branches. The commit count reachable
-  from `--all` must not fall.
+- Keep only `main`, `staging`, and branches of the **active** sprint locally and on `origin`.
+- Convert every finished or abandoned branch into a tag, then delete the branch:
 
-## 4. Sessões de contexto (obrigatório)
+| Tag Format | Purpose |
+|---|---|
+| `vX.Y.Z` | Release merged into `main` |
+| `record/CD-TLARS-NNN` | Experiment not merged into `main` |
+| `archive/<name>-<date>` | Legacy branches folded via `git merge --no-ff -s ours --allow-unrelated-histories` |
 
-- **Uma sessão por sprint.** Abrir no começo do trabalho da sprint; se já existir uma aberta para o
-  workspace, reusar (o `session-start` devolve a mesma). A sessão é da sprint, não da conversa.
-- **Checkpoint** (`context.checkpoint`) a cada fatia concluída ou a cada mudança de plano.
-- **Nota por cardtask** (`context.note-add`) — ver template em §5. Uma nota por defeito, achado ou
-  decisão que outra sessão precisaria saber para não repetir o erro.
-- **Finish** (`context.session-finish`) ao fechar a sprint, com resumo do que entrou e do que ficou.
+## 4. Sprint Context Sessions
 
-## 5. Template da nota (obrigatório)
+- Open `1` context session per sprint (`context.session-start` reuses the open workspace session).
+- Record `context.checkpoint` after each completed slice or plan change.
+- Record `1` lesson note per cardtask (`context.note-add`) using the Section 5 template.
+- Close the sprint session (`context.session-finish`) with a summary of delivered and remaining items.
 
-```
-Problema:   o que quebrou ou o que se descobriu.
-Causa:      o mecanismo real (cite o arquivo:linha do Rust ou do Java).
-Efeito:     o que isso produzia (veredito errado, saída errada, retrabalho).
-Solução:    o que foi feito, e por que essa e não outra.
-Resultado:  a fixture/teste que prova, e o número antes → depois.
+## 5. Lesson Note Template
+
+```text
+Problem:   What broke or what measurement exposed.
+Cause:     Exact mechanism citing Rust or Java file:line.
+Effect:    Wrong verdict, wrong output, or wasted CPU/memory.
+Solution:  Change applied and why alternatives failed.
+Result:    Fixture/test proving the fix and before -> after metrics.
 ```
 
-Tags: `liveness`, `paridade`, `bug`, `processo`, `memoria`, `fairness`. Sem "expliquei no chat":
-o chat morre, a sessão fica.
+Allowed tags: `liveness`, `parity`, `bug`, `process`, `memory`, `fairness`.
 
-## 6. Definição de pronto (cardtask)
+## 6. Definition of Done
 
-- Compila; `cargo test --workspace` verde; `cargo clippy --workspace --all-targets -- -D warnings` limpo.
-- A fixture nova **falhava antes** da correção (ou o teste não prova nada).
-- Evidência colada no `cardtask.validate` (comando + número).
-- Nota de lição gravada (§5) e nota do card no vault atualizada.
-- Commit citando o card: `Add X (CD-TLARS-NNN)` / `Fix Y (CD-TLARS-NNN)`.
+- `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings` exit `0`.
+- `cargo fmt --all --check` exits `0` (`rustc 1.97.1`, `rustfmt 1.9.0`).
+- New regression fixtures fail before the fix and pass after the fix.
+- Paste the executed command and measured numbers into `cardtask.validate`.
+- Update [`obsidian-vault/`](obsidian-vault/README.md) only with final codebase documentation (never store kanban cards in the vault).
+- Format commit messages as `Add X (CD-TLARS-NNN)` or `Fix Y (CD-TLARS-NNN)`.
 
-## 7. Regras de paridade (aprendidas na dor)
+## 7. Parity Rules
 
-- **O jar decide, a intuição não.** Antes de "consertar" o verificador para um teste passar, leia o
-  Java equivalente em `.refs/tlaplus-v1.7.4`.
-- **Stuttering é comportamento legal.** `[]<>P` não força progresso: `[Next]_x` permite parar em
-  qualquer estado. Propriedade de teste tem de ser insensível a stuttering.
-- **Fixture primeiro.** Escrever o caso que falha, rodar, ver falhar, só então corrigir.
-- **Compilar a cada edição de `match` grande.** Perder um braço é silencioso (já aconteceu com `Bool`).
-- **Nada de reformatar o repositório.** `rustfmt` só nos arquivos tocados: o repo não é `fmt`-clean
-  e `cargo fmt` solto arrasta ~50 arquivos alheios.
-- **Sem `panic!` como tratamento.** Erro de avaliação vira código `EC`; `panic` é defeito de
-  implementação e aparece como `Defect`.
+- **The jar decides**: Inspect `.refs/tlaplus-v1.7.4` before changing evaluator or checker semantics.
+- **Stuttering is legal**: `[Next]_x` permits stuttering; temporal test properties must stay stuttering-insensitive.
+- **Fixture first**: Write the failing test case, observe failure, then implement the fix.
+- **Compile after large `match` edits**: Catch missing enum arms immediately.
+- **Format touched files**: Keep `cargo fmt --all --check` green across the workspace.
+- **Never use `panic!` for TLA+ errors**: Map evaluation faults to `EC` codes; unhandled panics are `EXIT_DEFECT` (`3`).
 
-## 8. Comandos
+## 8. Standard Commands
 
 ```sh
 cargo test --workspace
@@ -108,83 +91,42 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-A formatação é a do workspace inteiro (CD-TLARS-036): `cargo fmt --all --check` sai 0 no HEAD.
-Canal fixado por medição: `rustc 1.97.1` (Homebrew) e `rustfmt 1.9.0`; não há `rustup` nesta
-máquina, então `rust-toolchain.toml` ficaria inerte — a versão fica registrada aqui.
+Live-jar rulers (`liveness-check`, `limits-check`, `robust-check`, `bench-check`) require Java and `.refs/tla2tools.jar`; `check-check`, `eval-check`, and `cli-check` require `.refs/tlaplus-v1.7.4`.
+Never measure wall-clock or CPU performance while another build or workload runs on the machine.
 
-Réguas contra o jar (exigem Java e o corpus): `xtask check-check`, `eval-check`, `cli-check`,
-`help-check`, `robust-check`, `oracle-run`. **Não medir desempenho com outra carga de CPU na máquina** (compilar ou
-testar outro projeto invalida a régua de parede).
+## 9. Prediction-First Adversarial Review
 
-## 9. Review adversarial (prediction-first)
+Treat external reviewer models as falsification generators, never as merge gates (`15 / 16` prose liveness findings were false positives).
+Assign at most `1` blind role per decision:
 
-Um modelo revisor externo é **máquina de falsificação**, não oráculo. Medição que fixou a regra:
-duas rodadas de "review de fidelidade" sobre os commits do liveness deram **16 achados e 1 real**
-(memória dos sucessores); 11 de 12 da primeira rodada não sobreviveram ao Java, e a segunda pediu
-um experimento já feito. O erro é sempre o mesmo: o revisor lê Java e Rust de segunda mão e erra
-**qual classe/método roda** (já aconteceu com `DiskGraph` vs `TableauDiskGraph`, com o overload
-recursivo de `addNextState` e com `ParseAlgorithm`). Parecer dele não é gate.
+- **Jar Cartographer**: Maps exact Java `file:line` call chains and dead code for a specification without seeing your hypothesis.
+- **Falsification Generator**: Runs `N` experiments with `command` plus expected output if true vs false, pasting raw outputs only.
+- **Ruler Auditor**: Audits normalizers, denominators, timeouts, and oracle validity without seeing your parity claim.
 
-Três papéis, **um por decisão** — nunca "rodada 2 sobre a triagem":
+Discard any finding—external or self-generated—that lacks an executed command and pasted output.
 
-- **Cartógrafo do jar** (antes de codificar hipótese): "quais classes e métodos do jar executam
-  para a spec X, cadeia de chamadas, `arquivo:linha`; o que é código morto". Prompt **cego**: sem
-  a minha hipótese. Serve para não ler o arquivo errado.
-- **Gerador de falsificação** (protocolo prediction-first): N experimentos com `comando` + saída
-  esperada **se a hipótese for verdadeira e se for falsa**. Ele **executa** e cola a saída. Sem
-  veredito, sem prosa.
-- **Auditor da régua** (antes de declarar número de paridade): ataca a **medição** —
-  normalização que mascara diferença, denominador, oráculo inválido, timeout tratado como igual.
-  Prompt cego.
+## 10. Prohibited Actions
 
-Regras:
+- Editing source files without an active task contract in MCP sessions.
+- Running `git push` or `git push --force` without explicit owner approval.
+- Creating `TODO.md`, `PLAN.md`, or kanban card notes inside [`obsidian-vault/`](obsidian-vault/README.md).
+- Reusing an existing `.oracle-out/<run-id>` directory across oracle runs.
+- Calling a red ruler "pre-existing" without tracing the introducing commit and measurement.
+- Running blind `grep` before `domainmap_query` and `domainmap_rag-search` in MCP sessions.
+- Treating empty `domainmap_impact` results as zero callers (Rust `domainmap` emits `implements` edges only).
 
-- **Sem comando executado e saída colada, o achado é descartado sem triagem.** Vale para mim
-  também: sem dado direto, é hipótese.
-- Uma pergunta por papel; correlacione modelos diferentes entre papéis quando possível.
-- Nenhum papel julga fidelidade, assina spec ou vira condição para `done`.
-- Quando a dúvida for factual, **instrumentar o jar** (recompilar a classe por cima do jar) vale
-  mais do que qualquer parecer: foi assim que saíram todas as descobertas do liveness.
+### 10.1 Domain Map Refresh on Release
 
-## 10. Não fazer
+Every `vX.Y.Z` release runs `domainmap_analyze` and `domainmap_rag-index` (`force = true`).
+Verify that `domainmap_query` line numbers match the live file before closing a release.
 
-- Abrir código sem cardtask em `doing`.
-- Fechar cardtask sem nota de lição e sem evidência.
-- `push`/`force-push` sem aprovação explícita do dono.
-- Criar `TODO.md`/`PLAN.md`/roadmap em arquivo: o board é o único lugar.
-- Rodar o jar sem run-id próprio em `.oracle-out` (não sobrescrever rodada existente).
-- Tratar parecer de revisor como gate: sem comando que reproduza, não vale.
-- Chamar uma régua vermelha de "pré-existente" sem antes procurar o motivo na sessão da sprint
-  (`context_search`) e no censo/relatório. Sou o único autor: vermelho é meu, e a pergunta é
-  quando e por quê — a memória é a sessão, não a lembrança.
-- Ler arquivo ou escavar com `grep` antes de localizar pelo mapa de domínio: a ordem é
-  `domainmap_query` (nome → `arquivo:linha`, e confere se é o código de agora),
-  `domainmap_rag-search` (conceito → entidades), `domainmap_impact`/`domainmap_dependents`
-  (raio de impacto), e só então ler/rodar. **Em Rust o analyze não emite call edges**
-  (`TotalRelations` só `implements`), então `impact`/`dependents` voltam vazios **com aviso**:
-  "quem chama" se mede por busca de uso, e vazio não significa "sem dependentes".
+## 11. Agent Text Standard (ASD-STE100)
 
-### 10.1 Uma release atualiza o mapa e o índice (CD-TLARS-102)
+Write all documentation and agent responses in **ASD-STE100 Simplified Technical English**:
 
-Em 2026-12-01 o mapa tinha quatro dias e apontava `StateMut` na linha 19 onde o arquivo tinha 26;
-504 arquivos `.rs` haviam mudado, e o índice do domínio não tinha job nenhum. **Um mapa velho é
-pior que mapa nenhum: ele responde com confiança.**
-
-- Toda release (tag `vX.Y.Z`) roda `domainmap_analyze` e, com `force`, `domainmap_rag-index`.
-- A conferência é a linha: o mapa diz `arquivo:linha` de um símbolo conhecido, o arquivo diz a
-  linha dele, e as duas têm de bater. Divergiu, o mapa está velho e a release não fechou.
-- A busca de prova é uma entidade que só existe no código novo: se ela não sai, o índice é velho.
-
-## 11. Agent text (CD-TLARS-111)
-
-Every agent writes in **ASD-STE100 English**. The standard exists to remove doubt, not to decorate.
-
-- One idea per sentence. At most 20 words per sentence.
-- Active voice. Simple present. Name the actor.
-- No preamble, no restatement of the request, no closing summary.
-- A status is a table or at most five lines. A paragraph that fits in a line is a defect.
-- Every number carries its unit and its source: `7,38 s`, `68 tests`, `arquivo:linha`.
-- An adjective with no number is not a finding: "much faster" is not a result.
-- Write what was done, what was measured, and what is missing. In that order.
-
-
+- Express `1` idea per sentence in at most `20` words.
+- Use active voice, simple present tense for facts, and imperative mood for procedures.
+- Name the actor explicitly in every descriptive sentence.
+- Omit preambles, request restatements, hedges, and closing summaries.
+- Present status updates as tables or at most `5` lines.
+- Attach a unit and a source (`file:line` or command) to every number; omit unmeasured adjectives.

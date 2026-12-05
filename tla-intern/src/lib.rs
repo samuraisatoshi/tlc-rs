@@ -4,7 +4,7 @@
 //! No jar, cada nome ou cadeia ganha um número (`tok`) na ordem da primeira internação, numa
 //! tabela global, e o programa compara cadeias, valores de modelo e nomes de campo de registro por
 //! esse número (e não pelo texto) e estende o fingerprint de uma cadeia com ele. A sequência de
-//! internações é, portanto, comportamento: veja a decisão D20 do vault.
+//! internações é, portanto, comportamento (`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`).
 //!
 //! A tabela é uma só para o processo, como `UniqueString.internTbl` é `static` no jar: duas threads
 //! que internam o mesmo texto recebem o mesmo número, e a impressão digital não muda com o número

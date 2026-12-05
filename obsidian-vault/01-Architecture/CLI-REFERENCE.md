@@ -1,0 +1,72 @@
+---
+title: CLI, Exit Codes, Extensions, and Help Seals
+project: tlc-rs
+version: v0.4.0
+updated: 2026-12-04
+---
+
+# CLI Reference and Extensions
+
+`tla-cli` builds the `tlc-rs` executable (`tla-cli/Cargo.toml:13`) and reproduces the `tlc2.TLC` 2.19 command-line interface.
+Opt-in limits, priority, and history use `--tlcrs-*` flags (`TLCRS_*` variables), while worker bounds use `-workers-min`/`-max` (`TLARS_WORKERS*`).
+
+## 1. Process Exit Codes
+
+`tlc-rs` preserves all `tlc2.output.EC` exit codes and reserves `3` disjoint codes (`2`, `3`, `4`) in `tla-cli/src/refusal.rs:6-16`.
+
+| Exit Code | Source | Meaning |
+|---:|---|---|
+| `0` | `EC` | Model checking completed with `0` errors |
+| `1` | `tla-cli` | Command-line usage error or invalid `--tlcrs-*` argument |
+| `2` | `EXIT_REFUSED` | Explicit refusal of an unsupported option combination or foreign binary checkpoint |
+| `3` | `EXIT_DEFECT` | Internal implementation defect or tampered `tla-seal` help manifest |
+| `4` | `EXIT_LIMIT` | Execution stopped at a requested `--tlcrs-max-*` resource limit |
+| `10` | `EC` | `ASSUME` violation |
+| `11` | `EC` | Deadlock reached |
+| `12` | `EC` | Safety invariant or implied-action violation |
+| `13` | `EC` | Temporal liveness property violation |
+| `14` | `EC` | `Assert` failure during evaluation |
+| `75` | `EC` | Runtime evaluation error in `SPECIFICATION` / `INIT` / `NEXT` |
+| `76` | `EC` | Runtime evaluation error in `INVARIANT` |
+| `77` | `EC` | Runtime evaluation error in `PROPERTY` (liveness) |
+| `150` | `EC` | TLA+ specification lexical, syntax, or semantic error |
+| `151` | `EC` | `.cfg` configuration file parse or binding error |
+| `255` | `tlc2.TLC` | Unclassified exception matching upstream `tlc2.TLC` behavior |
+
+## 2. Standard `tlc2.TLC` Options
+
+`tlc-rs` passes all `97` directed CLI cases in `xtask/cli-fixtures/cases.tsv` (`87` `same` + `10` `agent-help`, `0` diffs):
+
+- **Model and search**: `-modelcheck`, `-config <file>`, `-workers <N|auto>`, `-dfid <depth>`, `-deadlock`, `-continue`, `-cleanup`, `-metadir <dir>`.
+- **Simulation**: `-simulate [num=N,file=...]`, `-depth <N>`, `-seed <N>`, `-aril <N>`.
+- **Liveness and traces**: `-lncheck <default|final|...>`, `-dump [dot,...] <file>`, `-recover <id>`, `-checkpoint <minutes>`, `-difftrace`.
+- **Output**: `-tool`, `-coverage <min>`, `-nowarning`, `-terse`, `-userFile <file>`, `-debug`, `-view`, `-gzip`, `-generateSpecTE [nomonolith]`.
+- **Tuning**: `-fp <0..130>`, `-fpbits <0..30>`, `-fpmem <0..1|MB>`, `-maxSetSize <N>`.
+
+## 3. Opt-In `--tlcrs-*` and Worker Pool Extensions
+
+Command-line flags override matching environment variables (`tla-cli/src/limits.rs:1`, `tla-cli/src/history/request.rs:1`, `tla-cli/src/workers.rs:11-19`).
+
+| Flag | Environment Variable | Accepted Values | Behavior |
+|---|---|---|---|
+| `--tlcrs-max-time` | `TLCRS_MAX_TIME` | Duration up to `365d` (`MAX_SECONDS`) | Stops search at deadline and exits with code `4` |
+| `--tlcrs-max-output` | `TLCRS_MAX_OUTPUT` | Byte size up to `1 TiB` (`MAX_BYTES`) | Stops search at output cap and exits with code `4` |
+| `--tlcrs-max-memory` | `TLCRS_MAX_MEMORY` | Byte size up to `1 TiB` | Tracks live heap bytes in `Counting` allocator (`tla-cli/src/main.rs:6`); exits `4` |
+| `--tlcrs-max-disk` | `TLCRS_MAX_DISK` | Byte size or `1%..100%` | Caps disk writes by fixed bytes or initial free user disk space; exits `4` |
+| `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
+| `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |
+| `--tlcrs-home` | `TLCRS_HOME` | Directory path | Overrides the managed run-history root directory |
+| `--tlcrs-history-keep` | `TLCRS_HISTORY_KEEP` | Positive integer `N` | Retains at most `N` recorded runs |
+| `--tlcrs-history-max-size` | `TLCRS_HISTORY_MAX_SIZE` | Byte size up to `1 TiB` | Prunes oldest recorded runs above total byte budget |
+| `--tlcrs-runs` | — | `list`, `show <h>`, `clean (--hash <h>\|--run <r>\|--older-than <d>\|--all)` | Queries or deletes recorded runs (`--tlcrs-runs` must be argument `1`) |
+| `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
+| `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |
+
+## 4. Integrity-Sealed Agent Help (`tla-seal`)
+
+- **Entry forms**: `-h`, `-help`, `--help`, `<topic> -h`, and `--help-llm <words>` print deterministic ASCII help (`tla-cli/src/help/agent-help.txt`).
+- **Synonyms**: `--help-llm` resolves `114` `@synonym` entries (`tla-cli/src/help/query.rs`) and suggests up to `3` Damerau-Levenshtein matches (`tla-cli/src/help/suggest.rs`).
+- **Unknown tokens**: `--help-llm` exits `1` on unknown words and truncates echoed input at `40` characters.
+- **SHA-256 verification**: Before printing, `tla-seal::verify` (`tla-seal/src/lib.rs:13`) checks corpus and topic SHA-256 digests against `golden/help-seals.tsv`.
+- **Tamper refusal**: On hash mismatch, `tlc-rs` suppresses stdout, prints `help_tampered` (`tla-cli/src/refusal.rs:38`), and exits with code `3`.
+- **Regeneration**: Edit `agent-help.txt`, run `cargo xtask help-seal`, and verify `242 / 242` requests with `cargo xtask help-check`.

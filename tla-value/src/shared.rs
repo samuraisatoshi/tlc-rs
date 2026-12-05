@@ -1,5 +1,5 @@
 //! A list that several owners share. It becomes read-only when it is final.
-//! Design: obsidian-vault/12-Scope-Docs/CD-TLARS-104-lock-free-reads.md
+//! Design: obsidian-vault/01-Architecture/ARCHITECTURE.md
 
 use std::fmt;
 use std::sync::OnceLock;

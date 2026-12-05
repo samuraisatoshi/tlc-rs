@@ -1,0 +1,137 @@
+# Build and attach prebuilt multi-platform release binaries + SHA256SUMS.txt to GitHub Releases.
+# Preserves GitHub's automatic Source code (.tar.gz / .zip) archives untouched.
+name: Release Binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach binaries to (e.g. v0.4.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NO_COLOR: "1"
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+            ext: ""
+            native: true
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            archive: tar.gz
+            ext: ""
+            native: true
+          - target: aarch64-apple-darwin
+            os: macos-14
+            archive: tar.gz
+            ext: ""
+            native: true
+          - target: x86_64-apple-darwin
+            os: macos-14
+            archive: tar.gz
+            ext: ""
+            native: false
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+            ext: ".exe"
+            native: true
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          fetch-depth: 1
+
+      - name: Rust toolchain (1.97.1)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          cargo build --release --locked -p tla-cli --target "${{ matrix.target }}"
+
+      - name: Smoke-check native binary seal
+        if: matrix.native
+        shell: bash
+        run: |
+          set -euo pipefail
+          "target/${{ matrix.target }}/release/tlc-rs${{ matrix.ext }}" --help-llm general >/dev/null
+
+      - name: Package release archive
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          TARGET: ${{ matrix.target }}
+          ARCHIVE: ${{ matrix.archive }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          set -euo pipefail
+          PKG="tlc-rs-${TAG}-${TARGET}"
+          mkdir -p "stage/${PKG}" dist
+          cp "target/${TARGET}/release/tlc-rs${EXT}" "stage/${PKG}/"
+          cp LICENSE NOTICE README.md "stage/${PKG}/"
+          if [ "${ARCHIVE}" = "tar.gz" ]; then
+            tar -C stage -czf "dist/${PKG}.tar.gz" "${PKG}"
+          else
+            (cd stage && 7z a -tzip "../dist/${PKG}.zip" "${PKG}")
+          fi
+          ls -lh dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: checksums + upload to GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform archives
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt and attach to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -lh
+          sha256sum tlc-rs-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release upload "${TAG}" tlc-rs-* SHA256SUMS.txt --clobber -R "${{ github.repository }}"

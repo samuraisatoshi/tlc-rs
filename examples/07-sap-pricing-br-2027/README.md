@@ -1,28 +1,22 @@
-# SAP S/4HANA Pricing Validation — Brazil 2027 Tax Reform (`LC 214/2025`)
+# Example 07 — SAP S/4HANA Pricing Validation for Brazil 2027 Tax Reform
 
-`SapPricingBr2027.tla` verifies an SAP Pricing Procedure (`V/08` condition steps) for the `2027` Brazilian consumption tax rules.
+## 1. Engineering Problem
 
-## 1. Modeled SAP Condition Steps and `2027` Statutory Rules
+In `2027`, Brazil's Tax Reform (`EC 132/2023` and `LC 214/2025`) extinguishes `PIS`/`COFINS`, activates federal `CBS` (`~8.8%`) and test `IBS` (`0.1%`) calculated **outside the price (*por fora*)**, keeps `ICMS` active, adds `Imposto Seletivo` (`IS`) into the `CBS`/`IBS` base, and introduces **Split Payment** settlement.
 
-| SAP Condition | Variable | `2027` Rule (`EC 132/2023` & `LC 214/2025`) |
-|---|---|---|
-| `PR00` | `pr00` | Catalog item price in centavos (`10000` or `20000`) |
-| `RA01` | `discount` | Unconditional discount (`0` or `1000`), excluded from `vBC` |
-| `JIC1` | `jicms` | State `ICMS` (`0%`, `12%`, `18%`), remains active in `2027` |
-| `JSEL` | `jsel` | Federal `Imposto Seletivo` (`10%` on `SELETIVO` items), enters `vBC` |
-| `JPIS` / `JCOF` | `jpis`, `jcof` | Extinguished in `2027` (`0` centavos) |
-| `BASB` | `vbc` | `CBS`/`IBS` base *por fora*: `(pr00 - discount) + jsel` (excludes `ICMS`, `CBS`, `IBS`) |
-| `JCBS` | `jcbs` | Federal `CBS` (`8.8%` = `88` permille on `vbc`) |
-| `JIBS` | `jibs` | State and municipal `IBS` `2027` test rate (`0.1%` = `1` permille on `vbc`) |
-| `NF_TOTAL` | `nfTotal` | Invoice total `(pr00 - discount) + jsel + jcbs + jibs` |
-| `SPLIT` | `treasurySplit`, `supplierReceived`, `buyerCredit` | Financial Split Payment conserving `nfTotal` and gating buyer tax credit |
+When SAP teams adapt `RVABRA`/`TAXBRA` condition tables (`V/08`), pointing the `BASB` base step to a legacy subtotal that still includes `ICMS` silently overcharges `CBS` and `IBS` on taxed items while passing basic zero-ICMS unit tests.
 
-## 2. Two Configurations and Their Verdicts
+## 2. `.cfg` Configuration Rationale
 
-1. **`SapPricingBr2027.cfg` (`LegacyBaseBug = FALSE`) — Compliant Schema**:
-   - Passes all `5` invariants across all `144` reachable states (`exit=0`, `VALID_EXHAUSTIVE`, `proof=yes`, `0` dead actions).
-   - Output files: `report.tsv`, `report.html`, and `stdout.txt`.
-2. **`SapPricingBr2027_Buggy.cfg` (`LegacyBaseBug = TRUE`) — `From-To` Base Contamination Defect**:
-   - Models a common `RVABRA`/`TAXBRA` migration mistake where `BASB` includes `JIC1` (`ICMS`) inside `vbc`.
-   - Fails `PorForaNonCascadingBase` in `2` steps (`exit=12`, `INVARIANT_VIOLATED`, `proof=no`).
-   - Output files: `report-buggy.tsv`, `report-buggy.html`, and `stdout-buggy.txt`.
+### Why Discrete Representative Domains Avoid State Explosion
+Instead of testing `1..1000000` centavos, `SapPricingBr2027.tla` picks one representative value per equivalence class (`2 * 2 * 3 * 3 = 36` initial combinations, `144` total states across `4` billing stages):
+
+- **`BasePrices = {10000, 20000}`** (R\$ 100,00 and R\$ 200,00 in centavos): Scaling to centavos keeps `0.1%` (`1` permille) and `8.8%` (`88` permille) in exact integer arithmetic without floating-point drift.
+- **`Discounts = {0, 1000}`**: Tests both no-discount and unconditional-discount (`RA01`) exclusion from `vBC` (`LC 214/2025` Art. 12).
+- **`ItemClasses = {"STANDARD", "SELETIVO", "ISENTO_CBS_IBS"}`**: Covers regular items, excise-taxed items (`JSEL` enters `vBC`), and tax-exempt items (`vbc = 0`).
+- **`IcmsRates = {0, 12, 18}`**: `0%` passes even buggy schemas, whereas `12%` and `18%` immediately expose `ICMS` cascading into `vBC`!
+- **`Completed` action + `-coverage 1`**: Verifies every billing stage (`draft -> priced -> billed -> settled_split`) fires `36` times with `0` dead actions.
+
+### Two `.cfg` Files Comparing Before and After Fix
+1. **`SapPricingBr2027_Buggy.cfg` (`LegacyBaseBug = TRUE`)**: Simulates `BASB` reading `net + IS + ICMS`. Fails `PorForaNonCascadingBase` in `2` steps (`exit=12`, `report-buggy.tsv`, `report-buggy.html`).
+2. **`SapPricingBr2027.cfg` (`LegacyBaseBug = FALSE`)**: Uses `BASB = net + IS` (*por fora*). Proves all `5` statutory invariants across all `144` states in `5.5 ms` (`exit=0`, `proof=yes`, `report.tsv`, `report.html`).

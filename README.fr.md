@@ -47,6 +47,7 @@ Pour construire `tlc-rs`, le flux d'ingénierie a encadré chaque tour de codage
 
 Toute la documentation technique suit la norme **ASD-STE100** et reflète la base de code `v0.4.0` :
 
+- **Wiki Officiel (Édition Humaine + Édition LLM par chapitre)** : [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Index du coffre documentaire et ordre de lecture** : [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **Architecture système et les `11` crates de l'espace de travail** : [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **Options CLI, codes de sortie, extensions `--tlcrs-*` et `tla-seal`** : [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
@@ -133,7 +134,7 @@ Le dossier `golden/` conserve le manifeste versionné ainsi que le motif d'exclu
 | `eval-check` | **`297 / 297`**, `1` exclu | Évaluateur BFS borné (`1,000` états) et ordre des successeurs |
 | `cli-check` | **`295 / 295`**, décisions **`294 / 294`**, dirigés **`87 / 0`** | Options CLI du processus, stdout/stderr et codes de sortie |
 | `liveness-check` | **`27 / 27`**, `1` exclu | Propriétés temporelles, équité `WF`/`SF` et traces en lasso |
-| `help-check` | **`242 / 242`** | Rubriques d'aide LLM scellées par intégrité et requêtes `--help-llm` |
+| `help-check` | **`285 / 285`** | Rubriques d'aide LLM scellées par intégrité et requêtes `--help-llm` |
 | `limits-check` | **`18 / 18`** (`0` diff) | Limites de mémoire, temps, sortie, disque, options et signaux |
 | `robust-check` | **`699`** cas (**`671`** égaux, **`0`** diff, `0` panique) | `29` recettes d'entrées malformées plus `18` exécutions concurrentes |
 | `pcal-port` | **`89 / 89`** comparables | AST de l'analyseur `pcal.trans` |
@@ -149,9 +150,23 @@ Consultez [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.
 
 ## Installer, compiler, tester et exécuter
 
-### Installer le binaire précompilé (aucun compilateur requis)
+### Installer via Homebrew, Script Distant ou Harnesses d'Agents
 
-Téléchargez l'archive précompilée et `SHA256SUMS.txt` correspondant à votre plateforme (Linux `x86_64` / `aarch64`, macOS `aarch64` / `x86_64` ou Windows `x86_64`) depuis [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) :
+```sh
+# 1. Homebrew Tap (macOS et Linux — binaire classique ou plugins choisis)
+brew tap samuraisatoshi/tap
+brew install tlc-rs                                         # binaire CLI classique seul
+brew install tlc-rs-addons && tlc-rs-plugin install grok    # optionnel : antigravity, claude, opencode, codex, grok, hermes, cursor, all
+
+# 2. Installateur distant en 1 ligne avec vérification SHA-256 (Linux / macOS)
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh -s -- --host antigravity,grok
+
+# 3. Découverte directe depuis GitHub
+npx skills add samuraisatoshi/tlc-rs -g
+```
+
+Ou téléchargez manuellement l'archive et vérifiez `SHA256SUMS.txt` depuis [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (voir [`addons/homebrew/README.fr.md`](addons/homebrew/README.fr.md)) :
 
 ```sh
 # Exemple (Linux x86_64 ou macOS Apple Silicon : ajustez TARGET en conséquence)

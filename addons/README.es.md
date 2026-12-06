@@ -6,6 +6,7 @@ Todos los componentes en `addons/` son **100% opcionales y desacoplados** del us
 
 | Add-on | Ruta | Descripción |
 | :--- | :--- | :--- |
-| **Paquetes de Plugins Multi-Host** | [plugins/](./plugins/) y [pack-plugins.sh](./pack-plugins.sh) | Manifiestos listos para **Antigravity**, **Grok Build CLI**, **OpenAI Codex**, **Hermes** y **Cursor**, reutilizando [SKILL.md](../.agents/skills/tlc-rs/SKILL.md). |
-| **Contrato de Security Proxy** | [mcp-proxy/README.es.md](./mcp-proxy/README.es.md) | Especificación Zero-Trust `HTTPS / mTLS / OAuth 2.1 <-> STDIO` para **Grok Bot** y pasarelas en la nube con `--tlcrs-mcp-root` y `--tlcrs-mcp-mode`. |
+| **Homebrew Tap e Instalador Remoto** | [homebrew/README.es.md](./homebrew/README.es.md), [install.sh](./install.sh), [tlc-rs-plugin](./tlc-rs-plugin) | Instalación automática mediante `brew tap samuraisatoshi/tap` o `install.sh` en `1` línea (`--host <harness>`). |
+| **Plantillas de Plugins Multi-Host** | [plugins/](./plugins/) y [build-release-addons.sh](./build-release-addons.sh) | Manifiestos empaquetados en GitHub Actions para **Antigravity**, **Grok**, **Codex**, **Hermes** y **Cursor**. |
+| **Contrato de Security Proxy** | [mcp-proxy/README.es.md](./mcp-proxy/README.es.md) | Especificación Zero-Trust `HTTPS / mTLS / OAuth 2.1 <-> STDIO` para **Grok Bot** y pasarelas cloud (`--tlcrs-mcp-root`, `--tlcrs-mcp-mode`). |
 | **Generador Mermaid Statechart** | [statechart/trace-to-mermaid.py](./statechart/trace-to-mermaid.py) | Conversor sin JVM de `tlcrs.trace.v1` JSON o `-dump dot` a diagramas Mermaid `stateDiagram-v2`. |

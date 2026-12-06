@@ -47,6 +47,7 @@ Para construir o `tlc-rs`, o fluxo de engenharia governou cada turno de codifica
 
 Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base de código `v0.4.0`:
 
+- **Wiki Oficial (Edição Humana + Edição LLM por capítulo)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Índice do vault e ordem de leitura**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **Arquitetura do sistema e os `11` crates do workspace**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **Flags de CLI, códigos de saída, extensões `--tlcrs-*` e `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
@@ -133,7 +134,7 @@ O diretório `golden/` armazena o manifesto versionado e o motivo documentado de
 | `eval-check` | **`297 / 297`**, `1` excluído | Avaliador em BFS limitada (`1,000` estados) e ordem de sucessores |
 | `cli-check` | **`295 / 295`**, decisões **`294 / 294`**, direcionados **`87 / 0`** | Flags de CLI de processo, stdout/stderr e códigos de saída |
 | `liveness-check` | **`27 / 27`**, `1` excluído | Propriedades temporais, justiça `WF`/`SF` e traces em laço (lasso) |
-| `help-check` | **`242 / 242`** | Tópicos de ajuda para LLMs selados por integridade e consultas `--help-llm` |
+| `help-check` | **`285 / 285`** | Tópicos de ajuda para LLMs selados por integridade e consultas `--help-llm` |
 | `limits-check` | **`18 / 18`** (`0` diffs) | Limites de memória, tempo, saída, disco, opções e sinais |
 | `robust-check` | **`699`** casos (**`671`** iguais, **`0`** diffs, `0` panics) | `29` receitas de entrada malformada mais `18` execuções concorrentes |
 | `pcal-port` | **`89 / 89`** comparáveis | AST do parser `pcal.trans` |
@@ -149,9 +150,23 @@ Veja [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) p
 
 ## Instalar, Compilar, Testar e Executar
 
-### Instalar Binário Pré-Compilado (Sem Necessidade de Compilador)
+### Instalar via Homebrew, Instalador Remoto ou Harnesses de Agentes
 
-Baixe o pacote pré-compilado e o arquivo `SHA256SUMS.txt` para sua plataforma (`x86_64` / `aarch64` Linux, `aarch64` / `x86_64` macOS ou `x86_64` Windows) em [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest):
+```sh
+# 1. Homebrew Tap (macOS e Linux — binário clássico ou plugins escolhidos)
+brew tap samuraisatoshi/tap
+brew install tlc-rs                                         # somente binário clássico standalone
+brew install tlc-rs-addons && tlc-rs-plugin install grok    # opcional: antigravity, claude, opencode, codex, grok, hermes, cursor, all
+
+# 2. Instalador remoto em 1 linha com verificação SHA-256 (Linux / macOS)
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh -s -- --host antigravity,grok
+
+# 3. Descoberta direta do repositório GitHub nos harnesses
+npx skills add samuraisatoshi/tlc-rs -g
+```
+
+Ou baixe manualmente o pacote e valide `SHA256SUMS.txt` em [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (veja [`addons/homebrew/README.pt-BR.md`](addons/homebrew/README.pt-BR.md)):
 
 ```sh
 # Exemplo (Linux x86_64 ou macOS Apple Silicon: ajuste TARGET conforme sua plataforma)

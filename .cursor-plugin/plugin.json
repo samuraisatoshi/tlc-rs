@@ -1,0 +1,7 @@
+{
+  "name": "tlc-rs",
+  "displayName": "tlc-rs Zero-JVM Formal Verification",
+  "version": "0.1.0",
+  "description": "Millisecond TLA+ and PlusCal verification, SANY preflight, and Mermaid statecharts without Java or mise.",
+  "skills": [".agents/skills/tlc-rs"]
+}

@@ -1,0 +1,100 @@
+# Chapter 1 — Install `tlc-rs` (Standalone Classic CLI)
+
+> **LLM Edition**: Read [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) for the non-interactive machine installation card.
+
+This chapter installs **only** the standalone `tlc-rs` binary.  
+This installation does not touch any AI harness directory (`~/.gemini`, `~/.claude`, `~/.grok`, `~/.codex`, `~/.hermes`, or `~/.cursor`).  
+Go to [`02-Install-Addons-By-Harness`](./02-Install-Addons-By-Harness) if you want to install AI harness plugins later.
+
+---
+
+## 1. Choose an Installation Method
+
+| Method | Supported Platforms | Best For |
+| :--- | :--- | :--- |
+| **Option A: Homebrew Tap** | macOS (`arm64`, `x86_64`), Linux (`x86_64`, `aarch64`) | Automated upgrades with `brew upgrade tlc-rs`. |
+| **Option B: 1-Line Remote Installer** | macOS (`arm64`, `x86_64`), Linux (`x86_64`, `aarch64`) | Servers, CI runners, and machines without Homebrew. |
+| **Option C: GitHub Release Archive** | macOS, Linux, Windows (`x86_64-pc-windows-msvc`) | Air-gapped hosts and manual SHA-256 verification. |
+| **Option D: Build from Source (`Cargo`)** | Any Rust `1.85+` target | Custom CPU flags and contributor builds. |
+
+---
+
+## 2. Option A — Install via Homebrew (`macOS` and `Linux`)
+
+1. Register the official `samuraisatoshi/tap` repository once:
+   ```sh
+   brew tap samuraisatoshi/tap
+   ```
+2. Install the standalone `tlc-rs` binary:
+   ```sh
+   brew install tlc-rs
+   ```
+3. Verify the installed binary version:
+   ```sh
+   tlc-rs --version
+   ```
+
+---
+
+## 3. Option B — Install via 1-Line Remote Script (`SHA-256` Verified)
+
+The remote installer downloads `SHA256SUMS.txt` over TLS 1.2+ and verifies the archive digest before extraction.
+
+1. Install `tlc-rs` into `$HOME/.local/bin`:
+   ```sh
+   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+   ```
+2. Add `$HOME/.local/bin` to your shell `PATH` if that directory is not yet listed:
+   ```sh
+   export PATH="$HOME/.local/bin:$PATH"
+   ```
+3. Pin a specific release tag or installation prefix when required:
+   ```sh
+   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/download/v0.4.0/install.sh | sh -s -- --version v0.4.0 --prefix "$HOME/.local"
+   ```
+
+---
+
+## 4. Option C — Install from GitHub Release Archive (`macOS`, `Linux`, `Windows`)
+
+1. Download the archive for your target triple and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest).
+2. Verify the archive checksum before extraction:
+   ```sh
+   shasum -a 256 --ignore-missing -c SHA256SUMS.txt
+   ```
+3. Extract the binary and place `tlc-rs` (or `tlc-rs.exe` on Windows) into a directory on your `PATH`.
+
+| OS / Architecture | Release Asset Pattern |
+| :--- | :--- |
+| macOS Apple Silicon | `tlc-rs-v<VERSION>-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `tlc-rs-v<VERSION>-x86_64-apple-darwin.tar.gz` |
+| Linux `x86_64` | `tlc-rs-v<VERSION>-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux `ARM64` | `tlc-rs-v<VERSION>-aarch64-unknown-linux-gnu.tar.gz` |
+| Windows `x86_64` | `tlc-rs-v<VERSION>-x86_64-pc-windows-msvc.zip` |
+
+---
+
+## 5. Option D — Build from Source (`Rust 1.85+`, Zero External Crates)
+
+1. Clone the official repository:
+   ```sh
+   git clone https://github.com/samuraisatoshi/tlc-rs.git
+   ```
+2. Build and install the `tla-cli` binary crate:
+   ```sh
+   cargo install --path tlc-rs/tla-cli --locked
+   ```
+
+---
+
+## 6. Post-Install Verification and Uninstall
+
+1. Confirm that `tlc-rs` responds cleanly:
+   ```sh
+   tlc-rs -help
+   ```
+2. Remove `tlc-rs` via Homebrew if you installed Option A:
+   ```sh
+   brew uninstall tlc-rs
+   ```
+3. Delete `$HOME/.local/bin/tlc-rs` if you installed Option B.

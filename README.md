@@ -47,6 +47,7 @@ To build `tlc-rs`, the engineering workflow governed every LLM coding turn throu
 
 All technical documentation follows the **ASD-STE100** standard and reflects the `v0.4.0` codebase:
 
+- **Official Wiki (Human + LLM Editions per chapter)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Vault index and reading order**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **System architecture and `11` workspace crates**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **CLI flags, exit codes, `--tlcrs-*` extensions, and `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
@@ -149,9 +150,23 @@ See [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) fo
 
 ## Install, Build, Test, and Run
 
-### Install Prebuilt Binary (No Compiler Required)
+### Install via Homebrew, Remote Script, or Native Agent Harnesses
 
-Download the prebuilt archive and `SHA256SUMS.txt` for your platform (`x86_64` / `aarch64` Linux, `aarch64` / `x86_64` macOS, or `x86_64` Windows) from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest):
+```sh
+# 1. Homebrew Tap (macOS and Linux — standalone CLI or optional AI plugins)
+brew tap samuraisatoshi/tap
+brew install tlc-rs                                         # standalone classic CLI only
+brew install tlc-rs-addons && tlc-rs-plugin install grok    # optional: antigravity, claude, opencode, codex, grok, hermes, cursor, all
+
+# 2. One-line SHA-256 verified remote installer (Linux / macOS)
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh -s -- --host antigravity,grok
+
+# 3. Direct GitHub repository discovery inside agent harnesses
+npx skills add samuraisatoshi/tlc-rs -g
+```
+
+Or download a specific archive and verify `SHA256SUMS.txt` manually from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (see [`addons/homebrew/README.md`](addons/homebrew/README.md)):
 
 ```sh
 # Example (Linux x86_64 or macOS Apple Silicon: set TARGET accordingly)

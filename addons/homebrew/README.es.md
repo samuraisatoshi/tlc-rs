@@ -1,0 +1,44 @@
+# Guía de Homebrew Tap e Instalación Remota de `tlc-rs` (ASD-STE100)
+
+*[English](./README.md) | [Português (BR)](./README.pt-BR.md) | [Français](./README.fr.md)*
+
+## 1. Descripción General
+
+El repositorio `samuraisatoshi/homebrew-tap` ofrece dos fórmulas independientes en macOS y Linux.  
+`tlc-rs` instala únicamente el binario clásico de terminal.  
+`tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` y los paquetes opcionales de plugins.
+
+## 2. Instalación con Homebrew (`macOS` y `Linux`)
+
+1. Registre el tap oficial una sola vez:
+   ```sh
+   brew tap samuraisatoshi/tap
+   ```
+2. Instale solo el binario clásico para uso en terminal:
+   ```sh
+   brew install tlc-rs
+   ```
+3. Instale `tlc-rs-addons` cuando requiera plugins de agentes o diagramas Mermaid:
+   ```sh
+   brew install tlc-rs-addons
+   ```
+4. Active únicamente los plugins de los *harnesses* elegidos:
+   ```sh
+   tlc-rs-plugin install antigravity grok codex
+   ```
+5. Verifique el estado activo de todos los *harnesses* compatibles:
+   ```sh
+   tlc-rs-plugin status
+   ```
+6. Desinstale cualquier plugin cuando ya no lo necesite:
+   ```sh
+   tlc-rs-plugin uninstall grok
+   ```
+
+## 3. Instalación Remota sin Homebrew (`1 Línea`)
+
+| Objetivo | Comando |
+| :--- | :--- |
+| **Solo binario clásico** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh` |
+| **Binario + plugins elegidos** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host antigravity,grok` |
+| **Binario + todos los plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host all` |

@@ -358,6 +358,7 @@ fn mcp_config_pack_plugins_and_statechart_mermaid_work_end_to_end() {
     for doc in [
         root.join("AGENTS.md"),
         root.join("addons/README.md"),
+        root.join("addons/homebrew/README.md"),
         root.join("addons/mcp-proxy/README.md"),
         root.join("addons/plugins/antigravity/rules/AGENTS.md"),
     ] {
@@ -379,4 +380,165 @@ fn mcp_config_pack_plugins_and_statechart_mermaid_work_end_to_end() {
     }
 
     let _ = fs::remove_dir_all(&dist);
+}
+
+#[test]
+fn remote_installer_tlc_rs_plugin_and_homebrew_formulas_verify_end_to_end() {
+    let root = repo_root();
+    let dir = temp_dir("brew-and-installer");
+    let rel_dir = dir.join("release");
+    let fake_home = dir.join("home");
+    let prefix_only = dir.join("prefix-only");
+    let prefix_full = dir.join("prefix-full");
+    fs::create_dir_all(&rel_dir).expect("rel");
+    fs::create_dir_all(&fake_home).expect("home");
+
+    let build_addons = Command::new("bash")
+        .arg(root.join("addons/build-release-addons.sh"))
+        .arg("v0.5.0")
+        .arg(&rel_dir)
+        .output()
+        .expect("build-release-addons");
+    assert_eq!(
+        build_addons.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&build_addons.stderr)
+    );
+
+    let mock_prep = Command::new("python3")
+        .args([
+            "-c",
+            "\
+import hashlib, pathlib, shutil, sys, tarfile
+rel, bin_src = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+targets = [
+    'aarch64-apple-darwin',
+    'x86_64-apple-darwin',
+    'aarch64-unknown-linux-gnu',
+    'x86_64-unknown-linux-gnu',
+]
+for t in targets:
+    pkg = f'tlc-rs-v0.5.0-{t}'
+    st = rel / pkg
+    st.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(bin_src, st / 'tlc-rs')
+    (st / 'LICENSE').write_text('MIT\\n', encoding='utf-8')
+    (st / 'NOTICE').write_text('NOTICE\\n', encoding='utf-8')
+    with tarfile.open(rel / f'{pkg}.tar.gz', 'w:gz') as tf:
+        tf.add(st, arcname=pkg)
+    shutil.rmtree(st)
+lines = []
+for f in sorted(rel.iterdir()):
+    if f.is_file() and f.name != 'SHA256SUMS.txt':
+        h = hashlib.sha256(f.read_bytes()).hexdigest()
+        lines.append(f'{h}  {f.name}')
+(rel / 'SHA256SUMS.txt').write_text('\\n'.join(lines) + '\\n', encoding='utf-8')
+",
+        ])
+        .arg(&rel_dir)
+        .arg(bin())
+        .output()
+        .expect("prep mock release");
+    assert_eq!(mock_prep.status.code(), Some(0));
+
+    let formula_dir = dir.join("Formula");
+    let render = Command::new("python3")
+        .arg(root.join("addons/homebrew/render-formulas.py"))
+        .args([
+            "--repo",
+            "samuraisatoshi/tlc-rs",
+            "--tag",
+            "v0.5.0",
+            "--sums",
+        ])
+        .arg(rel_dir.join("SHA256SUMS.txt"))
+        .arg("--out-dir")
+        .arg(&formula_dir)
+        .output()
+        .expect("render-formulas");
+    assert_eq!(
+        render.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&render.stderr)
+    );
+    assert!(formula_dir.join("tlc-rs.rb").is_file());
+    assert!(formula_dir.join("tlc-rs-addons.rb").is_file());
+
+    if Command::new("ruby").arg("--version").output().is_ok() {
+        for rb in ["tlc-rs.rb", "tlc-rs-addons.rb"] {
+            let chk = Command::new("ruby")
+                .arg("-c")
+                .arg(formula_dir.join(rb))
+                .output()
+                .expect("ruby -c");
+            assert_eq!(chk.status.code(), Some(0));
+        }
+    }
+
+    let base_url = format!("file://{}", rel_dir.display());
+    let solo = Command::new("sh")
+        .arg(rel_dir.join("install.sh"))
+        .args(["--version", "v0.5.0", "--prefix"])
+        .arg(&prefix_only)
+        .env("TLCRS_RELEASE_BASE_URL", &base_url)
+        .env("HOME", &fake_home)
+        .output()
+        .expect("solo install");
+    assert_eq!(
+        solo.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&solo.stderr)
+    );
+    assert!(prefix_only.join("bin/tlc-rs").is_file());
+    assert!(!fake_home.join(".grok").exists());
+
+    let selected = Command::new("sh")
+        .arg(rel_dir.join("install.sh"))
+        .args(["--version", "v0.5.0", "--prefix"])
+        .arg(&prefix_full)
+        .args(["--host", "antigravity,grok"])
+        .env("TLCRS_RELEASE_BASE_URL", &base_url)
+        .env("HOME", &fake_home)
+        .output()
+        .expect("selected install");
+    assert_eq!(
+        selected.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&selected.stderr)
+    );
+    assert!(fake_home
+        .join(".gemini/config/plugins/tlc-rs/plugin.json")
+        .is_file());
+    assert!(fake_home.join(".grok/plugins/tlc-rs/plugin.json").is_file());
+    assert!(!fake_home.join(".hermes/plugins/tlc-rs").exists());
+
+    let rm_grok = Command::new("python3")
+        .arg(prefix_full.join("bin/tlc-rs-plugin"))
+        .args(["uninstall", "grok"])
+        .env("HOME", &fake_home)
+        .output()
+        .expect("uninstall grok");
+    assert_eq!(rm_grok.status.code(), Some(0));
+    assert!(!fake_home.join(".grok/plugins/tlc-rs").exists());
+
+    fs::write(
+        rel_dir.join("SHA256SUMS.txt"),
+        "0000000000000000000000000000000000000000000000000000000000000000  bad\n",
+    )
+    .expect("tamper sums");
+    let tampered = Command::new("sh")
+        .arg(rel_dir.join("install.sh"))
+        .args(["--version", "v0.5.0", "--prefix"])
+        .arg(dir.join("prefix-bad"))
+        .env("TLCRS_RELEASE_BASE_URL", &base_url)
+        .env("HOME", &fake_home)
+        .output()
+        .expect("tampered install");
+    assert_ne!(tampered.status.code(), Some(0));
+
+    let _ = fs::remove_dir_all(&dir);
 }

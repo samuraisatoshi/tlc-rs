@@ -1,0 +1,32 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 63507] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/05-temporal-liveness-lasso/UnfairChannel.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module UnfairChannel
+Starting... (2026-12-05 23:07:16)
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-05 23:07:16.
+Checking temporal properties for the complete state space with 4 total distinct states at (2026-12-05 23:07:16)
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ delivered = FALSE
+/\ chan = "ready"
+
+State 2: <Send line 13, col 5 to line 15, col 26 of module UnfairChannel>
+/\ delivered = FALSE
+/\ chan = "in_transit"
+
+State 3: <DropPacket line 18, col 5 to line 20, col 26 of module UnfairChannel>
+/\ delivered = FALSE
+/\ chan = "lost"
+
+Back to state 2: <Retransmit line 23, col 5 to line 25, col 26 of module UnfairChannel>
+
+Finished checking temporal properties in 00s at 2026-12-05 23:07:16
+5 states generated, 4 distinct states found, 0 states left on queue.
+Finished in 00s at (2026-12-05 23:07:16)

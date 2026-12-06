@@ -1,0 +1,13 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant MutualExclusion is violated.
+WHERE	spec=BrokenMutex.tla:19:5	cfg=BrokenMutex.cfg	stage=done
+WHEN	run=-	elapsed_ms=2	depth=5
+WHO	action=EnterCS	changed_vars=pc,lockFree	dead_actions=-	workers=1
+HOW_MUCH	gen=13	dist=9	queue=1	ram_mib=0	dead_count=0	fp_coll=-
+HOW	Inspect BrokenMutex.tla:19:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	pc=(p1 :> "idle" @@ p2 :> "idle"); lockFree=TRUE
+STEP_DELTA	2	ObserveFree	BrokenMutex.tla:13:5	pc=(p1 :> "entering" @@ p2 :> "idle")
+STEP_DELTA	3	ObserveFree	BrokenMutex.tla:13:5	pc=(p1 :> "entering" @@ p2 :> "entering")
+STEP_DELTA	4	EnterCS	BrokenMutex.tla:19:5	pc=(p1 :> "cs" @@ p2 :> "entering"); lockFree=FALSE
+STEP_DELTA	5	EnterCS	BrokenMutex.tla:19:5	pc=(p1 :> "cs" @@ p2 :> "cs")

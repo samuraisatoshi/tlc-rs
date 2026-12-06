@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BIN="${TLCRS_BIN:-$ROOT/target/release/tlc-rs}"
+if [ ! -x "$BIN" ]; then
+  BIN="$(command -v tlc-rs)"
+fi
+
+run_case() {
+  local dir="$1"
+  local spec="$2"
+  shift 2
+  (
+    cd "$ROOT/examples/$dir"
+    set +e
+    "$BIN" --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
+    local rc=$?
+    set -e
+    rm -rf states
+    echo "[$dir] exit=$rc"
+  )
+}
+
+run_case "01-valid-exhaustive" "TwoPhaseCommit" -coverage 1
+run_case "02-vacuity-dead-action" "PaymentEscrow" -coverage 1
+run_case "03-invariant-violation" "BrokenMutex"
+run_case "04-deadlock" "DiningPhilosophers"
+run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
+
+(
+  cd "$ROOT/examples/07-sap-pricing-br-2027"
+  set +e
+  "$BIN" --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
+  rc_ok=$?
+  "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-report-html report-buggy.html -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
+  rc_bug=$?
+  set -e
+  rm -rf states
+  echo "[07-sap-pricing-br-2027 compliant] exit=$rc_ok"
+  echo "[07-sap-pricing-br-2027 buggy-vbc] exit=$rc_bug"
+)
+
+TMP_HOME="$(mktemp -d "${TMPDIR:-/tmp}/tlcrs-example-home.XXXXXX")"
+trap 'rm -rf "$TMP_HOME"' EXIT
+
+(
+  cd "$ROOT/examples/06-live-query-and-limit"
+  set +e
+  "$BIN" --tlcrs-history --tlcrs-home "$TMP_HOME" --tlcrs-max-time 2s --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue.tla > stdout.txt &
+  PID=$!
+  set -e
+
+  for _ in $(seq 1 40); do
+    if ls "$TMP_HOME/incoming"/*/live.tsv >/dev/null 2>&1; then
+      sleep 0.4
+      "$BIN" --tlcrs-runs query --tlcrs-home "$TMP_HOME" > live-query.tsv || true
+      "$BIN" --tlcrs-runs watch --once --tlcrs-home "$TMP_HOME" > live-watch.txt || true
+      break
+    fi
+    sleep 0.05
+  done
+
+  set +e
+  wait "$PID"
+  rc=$?
+  set -e
+  rm -rf states
+  echo "[06-live-query-and-limit] exit=$rc"
+)

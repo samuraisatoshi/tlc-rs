@@ -49,19 +49,26 @@ pub fn render_hud(tsv_text: &str) -> String {
         get("gen"),
         get("states_s")
     );
+    let fmt_eta = |raw: &str| {
+        if raw == "none" || raw == "-" {
+            raw.to_string()
+        } else {
+            format!("{raw}s")
+        }
+    };
     let _ = writeln!(
         out,
-        " QUEUE    : {} ({} states/s) | drain ETA: {}s",
+        " QUEUE    : {} ({} states/s) | drain ETA: {}",
         get("queue"),
         get("d_queue_s"),
-        get("queue_eta_s")
+        fmt_eta(get("queue_eta_s"))
     );
     let _ = writeln!(
         out,
-        " MEMORY   : {} MiB ({} B/state) | cap ETA: {}s",
+        " MEMORY   : {} MiB ({} B/state) | cap ETA: {}",
         get("ram_mib"),
         get("b_per_state"),
-        get("ram_eta_s")
+        fmt_eta(get("ram_eta_s"))
     );
     let _ = writeln!(out, " NOVELTY  : [{}] {:>3}%", bar(novelty, 24), novelty);
     let _ = writeln!(

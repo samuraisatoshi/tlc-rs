@@ -92,9 +92,11 @@ pub fn build(
             in_coverage = true;
         } else if trimmed == "End of statistics." {
             in_coverage = false;
-        } else if in_coverage && !line.starts_with(' ') {
-            if let Some(dead) = parse_dead_coverage_root(trimmed) {
-                dead_actions.push(dead);
+        } else if in_coverage {
+            if !line.starts_with(' ') {
+                if let Some(dead) = parse_dead_coverage_root(trimmed) {
+                    dead_actions.push(dead);
+                }
             }
         } else if trimmed.starts_with("Error: ") && error_line.is_none() {
             if !trimmed.starts_with("Error: The behavior up to this point is:")
@@ -467,6 +469,7 @@ fn is_untrusted_spec_line(line: &str) -> bool {
         "Implied-temporal ",
         "Model checking completed",
         "Estimates of the probability",
+        "because two distinct states",
         "calculated (optimistic)",
         "based on the actual",
         "The depth of the complete",
@@ -478,6 +481,7 @@ fn is_untrusted_spec_line(line: &str) -> bool {
         "State ",
         "Back to state ",
         "Stuttering at state ",
+        "Error:",
         "/\\",
         "@!@!@",
         "Warning:",

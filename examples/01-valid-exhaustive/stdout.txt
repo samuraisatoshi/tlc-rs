@@ -1,0 +1,64 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 63494] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/01-valid-exhaustive/TwoPhaseCommit.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TwoPhaseCommit
+Starting... (2026-12-05 23:07:16)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-05 23:07:16.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 5.0E-17
+The coverage statistics at 2026-12-05 23:07:16
+<Init line 10, col 1 to line 10, col 4 of module TwoPhaseCommit>: 1:1
+  line 11, col 5 to line 13, col 22 of module TwoPhaseCommit: 4
+<TMCommit line 31, col 1 to line 31, col 8 of module TwoPhaseCommit>: 1:1
+  line 32, col 5 to line 35, col 40 of module TwoPhaseCommit: 1
+  |line 32, col 8 to line 32, col 23 of module TwoPhaseCommit: 29
+  |line 33, col 8 to line 33, col 22 of module TwoPhaseCommit: 16
+  |line 34, col 8 to line 34, col 29 of module TwoPhaseCommit: 0
+<TMAbort line 37, col 1 to line 37, col 7 of module TwoPhaseCommit>: 5:8
+  line 38, col 5 to line 41, col 40 of module TwoPhaseCommit: 152
+  |line 38, col 8 to line 38, col 23 of module TwoPhaseCommit: 29
+  |line 40, col 8 to line 40, col 27 of module TwoPhaseCommit: 0
+<Terminated line 55, col 1 to line 55, col 10 of module TwoPhaseCommit>: 0:5
+  line 56, col 5 to line 57, col 21 of module TwoPhaseCommit: 239
+<RMPrepare line 15, col 1 to line 15, col 9 of module TwoPhaseCommit>: 6:10
+  line 16, col 5 to line 18, col 40 of module TwoPhaseCommit: 40
+  |line 16, col 8 to line 16, col 29 of module TwoPhaseCommit: 58
+  |line 17, col 8 to line 17, col 52 of module TwoPhaseCommit: 0
+<RMChooseToAbort line 20, col 1 to line 20, col 15 of module TwoPhaseCommit>: 6:10
+  line 21, col 5 to line 23, col 40 of module TwoPhaseCommit: 40
+  |line 21, col 8 to line 21, col 29 of module TwoPhaseCommit: 58
+  |line 22, col 8 to line 22, col 51 of module TwoPhaseCommit: 0
+<TMRcvPrepared line 25, col 1 to line 25, col 13 of module TwoPhaseCommit>: 5:16
+  line 26, col 5 to line 29, col 37 of module TwoPhaseCommit: 80
+  |line 26, col 8 to line 26, col 23 of module TwoPhaseCommit: 58
+  |line 27, col 8 to line 27, col 30 of module TwoPhaseCommit: 32
+  |line 28, col 8 to line 28, col 40 of module TwoPhaseCommit: 0
+<RMRcvCommit line 43, col 1 to line 43, col 11 of module TwoPhaseCommit>: 3:4
+  line 44, col 5 to line 47, col 40 of module TwoPhaseCommit: 16
+  |line 44, col 8 to line 44, col 28 of module TwoPhaseCommit: 58
+  |line 45, col 8 to line 45, col 31 of module TwoPhaseCommit: 8
+  |line 46, col 8 to line 46, col 53 of module TwoPhaseCommit: 0
+<RMRcvAbort line 49, col 1 to line 49, col 10 of module TwoPhaseCommit>: 2:6
+  line 50, col 5 to line 53, col 40 of module TwoPhaseCommit: 24
+  |line 50, col 8 to line 50, col 26 of module TwoPhaseCommit: 58
+  |line 51, col 8 to line 51, col 29 of module TwoPhaseCommit: 18
+  |line 52, col 8 to line 52, col 51 of module TwoPhaseCommit: 0
+<TypeOK line 70, col 1 to line 70, col 6 of module TwoPhaseCommit>
+  line 71, col 5 to line 73, col 30 of module TwoPhaseCommit: 29
+<TCConsistent line 75, col 1 to line 75, col 12 of module TwoPhaseCommit>
+  line 76, col 5 to line 76, col 78 of module TwoPhaseCommit: 29
+  |line 76, col 24 to line 76, col 78 of module TwoPhaseCommit: 116
+  ||line 76, col 26 to line 76, col 77 of module TwoPhaseCommit: 116
+  |||line 76, col 26 to line 76, col 50 of module TwoPhaseCommit: 116
+  |||line 76, col 55 to line 76, col 77 of module TwoPhaseCommit: 8
+  |line 76, col 19 to line 76, col 20 of module TwoPhaseCommit: 29
+End of statistics.
+61 states generated, 29 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 8.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 00s at (2026-12-05 23:07:16)

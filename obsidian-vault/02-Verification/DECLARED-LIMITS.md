@@ -1,7 +1,7 @@
 ---
 title: Declared Limits, Refusals, and Corpus Exclusions
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-04
 ---
 

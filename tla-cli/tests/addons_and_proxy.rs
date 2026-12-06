@@ -395,7 +395,7 @@ fn remote_installer_tlc_rs_plugin_and_homebrew_formulas_verify_end_to_end() {
 
     let build_addons = Command::new("bash")
         .arg(root.join("addons/build-release-addons.sh"))
-        .arg("v0.5.0")
+        .arg("v0.1.0")
         .arg(&rel_dir)
         .output()
         .expect("build-release-addons");
@@ -419,7 +419,7 @@ targets = [
     'x86_64-unknown-linux-gnu',
 ]
 for t in targets:
-    pkg = f'tlc-rs-v0.5.0-{t}'
+    pkg = f'tlc-rs-v0.1.0-{t}'
     st = rel / pkg
     st.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(bin_src, st / 'tlc-rs')
@@ -449,7 +449,7 @@ for f in sorted(rel.iterdir()):
             "--repo",
             "samuraisatoshi/tlc-rs",
             "--tag",
-            "v0.5.0",
+            "v0.1.0",
             "--sums",
         ])
         .arg(rel_dir.join("SHA256SUMS.txt"))
@@ -480,7 +480,7 @@ for f in sorted(rel.iterdir()):
     let base_url = format!("file://{}", rel_dir.display());
     let solo = Command::new("sh")
         .arg(rel_dir.join("install.sh"))
-        .args(["--version", "v0.5.0", "--prefix"])
+        .args(["--version", "v0.1.0", "--prefix"])
         .arg(&prefix_only)
         .env("TLCRS_RELEASE_BASE_URL", &base_url)
         .env("HOME", &fake_home)
@@ -497,7 +497,7 @@ for f in sorted(rel.iterdir()):
 
     let selected = Command::new("sh")
         .arg(rel_dir.join("install.sh"))
-        .args(["--version", "v0.5.0", "--prefix"])
+        .args(["--version", "v0.1.0", "--prefix"])
         .arg(&prefix_full)
         .args(["--host", "antigravity,grok"])
         .env("TLCRS_RELEASE_BASE_URL", &base_url)
@@ -532,7 +532,7 @@ for f in sorted(rel.iterdir()):
     .expect("tamper sums");
     let tampered = Command::new("sh")
         .arg(rel_dir.join("install.sh"))
-        .args(["--version", "v0.5.0", "--prefix"])
+        .args(["--version", "v0.1.0", "--prefix"])
         .arg(dir.join("prefix-bad"))
         .env("TLCRS_RELEASE_BASE_URL", &base_url)
         .env("HOME", &fake_home)

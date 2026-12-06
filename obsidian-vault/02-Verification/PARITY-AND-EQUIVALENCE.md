@@ -1,7 +1,7 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-04
 ---
 
@@ -52,7 +52,7 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 
 ### 5.1 Primary Release Rulers (`12` Rulers)
 
-| Ruler | Mode | Measured `v0.4.0` Result | What `xtask` Verifies |
+| Ruler | Mode | Measured `v0.1.0` Result | What `xtask` Verifies |
 |---|---|---|---|
 | `check-check` | Golden + `.refs/` (`golden/check-corpus.tsv`) | `267 / 267` | Safety BFS state totals, depths, exit codes, and error traces |
 | `eval-check` | Golden + `.refs/` (`golden/eval-corpus.tsv`) | `297 / 297` (`1` excluded) | Bounded BFS (`1,000` states) fingerprints and successor order |

@@ -50,7 +50,7 @@ The remote installer downloads `SHA256SUMS.txt` over TLS 1.2+ and verifies the a
    ```
 3. Pin a specific release tag or installation prefix when required:
    ```sh
-   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/download/v0.4.0/install.sh | sh -s -- --version v0.4.0 --prefix "$HOME/.local"
+   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/download/v0.1.0/install.sh | sh -s -- --version v0.1.0 --prefix "$HOME/.local"
    ```
 
 ---

@@ -1,11 +1,11 @@
 ---
 title: Project Status and Verification Runbook
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-05
 ---
 
-# Project Status (`v0.4.0`)
+# Project Status (`v0.1.0`)
 
 `tlc-rs` passes all `12` parity rulers and outperforms `tla2tools.jar` (`v1.7.4`, commit `5a47802`) across desktop and cloud hosts.
 

@@ -1,7 +1,7 @@
 ---
 title: Performance Design Space Census and Dead Ends
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-04
 ---
 
@@ -10,7 +10,7 @@ updated: 2026-12-04
 Every optimization trial in `tlc-rs` carries a measured verdict or a falsifying counter-measurement.
 Benchmarks run `MCLamportMutex` (`724,274` distinct states, `-fp 0 -seed 1`) on an Apple M2 Max (`8` P-cores, `4` E-cores).
 
-## 1. Shipped Techniques in `v0.4.0`
+## 1. Shipped Techniques in `v0.1.0`
 
 | Category | Technique | Code Location | Measured Effect |
 |---|---|---|---|

@@ -19,7 +19,7 @@ tag = sys.argv[2].strip()
 raw_out = sys.argv[3].strip()
 
 if not re.match(r"^v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?$", tag):
-    sys.stderr.write(f"Error: invalid release tag '{tag}' (expected e.g. v0.5.0)\n")
+    sys.stderr.write(f"Error: invalid release tag '{tag}' (expected e.g. v0.1.0)\n")
     raise SystemExit(1)
 
 if not raw_out or raw_out.startswith("-") or "\x00" in raw_out:

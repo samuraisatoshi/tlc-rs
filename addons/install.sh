@@ -11,7 +11,7 @@ usage() {
 Usage: install.sh [--version <tag>] [--prefix <dir>] [--host <name[,name...]|all>]
 
 Options:
-  --version <tag>   Release tag (for example v0.5.0; default: latest)
+  --version <tag>   Release tag (for example v0.1.0; default: latest)
   --prefix <dir>    Install prefix (default: ~/.local)
   --host <list>     Optional plugins to install: antigravity,claude,opencode,codex,grok,hermes,cursor,all
   -h, --help        Print this help message

@@ -13,6 +13,7 @@ A fórmula `tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` e os pacote
 1. Registre o tap oficial na máquina:
    ```sh
    brew tap samuraisatoshi/tap
+   brew trust samuraisatoshi/tap
    ```
 2. Instale apenas o binário clássico para uso exclusivo no terminal:
    ```sh

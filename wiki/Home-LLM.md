@@ -18,7 +18,7 @@ HOW_MUCH=chapters=4,deps=0
 
 | Agent Intent | Target LLM Page | Primary Command / Artifact |
 | :--- | :--- | :--- |
-| Install standalone `tlc-rs` binary only | [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) | `brew install samuraisatoshi/tap/tlc-rs` |
+| Install standalone `tlc-rs` binary only | [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) | `brew tap samuraisatoshi/tap && brew trust samuraisatoshi/tap && brew install tlc-rs` |
 | Install add-ons or plugins for specific harness(es) | [`02-Install-Addons-By-Harness-LLM`](./02-Install-Addons-By-Harness-LLM) | `tlc-rs-plugin install <harness>` |
 | Configure global defaults or project MCP confinement | [`03-Configuration-Global-And-Project-LLM`](./03-Configuration-Global-And-Project-LLM) | `tlc-rs --tlcrs-mcp --tlcrs-mcp-root <ABS_DIR> --tlcrs-mcp-mode readonly` |
 | Execute SANY, PlusCal, TLC, `5W2H`, or Mermaid trace | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | `tlc-rs --tlcrs-llm <Spec.tla>` |

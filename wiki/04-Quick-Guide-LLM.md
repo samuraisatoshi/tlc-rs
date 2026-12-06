@@ -17,16 +17,16 @@ HOW_MUCH=steps=4,max_trace=minimal-bfs
 ## 2. Deterministic 4-Step Verification Sequence
 
 1. **Translate PlusCal** (only if file contains `--algorithm` or `--fair algorithm`):
-   - CLI: `tlc-rs --pcal <Spec.tla>` | MCP: `tlcrs_pcal_translate`
+   - CLI: `tlc-rs --tlcrs-pcal <Spec.tla>` | MCP: `tlcrs_pcal_translate`
 2. **Gate on SANY Semantic Analysis**:
-   - CLI: `tlc-rs --sany-only <Spec.tla>` | MCP: `tlcrs_sany_check`
+   - CLI: `tlc-rs --tlcrs-sany <Spec.tla>` | MCP: `tlcrs_sany_check`
    - Stop and fix `line:col` errors if `exit != 0`.
 3. **Execute Model Check with Machine Telemetry**:
    - CLI: `tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json <Spec.tla>` | MCP: `tlcrs_check_run`
 4. **Post-Process Counterexample (when `exit` in `{11, 12, 13}`)**:
-   - Statechart: `tlc-rs-mermaid trace.json --markdown`
+   - Statechart: `tlc-rs-mermaid trace.json > trace.mmd`
    - Regression test: MCP `tlcrs_trace_to_test`
-   - Error lookup: `tlc-rs --tlcrs-explain-ec <EC>` or MCP `tlcrs_explain_ec`
+   - Error lookup: `tlc-rs --help-llm exit-codes` or MCP `tlcrs_explain_ec`
 
 ## 3. Mandatory Proof & Safety Gates
 
@@ -46,4 +46,5 @@ HOW_MUCH=steps=4,max_trace=minimal-bfs
 | `11` | `DEADLOCK` | Inspect final trace state and fix missing transition guard or terminal stuttering. |
 | `12` | `INVARIANT_VIOLATION` | Diff `State k-1 -> State k` variable delta, patch `Next` guard, and re-run Step 3. |
 | `13` | `TEMPORAL_VIOLATION` | Inspect lasso cycle (`Back to state j`) and check `WF_vars` or `SF_vars` fairness. |
-| `15` | `SANY_ERROR` | Fix module/operator syntax at reported `line:col` and re-run Step 2. |
+| `150` | `SANY_ERROR` | Fix module/operator syntax at reported `line:col` and re-run Step 2. |
+| `151` | `CFG_ERROR` | Fix `.cfg` directive or constant binding and re-run Step 2. |

@@ -13,6 +13,7 @@
 1. Register the official tap once:
    ```sh
    brew tap samuraisatoshi/tap
+   brew trust samuraisatoshi/tap
    ```
 2. Install only the standalone `tlc-rs` binary for classic terminal usage:
    ```sh

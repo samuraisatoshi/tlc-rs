@@ -94,7 +94,6 @@ def render_addons_rb(repo: str, tag: str, version: str, sums: dict[str, str]) ->
   license "MIT"
 
   depends_on "{tap_owner}/tap/tlc-rs"
-  depends_on "python@3"
 
   def install
     pkgshare.install "plugins", "skill", "mcp-proxy"

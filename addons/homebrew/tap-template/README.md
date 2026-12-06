@@ -8,6 +8,7 @@ Official Homebrew tap for [`@samuraisatoshi`](https://github.com/samuraisatoshi)
 
 ```sh
 brew tap samuraisatoshi/tap
+brew trust samuraisatoshi/tap
 ```
 
 ---

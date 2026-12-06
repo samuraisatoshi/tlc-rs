@@ -25,13 +25,17 @@ Go to [`02-Install-Addons-By-Harness`](./02-Install-Addons-By-Harness) if you wa
    ```sh
    brew tap samuraisatoshi/tap
    ```
-2. Install the standalone `tlc-rs` binary:
+2. Approve the tap in Homebrew:
+   ```sh
+   brew trust samuraisatoshi/tap
+   ```
+3. Install the standalone `tlc-rs` binary:
    ```sh
    brew install tlc-rs
    ```
-3. Verify the installed binary version:
+4. Verify the installed binary and sealed help manifest:
    ```sh
-   tlc-rs --version
+   tlc-rs -h
    ```
 
 ---
@@ -91,7 +95,7 @@ The remote installer downloads `SHA256SUMS.txt` over TLS 1.2+ and verifies the a
 
 1. Confirm that `tlc-rs` responds cleanly:
    ```sh
-   tlc-rs -help
+   tlc-rs -h
    ```
 2. Remove `tlc-rs` via Homebrew if you installed Option A:
    ```sh

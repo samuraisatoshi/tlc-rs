@@ -1,23 +1,33 @@
 pub mod exec;
 pub mod jsonrpc;
+pub mod policy;
 pub mod tools;
 
+use std::fs;
 use std::io::{self, BufReader};
+use std::path::{Path, PathBuf};
 
 use crate::llm::json::json_escape;
 use crate::llm::trace::shell_arg;
-use exec::ToolError;
 use jsonrpc::{parse_json, read_message, rpc_err, rpc_ok, write_message, Framing, JVal};
+use policy::ToolError;
+pub use policy::{McpMode, McpPolicy};
 use tools::{call_tool, tools_list_json};
 
 pub const OPTION_MCP: &str = "--tlcrs-mcp";
 pub const OPTION_MCP_CONFIG: &str = "--tlcrs-mcp-config";
+pub const OPTION_MCP_ROOT: &str = "--tlcrs-mcp-root";
+pub const OPTION_MCP_MODE: &str = "--tlcrs-mcp-mode";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostTarget {
     Claude,
     OpenCode,
     Antigravity,
+    Codex,
+    Grok,
+    Hermes,
+    Cursor,
     All,
 }
 
@@ -52,22 +62,103 @@ fn parse_host(raw: &str) -> Result<HostTarget, String> {
         "claude" | "claude-code" | "claude-desktop" => Ok(HostTarget::Claude),
         "opencode" | "open-code" => Ok(HostTarget::OpenCode),
         "antigravity" | "agy" => Ok(HostTarget::Antigravity),
+        "codex" | "openai" | "openai-codex" => Ok(HostTarget::Codex),
+        "grok" | "xai" => Ok(HostTarget::Grok),
+        "hermes" | "hermes-agent" => Ok(HostTarget::Hermes),
+        "cursor" => Ok(HostTarget::Cursor),
         "all" => Ok(HostTarget::All),
         _ => Err(format!(
-            "Error: --tlcrs-mcp-config expects 'claude', 'opencode', 'antigravity', or 'all' (got '{raw}')."
+            "Error: --tlcrs-mcp-config expects 'claude', 'opencode', 'antigravity', 'codex', 'grok', 'hermes', 'cursor', or 'all' (got '{raw}')."
         )),
     }
 }
 
-pub fn parse_mcp_args(args: &[String]) -> Result<(), String> {
-    for arg in args {
-        if arg != OPTION_MCP {
-            return Err(format!(
-                "Error: --tlcrs-mcp takes no extra arguments (got '{arg}')."
-            ));
+pub fn parse_mcp_args(args: &[String]) -> Result<McpPolicy, String> {
+    let mut root: Option<PathBuf> = None;
+    let mut mode = McpMode::Full;
+    let mut idx = 0usize;
+    while idx < args.len() {
+        let arg = &args[idx];
+        idx += 1;
+        if arg == OPTION_MCP {
+            continue;
+        }
+        if let Some(inline) = arg.strip_prefix("--tlcrs-mcp-root=") {
+            root = Some(parse_root_dir(inline)?);
+            continue;
+        }
+        if arg == OPTION_MCP_ROOT {
+            let Some(next) = args.get(idx) else {
+                return Err("Error: expect an absolute directory for --tlcrs-mcp-root.".to_string());
+            };
+            idx += 1;
+            root = Some(parse_root_dir(next)?);
+            continue;
+        }
+        if let Some(inline) = arg.strip_prefix("--tlcrs-mcp-mode=") {
+            mode = parse_mode(inline)?;
+            continue;
+        }
+        if arg == OPTION_MCP_MODE {
+            let Some(next) = args.get(idx) else {
+                return Err(
+                    "Error: expect 'full', 'stateless', or 'readonly' for --tlcrs-mcp-mode."
+                        .to_string(),
+                );
+            };
+            idx += 1;
+            mode = parse_mode(next)?;
+            continue;
+        }
+        return Err(format!(
+            "Error: unrecognized --tlcrs-mcp argument: '{arg}'."
+        ));
+    }
+    Ok(McpPolicy { root, mode })
+}
+
+fn parse_root_dir(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.starts_with('-') || trimmed.contains('\0') {
+        return Err(format!(
+            "Error: --tlcrs-mcp-root requires an existing absolute directory (got '{trimmed}')."
+        ));
+    }
+    let path = Path::new(trimmed);
+    if !path.is_absolute() {
+        return Err(format!(
+            "Error: --tlcrs-mcp-root must be an absolute path (got '{trimmed}')."
+        ));
+    }
+    let canon = fs::canonicalize(path)
+        .map_err(|e| format!("Error: cannot canonicalize --tlcrs-mcp-root '{trimmed}': {e}."))?;
+    if !canon.is_dir() {
+        return Err(format!(
+            "Error: --tlcrs-mcp-root is not a directory ('{trimmed}')."
+        ));
+    }
+    for comp in canon.components() {
+        if let std::path::Component::Normal(seg) = comp {
+            if seg.to_string_lossy().starts_with('-') {
+                return Err(format!(
+                    "Error: --tlcrs-mcp-root path components must not start with '-' ('{}').",
+                    canon.display()
+                ));
+            }
         }
     }
-    Ok(())
+    Ok(canon)
+}
+
+fn parse_mode(raw: &str) -> Result<McpMode, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "full" => Ok(McpMode::Full),
+        "stateless" => Ok(McpMode::Stateless),
+        "readonly" | "read-only" => Ok(McpMode::Readonly),
+        _ => Err(format!(
+            "Error: --tlcrs-mcp-mode expects 'full', 'stateless', or 'readonly' (got '{raw}')."
+        )),
+    }
 }
 
 pub fn print_mcp_config(target: &HostTarget) -> i32 {
@@ -87,17 +178,35 @@ pub fn print_mcp_config(target: &HostTarget) -> i32 {
     let antigravity = format!(
         "# Antigravity (mcp_config.json):\n{{\n  \"mcpServers\": {{\n    \"tlc-rs\": {{\n      \"command\": \"{bin_esc}\",\n      \"args\": [\"--tlcrs-mcp\"]\n    }}\n  }}\n}}"
     );
+    let codex = format!(
+        "# OpenAI Codex CLI (~/.codex/config.toml or .codex/config.toml):\n[mcp_servers.tlc-rs]\ncommand = \"{bin_esc}\"\nargs = [\"--tlcrs-mcp\"]\nstartup_timeout_sec = 10\ntool_timeout_sec = 300"
+    );
+    let grok = format!(
+        "# Grok Build CLI:\ngrok mcp add tlc-rs -- {bin_sh} --tlcrs-mcp\n\n# Grok (~/.grok/config.toml):\n[mcp_servers.tlc-rs]\ncommand = \"{bin_esc}\"\nargs = [\"--tlcrs-mcp\"]\nstartup_timeout_sec = 10"
+    );
+    let hermes = format!(
+        "# Hermes Agent (~/.hermes/config.yaml):\nmcp_servers:\n  tlc_rs:\n    command: \"{bin_esc}\"\n    args:\n      - \"--tlcrs-mcp\"\n    trust: \"full\""
+    );
+    let cursor = format!(
+        "# Cursor (.cursor/mcp.json):\n{{\n  \"mcpServers\": {{\n    \"tlc-rs\": {{\n      \"command\": \"{bin_esc}\",\n      \"args\": [\"--tlcrs-mcp\"]\n    }}\n  }}\n}}"
+    );
 
     match target {
         HostTarget::Claude => println!("{claude}"),
         HostTarget::OpenCode => println!("{opencode}"),
         HostTarget::Antigravity => println!("{antigravity}"),
-        HostTarget::All => println!("{claude}\n\n{opencode}\n\n{antigravity}"),
+        HostTarget::Codex => println!("{codex}"),
+        HostTarget::Grok => println!("{grok}"),
+        HostTarget::Hermes => println!("{hermes}"),
+        HostTarget::Cursor => println!("{cursor}"),
+        HostTarget::All => {
+            println!("{claude}\n\n{opencode}\n\n{antigravity}\n\n{codex}\n\n{grok}\n\n{hermes}\n\n{cursor}");
+        }
     }
     0
 }
 
-pub fn serve_stdio() -> i32 {
+pub fn serve_stdio(policy: &McpPolicy) -> i32 {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut reader = BufReader::new(stdin.lock());
@@ -106,7 +215,7 @@ pub fn serve_stdio() -> i32 {
     loop {
         match read_message(&mut reader, &mut framing_hint) {
             Ok(Some((raw, framing))) => {
-                if let Some(reply) = handle_rpc(&raw) {
+                if let Some(reply) = handle_rpc(&raw, policy) {
                     if write_message(&mut writer, framing, &reply).is_err() {
                         break;
                     }
@@ -123,7 +232,7 @@ pub fn serve_stdio() -> i32 {
     0
 }
 
-pub fn handle_rpc(raw: &str) -> Option<String> {
+pub fn handle_rpc(raw: &str, policy: &McpPolicy) -> Option<String> {
     let doc = match parse_json(raw) {
         Ok(v) => v,
         Err(e) => return Some(rpc_err("null", -32700, &format!("Invalid JSON: {e}"))),
@@ -206,7 +315,7 @@ pub fn handle_rpc(raw: &str) -> Option<String> {
                 ));
             };
             let tool_args = params.and_then(|p| p.get("arguments"));
-            match call_tool(tool_name, tool_args) {
+            match call_tool(tool_name, tool_args, policy) {
                 Ok((text, is_err)) => {
                     let result = format!(
                         "{{\"content\":[{{\"type\":\"text\",\"text\":\"{}\"}}],\"isError\":{}}}",

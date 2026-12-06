@@ -1,0 +1,119 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94449] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/08-tlcrs-self-verification/TlcrsAddonSecurityPolicy.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TlcrsAddonSecurityPolicy
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Computed 8 initial states...
+Computed 16 initial states...
+Computed 32 initial states...
+Computed 64 initial states...
+Computed 128 initial states...
+Computed 256 initial states...
+Computed 512 initial states...
+Computed 1024 initial states...
+Finished computing initial states: 1536 distinct states generated at 2026-12-06 14:12:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.6E-13
+The coverage statistics at 2026-12-06 14:12:20
+<Init line 96, col 1 to line 96, col 4 of module TlcrsAddonSecurityPolicy>: 1536:1536
+  line 97, col 9 to line 109, col 30 of module TlcrsAddonSecurityPolicy: 11067
+<EvaluateGate line 111, col 1 to line 111, col 12 of module TlcrsAddonSecurityPolicy>: 1536:1536
+  line 111, col 17 to line 146, col 49 of module TlcrsAddonSecurityPolicy: 29284
+  |line 111, col 20 to line 111, col 38 of module TlcrsAddonSecurityPolicy: 3072
+  |||||line 114, col 42 to line 114, col 56 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 115, col 42 to line 115, col 63 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 116, col 42 to line 116, col 57 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 117, col 42 to line 117, col 63 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 119, col 42 to line 119, col 57 of module TlcrsAddonSecurityPolicy: 0
+  |||||||line 121, col 53 to line 121, col 68 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||line 123, col 64 to line 123, col 79 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||||||||line 127, col 97 to line 127, col 111 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||||||||line 128, col 97 to line 128, col 112 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||||||||line 130, col 97 to line 130, col 111 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||||||||line 131, col 97 to line 131, col 112 of module TlcrsAddonSecurityPolicy: 0
+  |||||||||||line 132, col 75 to line 132, col 89 of module TlcrsAddonSecurityPolicy: 0
+  |||line 135, col 31 to line 135, col 162 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 137, col 42 to line 137, col 108 of module TlcrsAddonSecurityPolicy: 0
+  |||||line 138, col 42 to line 138, col 94 of module TlcrsAddonSecurityPolicy: 0
+  |||line 139, col 31 to line 139, col 99 of module TlcrsAddonSecurityPolicy: 0
+  |line 143, col 20 to line 143, col 34 of module TlcrsAddonSecurityPolicy: 0
+  |line 144, col 20 to line 144, col 31 of module TlcrsAddonSecurityPolicy: 0
+<Terminating line 149, col 1 to line 149, col 11 of module TlcrsAddonSecurityPolicy>: 0:1536
+  line 149, col 16 to line 149, col 44 of module TlcrsAddonSecurityPolicy: 1536
+  |line 149, col 16 to line 149, col 26 of module TlcrsAddonSecurityPolicy: 3072
+<TypeOK line 160, col 1 to line 160, col 6 of module TlcrsAddonSecurityPolicy>
+  line 161, col 5 to line 172, col 30 of module TlcrsAddonSecurityPolicy: 3072
+<ClassicCliSovereignty line 174, col 1 to line 174, col 21 of module TlcrsAddonSecurityPolicy>
+  line 175, col 5 to line 177, col 103 of module TlcrsAddonSecurityPolicy: 3072
+  |line 175, col 6 to line 175, col 39 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 175, col 6 to line 175, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 175, col 17 to line 175, col 39 of module TlcrsAddonSecurityPolicy: 1536
+  |line 176, col 9 to line 177, col 103 of module TlcrsAddonSecurityPolicy: 768
+  ||line 176, col 12 to line 176, col 25 of module TlcrsAddonSecurityPolicy: 768
+  ||line 177, col 13 to line 177, col 102 of module TlcrsAddonSecurityPolicy: 768
+  |||line 177, col 13 to line 177, col 19 of module TlcrsAddonSecurityPolicy: 768
+  |||line 177, col 26 to line 177, col 101 of module TlcrsAddonSecurityPolicy: 768
+  ||||line 177, col 26 to line 177, col 71 of module TlcrsAddonSecurityPolicy: 768
+  |||||line 177, col 26 to line 177, col 56 of module TlcrsAddonSecurityPolicy: 768
+  ||||||line 177, col 26 to line 177, col 39 of module TlcrsAddonSecurityPolicy: 768
+  ||||||line 177, col 44 to line 177, col 56 of module TlcrsAddonSecurityPolicy: 96
+  |||||line 177, col 61 to line 177, col 71 of module TlcrsAddonSecurityPolicy: 24
+  ||||line 177, col 76 to line 177, col 101 of module TlcrsAddonSecurityPolicy: 12
+<NoRootEscape line 179, col 1 to line 179, col 12 of module TlcrsAddonSecurityPolicy>
+  line 180, col 5 to line 180, col 68 of module TlcrsAddonSecurityPolicy: 3072
+  |line 180, col 6 to line 180, col 51 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 180, col 6 to line 180, col 37 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 180, col 6 to line 180, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 180, col 17 to line 180, col 37 of module TlcrsAddonSecurityPolicy: 1536
+  ||line 180, col 42 to line 180, col 51 of module TlcrsAddonSecurityPolicy: 768
+  |line 180, col 57 to line 180, col 68 of module TlcrsAddonSecurityPolicy: 384
+<ReadonlyZeroDiskMutation line 182, col 1 to line 182, col 24 of module TlcrsAddonSecurityPolicy>
+  line 183, col 5 to line 183, col 75 of module TlcrsAddonSecurityPolicy: 3072
+  |line 183, col 6 to line 183, col 58 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 183, col 6 to line 183, col 37 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 183, col 6 to line 183, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 183, col 17 to line 183, col 37 of module TlcrsAddonSecurityPolicy: 1536
+  ||line 183, col 42 to line 183, col 58 of module TlcrsAddonSecurityPolicy: 768
+  |line 183, col 64 to line 183, col 75 of module TlcrsAddonSecurityPolicy: 192
+<StatelessNoBackgroundState line 185, col 1 to line 185, col 26 of module TlcrsAddonSecurityPolicy>
+  line 186, col 5 to line 186, col 92 of module TlcrsAddonSecurityPolicy: 3072
+  |line 186, col 6 to line 186, col 75 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 186, col 6 to line 186, col 37 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 186, col 6 to line 186, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 186, col 17 to line 186, col 37 of module TlcrsAddonSecurityPolicy: 1536
+  ||line 186, col 42 to line 186, col 75 of module TlcrsAddonSecurityPolicy: 768
+  |line 186, col 81 to line 186, col 92 of module TlcrsAddonSecurityPolicy: 384
+<LeadingDashNeverExecutes line 188, col 1 to line 188, col 24 of module TlcrsAddonSecurityPolicy>
+  line 189, col 5 to line 189, col 55 of module TlcrsAddonSecurityPolicy: 3072
+  |line 189, col 6 to line 189, col 42 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 189, col 6 to line 189, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 189, col 17 to line 189, col 42 of module TlcrsAddonSecurityPolicy: 1536
+  |line 189, col 48 to line 189, col 55 of module TlcrsAddonSecurityPolicy: 256
+<ValidReadonlyInsideRootStillWorks line 191, col 1 to line 191, col 33 of module TlcrsAddonSecurityPolicy>
+  line 192, col 5 to line 193, col 18 of module TlcrsAddonSecurityPolicy: 3072
+  |line 192, col 6 to line 192, col 137 of module TlcrsAddonSecurityPolicy: 3072
+  ||line 192, col 6 to line 192, col 116 of module TlcrsAddonSecurityPolicy: 3072
+  |||line 192, col 6 to line 192, col 87 of module TlcrsAddonSecurityPolicy: 3072
+  ||||line 192, col 6 to line 192, col 72 of module TlcrsAddonSecurityPolicy: 3072
+  |||||line 192, col 6 to line 192, col 58 of module TlcrsAddonSecurityPolicy: 3072
+  ||||||line 192, col 6 to line 192, col 37 of module TlcrsAddonSecurityPolicy: 3072
+  |||||||line 192, col 6 to line 192, col 12 of module TlcrsAddonSecurityPolicy: 3072
+  |||||||line 192, col 17 to line 192, col 37 of module TlcrsAddonSecurityPolicy: 1536
+  ||||||line 192, col 42 to line 192, col 58 of module TlcrsAddonSecurityPolicy: 768
+  |||||line 192, col 63 to line 192, col 72 of module TlcrsAddonSecurityPolicy: 192
+  ||||line 192, col 77 to line 192, col 87 of module TlcrsAddonSecurityPolicy: 96
+  |||line 192, col 92 to line 192, col 116 of module TlcrsAddonSecurityPolicy: 48
+  ||line 192, col 121 to line 192, col 137 of module TlcrsAddonSecurityPolicy: 8
+  |line 193, col 12 to line 193, col 18 of module TlcrsAddonSecurityPolicy: 1
+End of statistics.
+4608 states generated, 3072 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-06 14:12:20)

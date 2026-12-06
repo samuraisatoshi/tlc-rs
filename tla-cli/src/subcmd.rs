@@ -10,7 +10,7 @@ use crate::{mcp, pcal_cmd, sany_cmd};
 pub enum Command {
     Pcal(pcal_cmd::PcalArgs),
     Sany(sany_cmd::SanyArgs),
-    Mcp,
+    Mcp(mcp::McpPolicy),
     McpConfig(mcp::HostTarget),
 }
 
@@ -66,7 +66,7 @@ pub fn try_parse(
         return Some(sany_cmd::parse_args(args, lookup).map(Command::Sany));
     }
     if has_mcp {
-        return Some(mcp::parse_mcp_args(args).map(|()| Command::Mcp));
+        return Some(mcp::parse_mcp_args(args).map(Command::Mcp));
     }
     Some(mcp::parse_config_args(args).map(Command::McpConfig))
 }
@@ -101,6 +101,8 @@ fn option_takes_separate_value(opt: &str) -> bool {
             | "--tlcrs-home"
             | "--tlcrs-history-keep"
             | "--tlcrs-history-max-size"
+            | "--tlcrs-mcp-root"
+            | "--tlcrs-mcp-mode"
     )
 }
 
@@ -108,7 +110,7 @@ pub fn execute(command: &Command) -> i32 {
     match command {
         Command::Pcal(args) => pcal_cmd::execute(args),
         Command::Sany(args) => sany_cmd::execute(args),
-        Command::Mcp => mcp::serve_stdio(),
+        Command::Mcp(policy) => mcp::serve_stdio(policy),
         Command::McpConfig(target) => mcp::print_mcp_config(target),
     }
 }

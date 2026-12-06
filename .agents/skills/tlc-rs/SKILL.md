@@ -2,8 +2,7 @@
 name: tlc-rs
 description: >-
   Verify TLA+ and PlusCal specifications with the standalone tlc-rs binary (zero JVM).
-  Use when authoring concurrent or stateful logic, translating PlusCal, checking SANY semantics,
-  bounding state-space runs, or converting counterexamples into regression tests.
+  Use to author specs, translate PlusCal, run SANY, bound checks, or build counterexample tests.
 ---
 
 # tlc-rs Formal Verification Router (ASD-STE100)
@@ -20,7 +19,7 @@ description: >-
 1. Run `tlc-rs --tlcrs-pcal <Spec>.tla` when the module contains `--algorithm`.
 2. Run `tlc-rs --tlcrs-sany --tlcrs-llm <Spec>.tla` to validate syntax and `.cfg` in milliseconds.
 3. Run `tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json -coverage 1 <Spec>.tla` with safety bounds.
-4. Verify `exit=0`, `proof=yes`, `queue=0`, and `dead_count=0` before claiming validity.
+4. Verify `WHAT=VALID_EXHAUSTIVE`, `exit=0`, `proof=yes`, `queue=0`, and `dead_count=0` before claiming validity.
 
 ## Lazy-Read Routing Table
 
@@ -33,3 +32,4 @@ description: >-
 | Parse `ASD-STE100 5W2H` and `STEP_DELTA` diagnostics | [5w2h-protocol.md](./references/03-counterexamples/5w2h-protocol.md) |
 | Convert `tlcrs.trace.v1` JSON into a regression test | [trace-json-to-test.md](./references/03-counterexamples/trace-json-to-test.md) |
 | Connect `tlc-rs --tlcrs-mcp` in Claude Code, OpenCode, or Antigravity | [setup.md](./references/04-mcp-hosts/setup.md) |
+| Render Mermaid `stateDiagram-v2` charts and enforce pre-swarm gates | [statechart-mermaid.md](./references/05-statechart/statechart-mermaid.md) |

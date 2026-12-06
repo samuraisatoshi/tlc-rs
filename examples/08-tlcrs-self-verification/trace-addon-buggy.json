@@ -1,0 +1,26 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "INVARIANT_VIOLATED",
+  "exit": 12,
+  "proof": false,
+  "summary": "Model checking found a safety violation.",
+  "why": "Invariant NoRootEscape is violated.",
+  "spec": "TlcrsAddonSecurityPolicy.tla",
+  "span": "TlcrsAddonSecurityPolicy.tla:111:17",
+  "cfg": "TlcrsAddonSecurityPolicy_Buggy.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": "NoRootEscape",
+  "lasso_start_step": null,
+  "changed_vars": ["decided", "allowed", "pc", "escapedRoot"],
+  "dead_actions": [],
+  "metrics": {"generated": 2602, "distinct": 2602, "queue": 1535, "depth": 2, "elapsed_ms": 11, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect TlcrsAddonSecurityPolicy.tla:111:17 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy",
+  "total_steps": 2,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"decided": "FALSE", "channel": "\"mcp_stdio\"", "bgStateUsed": "FALSE", "mode": "\"full\"", "rootPinned": "TRUE", "depEscapes": "TRUE", "allowed": "FALSE", "diskMutated": "FALSE", "op": "\"sany_check\"", "pc": "\"EvaluateGate\"", "escapedRoot": "FALSE", "pathClass": "\"inside_root\"", "cliInterfered": "FALSE"}},
+    {"step": 2, "action": "EvaluateGate", "span": "TlcrsAddonSecurityPolicy.tla:111:17", "before": {"decided": "FALSE", "allowed": "FALSE", "pc": "\"EvaluateGate\"", "escapedRoot": "FALSE"}, "changes": {"decided": "TRUE", "allowed": "TRUE", "pc": "\"Done\"", "escapedRoot": "TRUE"}}
+  ],
+  "spec_data": []
+}

@@ -1,0 +1,10 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant NoRootEscape is violated.
+WHERE	spec=TlcrsAddonSecurityPolicy.tla:111:17	cfg=TlcrsAddonSecurityPolicy_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=11	depth=2
+WHO	action=EvaluateGate	changed_vars=decided,allowed,pc,escapedRoot	dead_actions=-	workers=1
+HOW_MUCH	gen=2602	dist=2602	queue=1535	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=2
+HOW	Inspect TlcrsAddonSecurityPolicy.tla:111:17 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	decided=FALSE; channel="mcp_stdio"; bgStateUsed=FALSE; mode="full"; rootPinned=TRUE; depEscapes=TRUE; allowed=FALSE; diskMutated=FALSE; op="sany_check"; pc="EvaluateGate"; escapedRoot=FALSE; pathClass="inside_root"; cliInterfered=FALSE
+STEP_DELTA	2	EvaluateGate	TlcrsAddonSecurityPolicy.tla:111:17	decided=TRUE; allowed=TRUE; pc="Done"; escapedRoot=TRUE

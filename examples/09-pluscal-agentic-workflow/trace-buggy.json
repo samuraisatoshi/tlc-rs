@@ -14,7 +14,7 @@
   "lasso_start_step": null,
   "changed_vars": ["tokens"],
   "dead_actions": [],
-  "metrics": {"generated": 3, "distinct": 3, "queue": 1, "depth": 2, "elapsed_ms": 2, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "metrics": {"generated": 3, "distinct": 3, "queue": 1, "depth": 2, "elapsed_ms": 3, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
   "how": "Inspect TokenBucket.tla:39:8 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket",
   "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket",
   "total_steps": 2,

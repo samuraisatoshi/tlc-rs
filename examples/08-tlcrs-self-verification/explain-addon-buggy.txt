@@ -1,0 +1,55 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
+
+1. WHAT HAPPENED
+   Safety Rule Broken: 'NoRootEscape' became FALSE at Step 2
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 2, action 'EvaluateGate' (TlcrsAddonSecurityPolicy.tla:111:17) updated [decided, allowed, pc, escapedRoot], producing a state that violates 'NoRootEscape'.
+
+2. WHAT TO ADJUST
+   1. Compare action 'EvaluateGate' (TlcrsAddonSecurityPolicy.tla:111:17) against rule 'NoRootEscape': check how [decided, allowed, pc, escapedRoot] was calculated in Step 2.
+   2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
+   3. If a business formula failed right away, check whether an extra term leaked into the calculation or a guard condition is missing.
+
+3. STATE CHANGES IN FAILING STEP (Step 2 — EvaluateGate)
+   - decided: FALSE  -->  TRUE
+   - allowed: FALSE  -->  TRUE
+   - pc: "EvaluateGate"  -->  "Done"
+   - escapedRoot: FALSE  -->  TRUE
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'EvaluateGate' — TlcrsAddonSecurityPolicy.tla:111]
+   >  111 | EvaluateGate == /\ pc = "EvaluateGate"
+      112 |                 /\ IF channel = "classic_cli"
+      113 |                       THEN /\ IF op = "cli_run" /\ mode = "none" /\ ~rootPinned /\ pathClass # "leading_dash"
+      114 |                                  THEN /\ allowed' = TRUE
+      115 |                                       /\ cliInterfered' = FALSE
+      116 |                                  ELSE /\ allowed' = FALSE
+      117 |                                       /\ cliInterfered' = FALSE
+      118 |                       ELSE /\ IF op = "cli_run" \/ mode = "none" \/ pathClass = "leading_dash" \/ pathClass = "parent_traversal"
+      119 |                                  THEN /\ allowed' = FALSE
+      120 |                                  ELSE /\ IF mode = "readonly" /\ op \in {"pcal_write", "check_async", "runs_query", "runs_control"}
+      121 |                                             THEN /\ allowed' = FALSE
+      122 |                                             ELSE /\ IF mode = "stateless" /\ op \in {"check_async", "runs_query", "runs_control"}
+      123 |                                                        THEN /\ allowed' = FALSE
+      124 |                                                        ELSE /\ IF rootPinned
+      125 |                                                                   THEN /\ IF BuggyConfinement
+      126 |                                                                              THEN /\ IF pathClass \in {"inside_root", "missing_leaf_inside_root", "symlink_parent_missing_leaf"}
+      127 |                                                                                         THEN /\ allowed' = TRUE
+      128 |                                                                                         ELSE /\ allowed' = FALSE
+      129 |                                                                              ELSE /\ IF pathClass \in {"inside_root", "missing_leaf_inside_root"} /\ ~depEscapes
+      130 |                                                                                         THEN /\ allowed' = TRUE
+      131 |                                                                                         ELSE /\ allowed' = FALSE
+      132 |                                                                   ELSE /\ allowed' = TRUE
+      133 |                            /\ UNCHANGED cliInterfered
+      134 |                 /\ IF allowed' /\ channel = "mcp_stdio"
+      135 |                       THEN /\ escapedRoot' = (rootPinned /\ (depEscapes \/ pathClass \in {"symlink_parent_missing_leaf", "parent_traversal", "external_symlink"}))
+      136 |                            /\ IF BuggyConfinement
+   [Violated Invariant 'NoRootEscape' — TlcrsAddonSecurityPolicy.tla:179]
+   >  179 | NoRootEscape ==
+      180 |     (decided /\ channel = "mcp_stdio" /\ rootPinned) => ~escapedRoot
+
+5. PLAY-BY-PLAY TIMELINE (2 steps)
+   Step 1 [<Init> @ -]: decided = FALSE; channel = "mcp_stdio"; bgStateUsed = FALSE; mode = "full"; rootPinned = TRUE; depEscapes = TRUE; allowed = FALSE; diskMutated = FALSE; op = "sany_check"; pc = "EvaluateGate"; escapedRoot = FALSE; pathClass = "inside_root"; cliInterfered = FALSE
+   Step 2 [EvaluateGate @ TlcrsAddonSecurityPolicy.tla:111:17]: decided = TRUE; allowed = TRUE; pc = "Done"; escapedRoot = TRUE
+
+6. REPRODUCE COMMAND
+   Inspect TlcrsAddonSecurityPolicy.tla:111:17 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy

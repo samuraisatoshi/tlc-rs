@@ -1,17 +1,17 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 68689] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94426] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/01-valid-exhaustive/TwoPhaseCommit.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module TwoPhaseCommit
-Starting... (2026-12-06 12:01:39)
+Starting... (2026-12-06 14:12:20)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-06 12:01:39.
+Finished computing initial states: 1 distinct state generated at 2026-12-06 14:12:20.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
   calculated (optimistic):  val = 5.0E-17
-The coverage statistics at 2026-12-06 12:01:39
+The coverage statistics at 2026-12-06 14:12:20
 <Init line 10, col 1 to line 10, col 4 of module TwoPhaseCommit>: 1:1
   line 11, col 5 to line 13, col 22 of module TwoPhaseCommit: 4
 <TMCommit line 31, col 1 to line 31, col 8 of module TwoPhaseCommit>: 1:1
@@ -61,4 +61,4 @@ End of statistics.
 61 states generated, 29 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 8.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
-Finished in 00s at (2026-12-06 12:01:39)
+Finished in 00s at (2026-12-06 14:12:20)

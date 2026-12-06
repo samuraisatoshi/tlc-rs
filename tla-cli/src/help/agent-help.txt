@@ -395,14 +395,14 @@ Off by default. Translates any PlusCal algorithm in <Spec>.tla atomically before
 Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves pure TLA+ modules untouched.
 
 @topic --tlcrs-mcp
-tlc-rs --tlcrs-mcp
+tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <abs_dir>] [--tlcrs-mcp-mode full|stateless|readonly]
 Runs a standalone Model Context Protocol (MCP) JSON-RPC 2.0 server over standard input and standard output.
-Requires zero external runtimes or orchestrators. Works directly with Claude Code, OpenCode and Antigravity.
+Requires zero external runtimes or orchestrators. Optional --tlcrs-mcp-root and --tlcrs-mcp-mode confine Security Proxy gateways.
 Exposes five tools: tlcrs_sany_check, tlcrs_pcal_translate, tlcrs_check_run, tlcrs_runs_query and tlcrs_runs_control.
 
 @topic --tlcrs-mcp-config
-tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity|all]
-Prints ready-to-use MCP configuration snippets for Claude Code CLI/Desktop, OpenCode CLI/Desktop and Antigravity.
+tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity|codex|grok|hermes|cursor|all]
+Prints ready-to-use MCP configuration snippets for Claude Code, OpenCode, Antigravity, Codex, Grok, Hermes and Cursor.
 Defaults to all when no host argument is given. Exit code 0.
 
 @alias TLCRS_MAX_TIME --tlcrs-max-time

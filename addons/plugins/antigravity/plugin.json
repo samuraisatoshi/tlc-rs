@@ -1,0 +1,13 @@
+{
+  "name": "tlc-rs",
+  "displayName": "tlc-rs Formal Verification",
+  "description": "Zero-JVM TLA+ and PlusCal model checker, SANY semantic validator, ASD-STE100 5W2H diagnostics, and counterexample-to-test synthesis.",
+  "version": "0.1.0",
+  "logo": "assets/logo.svg",
+  "repository": "https://github.com/tlc-rs/tlc-rs",
+  "suggestedPrompts": [
+    "Write and verify a PlusCal specification for this concurrent state machine",
+    "Run tlc-rs SANY preflight and bounded model checking on my .tla spec",
+    "Convert this tlcrs.trace.v1 counterexample into a deterministic regression test"
+  ]
+}

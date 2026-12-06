@@ -14,7 +14,7 @@
   "lasso_start_step": null,
   "changed_vars": ["vbc", "destStateCode", "docStatus", "jibsCity", "destCityCode", "jicmsOwn", "invoiceTotal", "jcbs", "jibsState"],
   "dead_actions": [],
-  "metrics": {"generated": 33, "distinct": 33, "queue": 31, "depth": 2, "elapsed_ms": 4, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "metrics": {"generated": 33, "distinct": 33, "queue": 31, "depth": 2, "elapsed_ms": 5, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
   "how": "Inspect SapPricingBr2027.tla:111:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027",
   "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027",
   "total_steps": 2,

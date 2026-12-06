@@ -1,7 +1,7 @@
 WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
 WHY	Invariant LegacyTaxesAndStExcludedFromVbc is violated.
 WHERE	spec=SapPricingBr2027.tla:111:5	cfg=SapPricingBr2027_Buggy.cfg	stage=done
-WHEN	run=-	elapsed_ms=4	depth=2
+WHEN	run=-	elapsed_ms=5	depth=2
 WHO	action=RunSapPricingProcedure	changed_vars=vbc,destStateCode,docStatus,jibsCity,destCityCode,jicmsOwn,invoiceTotal,jcbs,jibsState	dead_actions=-	workers=1
 HOW_MUCH	gen=33	dist=33	queue=31	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=2
 HOW	Inspect SapPricingBr2027.tla:111:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027

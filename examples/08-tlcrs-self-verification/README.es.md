@@ -20,7 +20,8 @@ flowchart LR
 
 ---
 
-## 2. Dos Modelos de Autoverificación en Esta Carpeta
+## 2. Tres Modelos de Autoverificación en Esta Carpeta
 
 - **`TlcrsPauseCheckpoint.tla` (`24` estados)**: [`TlcrsPauseCheckpoint_Buggy.cfg`](TlcrsPauseCheckpoint_Buggy.cfg) falla `TraceNeverSelfParented` (`exit=12`), mientras [`TlcrsPauseCheckpoint.cfg`](TlcrsPauseCheckpoint.cfg) demuestra las `5` invariantes de concurrencia y *checkpointing* atómico (`exit=0`, `proof=yes`, `dead_count=0`).
-- **`TlcrsVerdictSoundness.tla` (`12` estados)**: [`TlcrsVerdictSoundness_Buggy.cfg`](TlcrsVerdictSoundness_Buggy.cfg) falla `ChattyExhaustiveStillProves` (`exit=12`), mientras [`TlcrsVerdictSoundness.cfg`](TlcrsVerdictSoundness.cfg) demuestra `ProofImpliesZeroQueue`, `ChattyExhaustiveStillProves` y `NeverSilentZeroByteOutput` (`exit=0`, `proof=yes`).
+- **`TlcrsVerdictSoundness.tla` (`15` estados)**: [`TlcrsVerdictSoundness_Buggy.cfg`](TlcrsVerdictSoundness_Buggy.cfg) falla `ChattyExhaustiveStillProves` / `CrossChannelParity` (`exit=12`), mientras [`TlcrsVerdictSoundness.cfg`](TlcrsVerdictSoundness.cfg) demuestra `ProofImpliesZeroQueue`, `ChattyExhaustiveStillProves`, `NeverSilentZeroByteOutput` y `CrossChannelParity` (`exit=0`, `proof=yes`).
+- **`TlcrsAddonSecurityPolicy.tla` (`1.536` estados, PlusCal)**: [`TlcrsAddonSecurityPolicy_Buggy.cfg`](TlcrsAddonSecurityPolicy_Buggy.cfg) detecta escape mediante `symlink_parent_missing_leaf` (`NoRootEscape`, `exit=12`), mientras [`TlcrsAddonSecurityPolicy.cfg`](TlcrsAddonSecurityPolicy.cfg) demuestra `ClassicCliSovereignty`, `NoRootEscape`, `ReadonlyZeroDiskMutation`, `StatelessNoBackgroundState` y `LeadingDashNeverExecutes` (`exit=0`, `proof=yes`).

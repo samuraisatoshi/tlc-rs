@@ -52,12 +52,18 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   rc_v_ok=$?
   "$BIN" --tlcrs-llm=report-verdict-buggy.tsv --tlcrs-explain=explain-verdict-buggy.txt --tlcrs-report-html report-verdict-buggy.html --tlcrs-trace-json=trace-verdict-buggy.json -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness.tla > stdout-verdict-buggy.txt
   rc_v_bug=$?
+  "$BIN" --tlcrs-translate --tlcrs-llm=report-addon.tsv --tlcrs-explain=explain-addon.txt --tlcrs-report-html report-addon.html --tlcrs-trace-json=trace-addon.json -fp 0 -seed 1 -coverage 1 -config TlcrsAddonSecurityPolicy.cfg TlcrsAddonSecurityPolicy.tla > stdout-addon.txt
+  rc_a_ok=$?
+  "$BIN" --tlcrs-translate --tlcrs-llm=report-addon-buggy.tsv --tlcrs-explain=explain-addon-buggy.txt --tlcrs-report-html report-addon-buggy.html --tlcrs-trace-json=trace-addon-buggy.json -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy.tla > stdout-addon-buggy.txt
+  rc_a_bug=$?
   set -e
   rm -rf states
   echo "[08-tlcrs-self-verification pause-ok] exit=$rc_p_ok"
   echo "[08-tlcrs-self-verification pause-buggy] exit=$rc_p_bug"
   echo "[08-tlcrs-self-verification verdict-ok] exit=$rc_v_ok"
   echo "[08-tlcrs-self-verification verdict-buggy] exit=$rc_v_bug"
+  echo "[08-tlcrs-self-verification addon-ok] exit=$rc_a_ok"
+  echo "[08-tlcrs-self-verification addon-buggy] exit=$rc_a_bug"
 )
 
 (

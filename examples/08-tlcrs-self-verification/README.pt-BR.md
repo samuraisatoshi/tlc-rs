@@ -24,12 +24,16 @@ flowchart LR
 
 ---
 
-## 2. Os Dois Modelos de Autoverificação Nesta Pasta
+## 2. Os Três Modelos de Autoverificação Nesta Pasta
 
 ### Modelo A — `TlcrsPauseCheckpoint.tla` (`24` estados distintos)
 - **`TlcrsPauseCheckpoint_Buggy.cfg` (`BuggyProtocol = TRUE`)**: viola `TraceNeverSelfParented` em `4` passos (`exit=12`, [`report-pause-buggy.tsv`](report-pause-buggy.tsv), [`explain-pause-buggy.txt`](explain-pause-buggy.txt)).
 - **`TlcrsPauseCheckpoint.cfg` (`BuggyProtocol = FALSE`)**: prova `5` invariantes concorrentes (`TraceNeverSelfParented`, `NoOrphanSeenSuccessorOnCheckpoint`, `NeverHardKilledDuringCheckpoint`, `NoPauseTimeSplitBrain`, `PauseGuaranteesSavedCheckpoint`) com `0` ações mortas ([`report-pause.tsv`](report-pause.tsv)).
 
-### Modelo B — `TlcrsVerdictSoundness.tla` (`12` estados distintos)
-- **`TlcrsVerdictSoundness_Buggy.cfg` (`BuggyClassifier = TRUE`)**: viola `ChattyExhaustiveStillProves` em `3` passos (`exit=12`, [`report-verdict-buggy.tsv`](report-verdict-buggy.tsv), [`explain-verdict-buggy.txt`](explain-verdict-buggy.txt)).
-- **`TlcrsVerdictSoundness.cfg` (`BuggyClassifier = FALSE`)**: prova que o *ring buffer* `head + tail` + trava `queue == 0` + emissão em erros precoces satisfazem `ProofImpliesZeroQueue`, `ChattyExhaustiveStillProves` e `NeverSilentZeroByteOutput` ([`report-verdict.tsv`](report-verdict.tsv)).
+### Modelo B — `TlcrsVerdictSoundness.tla` (`15` estados distintos)
+- **`TlcrsVerdictSoundness_Buggy.cfg` (`BuggyClassifier = TRUE`)**: viola `ChattyExhaustiveStillProves` / `CrossChannelParity` (`exit=12`, [`report-verdict-buggy.tsv`](report-verdict-buggy.tsv), [`explain-verdict-buggy.txt`](explain-verdict-buggy.txt)).
+- **`TlcrsVerdictSoundness.cfg` (`BuggyClassifier = FALSE`)**: prova `ProofImpliesZeroQueue`, `ChattyExhaustiveStillProves`, `NeverSilentZeroByteOutput` e `CrossChannelParity` entre `5W2H`, Coach e `tlcrs.trace.v1` ([`report-verdict.tsv`](report-verdict.tsv)).
+
+### Modelo C — `TlcrsAddonSecurityPolicy.tla` (`1.536` estados distintos, PlusCal)
+- **`TlcrsAddonSecurityPolicy_Buggy.cfg` (`BuggyConfinement = TRUE`)**: flagra fuga de `--tlcrs-mcp-root` via pasta-pai *symlinkada* (`symlink_parent_missing_leaf`, `exit=12`, [`report-addon-buggy.tsv`](report-addon-buggy.tsv)).
+- **`TlcrsAddonSecurityPolicy.cfg` (`BuggyConfinement = FALSE`)**: prova exaustivamente `ClassicCliSovereignty` (zero interferência no CLI clássico), `NoRootEscape`, `ReadonlyZeroDiskMutation`, `StatelessNoBackgroundState` e `LeadingDashNeverExecutes` ([`report-addon.tsv`](report-addon.tsv)).

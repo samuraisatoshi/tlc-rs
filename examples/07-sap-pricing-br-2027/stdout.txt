@@ -1,21 +1,21 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 68708] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94441] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/07-sap-pricing-br-2027/SapPricingBr2027.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module SapPricingBr2027
-Starting... (2026-12-06 12:01:39)
+Starting... (2026-12-06 14:12:20)
 Computing initial states...
 Computed 2 initial states...
 Computed 4 initial states...
 Computed 8 initial states...
 Computed 16 initial states...
-Finished computing initial states: 32 distinct states generated at 2026-12-06 12:01:39.
+Finished computing initial states: 32 distinct states generated at 2026-12-06 14:12:20.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
   calculated (optimistic):  val = 2.2E-16
-The coverage statistics at 2026-12-06 12:01:39
+The coverage statistics at 2026-12-06 14:12:20
 <Init line 83, col 1 to line 83, col 4 of module SapPricingBr2027>: 32:32
   line 84, col 5 to line 108, col 25 of module SapPricingBr2027: 59
 <RunSapPricingProcedure line 110, col 1 to line 110, col 22 of module SapPricingBr2027>: 32:32
@@ -164,4 +164,4 @@ End of statistics.
 160 states generated, 128 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 4.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
-Finished in 00s at (2026-12-06 12:01:39)
+Finished in 00s at (2026-12-06 14:12:20)

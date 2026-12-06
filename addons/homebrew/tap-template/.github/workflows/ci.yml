@@ -40,21 +40,21 @@ jobs:
             echo "Checking ${rb}..."
             ruby -c "${rb}"
             python3 - "${rb}" <<'PY'
-import pathlib, re, sys
-p = pathlib.Path(sys.argv[1])
-txt = p.read_text(encoding="utf-8")
-for url in re.findall(r'url\s+"([^"]+)"', txt):
-    if not url.startswith("https://github.com/samuraisatoshi/"):
-        raise SystemExit(f"{p}: untrusted download URL: {url}")
-digests = re.findall(r'sha256\s+"([^"]+)"', txt)
-if not digests:
-    raise SystemExit(f"{p}: missing sha256 stanza")
-for d in digests:
-    if not re.fullmatch(r"[0-9a-f]{64}", d):
-        raise SystemExit(f"{p}: invalid sha256 digest: {d}")
-for bad in ("system \"curl", "system 'curl", "`", "%x(", "eval("):
-    if bad in txt:
-        raise SystemExit(f"{p}: forbidden dynamic execution construct: {bad}")
-PY
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          txt = p.read_text(encoding="utf-8")
+          for url in re.findall(r'url\s+"([^"]+)"', txt):
+              if not url.startswith("https://github.com/samuraisatoshi/"):
+                  raise SystemExit(f"{p}: untrusted download URL: {url}")
+          digests = re.findall(r'sha256\s+"([^"]+)"', txt)
+          if not digests:
+              raise SystemExit(f"{p}: missing sha256 stanza")
+          for d in digests:
+              if not re.fullmatch(r"[0-9a-f]{64}", d):
+                  raise SystemExit(f"{p}: invalid sha256 digest: {d}")
+          for bad in ("system \"curl", "system 'curl", "`", "%x(", "eval("):
+              if bad in txt:
+                  raise SystemExit(f"{p}: forbidden dynamic execution construct: {bad}")
+          PY
           done
           echo "All formula checks passed (${#formulas[@]} formula(s) audited)."

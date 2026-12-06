@@ -33,15 +33,19 @@ if git diff --cached --quiet; then
 fi
 
 git commit -m "chore(governance): add formula audit CI, CODEOWNERS, and security policy"
-git push -u origin "${BRANCH}" --force-with-lease
+git push -u origin "${BRANCH}" --force
 
-PR_URL="$(gh pr create \
-  --repo "${REPO}" \
-  --base main \
-  --head "${BRANCH}" \
-  --title "chore(governance): add formula audit CI, CODEOWNERS, and security policy" \
-  --body "Bootstraps protected-main governance, \`audit-formulas\` CI check, \`CODEOWNERS\`, and \`SECURITY.md\` matching \`samuraisatoshi/tlc-rs\`.")"
-
-echo "Opened PR: ${PR_URL}"
+PR_URL="$(gh pr list --repo "${REPO}" --head "${BRANCH}" --base main --json url --jq '.[0].url // empty')"
+if [[ -z "${PR_URL}" ]]; then
+  PR_URL="$(gh pr create \
+    --repo "${REPO}" \
+    --base main \
+    --head "${BRANCH}" \
+    --title "chore(governance): add formula audit CI, CODEOWNERS, and security policy" \
+    --body "Bootstraps protected-main governance, \`audit-formulas\` CI check, \`CODEOWNERS\`, and \`SECURITY.md\` matching \`samuraisatoshi/tlc-rs\`.")"
+  echo "Opened PR: ${PR_URL}"
+else
+  echo "Updated existing PR: ${PR_URL}"
+fi
 gh pr merge "${PR_URL}" --repo "${REPO}" --squash --auto --delete-branch
 echo "Enabled Squash Auto-Merge on ${PR_URL} once 'audit-formulas' passes."

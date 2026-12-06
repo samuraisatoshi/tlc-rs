@@ -1,10 +1,13 @@
+pub mod exec;
 pub mod jsonrpc;
 pub mod tools;
 
 use std::io::{self, BufReader};
 
 use crate::llm::json::json_escape;
-use jsonrpc::{parse_json, read_message, rpc_err, rpc_ok, write_message, JVal};
+use crate::llm::trace::shell_arg;
+use exec::ToolError;
+use jsonrpc::{parse_json, read_message, rpc_err, rpc_ok, write_message, Framing, JVal};
 use tools::{call_tool, tools_list_json};
 
 pub const OPTION_MCP: &str = "--tlcrs-mcp";
@@ -24,11 +27,9 @@ pub fn parse_config_args(args: &[String]) -> Result<HostTarget, String> {
     while idx < args.len() {
         let arg = &args[idx];
         idx += 1;
-        if let Some((_, inline)) = arg.split_once('=') {
-            if arg.starts_with(OPTION_MCP_CONFIG) {
-                target = Some(parse_host(inline)?);
-                continue;
-            }
+        if let Some(inline) = arg.strip_prefix("--tlcrs-mcp-config=") {
+            target = Some(parse_host(inline)?);
+            continue;
         }
         if arg == OPTION_MCP_CONFIG {
             if let Some(next) = args.get(idx) {
@@ -74,10 +75,11 @@ pub fn print_mcp_config(target: &HostTarget) -> i32 {
         .ok()
         .and_then(|p| p.canonicalize().ok())
         .map_or_else(|| "tlc-rs".to_string(), |p| p.display().to_string());
+    let bin_sh = shell_arg(&bin);
     let bin_esc = json_escape(&bin);
 
     let claude = format!(
-        "# Claude Code CLI:\nclaude mcp add tlc-rs -- \"{bin_esc}\" --tlcrs-mcp\n\n# Claude Code (.mcp.json) / Claude Desktop (claude_desktop_config.json):\n{{\n  \"mcpServers\": {{\n    \"tlc-rs\": {{\n      \"command\": \"{bin_esc}\",\n      \"args\": [\"--tlcrs-mcp\"]\n    }}\n  }}\n}}"
+        "# Claude Code CLI:\nclaude mcp add tlc-rs -- {bin_sh} --tlcrs-mcp\n\n# Claude Code (.mcp.json) / Claude Desktop (claude_desktop_config.json):\n{{\n  \"mcpServers\": {{\n    \"tlc-rs\": {{\n      \"command\": \"{bin_esc}\",\n      \"args\": [\"--tlcrs-mcp\"]\n    }}\n  }}\n}}"
     );
     let opencode = format!(
         "# OpenCode CLI / Desktop (opencode.json):\n{{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {{\n    \"tlc-rs\": {{\n      \"type\": \"local\",\n      \"command\": [\"{bin_esc}\", \"--tlcrs-mcp\"],\n      \"enabled\": true\n    }}\n  }}\n}}"
@@ -100,8 +102,9 @@ pub fn serve_stdio() -> i32 {
     let stdout = io::stdout();
     let mut reader = BufReader::new(stdin.lock());
     let mut writer = stdout.lock();
+    let mut framing_hint = Framing::Line;
     loop {
-        match read_message(&mut reader) {
+        match read_message(&mut reader, &mut framing_hint) {
             Ok(Some((raw, framing))) => {
                 if let Some(reply) = handle_rpc(&raw) {
                     if write_message(&mut writer, framing, &reply).is_err() {
@@ -109,11 +112,11 @@ pub fn serve_stdio() -> i32 {
                     }
                 }
             }
-            Ok(None) => break,
+            Ok(None) => return 0,
             Err(err) => {
                 let msg = rpc_err("null", -32700, &format!("parse/framing error: {err}"));
-                let _ = write_message(&mut writer, jsonrpc::Framing::Line, &msg);
-                break;
+                let _ = write_message(&mut writer, framing_hint, &msg);
+                return 1;
             }
         }
     }
@@ -125,23 +128,63 @@ pub fn handle_rpc(raw: &str) -> Option<String> {
         Ok(v) => v,
         Err(e) => return Some(rpc_err("null", -32700, &format!("Invalid JSON: {e}"))),
     };
+    if !doc.is_object() {
+        return Some(rpc_err(
+            "null",
+            -32600,
+            "JSON-RPC request must be a JSON object",
+        ));
+    }
     let id_opt = doc.get("id");
-    let Some(method) = doc.get("method").and_then(JVal::as_str) else {
-        let id = id_opt.map_or_else(|| "null".to_string(), JVal::to_id_json);
-        return Some(rpc_err(&id, -32600, "Missing 'method' in JSON-RPC request"));
+    if let Some(id_val) = id_opt {
+        if !id_val.is_valid_id() {
+            return Some(rpc_err(
+                "null",
+                -32600,
+                "Invalid 'id' type in JSON-RPC request",
+            ));
+        }
+    }
+    let reply_id = || id_opt.map_or_else(|| "null".to_string(), JVal::to_id_json);
+    if doc.get("jsonrpc").and_then(JVal::as_str) != Some("2.0") {
+        return Some(rpc_err(
+            &reply_id(),
+            -32600,
+            "Missing or invalid 'jsonrpc': '2.0'",
+        ));
+    }
+    let Some(method) = doc
+        .get("method")
+        .and_then(JVal::as_str)
+        .filter(|m| !m.is_empty())
+    else {
+        return Some(rpc_err(
+            &reply_id(),
+            -32600,
+            "Missing 'method' in JSON-RPC request",
+        ));
     };
     let id_json = id_opt?.to_id_json();
     let params = doc.get("params");
+    if let Some(p) = params {
+        if !matches!(p, JVal::Obj(_) | JVal::Arr(_) | JVal::Null) {
+            return Some(rpc_err(
+                &id_json,
+                -32602,
+                "JSON-RPC 'params' must be an object or array",
+            ));
+        }
+    }
 
     match method {
         "initialize" => {
             let requested = params
                 .and_then(|p| p.get("protocolVersion"))
                 .and_then(JVal::as_str)
-                .unwrap_or("2024-11-05");
+                .unwrap_or("2025-06-18");
             let version = match requested {
                 "2025-06-18" | "2025-03-26" | "2024-11-05" => requested,
-                _ => "2024-11-05",
+                _ => "2025-06-18",
             };
             let res = format!(
                 "{{\"protocolVersion\":\"{}\",\"capabilities\":{{\"tools\":{{\"listChanged\":false}}}},\"serverInfo\":{{\"name\":\"tlc-rs\",\"version\":\"{}\"}}}}",
@@ -172,7 +215,8 @@ pub fn handle_rpc(raw: &str) -> Option<String> {
                     );
                     Some(rpc_ok(&id_json, &result))
                 }
-                Err(msg) => Some(rpc_err(&id_json, -32602, &msg)),
+                Err(ToolError::InvalidParams(msg)) => Some(rpc_err(&id_json, -32602, &msg)),
+                Err(ToolError::Internal(msg)) => Some(rpc_err(&id_json, -32603, &msg)),
             }
         }
         _ => Some(rpc_err(

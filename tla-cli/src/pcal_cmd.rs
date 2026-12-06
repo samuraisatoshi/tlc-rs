@@ -50,7 +50,7 @@ pub fn parse_args(
             continue;
         }
         if let Some((name, inline)) = split_tlcrs_ux(arg) {
-            let val = inline.or_else(|| consume_optional_mode(args, &mut idx));
+            let val = inline.or_else(|| consume_optional_mode(args, &mut idx, spec.is_some()));
             apply_ux(&mut ux, name, val.as_deref())?;
             continue;
         }
@@ -321,8 +321,12 @@ fn finish_pcal(
         }
     }
     let _ = writeln!(coach, "  Next Step: {how}");
-    emit_subcmd_output(&args.ux, stdout_text, stderr_text, &tsv, &coach);
-    exit
+    let io_ok = emit_subcmd_output(&args.ux, stdout_text, stderr_text, &tsv, &coach);
+    if !io_ok && exit == 0 {
+        1
+    } else {
+        exit
+    }
 }
 
 pub(crate) fn resolve_tla_path(spec: &str) -> PathBuf {
@@ -345,23 +349,54 @@ pub(crate) fn split_tlcrs_ux(arg: &str) -> Option<(&str, Option<String>)> {
     }
 }
 
-pub(crate) fn consume_optional_mode(args: &[String], idx: &mut usize) -> Option<String> {
+pub(crate) fn consume_optional_mode(
+    args: &[String],
+    idx: &mut usize,
+    spec_seen: bool,
+) -> Option<String> {
     let next = args.get(*idx)?;
-    if matches!(
-        next.as_str(),
-        "-" | "0" | "1" | "on" | "off" | "stdout" | "human" | "llm" | "agent" | "auto"
-    ) {
+    if is_ux_mode(next) {
         *idx += 1;
         return Some(next.clone());
     }
-    if next.starts_with('-') || next.ends_with(".tla") {
+    if next.starts_with('-') || next.ends_with(".tla") || next.ends_with(".cfg") {
         return None;
     }
-    if *idx + 1 < args.len() {
+    if spec_seen || remaining_positionals(args, *idx + 1) >= 1 {
         *idx += 1;
         return Some(next.clone());
     }
     None
+}
+
+fn is_ux_mode(s: &str) -> bool {
+    matches!(
+        s,
+        "-" | "0" | "1" | "on" | "off" | "stdout" | "human" | "llm" | "agent" | "auto"
+    )
+}
+
+fn remaining_positionals(args: &[String], mut k: usize) -> usize {
+    let mut count = 0usize;
+    while k < args.len() {
+        let tok = args[k].as_str();
+        k += 1;
+        if tok == "-config" {
+            k += 1;
+            continue;
+        }
+        if matches!(tok, llm::OPTION_LLM | llm::OPTION_EXPLAIN) {
+            if args.get(k).is_some_and(|n| is_ux_mode(n)) {
+                k += 1;
+            }
+            continue;
+        }
+        if tok.starts_with('-') {
+            continue;
+        }
+        count += 1;
+    }
+    count
 }
 
 pub(crate) fn apply_ux(ux: &mut Requested, name: &str, val: Option<&str>) -> Result<(), String> {

@@ -14,7 +14,7 @@
   "lasso_start_step": 2,
   "changed_vars": ["chan"],
   "dead_actions": [],
-  "metrics": {"generated": 5, "distinct": 4, "queue": 0, "depth": 3, "elapsed_ms": 12, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "metrics": {"generated": 5, "distinct": 4, "queue": 0, "depth": 3, "elapsed_ms": 2, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
   "how": "Inspect UnfairChannel.tla:18:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel",
   "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel",
   "total_steps": 3,

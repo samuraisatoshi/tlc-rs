@@ -20,5 +20,5 @@ Generate structured counterexamples with `tlc-rs --tlcrs-trace-json=trace.json <
 2. Read `trace.json` and verify `proof == false` and `total_steps > 0`.
 3. Map `steps[0].changes` to the test initial state constructor.
 4. Translate each `steps[i]` (`i >= 1`) into the corresponding domain call in production code.
-5. Assert the negation of the bug (`violated_property` holds) so the test fails before the fix and passes after.
-6. Re-run both the production test suite and `tlc-rs` (`exit=0`, `proof=yes`) after applying the fix.
+5. Assert that `violated_property` holds so the test fails before the fix.
+6. Apply the code fix, then re-run the test suite and `tlc-rs` (`proof=yes`).

@@ -1,7 +1,7 @@
 WHAT	LIMIT_STOPPED	exit=4	proof=no	Resource limit stopped the search before completion.
 WHY	tlc-rs stopped: the time limit of 2 seconds was reached (2 seconds elapsed).
 WHERE	spec=UnboundedQueue.tla	cfg=UnboundedQueue.cfg	stage=bfs
-WHEN	run=20261206T141630Z-30988	elapsed_ms=2053	depth=345
+WHEN	run=20261206T150139Z-68723	elapsed_ms=2018	depth=604
 WHO	action=-	changed_vars=-	dead_actions=-	workers=1
-HOW_MUCH	gen=59175	dist=29846	queue=172	ram_mib=2	dead_count=0	fp_coll=-	trace_steps=0
+HOW_MUCH	gen=181522	dist=91214	queue=302	ram_mib=7	dead_count=0	fp_coll=-	trace_steps=0
 HOW	Inspect UnboundedQueue.tla and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue

@@ -1,7 +1,7 @@
 WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
 WHY	Invariant MutualExclusion is violated.
 WHERE	spec=BrokenMutex.tla:19:5	cfg=BrokenMutex.cfg	stage=done
-WHEN	run=-	elapsed_ms=16	depth=5
+WHEN	run=-	elapsed_ms=2	depth=5
 WHO	action=EnterCS	changed_vars=pc,lockFree	dead_actions=-	workers=1
 HOW_MUCH	gen=13	dist=9	queue=1	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=5
 HOW	Inspect BrokenMutex.tla:19:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex

@@ -1,10 +1,12 @@
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 
 use crate::llm::json::json_escape;
 
-const MAX_RPC_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_RPC_BYTES: usize = 4 * 1024 * 1024;
+const MAX_HEADER_LINE: usize = 1024;
+const MAX_HEADERS: usize = 16;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Framing {
     Line,
     ContentLength,
@@ -14,7 +16,7 @@ pub enum Framing {
 pub enum JVal {
     Null,
     Bool(bool),
-    Num(i64),
+    Num(String),
     Str(String),
     Arr(Vec<JVal>),
     Obj(Vec<(String, JVal)>),
@@ -26,6 +28,14 @@ impl JVal {
             JVal::Obj(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
         }
+    }
+
+    pub fn is_object(&self) -> bool {
+        matches!(self, JVal::Obj(_))
+    }
+
+    pub fn is_valid_id(&self) -> bool {
+        matches!(self, JVal::Null | JVal::Num(_) | JVal::Str(_))
     }
 
     pub fn as_str(&self) -> Option<&str> {
@@ -46,68 +56,148 @@ impl JVal {
 
     pub fn as_i64(&self) -> Option<i64> {
         match self {
-            JVal::Num(n) => Some(*n),
-            JVal::Str(s) => s.parse().ok(),
+            JVal::Num(raw) => raw.parse::<i64>().ok(),
             _ => None,
         }
     }
 
     pub fn to_id_json(&self) -> String {
         match self {
-            JVal::Num(n) => n.to_string(),
+            JVal::Num(raw) => raw.clone(),
             JVal::Str(s) => format!("\"{}\"", json_escape(s)),
             _ => "null".to_string(),
         }
     }
 }
 
-pub fn read_message(reader: &mut dyn BufRead) -> io::Result<Option<(String, Framing)>> {
-    let mut line = String::new();
+pub fn read_message(
+    reader: &mut dyn BufRead,
+    framing_hint: &mut Framing,
+) -> io::Result<Option<(String, Framing)>> {
     loop {
-        line.clear();
-        let n = reader.read_line(&mut line)?;
-        if n == 0 {
+        let Some(line) = read_bounded_line(reader, MAX_RPC_BYTES)? else {
             return Ok(None);
-        }
+        };
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-        if trimmed.starts_with('{') {
-            if line.len() > MAX_RPC_BYTES {
+        if let Some((first_name, first_val)) = split_mime_header(trimmed) {
+            *framing_hint = Framing::ContentLength;
+            if line.len() > MAX_HEADER_LINE {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
-                    "JSON-RPC line exceeds maximum size",
+                    "MIME header line exceeds maximum length",
                 ));
             }
-            return Ok(Some((trimmed.to_string(), Framing::Line)));
-        }
-        let lower = trimmed.to_ascii_lowercase();
-        if let Some(rest) = lower.strip_prefix("content-length:") {
-            let len: usize = rest.trim().parse().map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, "invalid Content-Length")
-            })?;
-            if len > MAX_RPC_BYTES {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "Content-Length exceeds maximum size",
-                ));
+            let mut content_len: Option<usize> = None;
+            if first_name.eq_ignore_ascii_case("content-length") {
+                content_len = Some(parse_content_len(first_val)?);
             }
+            let mut header_count = 1usize;
             loop {
-                let mut hdr = String::new();
-                let hn = reader.read_line(&mut hdr)?;
-                if hn == 0 || hdr.trim().is_empty() {
+                let Some(hdr) = read_bounded_line(reader, MAX_HEADER_LINE)? else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "unexpected EOF inside MIME header block",
+                    ));
+                };
+                let htrim = hdr.trim();
+                if htrim.is_empty() {
                     break;
                 }
+                header_count += 1;
+                if header_count > MAX_HEADERS {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "too many MIME headers",
+                    ));
+                }
+                let Some((hname, hval)) = split_mime_header(htrim) else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "malformed MIME header",
+                    ));
+                };
+                if hname.eq_ignore_ascii_case("content-length") {
+                    if content_len.is_some() {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "duplicate Content-Length header",
+                        ));
+                    }
+                    content_len = Some(parse_content_len(hval)?);
+                }
             }
+            let Some(len) = content_len else {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "missing Content-Length header",
+                ));
+            };
             let mut buf = vec![0u8; len];
             reader.read_exact(&mut buf)?;
             let body = String::from_utf8(buf)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             return Ok(Some((body, Framing::ContentLength)));
         }
+        *framing_hint = Framing::Line;
         return Ok(Some((trimmed.to_string(), Framing::Line)));
     }
+}
+
+fn read_bounded_line(reader: &mut dyn BufRead, limit: usize) -> io::Result<Option<String>> {
+    let mut buf = Vec::new();
+    let mut limited = (&mut *reader).take((limit + 1) as u64);
+    let n = limited.read_until(b'\n', &mut buf)?;
+    if n == 0 {
+        return Ok(None);
+    }
+    if buf.len() > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "JSON-RPC message exceeds maximum size",
+        ));
+    }
+    String::from_utf8(buf)
+        .map(Some)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+fn split_mime_header(trimmed: &str) -> Option<(&str, &str)> {
+    if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        return None;
+    }
+    let (name, val) = trimmed.split_once(':')?;
+    if !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        Some((name, val.trim()))
+    } else {
+        None
+    }
+}
+
+fn parse_content_len(raw: &str) -> io::Result<usize> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid Content-Length",
+        ));
+    }
+    let len: usize = trimmed
+        .parse()
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "invalid Content-Length"))?;
+    if len > MAX_RPC_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Content-Length exceeds maximum size",
+        ));
+    }
+    Ok(len)
 }
 
 pub fn write_message(writer: &mut dyn Write, framing: Framing, payload: &str) -> io::Result<()> {
@@ -141,6 +231,7 @@ pub fn rpc_err(id_json: &str, code: i32, message: &str) -> String {
 
 pub fn parse_json(src: &str) -> Result<JVal, String> {
     let mut parser = Parser {
+        src,
         bytes: src.as_bytes(),
         pos: 0,
     };
@@ -153,6 +244,7 @@ pub fn parse_json(src: &str) -> Result<JVal, String> {
 }
 
 struct Parser<'a> {
+    src: &'a str,
     bytes: &'a [u8],
     pos: usize,
 }
@@ -201,26 +293,43 @@ impl<'a> Parser<'a> {
         if self.peek() == Some(b'-') {
             self.pos += 1;
         }
-        while let Some(c) = self.peek() {
-            if c.is_ascii_digit() {
+        match self.peek() {
+            Some(b'0') => {
                 self.pos += 1;
-            } else {
-                break;
-            }
-        }
-        let int_end = self.pos;
-        if matches!(self.peek(), Some(b'.' | b'e' | b'E')) {
-            while let Some(c) = self.peek() {
-                if c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-') {
-                    self.pos += 1;
-                } else {
-                    break;
+                if self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                    return Err("leading zero in JSON number".to_string());
                 }
             }
+            Some(b'1'..=b'9') => {
+                self.pos += 1;
+                while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                    self.pos += 1;
+                }
+            }
+            _ => return Err("invalid JSON number".to_string()),
         }
-        let s = std::str::from_utf8(&self.bytes[start..int_end]).map_err(|_| "utf8")?;
-        let n: i64 = s.parse().unwrap_or(0);
-        Ok(JVal::Num(n))
+        if self.peek() == Some(b'.') {
+            self.pos += 1;
+            if !self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                return Err("expected digit after decimal point".to_string());
+            }
+            while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                self.pos += 1;
+            }
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.pos += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            if !self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                return Err("expected digit in exponent".to_string());
+            }
+            while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                self.pos += 1;
+            }
+        }
+        Ok(JVal::Num(self.src[start..self.pos].to_string()))
     }
 
     fn parse_string(&mut self) -> Result<String, String> {
@@ -235,11 +344,11 @@ impl<'a> Parser<'a> {
             if b == b'"' {
                 return Ok(out);
             }
+            if b < 0x20 {
+                return Err("unescaped control character in JSON string".to_string());
+            }
             if b == b'\\' {
-                if self.pos >= self.bytes.len() {
-                    return Err("unterminated escape".to_string());
-                }
-                let esc = self.bytes[self.pos];
+                let esc = *self.bytes.get(self.pos).ok_or("unterminated escape")?;
                 self.pos += 1;
                 match esc {
                     b'"' => out.push('"'),
@@ -252,26 +361,36 @@ impl<'a> Parser<'a> {
                     b't' => out.push('\t'),
                     b'u' => {
                         let u1 = self.read_hex4()?;
-                        if (0xD800..=0xDBFF).contains(&u1)
-                            && self.bytes[self.pos..].starts_with(b"\\u")
-                        {
+                        if (0xD800..=0xDBFF).contains(&u1) {
+                            if !self.bytes[self.pos..].starts_with(b"\\u") {
+                                return Err("unpaired UTF-16 high surrogate".to_string());
+                            }
                             self.pos += 2;
                             let u2 = self.read_hex4()?;
+                            if !(0xDC00..=0xDFFF).contains(&u2) {
+                                return Err("invalid UTF-16 low surrogate".to_string());
+                            }
                             let combined =
                                 0x10000 + (((u1 as u32 - 0xD800) << 10) | (u2 as u32 - 0xDC00));
-                            out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
+                            let ch = char::from_u32(combined).ok_or("invalid unicode scalar")?;
+                            out.push(ch);
+                        } else if (0xDC00..=0xDFFF).contains(&u1) {
+                            return Err("unpaired UTF-16 low surrogate".to_string());
                         } else {
-                            out.push(char::from_u32(u1 as u32).unwrap_or('\u{FFFD}'));
+                            let ch = char::from_u32(u1 as u32).ok_or("invalid unicode scalar")?;
+                            out.push(ch);
                         }
                     }
                     _ => return Err("invalid escape sequence".to_string()),
                 }
                 continue;
             }
+            if b < 0x80 {
+                out.push(b as char);
+                continue;
+            }
             self.pos -= 1;
-            let rest = std::str::from_utf8(&self.bytes[self.pos..])
-                .map_err(|_| "invalid UTF-8 in JSON string")?;
-            let ch = rest.chars().next().ok_or("empty utf8")?;
+            let ch = self.src[self.pos..].chars().next().ok_or("empty utf8")?;
             out.push(ch);
             self.pos += ch.len_utf8();
         }
@@ -282,8 +401,11 @@ impl<'a> Parser<'a> {
         if self.pos + 4 > self.bytes.len() {
             return Err("short \\u escape".to_string());
         }
-        let hex = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
-            .map_err(|_| "invalid hex utf8")?;
+        let slice = &self.bytes[self.pos..self.pos + 4];
+        if !slice.iter().all(u8::is_ascii_hexdigit) {
+            return Err("invalid hex digits".to_string());
+        }
+        let hex = std::str::from_utf8(slice).map_err(|_| "invalid hex utf8")?;
         self.pos += 4;
         u16::from_str_radix(hex, 16).map_err(|_| "invalid hex digits".to_string())
     }

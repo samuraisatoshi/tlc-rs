@@ -19,10 +19,7 @@ pub fn translate(text: &str, input: &str, report_labels: bool) -> Result<Transla
         Err(error) if error.starts_with(UNRECOVERABLE) => return Err(error),
         Err(error) => return Err(unrecoverable(&error)),
     };
-    if !report_labels
-        && !parsed.added_labels.is_empty()
-        && (!parsed.ast.procs.is_empty() || parsed.has_label)
-    {
+    if !parsed.added_labels.is_empty() && (!parsed.ast.procs.is_empty() || parsed.has_label) {
         return Err(missing_labels(&parsed.added_labels));
     }
     if let Some(report) = renames::symbol_table_errors(&parsed.ast) {

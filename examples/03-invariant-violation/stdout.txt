@@ -1,12 +1,12 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 30962] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 68695] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/03-invariant-violation/BrokenMutex.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module BrokenMutex
-Starting... (2026-12-06 11:16:30)
+Starting... (2026-12-06 12:01:39)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-06 11:16:30.
+Finished computing initial states: 1 distinct state generated at 2026-12-06 12:01:39.
 Error: Invariant MutualExclusion is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -32,4 +32,4 @@ State 5: <EnterCS line 19, col 5 to line 21, col 36 of module BrokenMutex>
 13 states generated, 9 distinct states found, 1 states left on queue.
 The depth of the complete state graph search is 5.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
-Finished in 00s at (2026-12-06 11:16:30)
+Finished in 00s at (2026-12-06 12:01:39)

@@ -14,7 +14,7 @@
   "lasso_start_step": null,
   "changed_vars": ["pc", "lockFree"],
   "dead_actions": [],
-  "metrics": {"generated": 13, "distinct": 9, "queue": 1, "depth": 5, "elapsed_ms": 16, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "metrics": {"generated": 13, "distinct": 9, "queue": 1, "depth": 5, "elapsed_ms": 2, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
   "how": "Inspect BrokenMutex.tla:19:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex",
   "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex",
   "total_steps": 5,

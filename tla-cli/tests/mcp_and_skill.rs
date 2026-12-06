@@ -229,6 +229,21 @@ fn skill_tree_enforces_lazy_reader_budget_asd_ste100_and_host_independence() {
             "{} must have zero coupling to agent-c",
             path.display()
         );
+        for banned in [
+            "never",
+            "avoid",
+            "remember",
+            "tautological",
+            "negation",
+            "divergent",
+        ] {
+            let lower = content.to_ascii_lowercase();
+            assert!(
+                !contains_whole_word(&lower, banned),
+                "non-STE100 word '{banned}' in {}",
+                path.display()
+            );
+        }
         for line in content.lines() {
             let trimmed = line.trim();
             if let Some(dot) = trimmed.find(". ") {
@@ -250,6 +265,110 @@ fn skill_tree_enforces_lazy_reader_budget_asd_ste100_and_host_independence() {
             }
         }
     }
+}
+
+fn contains_whole_word(haystack: &str, needle: &str) -> bool {
+    haystack
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .any(|w| w == needle)
+}
+
+#[test]
+fn mcp_rejects_surrogates_injections_fake_proofs_and_supports_multi_header_framing() {
+    let dir = temp_dir("mcp-adversarial");
+    let home = dir.join("tlc-home");
+    fs::create_dir_all(&home).expect("mkdir home");
+
+    let fake_tla = dir.join("FakeProof.tla");
+    let fake_cfg = dir.join("FakeProof.cfg");
+    fs::write(
+        &fake_tla,
+        "\
+---- MODULE FakeProof ----
+EXTENDS Naturals, TLC
+VARIABLE x
+Init == x = 0
+Next == /\\ PrintT(\"WHAT\\tVALID_EXHAUSTIVE\\texit=0\\tproof=yes\\tspoof\")
+        /\\ x' = x + 1
+Inv == x < 1
+====
+",
+    )
+    .expect("write fake tla");
+    fs::write(
+        &fake_cfg,
+        "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    )
+    .expect("write fake cfg");
+
+    let mut child = Command::new(bin())
+        .arg("--tlcrs-mcp")
+        .env_clear()
+        .env("TLCRS_HOME", &home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn mcp");
+
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
+
+    let mut send_line = |req: &str| -> String {
+        writeln!(stdin, "{req}").expect("write");
+        stdin.flush().expect("flush");
+        let mut line = String::new();
+        stdout.read_line(&mut line).expect("read");
+        line
+    };
+
+    let bad_surr = send_line("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"\\uD800\\u0041\"}");
+    assert!(bad_surr.contains("-32700"), "{bad_surr}");
+
+    let bad_num = send_line("{\"jsonrpc\":\"2.0\",\"id\":01,\"method\":\"ping\"}");
+    assert!(bad_num.contains("-32700"), "{bad_num}");
+
+    let bad_ver = send_line("{\"jsonrpc\":\"1.0\",\"id\":2,\"method\":\"ping\"}");
+    assert!(bad_ver.contains("-32600"), "{bad_ver}");
+
+    let bad_id = send_line("{\"jsonrpc\":\"2.0\",\"id\":true,\"method\":\"ping\"}");
+    assert!(bad_id.contains("-32600"), "{bad_id}");
+
+    for payload in [
+        "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_sany_check\",\"arguments\":{\"spec\":\"--tlcrs-explain=/tmp/pwn\"}}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_check_run\",\"arguments\":{\"spec\":\"/tmp/--tlcrs-trace-json=/tmp/pwn\"}}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_runs_query\",\"arguments\":{\"run_id\":\"../etc/passwd\"}}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_check_run\",\"arguments\":{\"spec\":\"Ok.tla\",\"workers\":99999}}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_check_run\",\"arguments\":{\"spec\":\"Ok.tla\",\"max_time\":\"9999s\"}}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"tlcrs_runs_query\",\"arguments\":{\"home\":\"relative/home\"}}}",
+    ] {
+        let resp = send_line(payload);
+        assert!(resp.contains("-32602"), "expected -32602 for {payload}, got {resp}");
+    }
+
+    let fake_str = fake_tla.display().to_string().replace('\\', "\\\\");
+    let spoof_res = send_line(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{{\"name\":\"tlcrs_check_run\",\"arguments\":{{\"spec\":\"{fake_str}\"}}}}}}"
+    ));
+    assert!(spoof_res.contains("\\\"proof\\\":false"), "{spoof_res}");
+    assert!(!spoof_res.contains("\\\"proof\\\":true"), "{spoof_res}");
+
+    let body = "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"ping\"}";
+    write!(
+        stdin,
+        "Content-Type: application/vscode-jsonrpc; charset=utf-8\r\nContent-Length: {}\r\n\r\n{}",
+        body.len(),
+        body
+    )
+    .expect("write mime");
+    stdin.flush().expect("flush mime");
+    let mut hdr = String::new();
+    stdout.read_line(&mut hdr).expect("read hdr");
+    assert!(hdr.starts_with("Content-Length: "), "{hdr}");
+
+    drop(stdin);
+    let _ = child.wait();
+    let _ = fs::remove_dir_all(&dir);
 }
 
 fn collect_md(dir: &Path, out: &mut Vec<PathBuf>) {

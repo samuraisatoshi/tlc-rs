@@ -22,4 +22,4 @@ It requires zero external runtimes (no Java, no Node.js, no Python, and no exter
 | `tlcrs_pcal_translate` | Translate PlusCal (`--algorithm`) or check CRC-32 drift without JVM. |
 | `tlcrs_check_run` | Run bounded model checking (`sync` or `async`) returning `5W2H` + `tlcrs.trace.v1`. |
 | `tlcrs_runs_query` | Query `250 ms` live telemetry and `DECISION` (`KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`). |
-| `tlcrs_runs_control` | Send cooperative `pause` (atomic checkpoint) or `stop` to an active run. |
+| `tlcrs_runs_control` | Send cooperative `pause` (atomic checkpoint), `stop`, or `list` for managed runs. |

@@ -3,9 +3,9 @@
 ## Rules
 
 1. Run `tlc-rs --tlcrs-sany --tlcrs-llm <Spec>.tla` after every edit to `.tla` or `.cfg`.
-2. Remember that `WHAT=SANY_VALID` always sets `proof=no` because SANY checks syntax only.
+2. Treat `WHAT=SANY_VALID` (`proof=no`) as static syntax, semantic, and `.cfg` validation only.
 3. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
-4. Avoid tautological invariants that restate action guards without checking reachable state bounds.
+4. Do not write weak invariants that only repeat action guards.
 5. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
 6. Divide large integers before multiplying to prevent `32`-bit TLA+ integer overflow (`exit=75`).
 
@@ -21,6 +21,6 @@
 
 | Exit | Verdict | Required Action |
 | :--- | :--- | :--- |
-| `0` | `SANY_VALID` | Inspect `WHO` (`variables`, `actions`, `invariants`) and run BFS. |
-| `150` | `SYNTAX_OR_SEMA_ERROR` | Fix the `.tla` line in `WHERE` and re-run `--tlcrs-sany`. |
-| `151` | `CONFIG_ERROR` | Fix undefined identifiers or syntax in `.cfg` and re-run. |
+| `0` | `SANY_VALID` | Inspect `WHO` (`variables`, `actions`, `invariants`), then run BFS. |
+| `150` | `SYNTAX_OR_SEMA_ERROR` | Fix the `.tla` line in `WHERE`, then re-run `--tlcrs-sany`. |
+| `151` | `CONFIG_ERROR` | Fix undefined identifiers or syntax in `.cfg`, then re-run. |

@@ -31,11 +31,15 @@ pub fn render_trace_json(digest: &Digest) -> String {
     out.push_str("{\n");
     push_kv_str(&mut out, "schema", "tlcrs.trace.v1", true);
     push_kv_str(&mut out, "verdict", digest.what_code, true);
+    let is_sound_proof = digest.proof
+        && digest.exit == 0
+        && digest.queue == 0
+        && digest.what_code == "VALID_EXHAUSTIVE";
     let _ = writeln!(out, "  \"exit\": {},", digest.exit);
     let _ = writeln!(
         out,
         "  \"proof\": {},",
-        if digest.proof { "true" } else { "false" }
+        if is_sound_proof { "true" } else { "false" }
     );
     push_kv_str(&mut out, "summary", digest.what_text, true);
     push_kv_str(&mut out, "why", &clean_field(&digest.why_text), true);
@@ -145,12 +149,18 @@ fn push_pair_map(out: &mut String, pairs: &[(String, String)]) {
 
 fn split_spec_and_span(where_spec: &str, digest: &Digest) -> (String, String) {
     let parts: Vec<&str> = where_spec.split(':').collect();
-    if parts.len() >= 3
-        && parts[parts.len() - 1].chars().all(|c| c.is_ascii_digit())
-        && parts[parts.len() - 2].chars().all(|c| c.is_ascii_digit())
-    {
+    if parts.len() >= 3 {
+        let col_part = parts[parts.len() - 1];
+        let line_part = parts[parts.len() - 2];
         let base = parts[..parts.len() - 2].join(":");
-        return (base, where_spec.to_string());
+        if !base.is_empty()
+            && !line_part.is_empty()
+            && !col_part.is_empty()
+            && line_part.chars().all(|c| c.is_ascii_digit())
+            && col_part.chars().all(|c| c.is_ascii_digit())
+        {
+            return (base, where_spec.to_string());
+        }
     }
     let fallback_span = digest
         .steps
@@ -158,8 +168,12 @@ fn split_spec_and_span(where_spec: &str, digest: &Digest) -> (String, String) {
         .rev()
         .find(|s| s.span != "-" && !s.span.is_empty())
         .map_or_else(|| "-".to_string(), |s| s.span.clone());
-    let base = if where_spec.ends_with(".tla") {
-        where_spec.to_string()
+    let base = if where_spec.is_empty() || where_spec == "-" || where_spec.ends_with(".tla") {
+        if where_spec.is_empty() {
+            "-".to_string()
+        } else {
+            where_spec.to_string()
+        }
     } else {
         format!("{where_spec}.tla")
     };

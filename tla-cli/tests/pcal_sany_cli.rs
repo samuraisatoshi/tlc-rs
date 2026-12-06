@@ -353,3 +353,84 @@ Safe == val < 2
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn report_labels_rejects_multiprocess_missing_labels_and_sany_warns_untranslated_pcal() {
+    let dir = temp_dir("pcal-soundness");
+    let mp_tla = dir.join("MultiMissing.tla");
+    fs::write(
+        &mp_tla,
+        "\
+---- MODULE MultiMissing ----
+EXTENDS Naturals
+(* --algorithm MultiMissing {
+  variables x = 0;
+  process (p \\in {1, 2}) {
+    {
+      x := x + 1;
+    }
+  }
+} *)
+====
+",
+    )
+    .expect("write mp tla");
+
+    let pcal_out = Command::new(bin())
+        .args(["--tlcrs-pcal", "--report-labels", "--tlcrs-llm"])
+        .arg(&mp_tla)
+        .output()
+        .expect("run pcal report-labels");
+    assert_eq!(pcal_out.status.code(), Some(150));
+    let pcal_txt = String::from_utf8_lossy(&pcal_out.stdout);
+    assert!(
+        pcal_txt.contains("WHAT\tPCAL_ERROR\texit=150"),
+        "{pcal_txt}"
+    );
+
+    let sany_no_cfg = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&mp_tla)
+        .output()
+        .expect("run sany module only");
+    assert_eq!(sany_no_cfg.status.code(), Some(0));
+    let sany_txt = String::from_utf8_lossy(&sany_no_cfg.stdout);
+    assert!(
+        sany_txt.contains("PlusCal translation block with chksum(pcal)/chksum(tla) is missing"),
+        "{sany_txt}"
+    );
+
+    let bare_tla = dir.join("StemOrder.tla");
+    let bare_cfg = dir.join("StemOrder.cfg");
+    fs::write(
+        &bare_tla,
+        "---- MODULE StemOrder ----\nVARIABLE x\nInit == x = 0\nNext == x' = x\n====\n",
+    )
+    .expect("write stem tla");
+    fs::write(&bare_cfg, "INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\n").expect("write stem cfg");
+
+    let stem_run = Command::new(bin())
+        .current_dir(&dir)
+        .args([
+            "--tlcrs-sany",
+            "--tlcrs-llm",
+            "StemOrder",
+            "-config",
+            "StemOrder.cfg",
+        ])
+        .output()
+        .expect("stem order run");
+    assert_eq!(stem_run.status.code(), Some(0));
+    let stem_txt = String::from_utf8_lossy(&stem_run.stdout);
+    assert!(stem_txt.contains("WHAT\tSANY_VALID\texit=0"), "{stem_txt}");
+    assert!(!dir.join("StemOrder").is_file());
+
+    let hijack = Command::new(bin())
+        .current_dir(&dir)
+        .args(["-config", "--tlcrs-mcp", "StemOrder"])
+        .output()
+        .expect("subcmd hijack check");
+    assert_ne!(hijack.status.code(), Some(0));
+
+    let _ = fs::remove_dir_all(&dir);
+}

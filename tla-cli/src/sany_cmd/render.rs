@@ -106,14 +106,18 @@ pub(super) fn finish_sany(
         }
     }
     let _ = writeln!(coach, "  Next Step: {how}");
-    emit_subcmd_output(
+    let io_ok = emit_subcmd_output(
         &args.ux,
         &summary.stdout_text,
         &summary.stderr_text,
         &tsv,
         &coach,
     );
-    summary.exit
+    if !io_ok && summary.exit == 0 {
+        1
+    } else {
+        summary.exit
+    }
 }
 
 pub(super) fn pcal_drift_warning(tla_path: &Path, root_name: &str) -> Option<String> {
@@ -121,8 +125,14 @@ pub(super) fn pcal_drift_warning(tla_path: &Path, root_name: &str) -> Option<Str
     if !tla_sema::spec::has_pluscal_algorithm(&text) {
         return None;
     }
+    if !tla_pcal::validator::has_checksum(&text) {
+        return Some(format!(
+            "!! WARNING: PlusCal translation block with chksum(pcal)/chksum(tla) is missing in {root_name}.tla."
+        ));
+    }
     let msgs = tla_pcal::validator::messages(&text, root_name);
-    msgs.into_iter().find(|m| m.starts_with("!! WARNING:"))
+    msgs.into_iter()
+        .find(|m| m.starts_with("!! WARNING:") || m.contains("Unrecoverable error"))
 }
 
 pub(super) fn first_meaningful_error(text: &str) -> Option<String> {

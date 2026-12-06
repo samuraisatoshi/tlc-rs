@@ -98,7 +98,7 @@ pub fn parse_args(
             continue;
         }
         if let Some((name, inline)) = split_tlcrs_ux(arg) {
-            let val = inline.or_else(|| consume_optional_mode(args, &mut idx));
+            let val = inline.or_else(|| consume_optional_mode(args, &mut idx, spec.is_some()));
             apply_ux(&mut ux, name, val.as_deref())?;
             continue;
         }
@@ -184,7 +184,9 @@ pub fn execute(args: &SanyArgs) -> i32 {
             &display,
             args.warnings,
         ),
-        CfgResolution::None => validate_module_only(&tla_path, &spec_dir, &root_name),
+        CfgResolution::None => {
+            validate_module_only(&tla_path, &spec_dir, &root_name, args.warnings)
+        }
     };
     drop(alone);
     finish_sany(
@@ -289,6 +291,7 @@ fn validate_with_cfg(
     let outcome = catch_unwind(AssertUnwindSafe(|| construct(&source, fp64)));
     let captured = sink::take().join("\n");
     sink::set_echo(true);
+    sink::set_warnings(true);
 
     match outcome {
         Ok(Ok(tool)) => {
@@ -318,7 +321,11 @@ fn validate_with_cfg(
             let properties: Vec<String> = guard.temporals.iter().map(|(_, n)| n.clone()).collect();
             drop(guard);
 
-            let pcal_warn = pcal_drift_warning(tla_path, root_name);
+            let pcal_warn = if warnings {
+                pcal_drift_warning(tla_path, root_name)
+            } else {
+                None
+            };
             let mut why = format!(
                 "SANY and config validation passed ({} vars, {} actions, {} invariants, {} properties).",
                 variables.len(),
@@ -437,7 +444,12 @@ fn validate_with_cfg(
     }
 }
 
-fn validate_module_only(tla_path: &Path, spec_dir: &Path, root_name: &str) -> SanySummary {
+fn validate_module_only(
+    tla_path: &Path,
+    spec_dir: &Path,
+    root_name: &str,
+    warnings: bool,
+) -> SanySummary {
     let mut loader = LoaderConfig::oracle(spec_dir.to_path_buf());
     let std_loc = standard_modules_location();
     loader.standard_dir_display = std_loc.clone();
@@ -464,7 +476,28 @@ fn validate_module_only(tla_path: &Path, spec_dir: &Path, root_name: &str) -> Sa
                 actions.push(spec.sema.name(oid).to_string());
             }
         }
+        let pcal_warn = if warnings {
+            pcal_drift_warning(tla_path, root_name)
+        } else {
+            None
+        };
+        let mut why = format!(
+            "SANY module validation passed ({} vars, {} constants, {} operators; no .cfg checked).",
+            variables.len(),
+            constants.len(),
+            actions.len()
+        );
+        if let Some(w) = &pcal_warn {
+            why.push(' ');
+            why.push_str(w);
+        }
         let mut stdout_text = spec.out.clone();
+        if !stdout_text.is_empty() && !stdout_text.ends_with('\n') {
+            stdout_text.push('\n');
+        }
+        if let Some(w) = &pcal_warn {
+            let _ = writeln!(stdout_text, "{w}");
+        }
         let _ = writeln!(
             stdout_text,
             "SANY validation completed: module {root_name} valid (no .cfg)."
@@ -472,12 +505,7 @@ fn validate_module_only(tla_path: &Path, spec_dir: &Path, root_name: &str) -> Sa
         SanySummary {
             what_code: "SANY_VALID",
             exit: 0,
-            why: format!(
-                "SANY module validation passed ({} vars, {} constants, {} operators; no .cfg checked).",
-                variables.len(),
-                constants.len(),
-                actions.len()
-            ),
+            why,
             cfg_display: "-".to_string(),
             variables,
             constants,

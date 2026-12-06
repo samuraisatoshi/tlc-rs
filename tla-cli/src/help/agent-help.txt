@@ -36,6 +36,7 @@ TOPICS
   history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
   llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html, --tlcrs-trace-json and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML, TLCRS_TRACE_JSON
   static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-translate and the variable TLCRS_TRANSLATE
+  native MCP server (off by default):   --tlcrs-mcp, --tlcrs-mcp-config
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
 
 OPTIONS TLC 2.19 HAS AND THIS PROGRAM ALSO RUNS
@@ -393,6 +394,17 @@ Combine with --tlcrs-llm or --tlcrs-explain to inspect declared variables, const
 Off by default. Translates any PlusCal algorithm in <Spec>.tla atomically before SANY and TLC model checking run.
 Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves pure TLA+ modules untouched.
 
+@topic --tlcrs-mcp
+tlc-rs --tlcrs-mcp
+Runs a standalone Model Context Protocol (MCP) JSON-RPC 2.0 server over standard input and standard output.
+Requires zero external runtimes or orchestrators. Works directly with Claude Code, OpenCode and Antigravity.
+Exposes five tools: tlcrs_sany_check, tlcrs_pcal_translate, tlcrs_check_run, tlcrs_runs_query and tlcrs_runs_control.
+
+@topic --tlcrs-mcp-config
+tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity|all]
+Prints ready-to-use MCP configuration snippets for Claude Code CLI/Desktop, OpenCode CLI/Desktop and Antigravity.
+Defaults to all when no host argument is given. Exit code 0.
+
 @alias TLCRS_MAX_TIME --tlcrs-max-time
 @alias TLCRS_MAX_OUTPUT --tlcrs-max-output
 @alias TLCRS_MAX_MEMORY --tlcrs-max-memory
@@ -527,3 +539,5 @@ Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves 
 @synonym translate --tlcrs-translate
 @synonym json --tlcrs-trace-json
 @synonym trace-json --tlcrs-trace-json
+@synonym mcp --tlcrs-mcp
+@synonym mcp-config --tlcrs-mcp-config

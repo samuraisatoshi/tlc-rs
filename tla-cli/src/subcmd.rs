@@ -4,12 +4,14 @@ use std::path::Path;
 use tla_msg::sink;
 
 use crate::llm::{self, ExplainTarget, LlmTarget, Requested};
-use crate::{pcal_cmd, sany_cmd};
+use crate::{mcp, pcal_cmd, sany_cmd};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Pcal(pcal_cmd::PcalArgs),
     Sany(sany_cmd::SanyArgs),
+    Mcp,
+    McpConfig(mcp::HostTarget),
 }
 
 pub fn try_parse(
@@ -18,20 +20,41 @@ pub fn try_parse(
 ) -> Option<Result<Command, String>> {
     let has_pcal = args.iter().any(|a| a == pcal_cmd::OPTION_PCAL);
     let has_sany = args.iter().any(|a| a == sany_cmd::OPTION_SANY);
-    match (has_pcal, has_sany) {
-        (false, false) => None,
-        (true, true) => Some(Err(
-            "Error: cannot combine --tlcrs-pcal and --tlcrs-sany in one call.".to_string(),
-        )),
-        (true, false) => Some(pcal_cmd::parse_args(args, lookup).map(Command::Pcal)),
-        (false, true) => Some(sany_cmd::parse_args(args, lookup).map(Command::Sany)),
+    let has_mcp = args.iter().any(|a| a == mcp::OPTION_MCP);
+    let has_mcp_cfg = args.iter().any(|a| {
+        a == mcp::OPTION_MCP_CONFIG || a.starts_with(&format!("{}=", mcp::OPTION_MCP_CONFIG))
+    });
+    let count = usize::from(has_pcal)
+        + usize::from(has_sany)
+        + usize::from(has_mcp)
+        + usize::from(has_mcp_cfg);
+    if count == 0 {
+        return None;
     }
+    if count > 1 {
+        return Some(Err(
+            "Error: cannot combine multiple standalone --tlcrs-* subcommands in one call."
+                .to_string(),
+        ));
+    }
+    if has_pcal {
+        return Some(pcal_cmd::parse_args(args, lookup).map(Command::Pcal));
+    }
+    if has_sany {
+        return Some(sany_cmd::parse_args(args, lookup).map(Command::Sany));
+    }
+    if has_mcp {
+        return Some(mcp::parse_mcp_args(args).map(|()| Command::Mcp));
+    }
+    Some(mcp::parse_config_args(args).map(Command::McpConfig))
 }
 
 pub fn execute(command: &Command) -> i32 {
     match command {
         Command::Pcal(args) => pcal_cmd::execute(args),
         Command::Sany(args) => sany_cmd::execute(args),
+        Command::Mcp => mcp::serve_stdio(),
+        Command::McpConfig(target) => mcp::print_mcp_config(target),
     }
 }
 

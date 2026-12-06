@@ -11,6 +11,7 @@ mod history;
 mod limits;
 pub mod live;
 pub mod llm;
+pub mod mcp;
 mod options;
 pub mod pcal_cmd;
 mod priority;

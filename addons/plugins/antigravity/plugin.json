@@ -1,13 +1,19 @@
 {
   "name": "tlc-rs",
   "displayName": "tlc-rs Formal Verification",
-  "description": "Zero-JVM TLA+ and PlusCal model checker, SANY semantic validator, ASD-STE100 5W2H diagnostics, and counterexample-to-test synthesis.",
+  "description": "Zero-JVM TLA+ and PlusCal model checker, SANY semantic preflight, ASD-STE100 5W2H diagnostics, and native Mermaid statecharts.",
   "version": "0.1.0",
+  "license": "MIT",
   "logo": "assets/logo.svg",
-  "repository": "https://github.com/tlc-rs/tlc-rs",
+  "author": {
+    "name": "Júlio Fábio Chagas",
+    "url": "https://github.com/samuraisatoshi"
+  },
+  "homepage": "https://github.com/samuraisatoshi/tlc-rs/wiki",
+  "repository": "https://github.com/samuraisatoshi/tlc-rs",
   "suggestedPrompts": [
-    "Write and verify a PlusCal specification for this concurrent state machine",
-    "Run tlc-rs SANY preflight and bounded model checking on my .tla spec",
-    "Convert this tlcrs.trace.v1 counterexample into a deterministic regression test"
+    "Write and verify a PlusCal state machine before launching parallel tasks",
+    "Run tlc-rs SANY preflight and bounded model checking on my .tla specification",
+    "Render a Mermaid stateDiagram-v2 chart from a tlc-rs counterexample trace"
   ]
 }

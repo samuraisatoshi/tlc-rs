@@ -46,9 +46,9 @@ Verify your first TLA+ or PlusCal specification end-to-end in six short steps.
    ```sh
    tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json Counter.tla
    ```
-5. **Render a Mermaid `stateDiagram-v2` from `trace.json` (`tlc-rs-addons`)**:
+5. **Render a Mermaid `stateDiagram-v2` natively in Rust (`0` Python required)**:
    ```sh
-   tlc-rs-mermaid trace.json > counter-trace.mmd
+   tlc-rs --tlcrs-mermaid=counter-trace.mmd Counter.tla
    ```
 6. **Inspect sealed exit-code documentation or run Developer Coach explanations**:
    ```sh
@@ -64,11 +64,11 @@ When an AI harness connects to `tlc-rs --tlcrs-mcp`, five structured tools becom
 
 | MCP Tool | Purpose | Available in `readonly` Mode |
 | :--- | :--- | :---: |
-| `tlcrs_sany_check` | Parse and type-check module imports and operators via SANY. | Yes |
-| `tlcrs_check_run` | Run bounded BFS/lasso model checking and return `5W2H` + `tlcrs.trace.v1`. | Yes |
-| `tlcrs_explain_ec` | Return structured root-cause and remediation guidance for an `EC` code. | Yes |
-| `tlcrs_pcal_translate` | Translate embedded PlusCal into TLA+ between `BEGIN/END TRANSLATION`. | `stateless` / `full` |
-| `tlcrs_trace_to_test` | Convert a counterexample trace into a deterministic Rust test scaffold. | `stateless` / `full` |
+| `tlcrs_sany_check` | Parse and type-check module imports and `.cfg` bindings via SANY. | Yes |
+| `tlcrs_pcal_translate` | Translate PlusCal to TLA+ or check CRC-32 drift (`check_only: true` in `readonly`). | Yes (`check_only`) |
+| `tlcrs_check_run` | Run bounded model checking returning `5W2H`, `tlcrs.trace.v1`, and native `mermaid` `stateDiagram-v2`. | Yes |
+| `tlcrs_runs_query` | Query `250 ms` live worker telemetry and `DECISION` (`KEEP\|PAUSE\|STOP`) for async runs. | `full` only |
+| `tlcrs_runs_control` | Send cooperative `pause` (atomic checkpoint), `stop`, or `list` commands to active runs. | `full` only |
 
 ---
 

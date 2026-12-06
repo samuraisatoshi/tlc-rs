@@ -1,6 +1,7 @@
 pub mod coach;
 pub mod html;
 pub mod json;
+pub mod mermaid;
 pub mod parse;
 pub mod render;
 pub mod trace;
@@ -26,6 +27,8 @@ pub const OPTION_HTML: &str = "--tlcrs-report-html";
 pub const ENV_HTML: &str = "TLCRS_REPORT_HTML";
 pub const OPTION_TRACE_JSON: &str = "--tlcrs-trace-json";
 pub const ENV_TRACE_JSON: &str = "TLCRS_TRACE_JSON";
+pub const OPTION_MERMAID: &str = "--tlcrs-mermaid";
+pub const ENV_MERMAID: &str = "TLCRS_MERMAID";
 
 const MAX_HEAD_LINES: usize = 2048;
 const MAX_TAIL_LINES: usize = 2048;
@@ -56,6 +59,7 @@ pub struct Requested {
     pub explain: Option<ExplainTarget>,
     pub html: Option<PathBuf>,
     pub trace_json: Option<LlmTarget>,
+    pub mermaid: Option<LlmTarget>,
     pub translate: Option<bool>,
 }
 
@@ -123,6 +127,21 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_mermaid(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
+        let target = match value {
+            None | Some("1") | Some("on") | Some("stdout") | Some("-") => LlmTarget::Stdout,
+            Some("0") | Some("off") => LlmTarget::Off,
+            Some("") => {
+                return Err(format!(
+                    "Error: {source} requires 'on', 'off', 'stdout' or a file path."
+                ))
+            }
+            Some(path) => LlmTarget::File(PathBuf::from(path)),
+        };
+        self.mermaid = Some(target);
+        Ok(())
+    }
+
     pub fn apply_translate(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
         let enabled = match value {
             None | Some("1") | Some("on") | Some("true") => true,
@@ -157,6 +176,11 @@ impl Requested {
                 self.apply_trace_json(Some(&raw), ENV_TRACE_JSON)?;
             }
         }
+        if self.mermaid.is_none() {
+            if let Some(raw) = lookup(ENV_MERMAID).filter(|s| !s.is_empty()) {
+                self.apply_mermaid(Some(&raw), ENV_MERMAID)?;
+            }
+        }
         if self.translate.is_none() {
             if let Some(raw) = lookup(crate::pcal_cmd::ENV_TRANSLATE).filter(|s| !s.is_empty()) {
                 self.apply_translate(Some(&raw), crate::pcal_cmd::ENV_TRANSLATE)?;
@@ -168,6 +192,7 @@ impl Requested {
     pub fn suppress_stdout(&self) -> bool {
         matches!(self.llm, Some(LlmTarget::Stdout))
             || matches!(self.trace_json, Some(LlmTarget::Stdout))
+            || matches!(self.mermaid, Some(LlmTarget::Stdout))
             || matches!(
                 self.explain,
                 Some(
@@ -184,6 +209,7 @@ impl Requested {
                 self.trace_json,
                 Some(LlmTarget::Stdout | LlmTarget::File(_))
             )
+            || matches!(self.mermaid, Some(LlmTarget::Stdout | LlmTarget::File(_)))
             || matches!(
                 self.explain,
                 Some(
@@ -276,6 +302,7 @@ pub fn emit(
             ExplainTarget::Off => {}
             ExplainTarget::LlmStdout if !stdout_written => {
                 print_final_stdout(&render::render_5w2h(&digest));
+                stdout_written = true;
             }
             ExplainTarget::AutoStdout if !stdout_written => {
                 if is_agent_environment() {
@@ -284,10 +311,12 @@ pub fn emit(
                     let coach = coach::build_coach(&digest);
                     print_final_stdout(&coach::render_human(&digest, &coach));
                 }
+                stdout_written = true;
             }
             ExplainTarget::HumanStdout if !stdout_written => {
                 let coach = coach::build_coach(&digest);
                 print_final_stdout(&coach::render_human(&digest, &coach));
+                stdout_written = true;
             }
             ExplainTarget::File(path) => {
                 let coach = coach::build_coach(&digest);
@@ -313,10 +342,27 @@ pub fn emit(
             LlmTarget::Off => {}
             LlmTarget::Stdout if !stdout_written => {
                 print_final_stdout(&js);
+                stdout_written = true;
             }
             LlmTarget::Stdout => {}
             LlmTarget::File(path) => {
                 if let Err(err) = write_atomic(path, &js) {
+                    eprintln!("tlc-rs: {err}");
+                }
+            }
+        }
+    }
+
+    if let Some(target) = &options.llm_ux.mermaid {
+        let mmd = mermaid::render_mermaid(&digest);
+        match target {
+            LlmTarget::Off => {}
+            LlmTarget::Stdout if !stdout_written => {
+                print_final_stdout(&mmd);
+            }
+            LlmTarget::Stdout => {}
+            LlmTarget::File(path) => {
+                if let Err(err) = write_atomic(path, &mmd) {
                     eprintln!("tlc-rs: {err}");
                 }
             }
@@ -446,6 +492,10 @@ impl Tee for ChainedTee {
 }
 
 pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    use std::io::Write as _;
+    if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(format!("refusing symlink target {}", path.display()));
+    }
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -455,9 +505,18 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
         .file_name()
         .map_or_else(|| "tlcrs".to_string(), |n| n.to_string_lossy().into_owned());
     let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp = parent.join(format!("{fname}.{}.{seq}.tmp", std::process::id()));
-    fs::write(&tmp, content)
-        .and_then(|()| fs::rename(&tmp, path))
+    let tmp = parent.join(format!(".{fname}.{}.{seq}.tmp", std::process::id()));
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|e| format!("cannot create temp {}: {e}", tmp.display()))?;
+    f.write_all(content.as_bytes())
+        .and_then(|()| f.sync_all())
+        .and_then(|()| {
+            drop(f);
+            fs::rename(&tmp, path)
+        })
         .map_err(|e| {
             let _ = fs::remove_file(&tmp);
             format!("cannot write {}: {e}", path.display())

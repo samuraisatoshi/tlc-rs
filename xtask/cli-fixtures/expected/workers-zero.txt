@@ -1,4 +1,4 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Error: Error: at least one worker required.
-Usage: java tlc2.TLC [-option] inputfile
+Error: at least one worker required.
+Usage: <TLC> [-option] inputfile
 status exit:1

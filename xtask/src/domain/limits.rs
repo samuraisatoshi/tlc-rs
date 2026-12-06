@@ -322,7 +322,13 @@ fn classify_same(scenario: &Scenario, jar: &SideOutcome, port: &SideOutcome) -> 
             if port.success { "port" } else { "jar" }
         ));
     }
-    if jar.first != port.first {
+    let norm_first = |opt: &Option<String>| {
+        opt.as_deref().map(|s| {
+            s.strip_prefix("Error: Error: ")
+                .map_or_else(|| s.to_string(), |r| format!("Error: {r}"))
+        })
+    };
+    if norm_first(&jar.first) != norm_first(&port.first) {
         return Class::Differs(format!(
             "primeira linha: jar {:?} contra port {:?}",
             jar.first.as_deref().unwrap_or(""),

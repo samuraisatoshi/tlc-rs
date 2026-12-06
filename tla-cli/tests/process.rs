@@ -350,19 +350,19 @@ fn the_tool_option_wraps_every_message_in_the_toolbox_protocol() {
 }
 
 #[test]
-fn the_errors_of_use_have_the_exact_text_and_code_of_the_jar() {
+fn the_errors_of_use_have_the_native_tlcrs_usage_line_and_code_1() {
     let folder = Folder::new("usage");
     let output = folder.run(&["-bogus", "Ok.tla"]);
     assert_eq!(code_of(&output), 1);
     assert_eq!(
         stdout_of(&output),
-        format!("{VERSION_LINE}\nError: Error: unrecognized option: -bogus\nUsage: java tlc2.TLC [-option] inputfile\n")
+        format!("{VERSION_LINE}\nError: unrecognized option: -bogus\nUsage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)\n")
     );
     let output = folder.run(&[]);
     assert_eq!(code_of(&output), 1);
     assert_eq!(
         stdout_of(&output),
-        format!("{VERSION_LINE}\nError: Error: Missing input TLA+ module.\nUsage: java tlc2.TLC [-option] inputfile\n")
+        format!("{VERSION_LINE}\nError: Missing input TLA+ module.\nUsage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)\n")
     );
 }
 

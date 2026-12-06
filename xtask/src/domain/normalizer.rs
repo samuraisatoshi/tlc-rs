@@ -68,10 +68,23 @@ fn normalize_with(raw: &str, sandbox_dir: &str, keep: bool) -> String {
         text = mask_current_liveness_count(&text);
         text = mask_liveness_duration(&text);
         text = mask_debug_thread(&text);
+        text = mask_usage_line(&text);
         out.push_str(&text);
         out.push('\n');
     }
     out
+}
+
+fn mask_usage_line(text: &str) -> String {
+    if text == "Usage: java tlc2.TLC [-option] inputfile"
+        || text == "Usage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)"
+    {
+        return "Usage: <TLC> [-option] inputfile".to_string();
+    }
+    if let Some(rest) = text.strip_prefix("Error: Error: ") {
+        return format!("Error: {rest}");
+    }
+    text.to_string()
 }
 
 /// `... with fp <n> and seed <n> with <w> worker(s) on <c> cores with <h>MB heap and

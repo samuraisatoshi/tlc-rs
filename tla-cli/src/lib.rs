@@ -25,7 +25,7 @@ use std::time::Instant;
 use tla_check::exit_status::exit_status;
 use tla_check::Outcome;
 use tla_msg::limits::Settings;
-use tla_msg::{ec, sink};
+use tla_msg::sink;
 
 use options::{Parsed, RunOptions};
 use request::{request_of, spec_folder};
@@ -166,7 +166,9 @@ fn usage_error(notes: &[String], message: String) -> i32 {
         sink::println(note);
     }
     banner::print_version();
-    sink::print_error(ec::WRONG_COMMANDLINE_PARAMS_TLC, &[message]);
+    let body = message.strip_prefix("Error: ").unwrap_or(&message);
+    sink::println(&format!("Error: {body}"));
+    sink::println("Usage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)");
     1
 }
 

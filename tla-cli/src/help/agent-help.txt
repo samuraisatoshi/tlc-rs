@@ -158,6 +158,14 @@ Without --stdout and --stderr: a line "dir<TAB><path>" and then the lines of met
 tlc-rs --tlcrs-runs summary <hash> [<run>]
 Prints the token-efficient ASD-STE100 5W2H report (WHAT, WHY, WHERE, WHEN, WHO, HOW_MUCH, HOW) and STEP_DELTA variable changes for a saved run. Defaults to the latest run of the hash.
 
+@topic query
+tlc-rs --tlcrs-runs query [<run>]
+Prints the live ASD-STE100 5W2H telemetry report (including signal and DECISION=KEEP|PAUSE|STOP|STOP_OR_PAUSE) for an active run, or the final 5W2H summary when the run already completed. When one run is active, <run> is optional.
+
+@topic stop
+tlc-rs --tlcrs-runs stop [<run>]
+Requests a cooperative stop for an active run so it halts cleanly with partial totals and exit code 4. When one run is active, <run> is optional.
+
 @topic pause
 tlc-rs --tlcrs-runs pause [<run>]
 Signals a running execution to save a recovery checkpoint under its run folder and stop cleanly with exit code 4. When one run is active, <run> is optional.
@@ -398,7 +406,6 @@ Off by default. Writes a self-contained HTML report for engineers with verdict b
 @synonym limit limits
 @synonym budget limits
 @synonym bound limits
-@synonym stop limits
 @synonym unattended limits
 @synonym infinite limits
 @synonym record history
@@ -483,7 +490,6 @@ Off by default. Writes a self-contained HTML report for engineers with verdict b
 @synonym agent --help-llm
 @synonym llm --help-llm
 @synonym topics --help-llm
-@synonym query --help-llm
 @synonym overview general
 @synonym intro general
 @synonym start general

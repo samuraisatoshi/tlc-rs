@@ -213,7 +213,8 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 `tlc-rs` preserves `100%` standard `TLC 2.19` stdout while adding opt-in UX for software engineers and AI agents:
 
 - **ASD-STE100 `5W2H` + `STEP_DELTA` LLM Reports (`--tlcrs-llm`)**: Emits token-efficient `WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW` records plus compact state-diff traces (`STEP_DELTA`) and dead-action vacuity alerts (`-coverage`).
-- **Standalone HTML Timeline (`--tlcrs-report-html <file>`)**: Generates a zero-dependency visual report with proof badges, action coverage bars, and variable-delta cards.
+- **Audience-Aware Developer Coach (`--tlcrs-explain`)**: Adapts error diagnostics between Junior/Human Engineers (plain-English root cause, numbered fix checklist, `Before -> After` diffs, and `.tla` source excerpts) and LLM Agents (`ASD-STE100`).
+- **Standalone HTML Timeline (`--tlcrs-report-html <file>`)**: Generates a zero-dependency visual report with proof badges, Developer Coach checklists, `.tla` source spotlights, and variable-delta cards.
 - **Lock-Free Live Query & Control (`--tlcrs-runs`)**: Samples worker telemetry every `250 ms` so agents (`query` -> `DECISION=KEEP|PAUSE|STOP`) and engineers (`watch` HUD) can monitor runs or save lossless checkpoints (`pause`).
 - **Story-Driven Examples (`examples/`)**: Seven runnable problems (including `DiningPhilosophers` and Brazil's `2027` SAP S/4HANA Tax Reform pricing) explained without formal-methods jargon in [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md), and [**FR**](examples/README.fr.md).
 

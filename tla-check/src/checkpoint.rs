@@ -94,11 +94,18 @@ impl Checkpoint {
 
     /// Grava o ponto no diretório, criando-o (o jar o cria em `makeMetaDir`).
     pub fn write(&self, dir: &Path) -> Result<(), String> {
+        static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         std::fs::create_dir_all(dir)
             .map_err(|error| format!("could not create {}: {error}", dir.display()))?;
         let path = dir.join(FILE);
-        std::fs::write(&path, self.render())
-            .map_err(|error| format!("could not write {}: {error}", path.display()))
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = dir.join(format!("{FILE}.{}.{seq}.tmp", std::process::id()));
+        std::fs::write(&tmp, self.render())
+            .and_then(|()| std::fs::rename(&tmp, &path))
+            .map_err(|error| {
+                let _ = std::fs::remove_file(&tmp);
+                format!("could not write {}: {error}", path.display())
+            })
     }
 }
 

@@ -1,0 +1,11 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant ChattyExhaustiveStillProves is violated.
+WHERE	spec=TlcrsVerdictSoundness.tla:59:5	cfg=TlcrsVerdictSoundness_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=1	depth=3
+WHO	action=EmitReport	changed_vars=tailHasFooter,phase,emittedBytes	dead_actions=-	workers=1
+HOW_MUCH	gen=10	dist=10	queue=3	ram_mib=0	dead_count=0	fp_coll=-
+HOW	Inspect TlcrsVerdictSoundness.tla:59:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	emittedBytes=0; exitCode=0; tailHasFooter=FALSE; verdictProof=FALSE; scenario="CHATTY_EXHAUSTIVE_OK"; phase="run"; queueLeft=0; headHasFooter=FALSE
+STEP_DELTA	2	ExecuteEngine	TlcrsVerdictSoundness.tla:34:5	tailHasFooter=TRUE; phase="emit"
+STEP_DELTA	3	EmitReport	TlcrsVerdictSoundness.tla:59:5	emittedBytes=120; phase="done"

@@ -1,28 +1,31 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 82914] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 47135] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/07-sap-pricing-br-2027/SapPricingBr2027.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module SapPricingBr2027
-Starting... (2026-12-06 00:32:59)
+Starting... (2026-12-06 01:53:35)
 Computing initial states...
 Computed 2 initial states...
 Computed 4 initial states...
 Computed 8 initial states...
 Computed 16 initial states...
-Finished computing initial states: 32 distinct states generated at 2026-12-06 00:32:59.
-Error: Invariant NoStOrIssCascadingIntoVbc is violated.
+Finished computing initial states: 32 distinct states generated at 2026-12-06 01:53:35.
+Error: Invariant LegacyTaxesAndStExcludedFromVbc is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
 /\ buyerIvaCredit = 0
 /\ discount = 0
 /\ jicmsSt = 0
-/\ regime = "STATE_ICMS_ST_MVA40"
+/\ regime = "REGULAR_NO_ST"
 /\ vbc = 0
+/\ destCityIbsSplit = 0
+/\ federalCbsSplit = 0
 /\ jpis = 0
+/\ destStateIbsSplit = 0
 /\ originCityIbs = 0
 /\ destStateCode = "UNSET"
-/\ federalSplit = 0
+/\ buyerIssWithheld = 0
 /\ docStatus = "draft"
 /\ route = "SP_CAP_TO_CAMPINAS_SP"
 /\ jibsCity = 0
@@ -33,39 +36,37 @@ State 1: <Initial predicate>
 /\ jsel = 0
 /\ jissRet = 0
 /\ invoiceTotal = 0
-/\ destStateSplit = 0
 /\ jcbs = 0
-/\ destCitySplit = 0
 /\ jcof = 0
 /\ jibsState = 0
 
-State 2: <RunSapPricingProcedure line 101, col 5 to line 143, col 15 of module SapPricingBr2027>
+State 2: <RunSapPricingProcedure line 111, col 5 to line 158, col 15 of module SapPricingBr2027>
 /\ buyerIvaCredit = 0
 /\ discount = 0
-/\ jicmsSt = 7200
-/\ regime = "STATE_ICMS_ST_MVA40"
-/\ vbc = 107200
+/\ jicmsSt = 0
+/\ regime = "REGULAR_NO_ST"
+/\ vbc = 100000
+/\ destCityIbsSplit = 0
+/\ federalCbsSplit = 0
 /\ jpis = 0
+/\ destStateIbsSplit = 0
 /\ originCityIbs = 0
 /\ destStateCode = "SP"
-/\ federalSplit = 0
+/\ buyerIssWithheld = 0
 /\ docStatus = "priced"
 /\ route = "SP_CAP_TO_CAMPINAS_SP"
-/\ jibsCity = 53
+/\ jibsCity = 50
 /\ supplierNetCash = 0
 /\ destCityCode = "CAMPINAS"
 /\ pr00 = 100000
 /\ jicmsOwn = 18000
 /\ jsel = 0
 /\ jissRet = 0
-/\ invoiceTotal = 116739
-/\ destStateSplit = 0
-/\ jcbs = 9433
-/\ destCitySplit = 0
+/\ invoiceTotal = 108800
+/\ jcbs = 8700
 /\ jcof = 0
-/\ jibsState = 53
+/\ jibsState = 50
 
-37 states generated, 37 distinct states found, 31 states left on queue.
+33 states generated, 33 distinct states found, 31 states left on queue.
 The depth of the complete state graph search is 2.
-The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
-Finished in 00s at (2026-12-06 00:32:59)
+Finished in 00s at (2026-12-06 01:53:35)

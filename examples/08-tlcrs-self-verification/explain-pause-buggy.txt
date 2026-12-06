@@ -1,0 +1,46 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
+
+1. WHAT HAPPENED
+   Safety Rule Broken: 'TraceNeverSelfParented' became FALSE at Step 4
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 4, action 'FlushRestBatch' (TlcrsPauseCheckpoint.tla:100:5) updated [pauseSignal, pc, restBatch, traceParent, queue, stage], producing a state that violates 'TraceNeverSelfParented'.
+
+2. WHAT TO ADJUST
+   1. Compare action 'FlushRestBatch' (TlcrsPauseCheckpoint.tla:100:5) against rule 'TraceNeverSelfParented': check how [pauseSignal, pc, restBatch, traceParent, queue, stage] was calculated in Step 4.
+   2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
+   3. If two workers collided (check-then-act race), merge the guard check and state update into one atomic action (like CAS or SELECT FOR UPDATE).
+
+3. STATE CHANGES IN FAILING STEP (Step 4 — FlushRestBatch)
+   - restBatch: {2}  -->  {}
+   - pc: "flush_rest"  -->  "halted"
+   - traceParent: <<0, 1, 0>>  -->  <<0, 2, 0>>
+   - queue: {1}  -->  {1, 2}
+   - stage: "bfs"  -->  "checkpoint"
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'FlushRestBatch' — TlcrsPauseCheckpoint.tla:100]
+       99 | FlushRestBatch ==
+   >  100 |     /\ stage = "bfs"
+      101 |     /\ pc = "flush_rest"
+      102 |     /\ queue' = queue \cup restBatch
+      103 |     /\ restBatch' = {}
+      104 |     /\ traceParent' = IF BuggyProtocol /\ pauseSignal
+      105 |                       THEN [s \in States |-> IF s \in restBatch THEN s ELSE traceParent[s]]
+      106 |                       ELSE traceParent
+      107 |     /\ stage' = IF pauseSignal /\ ~timeLimitHit THEN "checkpoint" ELSE "done"
+      108 |     /\ pc' = "halted"
+      109 |     /\ UNCHANGED <<current, fps, pauseSignal, timeLimitHit, chkptSaved, hardKilled>>
+   [Violated Invariant 'TraceNeverSelfParented' — TlcrsPauseCheckpoint.tla:138]
+   >  138 | TraceNeverSelfParented ==
+      139 |     \A s \in States : traceParent[s] # s
+
+5. PLAY-BY-PLAY TIMELINE (4 steps)
+   Step 1 [<Init> @ -]: restBatch = {2}; current = 0; chkptSaved = FALSE; pc = "pop"; hardKilled = FALSE; timeLimitHit = FALSE; traceParent = <<0, 1, 0>>; queue = {1}; stage = "bfs"; pauseSignal = FALSE; fps = {1, 2}
+   Step 2 [RequestPause @ TlcrsPauseCheckpoint.tla:42:5]: pauseSignal = TRUE
+   Step 3 [BoundaryStopFromPop @ TlcrsPauseCheckpoint.tla:93:5]: pc = "flush_rest"
+   Step 4 [FlushRestBatch @ TlcrsPauseCheckpoint.tla:100:5]: restBatch = {}; pc = "halted"; traceParent = <<0, 2, 0>>; queue = {1, 2}; stage = "checkpoint"
+
+6. QUICK TLA+ NOTATION DECODER
+   - <<x, y>>           => Array / List [x, y] (1-indexed in TLA+)
+
+7. REPRODUCE COMMAND
+   Inspect TlcrsPauseCheckpoint.tla:100:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint

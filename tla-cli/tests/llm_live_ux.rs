@@ -133,6 +133,12 @@ fn live_query_watch_and_pause_save_checkpoint_and_allow_recovery() {
     let mut child = world
         .command(&[
             "--tlcrs-history",
+            "-workers",
+            "4",
+            "-workers-min",
+            "4",
+            "-workers-max",
+            "4",
             "--tlcrs-max-time",
             "30s",
             "-fp",
@@ -202,10 +208,89 @@ fn live_query_watch_and_pause_save_checkpoint_and_allow_recovery() {
         "{sum_text}"
     );
     assert!(
-        sum_text.contains("Resume with: tlc-rs -recover "),
+        sum_text.contains("Resume with: tlc-rs -fp 0 -seed 1 -recover "),
         "{sum_text}"
     );
 
     let runs = world.saved_runs();
-    assert!(runs[0].join("checkpoint").join("vars.chkpt").is_file());
+    let chkpt = runs[0].join("checkpoint");
+    assert!(chkpt.join("vars.chkpt").is_file());
+    let recovered = world.run(&[
+        "-workers",
+        "1",
+        "-fp",
+        "0",
+        "-seed",
+        "1",
+        "--tlcrs-max-time",
+        "1s",
+        "-recover",
+        &chkpt.display().to_string(),
+        "InfiniteStates.tla",
+    ]);
+    assert_eq!(code(&recovered), 4, "{}", stderr(&recovered));
+    assert!(
+        text(&recovered).contains("Recovery completed."),
+        "{} {}",
+        text(&recovered),
+        stderr(&recovered)
+    );
+}
+
+#[test]
+fn verdict_soundness_handles_chatty_output_early_tlcset_exit_io_errors_and_atomic_tmp() {
+    let world = World::new("verdict-soundness");
+    fs::write(
+        world.work.join("Chatty.tla"),
+        "---- MODULE Chatty ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = 0\nNext == x < 4200 /\\ PrintT(x) /\\ x' = x + 1\n====\n",
+    )
+    .unwrap();
+    fs::write(world.work.join("Chatty.cfg"), "INIT Init\nNEXT Next\n").unwrap();
+    let precious = world.root.join("report.tmp");
+    fs::write(&precious, "DO_NOT_CLOBBER").unwrap();
+    let out_tsv = world.root.join("report.tsv");
+    let chatty = world.run(&[
+        "--tlcrs-llm",
+        &out_tsv.display().to_string(),
+        "-deadlock",
+        "-fp",
+        "0",
+        "-seed",
+        "1",
+        "Chatty.tla",
+    ]);
+    assert_eq!(code(&chatty), 0, "{}", stderr(&chatty));
+    assert_eq!(fs::read_to_string(&precious).unwrap(), "DO_NOT_CLOBBER");
+    let tsv = fs::read_to_string(&out_tsv).unwrap();
+    assert!(
+        tsv.starts_with("WHAT\tVALID_EXHAUSTIVE\texit=0\tproof=yes\t"),
+        "{tsv}"
+    );
+
+    fs::write(
+        world.work.join("EarlyExit.tla"),
+        "---- MODULE EarlyExit ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ TLCSet(\"exit\", TRUE) /\\ x' = 1\n====\n",
+    )
+    .unwrap();
+    fs::write(world.work.join("EarlyExit.cfg"), "INIT Init\nNEXT Next\n").unwrap();
+    let early = world.run(&["--tlcrs-llm", "-fp", "0", "-seed", "1", "EarlyExit.tla"]);
+    assert_eq!(code(&early), 0);
+    assert!(
+        text(&early).starts_with("WHAT\tEARLY_EXIT_INCOMPLETE\texit=0\tproof=no\t"),
+        "{}",
+        text(&early)
+    );
+
+    let bad_io = world.run(&[
+        "--tlcrs-llm",
+        "-metadir",
+        "/dev/null/impossible",
+        "Finite.tla",
+    ]);
+    assert_eq!(code(&bad_io), 1);
+    assert!(
+        text(&bad_io).starts_with("WHAT\tUSAGE_OR_IO_ERROR\texit=1\tproof=no\t"),
+        "{}",
+        text(&bad_io)
+    );
 }

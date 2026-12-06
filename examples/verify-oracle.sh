@@ -22,6 +22,8 @@ cases = [
     ("06-live-query-and-limit", "UnboundedQueue", "UnboundedQueue.cfg", ["-dfid", "6"]),
     ("07-sap-pricing-br-2027 (compliant)", "SapPricingBr2027", "SapPricingBr2027.cfg", []),
     ("07-sap-pricing-br-2027 (buggy-vbc)", "SapPricingBr2027", "SapPricingBr2027_Buggy.cfg", []),
+    ("08-tlcrs-self-verification (pause)", "TlcrsPauseCheckpoint", "TlcrsPauseCheckpoint.cfg", []),
+    ("08-tlcrs-self-verification (verdict)", "TlcrsVerdictSoundness", "TlcrsVerdictSoundness.cfg", []),
 ]
 
 def normalize(text: str) -> str:

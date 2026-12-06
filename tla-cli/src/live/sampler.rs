@@ -122,10 +122,14 @@ impl Sampler {
                 .unwrap_or(0),
         };
         let b_per_state = ram_bytes.checked_div(now.distinct).unwrap_or(0);
-        let ram_eta_s = self.limits.memory_bytes.and_then(|cap| {
-            let growth_bps = dist_s.saturating_mul(b_per_state.max(128));
-            cap.saturating_sub(ram_bytes).checked_div(growth_bps)
-        });
+        let ram_eta_s = self
+            .limits
+            .memory_bytes
+            .filter(|_| now.distinct >= 1_024)
+            .and_then(|cap| {
+                let growth_bps = dist_s.saturating_mul(b_per_state.max(128));
+                cap.saturating_sub(ram_bytes).checked_div(growth_bps)
+            });
         let queue_eta_s = if d_queue_s < 0 {
             Some(now.queue / d_queue_s.unsigned_abs().max(1))
         } else {
@@ -138,7 +142,7 @@ impl Sampler {
             .time_seconds
             .map(|max| max.saturating_sub(elapsed_s));
 
-        if snap.max_level >= 30 && d_queue_s > 0 && novelty_pct >= 80 {
+        if snap.max_level >= 64 && d_queue_s > 0 && novelty_pct >= 80 {
             self.unbounded_streak = self.unbounded_streak.saturating_add(1);
         } else {
             self.unbounded_streak = 0;
@@ -250,7 +254,7 @@ fn classify_live(
             format!("Novelty rate is {novelty_pct}% and memory reaches limit in {eta}s."),
         );
     }
-    if unbounded_streak >= 12 {
+    if unbounded_streak >= 24 {
         return (
             "RUNNING_BFS",
             "UNBOUNDED_SUSPECTED",

@@ -110,7 +110,10 @@ fn the_three_commands_and_their_options_are_read() {
 #[test]
 fn what_is_missing_or_wrong_is_an_error_of_use_in_the_format_of_the_jar() {
     for (line, part) in [
-        ("", "expect list, show or clean"),
+        (
+            "",
+            "expect list, show, summary, query, stop, pause, watch or clean",
+        ),
         ("frobnicate", "unknown command frobnicate"),
         (
             "list --bogus",

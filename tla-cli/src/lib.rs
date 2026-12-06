@@ -209,7 +209,7 @@ fn execute(
         (None, None) => {}
     }
     if options.llm_ux.suppress_stdout() {
-        sink::set_echo(false);
+        sink::set_quiet(true);
     }
     // `TLCGlobals.tool = true`: o protocolo do Toolbox (CD-TLARS-049).
     sink::set_tool(options.tool);
@@ -236,10 +236,15 @@ fn execute(
     ) {
         Ok(dir) => Some(dir),
         Err(text) => {
-            // `Assert.check` fora de um `try`: a exceção não capturada de `main` (código 1).
             for line in text.lines() {
                 sink::eprintln(line);
             }
+            if let Some(watchdog) = watchdog {
+                watchdog.finish();
+            }
+            let fin = finish_with(1, "verdict", None);
+            llm::emit(options, &collector, &recorder, started, 0, 1, fin);
+            history::wiring::finish(recorder, fin);
             return 1;
         }
     };
@@ -258,6 +263,9 @@ fn execute(
             tla_check::RecoverProbe::Missing(text) => {
                 sink::print_error(tla_msg::ec::GENERAL, &[text]);
                 banner::print_finished(started.elapsed().as_millis());
+                if let Some(watchdog) = watchdog {
+                    watchdog.finish();
+                }
                 let exit = exit_status(tla_msg::ec::GENERAL);
                 let fin = finish_with(exit, "verdict", None);
                 llm::emit(options, &collector, &recorder, started, 0, 1, fin);
@@ -267,6 +275,9 @@ fn execute(
             tla_check::RecoverProbe::Foreign(message) => {
                 for line in refusal::foreign_checkpoint(&message) {
                     sink::eprintln(&line);
+                }
+                if let Some(watchdog) = watchdog {
+                    watchdog.finish();
                 }
                 let fin = finish_with(EXIT_REFUSED, "refused", None);
                 llm::emit(options, &collector, &recorder, started, 0, 1, fin);

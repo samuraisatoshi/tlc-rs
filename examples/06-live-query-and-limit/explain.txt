@@ -1,7 +1,7 @@
 === tlc-rs Developer Coach [NEEDS ADJUSTMENT | LIMIT_STOPPED | exit=4] ===
 
 1. WHAT HAPPENED
-   Search Stopped Early at 146459 Distinct States (Not an Exhaustive Proof Yet)
+   Search Stopped Early at 136431 Distinct States (Not an Exhaustive Proof Yet)
    Zero rule violations were found so far, and execution stopped early: tlc-rs stopped: the time limit of 2 seconds was reached (2 seconds elapsed).
 
 2. WHAT TO ADJUST

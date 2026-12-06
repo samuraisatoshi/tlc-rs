@@ -70,7 +70,8 @@ Sempre que você criar um arquivo `.cfg`, quatro regras simples poupam horas de 
 | [`04-deadlock/`](04-deadlock/README.pt-BR.md) | `DiningPhilosophers.tla` | `3` filósofos, `3` hashis, `0` garfadas | `SELECT FOR UPDATE` fora de ordem no Postgres | `11` | `DEADLOCK_REACHED` |
 | [`05-temporal-liveness-lasso/`](05-temporal-liveness-lasso/README.pt-BR.md) | `UnfairChannel.tla` | Entregador desastrado derrubando todas as pizzas | Tempestade de retries / livelock (`100%` CPU, `0` avanço) | `13` | `TEMPORAL_VIOLATED` |
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.pt-BR.md) | `UnboundedQueue.tla` | Bobina infinita de senhas na padaria | Contador ilimitado / `watch` & `query` ao vivo | `4` | `LIMIT_STOPPED` |
-| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.pt-BR.md) | `SapPricingBr2027.tla` | Caminhão entre estados e municípios (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brasil `2027` `CBS`/`IBS` + Split Payment | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.pt-BR.md) | `SapPricingBr2027.tla` | Caminhão entre estados e municípios (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brasil `2027` `CBS`/`IBS` + `MVA Ajustada` | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.pt-BR.md) | `TlcrsPauseCheckpoint.tla` | Médico fazendo o próprio check-up (*dogfooding*) | `tlc-rs` provando seu próprio `pause` paralelo e `5W2H` | `0` / `12` | `VALID` vs `VIOLATED` |
 
 ---
 

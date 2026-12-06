@@ -2,9 +2,12 @@ pub mod coach;
 pub mod html;
 pub mod parse;
 pub mod render;
+pub mod trace;
 
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -21,7 +24,10 @@ pub const ENV_EXPLAIN: &str = "TLCRS_EXPLAIN";
 pub const OPTION_HTML: &str = "--tlcrs-report-html";
 pub const ENV_HTML: &str = "TLCRS_REPORT_HTML";
 
-const MAX_CAPTURED_LINES: usize = 4096;
+const MAX_HEAD_LINES: usize = 2048;
+const MAX_TAIL_LINES: usize = 2048;
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum LlmTarget {
@@ -177,6 +183,12 @@ pub fn emit(
     };
     let captured = collector.snapshot();
     let cfg = options.config_file.as_deref().unwrap_or(&options.main_file);
+    let tel = tla_msg::telemetry::state();
+    let stage = if finish.outcome == "stopped" {
+        tel.last_active_stage().as_str()
+    } else {
+        tel.snapshot().stage.as_str()
+    };
     let ctx = parse::RunContext {
         spec: options.main_file.clone(),
         cfg: format!("{}.cfg", cfg.strip_suffix(".cfg").unwrap_or(cfg)),
@@ -187,9 +199,9 @@ pub fn emit(
         dfid: options.dfid,
         elapsed_ms: started.elapsed().as_millis(),
         run_id: recorder.as_ref().map(|r| r.id()),
-        ram_bytes: allocator::live_bytes(),
-        checkpoint_dir: tla_msg::telemetry::state().saved_checkpoint(),
-        stage: tla_msg::telemetry::state().snapshot().stage.as_str(),
+        ram_bytes: allocator::live_bytes().max(tel.peak_ram_bytes()),
+        checkpoint_dir: tel.saved_checkpoint(),
+        stage,
     };
     let digest = parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
     let mut stdout_written = false;
@@ -199,7 +211,7 @@ pub fn emit(
         match target {
             LlmTarget::Off => {}
             LlmTarget::Stdout => {
-                print_unmetered(&text);
+                print_final_stdout(&text);
                 stdout_written = true;
             }
             LlmTarget::File(path) => {
@@ -214,19 +226,19 @@ pub fn emit(
         match target {
             ExplainTarget::Off => {}
             ExplainTarget::LlmStdout if !stdout_written => {
-                print_unmetered(&render::render_5w2h(&digest));
+                print_final_stdout(&render::render_5w2h(&digest));
             }
             ExplainTarget::AutoStdout if !stdout_written => {
                 if is_agent_environment() {
-                    print_unmetered(&render::render_5w2h(&digest));
+                    print_final_stdout(&render::render_5w2h(&digest));
                 } else {
                     let coach = coach::build_coach(&digest);
-                    print_unmetered(&coach::render_human(&digest, &coach));
+                    print_final_stdout(&coach::render_human(&digest, &coach));
                 }
             }
             ExplainTarget::HumanStdout if !stdout_written => {
                 let coach = coach::build_coach(&digest);
-                print_unmetered(&coach::render_human(&digest, &coach));
+                print_final_stdout(&coach::render_human(&digest, &coach));
             }
             ExplainTarget::File(path) => {
                 let coach = coach::build_coach(&digest);
@@ -247,19 +259,58 @@ pub fn emit(
     }
 }
 
-fn print_unmetered(text: &str) {
+fn print_final_stdout(text: &str) {
     sink::set_tee(None);
+    sink::set_quiet(false);
     sink::set_echo(true);
-    tla_msg::limits::unmetered(|| {
+    if tla_msg::limits::stopped() {
+        tla_msg::limits::unmetered(|| {
+            for line in text.lines() {
+                sink::println(line);
+            }
+        });
+    } else {
         for line in text.lines() {
             sink::println(line);
         }
-    });
+    }
+}
+
+#[derive(Default)]
+struct RingLines {
+    head: Vec<String>,
+    tail: VecDeque<String>,
+}
+
+impl RingLines {
+    fn push(&mut self, line: String) {
+        if self.head.len() < MAX_HEAD_LINES {
+            self.head.push(line);
+            return;
+        }
+        if self.tail.len() == MAX_TAIL_LINES {
+            self.tail.pop_front();
+        }
+        self.tail.push_back(line);
+    }
+
+    fn to_vec(&self) -> Vec<String> {
+        let mut out = Vec::with_capacity(self.head.len() + self.tail.len());
+        out.extend(self.head.iter().cloned());
+        out.extend(self.tail.iter().cloned());
+        out
+    }
+}
+
+#[derive(Default)]
+struct CapturedRing {
+    stdout: RingLines,
+    stderr: RingLines,
 }
 
 #[derive(Clone, Default)]
 pub struct Collector {
-    lines: Arc<Mutex<Captured>>,
+    lines: Arc<Mutex<CapturedRing>>,
 }
 
 #[derive(Default)]
@@ -283,13 +334,13 @@ impl Collector {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         Captured {
-            stdout: guard.stdout.clone(),
-            stderr: guard.stderr.clone(),
+            stdout: guard.stdout.to_vec(),
+            stderr: guard.stderr.to_vec(),
         }
     }
 }
 
-struct CollectorTee(Arc<Mutex<Captured>>);
+struct CollectorTee(Arc<Mutex<CapturedRing>>);
 
 impl Tee for CollectorTee {
     fn line(&mut self, stream: Stream, text: &str) {
@@ -302,15 +353,11 @@ impl Tee for CollectorTee {
             Stream::Err => &mut guard.stderr,
         };
         if text.is_empty() {
-            if target.len() < MAX_CAPTURED_LINES {
-                target.push(String::new());
-            }
+            target.push(String::new());
             return;
         }
         for part in text.lines() {
-            if target.len() < MAX_CAPTURED_LINES {
-                target.push(part.to_string());
-            }
+            target.push(part.to_string());
         }
     }
 }
@@ -334,12 +381,20 @@ impl Tee for ChainedTee {
 }
 
 pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
-    }
-    let tmp = path.with_extension("tmp");
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+    let fname = path
+        .file_name()
+        .map_or_else(|| "tlcrs".to_string(), |n| n.to_string_lossy().into_owned());
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp = parent.join(format!("{fname}.{}.{seq}.tmp", std::process::id()));
     fs::write(&tmp, content)
         .and_then(|()| fs::rename(&tmp, path))
-        .map_err(|e| format!("cannot write {}: {e}", path.display()))
+        .map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            format!("cannot write {}: {e}", path.display())
+        })
 }

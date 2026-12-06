@@ -41,6 +41,25 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   echo "[07-sap-pricing-br-2027 buggy-vbc] exit=$rc_bug"
 )
 
+(
+  cd "$ROOT/examples/08-tlcrs-self-verification"
+  set +e
+  "$BIN" --tlcrs-llm=report-pause.tsv --tlcrs-explain=explain-pause.txt --tlcrs-report-html report-pause.html -fp 0 -seed 1 -coverage 1 -config TlcrsPauseCheckpoint.cfg TlcrsPauseCheckpoint.tla > stdout-pause.txt
+  rc_p_ok=$?
+  "$BIN" --tlcrs-llm=report-pause-buggy.tsv --tlcrs-explain=explain-pause-buggy.txt --tlcrs-report-html report-pause-buggy.html -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint.tla > stdout-pause-buggy.txt
+  rc_p_bug=$?
+  "$BIN" --tlcrs-llm=report-verdict.tsv --tlcrs-explain=explain-verdict.txt --tlcrs-report-html report-verdict.html -fp 0 -seed 1 -coverage 1 -config TlcrsVerdictSoundness.cfg TlcrsVerdictSoundness.tla > stdout-verdict.txt
+  rc_v_ok=$?
+  "$BIN" --tlcrs-llm=report-verdict-buggy.tsv --tlcrs-explain=explain-verdict-buggy.txt --tlcrs-report-html report-verdict-buggy.html -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness.tla > stdout-verdict-buggy.txt
+  rc_v_bug=$?
+  set -e
+  rm -rf states
+  echo "[08-tlcrs-self-verification pause-ok] exit=$rc_p_ok"
+  echo "[08-tlcrs-self-verification pause-buggy] exit=$rc_p_bug"
+  echo "[08-tlcrs-self-verification verdict-ok] exit=$rc_v_ok"
+  echo "[08-tlcrs-self-verification verdict-buggy] exit=$rc_v_bug"
+)
+
 TMP_HOME="$(mktemp -d "${TMPDIR:-/tmp}/tlcrs-example-home.XXXXXX")"
 trap 'rm -rf "$TMP_HOME"' EXIT
 

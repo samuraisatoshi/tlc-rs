@@ -71,6 +71,16 @@ impl Checker {
                 self.done = true;
                 return;
             }
+            if tla_msg::telemetry::state().pause_requested() {
+                tla_msg::limits::state().trip(
+                    tla_msg::limits::Kind::Pause,
+                    0,
+                    self.search_started.elapsed().as_secs(),
+                );
+                self.stopped_by_limit = true;
+                self.done = true;
+                return;
+            }
             // `-checkpoint`: o ponto periódico é conferido antes de expandir o estado retirado.
             self.maybe_checkpoint();
             let Some(current) = self.queue.dequeue() else {
@@ -168,9 +178,6 @@ impl Checker {
     /// que `doNextFailed` trata); a parada e a exceção inesperada saem do laço antes dela.
     fn worker_failed(&mut self, current: &Entry, cause: Option<Cause>, error: Thrown) -> bool {
         if thrown::is_limit(&error) || matches!(cause, Some(Cause::Limit)) {
-            if tla_msg::telemetry::state().pause_requested() {
-                self.queue.enqueue(current.clone());
-            }
             self.stopped_by_limit = true;
             self.done = true;
             return false;

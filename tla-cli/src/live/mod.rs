@@ -78,9 +78,10 @@ impl LiveTracker {
                     state.trip(Kind::Client, 0, elapsed_s);
                 }
                 ControlAction::Pause => {
-                    telemetry::state().set_pause_dir(Some(self.run_dir.join(CHECKPOINT_DIR)));
-                    telemetry::state().request(Control::Pause);
-                    state.trip(Kind::Pause, 0, elapsed_s);
+                    if !state.stopped() {
+                        telemetry::state().set_pause_dir(Some(self.run_dir.join(CHECKPOINT_DIR)));
+                        telemetry::state().request(Control::Pause);
+                    }
                 }
             }
         }

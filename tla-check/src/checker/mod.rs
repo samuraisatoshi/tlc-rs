@@ -428,8 +428,10 @@ impl Checker {
                     if self.metadir.as_ref() == Some(&dir) {
                         self.leave_metadir = true;
                     }
-                    tla_msg::limits::unmetered(|| self.write_checkpoint_to(&dir));
-                    tla_msg::telemetry::state().record_saved_checkpoint(dir);
+                    let wrote = tla_msg::limits::unmetered(|| self.write_checkpoint_to(&dir));
+                    if wrote {
+                        tla_msg::telemetry::state().record_saved_checkpoint(dir);
+                    }
                 }
             }
             tla_msg::limits::unmetered(|| {

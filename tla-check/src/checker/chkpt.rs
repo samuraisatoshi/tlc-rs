@@ -86,11 +86,11 @@ impl Checker {
         let Some(settings) = self.checkpoint.clone() else {
             return;
         };
-        self.write_checkpoint_to(&settings.dir);
+        let _ = self.write_checkpoint_to(&settings.dir);
         self.last_checkpoint = std::time::Instant::now();
     }
 
-    pub(crate) fn write_checkpoint_to(&self, dir: &Path) {
+    pub(crate) fn write_checkpoint_to(&self, dir: &Path) -> bool {
         sink::print_message_text_with(
             ec::TLC_CHECKPOINT_START,
             &format!("Checkpointing of run {}", dir.display()),
@@ -102,13 +102,17 @@ impl Checker {
             queue: self.queue.iter().map(|entry| entry.loc).collect(),
         };
         match point.write(dir) {
-            Ok(()) => sink::print_message_text_with(
-                ec::TLC_CHECKPOINT_END,
-                &format!("Checkpointing completed at ({})", tla_msg::clock::now()),
-                &[],
-            ),
+            Ok(()) => {
+                sink::print_message_text_with(
+                    ec::TLC_CHECKPOINT_END,
+                    &format!("Checkpointing completed at ({})", tla_msg::clock::now()),
+                    &[],
+                );
+                true
+            }
             Err(message) => {
                 sink::print_error(ec::GENERAL, &[message]);
+                false
             }
         }
     }

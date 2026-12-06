@@ -107,11 +107,17 @@ impl Watchdog {
 fn watch(shared: &Shared, state: &'static LimitState, mut config: Config) {
     let mut flagged_at: Option<Instant> = None;
     loop {
+        let cur_ram = (config.memory)();
+        tla_msg::telemetry::state().record_ram(cur_ram);
         if let Some(live) = config.live.as_mut() {
-            live.tick(state, config.started, (config.memory)());
+            live.tick(state, config.started, cur_ram);
         }
         check_limits(state, &config);
-        if state.stopped() && flagged_at.is_none() {
+        let in_checkpoint =
+            tla_msg::telemetry::state().snapshot().stage == tla_msg::telemetry::Stage::Checkpoint;
+        if in_checkpoint {
+            flagged_at = None;
+        } else if state.stopped() && flagged_at.is_none() {
             flagged_at = Some(Instant::now());
         }
         let mut wait = TICK;

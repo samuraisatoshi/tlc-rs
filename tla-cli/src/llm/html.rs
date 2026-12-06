@@ -65,10 +65,10 @@ main{{max-width:1080px;margin:0 auto;padding:28px 20px}}\
         "<section class=\"banner\"><div class=\"badges\">\
 <span class=\"badge\">{}</span><span class=\"badge\">EXIT {}</span><span class=\"badge\">{}</span>\
 </div><h1 style=\"margin:0 0 6px;font-size:20px\">{}</h1><p style=\"margin:0\">{}</p></section>",
-        esc(&coach.headline),
+        esc(digest.what_code),
         digest.exit,
         proof_label,
-        esc(digest.what_code),
+        esc(&coach.headline),
         esc(&coach.plain_summary)
     );
     if !digest.dead_actions.is_empty() {

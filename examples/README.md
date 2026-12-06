@@ -70,7 +70,8 @@ Whenever you create a `.cfg` file, four simple rules save hours of confusion:
 | [`04-deadlock/`](04-deadlock/README.md) | `DiningPhilosophers.tla` | `3` philosophers, `3` chopsticks, `0` bites | Out-of-order Postgres `SELECT FOR UPDATE` | `11` | `DEADLOCK_REACHED` |
 | [`05-temporal-liveness-lasso/`](05-temporal-liveness-lasso/README.md) | `UnfairChannel.tla` | Clumsy pizza courier dropping every box | Retry storm / livelock (`100%` CPU, `0` progress) | `13` | `TEMPORAL_VIOLATED` |
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.md) | `UnboundedQueue.tla` | Bakery ticket roll with infinite paper | Unbounded counter / live `watch` & `query` | `4` | `LIMIT_STOPPED` |
-| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.md) | `SapPricingBr2027.tla` | Soda truck across states & cities (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brazil `2027` `CBS`/`IBS` + Split Payment | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.md) | `SapPricingBr2027.tla` | Soda truck across states & cities (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brazil `2027` `CBS`/`IBS` + `MVA Ajustada` | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.md) | `TlcrsPauseCheckpoint.tla` | Surgeon scanning their own heart (*dogfooding*) | `tlc-rs` proving its own parallel `pause` & `5W2H` gates | `0` / `12` | `VALID` vs `VIOLATED` |
 
 ---
 

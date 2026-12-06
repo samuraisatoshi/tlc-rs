@@ -187,6 +187,14 @@ impl Shared {
                 continue;
             }
             if self.inflight.load(Ordering::SeqCst) == 0 {
+                let late_ready = self
+                    .queues
+                    .iter()
+                    .any(|wq| wq.front_level.load(Ordering::Acquire) < u32::MAX);
+                if late_ready {
+                    self.waiting.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
                 self.waiting.fetch_sub(1, Ordering::SeqCst);
                 self.stop.store(true, Ordering::SeqCst);
                 self.available.notify_all();
@@ -261,6 +269,26 @@ impl Shared {
         };
         let now_zero = done > 0 && prev_inflight == done;
         if now_zero || (count > 0 && self.waiting.load(Ordering::SeqCst) > 0) {
+            let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+            self.available.notify_all();
+        }
+    }
+
+    pub(super) fn requeue_unexpanded(&self, worker_id: usize, entries: Vec<Entry>) {
+        let count = entries.len();
+        if count == 0 {
+            return;
+        }
+        let wq = &self.queues[worker_id];
+        let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+        for item in entries.into_iter().rev() {
+            q.push_front(item);
+        }
+        WorkerQueue::refresh_front(&q, &wq.front_level);
+        drop(q);
+        self.queue_len.fetch_add(count, Ordering::Relaxed);
+        let prev = self.inflight.fetch_sub(count, Ordering::SeqCst);
+        if prev == count || self.waiting.load(Ordering::SeqCst) > 0 {
             let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
             self.available.notify_all();
         }

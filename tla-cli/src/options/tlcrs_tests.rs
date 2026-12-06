@@ -224,7 +224,8 @@ fn the_runs_command_is_read_apart_and_only_as_the_first_argument() {
         usage_text("Ok.tla --tlcrs-runs list"),
         "Error: --tlcrs-runs must be the first argument on the line."
     );
-    assert!(usage_text("--tlcrs-runs").contains("expect list, show or clean"));
+    assert!(usage_text("--tlcrs-runs")
+        .contains("expect list, show, summary, query, stop, pause, watch or clean"));
     assert!(usage_text("--tlcrs-runs frob").contains("unknown command frob"));
     assert_eq!(
         parse_line("--tlcrs-runs -h"),

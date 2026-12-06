@@ -71,7 +71,7 @@ fn usage(message: impl Into<String>) -> String {
 pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let Some((name, rest)) = args.split_first() else {
         return Err(usage(
-            "expect list, show or clean after --tlcrs-runs (see: tlc-rs --tlcrs-runs -h)",
+            "expect list, show, summary, query, stop, pause, watch or clean after --tlcrs-runs (see: tlc-rs --tlcrs-runs -h)",
         ));
     };
     let mut home = None;

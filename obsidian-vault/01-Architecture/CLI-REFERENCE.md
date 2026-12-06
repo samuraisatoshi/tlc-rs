@@ -59,7 +59,8 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-history-keep` | `TLCRS_HISTORY_KEEP` | Positive integer `N` | Retains at most `N` recorded runs |
 | `--tlcrs-history-max-size` | `TLCRS_HISTORY_MAX_SIZE` | Byte size up to `1 TiB` | Prunes oldest recorded runs above total byte budget |
 | `--tlcrs-llm` | `TLCRS_LLM` | `on`, `off`, `stdout`, `<file>` | Emits ASD-STE100 `5W2H` and `STEP_DELTA` report to stdout or `<file>` |
-| `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with delta timeline and vacuity warnings |
+| `--tlcrs-explain` | `TLCRS_EXPLAIN` | `human`, `llm`, `auto`, `off`, `<file>` | Emits Junior Developer Coach or ASD-STE100 `5W2H` based on audience |
+| `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with Developer Coach, source spotlight, and delta timeline |
 | `--tlcrs-runs` | — | `list`, `show`, `summary`, `query`, `stop`, `pause`, `watch`, `clean` | Queries live or saved runs and sends cooperative `stop` or `pause` signals |
 | `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
 | `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |

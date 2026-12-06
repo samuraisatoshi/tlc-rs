@@ -1,14 +1,14 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 82918] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 47145] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/06-live-query-and-limit/UnboundedQueue.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Sequences.tla
 Semantic processing of module Naturals
 Semantic processing of module Sequences
 Semantic processing of module UnboundedQueue
-Starting... (2026-12-06 00:32:59)
+Starting... (2026-12-06 01:53:35)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-06 00:32:59.
+Finished computing initial states: 1 distinct state generated at 2026-12-06 01:53:35.
 Error: tlc-rs stopped: the time limit of 2 seconds was reached (2 seconds elapsed).
-291771 states generated, 146459 distinct states found, 382 states left on queue.
-Finished in 02s at (2026-12-06 00:33:01)
+271755 states generated, 136431 distinct states found, 369 states left on queue.
+Finished in 02s at (2026-12-06 01:53:37)

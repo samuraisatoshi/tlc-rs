@@ -1,62 +1,61 @@
 === tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
 
 1. WHAT HAPPENED
-   Safety Rule Broken: 'NoStOrIssCascadingIntoVbc' became FALSE at Step 2
-   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 2, action 'RunSapPricingProcedure' (SapPricingBr2027.tla:101:5) updated [jicmsSt, vbc, destStateCode, docStatus, jibsCity, destCityCode, jicmsOwn, invoiceTotal, jcbs, jibsState], producing a state that violates 'NoStOrIssCascadingIntoVbc'.
+   Safety Rule Broken: 'LegacyTaxesAndStExcludedFromVbc' became FALSE at Step 2
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 2, action 'RunSapPricingProcedure' (SapPricingBr2027.tla:111:5) updated [vbc, destStateCode, docStatus, jibsCity, destCityCode, jicmsOwn, invoiceTotal, jcbs, jibsState], producing a state that violates 'LegacyTaxesAndStExcludedFromVbc'.
 
 2. WHAT TO ADJUST
-   1. Compare action 'RunSapPricingProcedure' (SapPricingBr2027.tla:101:5) against rule 'NoStOrIssCascadingIntoVbc': check how [jicmsSt, vbc, destStateCode, docStatus, jibsCity, destCityCode, jicmsOwn, invoiceTotal, jcbs, jibsState] was calculated in Step 2.
+   1. Compare action 'RunSapPricingProcedure' (SapPricingBr2027.tla:111:5) against rule 'LegacyTaxesAndStExcludedFromVbc': check how [vbc, destStateCode, docStatus, jibsCity, destCityCode, jicmsOwn, invoiceTotal, jcbs, jibsState] was calculated in Step 2.
    2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
    3. If a business formula failed right away, check whether an extra term leaked into the calculation or a guard condition is missing.
 
 3. STATE CHANGES IN FAILING STEP (Step 2 — RunSapPricingProcedure)
-   - jicmsSt: 0  -->  7200
-   - vbc: 0  -->  107200
+   - vbc: 0  -->  100000
    - destStateCode: "UNSET"  -->  "SP"
    - docStatus: "draft"  -->  "priced"
-   - jibsCity: 0  -->  53
+   - jibsCity: 0  -->  50
    - destCityCode: "UNSET"  -->  "CAMPINAS"
    - jicmsOwn: 0  -->  18000
-   - invoiceTotal: 0  -->  116739
-   - jcbs: 0  -->  9433
-   - jibsState: 0  -->  53
+   - invoiceTotal: 0  -->  108800
+   - jcbs: 0  -->  8700
+   - jibsState: 0  -->  50
 
 4. EXACT .tla CODE TO INSPECT
-   [Action 'RunSapPricingProcedure' — SapPricingBr2027.tla:101]
-      100 | RunSapPricingProcedure ==
-   >  101 |     /\ docStatus = "draft"
-      102 |     /\ LET net == pr00 - discount
-      103 |            isService == regime = "MUNICIPAL_ISS_ST_RET"
-      104 |            hasSt == regime \in {"STATE_ICMS_ST_MVA40", "EXCISE_AND_ICMS_ST"}
-      105 |            hasExcise == regime = "EXCISE_AND_ICMS_ST"
-      106 |            calcIs == IF hasExcise
-      107 |                      THEN (net * ExcisePermille2027) \div 1000
-      108 |                      ELSE 0
-      109 |            calcIcmsOwn == IF isService
-      110 |                           THEN 0
-      111 |                           ELSE (net * OriginIcmsRate(route)) \div 100
-      112 |            stPresumedBase == ((net + calcIs) * (100 + MvaPercent)) \div 100
-      113 |            calcIcmsSt == IF hasSt
-      114 |                          THEN ((stPresumedBase * DestInternalIcmsRate(route)) \div 100) - calcIcmsOwn
-      115 |                          ELSE 0
-      116 |            calcIssRet == IF isService
-      117 |                          THEN (net * IssRetPercent) \div 100
-      118 |                          ELSE 0
-      119 |            calcVbc == IF LegacyStBaseBug
-      120 |                       THEN net + calcIs + calcIcmsSt + calcIssRet
-      121 |                       ELSE net + calcIs
-      122 |            calcCbs == (calcVbc * CbsBps2027) \div 10000
-      123 |            calcIbsState == (calcVbc * IbsStateBps2027) \div 10000
-      124 |            calcIbsCity == (calcVbc * IbsCityBps2027) \div 10000
-      125 |        IN /\ docStatus' = "priced"
-   [Violated Invariant 'NoStOrIssCascadingIntoVbc' — SapPricingBr2027.tla:187]
-   >  187 | NoStOrIssCascadingIntoVbc ==
-      188 |     docStatus # "draft" =>
-      189 |         vbc = (pr00 - discount) + jsel
+   [Action 'RunSapPricingProcedure' — SapPricingBr2027.tla:111]
+      110 | RunSapPricingProcedure ==
+   >  111 |     /\ docStatus = "draft"
+      112 |     /\ LET grossPrice == pr00 - discount
+      113 |            isService == regime = "MUNICIPAL_ISS_ST_RET"
+      114 |            hasSt == regime \in {"STATE_ICMS_ST_MVA", "EXCISE_AND_ICMS_ST"}
+      115 |            hasExcise == regime = "EXCISE_AND_ICMS_ST"
+      116 |            alqOrig == OriginIcmsRate(route)
+      117 |            netPreTaxGoods == (grossPrice * (100 - alqOrig)) \div 100
+      118 |            calcIs == IF hasExcise
+      119 |                      THEN (netPreTaxGoods * ExcisePermille2027) \div 1000
+      120 |                      ELSE 0
+      121 |            icmsBase == grossPrice + calcIs
+      122 |            calcIcmsOwn == IF isService
+      123 |                           THEN 0
+      124 |                           ELSE (icmsBase * alqOrig) \div 100
+      125 |            stPresumedBase == PresumedStBase(route, icmsBase)
+      126 |            calcIcmsSt == IF hasSt
+      127 |                          THEN ((stPresumedBase * DestInternalIcmsRate) \div 100) - calcIcmsOwn
+      128 |                          ELSE 0
+      129 |            calcIssRet == IF isService
+      130 |                          THEN (grossPrice * IssRetPercent) \div 100
+      131 |                          ELSE 0
+      132 |            calcVbc == IF LegacyStBaseBug
+      133 |                       THEN grossPrice + calcIs + calcIcmsSt
+      134 |                       ELSE (grossPrice + calcIs) - calcIcmsOwn - calcIssRet
+      135 |            calcCbs == RoundBps(calcVbc, CbsBps2027)
+   [Violated Invariant 'LegacyTaxesAndStExcludedFromVbc' — SapPricingBr2027.tla:215]
+   >  215 | LegacyTaxesAndStExcludedFromVbc ==
+      216 |     docStatus # "draft" =>
+      217 |         vbc = (pr00 - discount) + jsel - jicmsOwn - jissRet
 
 5. PLAY-BY-PLAY TIMELINE (2 steps)
-   Step 1 [<Init> @ -]: buyerIvaCredit = 0; discount = 0; jicmsSt = 0; regime = "STATE_ICMS_ST_MVA40"; vbc = 0; jpis = 0; originCityIbs = 0; destStateCode = "UNSET"; federalSplit = 0; docStatus = "draft"; route = "SP_CAP_TO_CAMPINAS_SP"; jibsCity = 0; supplierNetCash = 0; destCityCode = "UNSET"; pr00 = 100000; jicmsOwn = 0; jsel = 0; jissRet = 0; invoiceTotal = 0; destStateSplit = 0; jcbs = 0; destCitySplit = 0; jcof = 0; jibsState = 0
-   Step 2 [RunSapPricingProcedure @ SapPricingBr2027.tla:101:5]: jicmsSt = 7200; vbc = 107200; destStateCode = "SP"; docStatus = "priced"; jibsCity = 53; destCityCode = "CAMPINAS"; jicmsOwn = 18000; invoiceTotal = 116739; jcbs = 9433; jibsState = 53
+   Step 1 [<Init> @ -]: buyerIvaCredit = 0; discount = 0; jicmsSt = 0; regime = "REGULAR_NO_ST"; vbc = 0; destCityIbsSplit = 0; federalCbsSplit = 0; jpis = 0; destStateIbsSplit = 0; originCityIbs = 0; destStateCode = "UNSET"; buyerIssWithheld = 0; docStatus = "draft"; route = "SP_CAP_TO_CAMPINAS_SP"; jibsCity = 0; supplierNetCash = 0; destCityCode = "UNSET"; pr00 = 100000; jicmsOwn = 0; jsel = 0; jissRet = 0; invoiceTotal = 0; jcbs = 0; jcof = 0; jibsState = 0
+   Step 2 [RunSapPricingProcedure @ SapPricingBr2027.tla:111:5]: vbc = 100000; destStateCode = "SP"; docStatus = "priced"; jibsCity = 50; destCityCode = "CAMPINAS"; jicmsOwn = 18000; invoiceTotal = 108800; jcbs = 8700; jibsState = 50
 
 6. REPRODUCE COMMAND
-   Inspect SapPricingBr2027.tla:101:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027
+   Inspect SapPricingBr2027.tla:111:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027

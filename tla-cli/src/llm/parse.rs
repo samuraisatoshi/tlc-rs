@@ -1,6 +1,12 @@
 use std::path::PathBuf;
 
+use crate::llm::trace::{
+    clean_field as sanitize, is_trace_terminator, parse_back_to_state, parse_state_header,
+    parse_trace, shell_arg, truncate as clip,
+};
 use crate::llm::Captured;
+
+pub use crate::llm::trace::{clean_field, truncate};
 
 #[derive(Debug, Clone)]
 pub struct RunContext {
@@ -64,6 +70,7 @@ pub fn build(
     ctx: &RunContext,
 ) -> Digest {
     let mut saw_success = false;
+    let mut saw_totals = false;
     let mut error_line: Option<String> = None;
     let mut generated = 0u64;
     let mut distinct = 0u64;
@@ -73,14 +80,45 @@ pub fn build(
     let mut dead_actions = Vec::new();
     let mut spec_data = Vec::new();
     let mut in_coverage = false;
+    let mut in_trace = false;
+    let mut in_tool_error = false;
 
     for line in &captured.stdout {
         let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("@!@!@STARTMSG ") {
+            in_tool_error = rest.contains(":1 ") || rest.contains(":2 ");
+            continue;
+        }
+        if trimmed.starts_with("@!@!@ENDMSG") {
+            in_tool_error = false;
+            in_trace = false;
+            continue;
+        }
+        if in_tool_error && !trimmed.is_empty() && error_line.is_none() {
+            if !trimmed.starts_with("The behavior up to this point is:")
+                && !trimmed.starts_with("The following behavior constitutes")
+            {
+                error_line = Some(sanitize(trimmed.trim_start_matches("Error: ")));
+            }
+            continue;
+        }
+        if parse_state_header(trimmed).is_some() {
+            in_trace = true;
+            continue;
+        }
+        if parse_back_to_state(trimmed).is_some() {
+            in_trace = false;
+            continue;
+        }
+        if in_trace && is_trace_terminator(trimmed) {
+            in_trace = false;
+        }
         if trimmed == "Model checking completed. No error has been found." {
             saw_success = true;
         } else if let Some(rest) = trimmed.strip_prefix("calculated (optimistic):  val = ") {
             fp_collision = rest.trim().to_string();
         } else if let Some((g, d, q)) = parse_totals(trimmed) {
+            saw_totals = true;
             generated = g;
             distinct = d;
             queue = q;
@@ -100,20 +138,21 @@ pub fn build(
                     dead_actions.push(dead);
                 }
             }
-        } else if trimmed.starts_with("Error: ") && error_line.is_none() {
+        } else if trimmed.starts_with("Error: ") {
             if !trimmed.starts_with("Error: The behavior up to this point is:")
                 && !trimmed.starts_with("Error: The following behavior constitutes")
+                && error_line.is_none()
             {
-                error_line = Some(clean_field(trimmed.trim_start_matches("Error: ")));
+                error_line = Some(sanitize(trimmed.trim_start_matches("Error: ")));
             }
-        } else if is_untrusted_spec_line(trimmed) && spec_data.len() < 3 {
-            spec_data.push(truncate(&clean_field(trimmed), 120));
+        } else if !in_trace && is_untrusted_spec_line(trimmed) && spec_data.len() < 3 {
+            spec_data.push(clip(&sanitize(trimmed), 120));
         }
     }
     for line in &captured.stderr {
         let trimmed = line.trim();
         if !trimmed.is_empty() && error_line.is_none() {
-            error_line = Some(clean_field(trimmed.trim_start_matches("Error: ")));
+            error_line = Some(sanitize(trimmed.trim_start_matches("Error: ")));
         }
     }
 
@@ -121,8 +160,13 @@ pub fn build(
     if depth == 0 && !steps.is_empty() {
         depth = steps.len() as u64;
     }
+    if depth == 0 {
+        depth = u64::from(tla_msg::telemetry::state().snapshot().max_level);
+    }
 
-    let (what_code, proof, what_text) = classify(exit, outcome, limit, saw_success, ctx);
+    let exhaustive_queue_ok = !saw_totals || queue == 0;
+    let (what_code, proof, what_text) =
+        classify(exit, outcome, limit, saw_success, exhaustive_queue_ok, ctx);
     let last_step = steps.last();
     let where_spec = last_step
         .map(|s| s.span.clone())
@@ -132,9 +176,14 @@ pub fn build(
         .map(|s| s.action.clone())
         .unwrap_or_else(|| "-".to_string());
 
-    let why_text = build_why(what_code, error_line.as_deref(), limit, &dead_actions);
+    let why_text = build_why(
+        what_code,
+        error_line.as_deref(),
+        limit,
+        &dead_actions,
+        queue,
+    );
     let how_text = build_how(what_code, ctx, &dead_actions, &where_spec);
-
     let spec_dir = std::path::Path::new(&ctx.spec)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -174,6 +223,7 @@ fn classify(
     outcome: &str,
     limit: Option<&str>,
     saw_success: bool,
+    exhaustive_queue_ok: bool,
     ctx: &RunContext,
 ) -> (&'static str, bool, &'static str) {
     match (outcome, limit, exit) {
@@ -212,10 +262,20 @@ fn classify(
             false,
             "Bounded depth-first search found zero errors.",
         ),
+        (_, _, 0) if saw_success && !exhaustive_queue_ok => (
+            "EARLY_EXIT_INCOMPLETE",
+            false,
+            "Model checking exited early with unexplored states on queue.",
+        ),
         (_, _, 0) if saw_success => (
             "VALID_EXHAUSTIVE",
             true,
             "Model checking completed with zero errors.",
+        ),
+        (_, _, 1) => (
+            "USAGE_OR_IO_ERROR",
+            false,
+            "Command-line or workspace I/O setup failed.",
         ),
         (_, _, 10) => (
             "ASSUME_VIOLATED",
@@ -270,7 +330,13 @@ fn build_why(
     error_line: Option<&str>,
     limit: Option<&str>,
     dead_actions: &[String],
+    queue: u64,
 ) -> String {
+    if what_code == "EARLY_EXIT_INCOMPLETE" {
+        return format!(
+            "Search stopped early via TLCSet exit with {queue} unexplored state(s) remaining on queue."
+        );
+    }
     if what_code == "VALID_EXHAUSTIVE"
         || what_code == "SIMULATION_COMPLETED"
         || what_code == "DFID_BOUNDED_VALID"
@@ -285,7 +351,7 @@ fn build_why(
         );
     }
     if let Some(err) = error_line {
-        return truncate(err, 160);
+        return clip(err, 160);
     }
     if let Some(kind) = limit {
         return format!("Execution hit the {kind} limit.");
@@ -299,13 +365,14 @@ fn build_how(
     dead_actions: &[String],
     where_spec: &str,
 ) -> String {
+    let q_cfg = shell_arg(&ctx.cfg);
+    let q_spec = shell_arg(&ctx.spec);
     if what_code == "PAUSED_CHECKPOINT" {
         if let Some(dir) = &ctx.checkpoint_dir {
+            let q_dir = shell_arg(&dir.display().to_string());
             return format!(
-                "Resume with: tlc-rs -recover {} -config {} {}",
-                dir.display(),
-                ctx.cfg,
-                ctx.spec
+                "Resume with: tlc-rs -fp {} -seed {} -recover {q_dir} -config {q_cfg} {q_spec}",
+                ctx.fp_index, ctx.seed
             );
         }
     }
@@ -318,9 +385,10 @@ fn build_how(
     if what_code == "VALID_EXHAUSTIVE" {
         return "No action required. Model is valid for the configured constants.".to_string();
     }
+    let q_where = shell_arg(where_spec);
     format!(
-        "Inspect {where_spec} and replay with: tlc-rs -workers 1 -fp {} -seed {} -config {} {}",
-        ctx.fp_index, ctx.seed, ctx.cfg, ctx.spec
+        "Inspect {q_where} and replay with: tlc-rs -workers 1 -fp {} -seed {} -config {q_cfg} {q_spec}",
+        ctx.fp_index, ctx.seed
     )
 }
 
@@ -343,136 +411,7 @@ fn parse_dead_coverage_root(line: &str) -> Option<String> {
     }
     let inner = head.strip_prefix('<')?;
     let name = inner.split_whitespace().next()?;
-    Some(clean_field(name))
-}
-
-type RawState = (usize, String, String, Vec<(String, String)>);
-
-fn parse_trace(lines: &[String]) -> (Vec<StepDelta>, Option<usize>, Vec<String>) {
-    let mut raw_states: Vec<RawState> = Vec::new();
-    let mut lasso_step = None;
-    let mut current: Option<RawState> = None;
-
-    for line in lines {
-        let trimmed = line.trim();
-        if let Some(num) = parse_back_to_state(trimmed) {
-            lasso_step = Some(num);
-            if let Some(done) = current.take() {
-                raw_states.push(done);
-            }
-            continue;
-        }
-        if let Some((num, action, span)) = parse_state_header(trimmed) {
-            if let Some(done) = current.take() {
-                raw_states.push(done);
-            }
-            current = Some((num, action, span, Vec::new()));
-            continue;
-        }
-        if let Some((_, _, _, vars)) = current.as_mut() {
-            if let Some(assign) = trimmed.strip_prefix("/\\ ") {
-                if let Some((k, v)) = assign.split_once(" = ") {
-                    vars.push((clean_field(k.trim()), clean_field(v.trim())));
-                }
-            } else if vars.is_empty()
-                && !trimmed.starts_with("Error:")
-                && !trimmed.starts_with("@!@!@")
-                && trimmed.split_once(" = ").is_some_and(|(k, _)| {
-                    !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                })
-            {
-                if let Some((k, v)) = trimmed.split_once(" = ") {
-                    vars.push((clean_field(k.trim()), clean_field(v.trim())));
-                }
-            } else if trimmed.is_empty()
-                || trimmed.ends_with(" states left on queue.")
-                || trimmed.starts_with("Finished ")
-            {
-                if let Some(done) = current.take() {
-                    raw_states.push(done);
-                }
-            } else if let Some((_, last_val)) = vars.last_mut() {
-                if !trimmed.starts_with("Error:") && !trimmed.starts_with("@!@!@") {
-                    last_val.push(' ');
-                    last_val.push_str(&clean_field(trimmed));
-                }
-            }
-        }
-    }
-    if let Some(done) = current.take() {
-        raw_states.push(done);
-    }
-
-    let mut prev: Vec<(String, String)> = Vec::new();
-    let mut steps = Vec::new();
-    let mut changed_union: Vec<String> = Vec::new();
-    for (number, action, span, vars) in raw_states {
-        let mut before = Vec::new();
-        let mut changes = Vec::new();
-        for (k, v) in &vars {
-            let prev_val = prev.iter().find(|(pk, _)| pk == k).map(|(_, pv)| pv);
-            if prev_val != Some(v) {
-                if let Some(pv) = prev_val {
-                    before.push((k.clone(), truncate(pv, 96)));
-                }
-                changes.push((k.clone(), truncate(v, 96)));
-                if number > 1 && !changed_union.contains(k) {
-                    changed_union.push(k.clone());
-                }
-            }
-        }
-        if !vars.is_empty() {
-            prev = vars;
-        }
-        steps.push(StepDelta {
-            number,
-            action,
-            span,
-            before,
-            changes,
-        });
-    }
-    (steps, lasso_step, changed_union)
-}
-
-fn parse_back_to_state(line: &str) -> Option<usize> {
-    if let Some(rest) = line.strip_prefix("Back to state ") {
-        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-        return digits.parse().ok();
-    }
-    if let Some(rest) = line.strip_prefix("Stuttering at state ") {
-        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-        return digits.parse().ok();
-    }
-    None
-}
-
-fn parse_state_header(line: &str) -> Option<(usize, String, String)> {
-    let rest = line.strip_prefix("State ")?;
-    let (num_str, label) = rest.split_once(": ")?;
-    let num: usize = num_str.parse().ok()?;
-    let inner = label
-        .strip_prefix('<')
-        .and_then(|s| s.strip_suffix('>'))
-        .unwrap_or(label);
-    if inner == "Initial predicate" {
-        return Some((num, "<Init>".to_string(), "-".to_string()));
-    }
-    if let Some((name, loc)) = inner.split_once(" line ") {
-        let line_num = loc.split(',').next().unwrap_or("0").trim();
-        let col_num = loc
-            .split("col ")
-            .nth(1)
-            .and_then(|s| s.split_whitespace().next())
-            .unwrap_or("1");
-        let module = loc.rsplit(" of module ").next().unwrap_or("Spec").trim();
-        return Some((
-            num,
-            clean_field(name.trim()),
-            format!("{module}.tla:{line_num}:{col_num}"),
-        ));
-    }
-    Some((num, clean_field(inner), "-".to_string()))
+    Some(sanitize(name))
 }
 
 fn is_untrusted_spec_line(line: &str) -> bool {
@@ -484,6 +423,8 @@ fn is_untrusted_spec_line(line: &str) -> bool {
         "Running ",
         "Parsing file ",
         "Semantic processing ",
+        "Starting SANY",
+        "SANY finished",
         "Starting...",
         "Computing initial states",
         "Computed ",
@@ -504,31 +445,12 @@ fn is_untrusted_spec_line(line: &str) -> bool {
         "State ",
         "Back to state ",
         "Stuttering at state ",
+        "The behavior up to this point",
+        "The following behavior constitutes",
         "Error:",
         "/\\",
         "@!@!@",
         "Warning:",
     ];
     !known.iter().any(|prefix| line.starts_with(prefix))
-}
-
-pub fn clean_field(value: &str) -> String {
-    value
-        .chars()
-        .map(|c| {
-            if c == '\t' || c == '\n' || c == '\r' {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect()
-}
-
-pub fn truncate(value: &str, max_chars: usize) -> String {
-    if value.chars().count() <= max_chars {
-        return value.to_string();
-    }
-    let head: String = value.chars().take(max_chars.saturating_sub(3)).collect();
-    format!("{head}...")
 }

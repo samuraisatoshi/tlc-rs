@@ -1,17 +1,17 @@
 ========================================================================
- tlc-rs LIVE MONITOR | run: 20261206T033259Z-82918 | spec: UnboundedQueue.tla
+ tlc-rs LIVE MONITOR | run: 20261206T045335Z-47145 | spec: UnboundedQueue.tla
 ------------------------------------------------------------------------
  STATUS   : RUNNING_CHECK  [signal=STEADY_BOUNDED -> DECISION=KEEP]
  SUMMARY  : Model checker is exploring reachable states.
  REASON   : Stage bfs is active at novelty 50%.
 ------------------------------------------------------------------------
- STAGE    : bfs            | LEVEL   : 392..393     | ELAPSED : 0s
- STATES   : 38700 distinct / 76811 generated (270461 states/s)
- QUEUE    : 196 (+690 states/s) | drain ETA: none
- MEMORY   : 3 MiB (103 B/state) | cap ETA: none
+ STAGE    : bfs            | LEVEL   : 382..383     | ELAPSED : 0s
+ STATES   : 36778 distinct / 72983 generated (268319 states/s)
+ QUEUE    : 191 (+702 states/s) | drain ETA: none
+ MEMORY   : 3 MiB (108 B/state) | cap ETA: none
  NOVELTY  : [############............]  50%
  WORKERS  : [########################] 100% (1/1)
 ------------------------------------------------------------------------
- CONTROLS : pause -> tlc-rs --tlcrs-runs pause 20261206T033259Z-82918
-            stop  -> tlc-rs --tlcrs-runs stop 20261206T033259Z-82918
+ CONTROLS : pause -> tlc-rs --tlcrs-runs pause 20261206T045335Z-47145
+            stop  -> tlc-rs --tlcrs-runs stop 20261206T045335Z-47145
 ========================================================================

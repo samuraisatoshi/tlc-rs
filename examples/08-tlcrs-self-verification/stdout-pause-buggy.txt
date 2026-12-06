@@ -1,0 +1,67 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 47139] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/08-tlcrs-self-verification/TlcrsPauseCheckpoint.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TlcrsPauseCheckpoint
+Starting... (2026-12-06 01:53:35)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-06 01:53:35.
+Error: Invariant TraceNeverSelfParented is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ restBatch = {2}
+/\ current = 0
+/\ chkptSaved = FALSE
+/\ pc = "pop"
+/\ hardKilled = FALSE
+/\ timeLimitHit = FALSE
+/\ traceParent = <<0, 1, 0>>
+/\ queue = {1}
+/\ stage = "bfs"
+/\ pauseSignal = FALSE
+/\ fps = {1, 2}
+
+State 2: <RequestPause line 42, col 5 to line 46, col 113 of module TlcrsPauseCheckpoint>
+/\ restBatch = {2}
+/\ current = 0
+/\ chkptSaved = FALSE
+/\ pc = "pop"
+/\ hardKilled = FALSE
+/\ timeLimitHit = FALSE
+/\ traceParent = <<0, 1, 0>>
+/\ queue = {1}
+/\ stage = "bfs"
+/\ pauseSignal = TRUE
+/\ fps = {1, 2}
+
+State 3: <BoundaryStopFromPop line 93, col 5 to line 97, col 122 of module TlcrsPauseCheckpoint>
+/\ restBatch = {2}
+/\ current = 0
+/\ chkptSaved = FALSE
+/\ pc = "flush_rest"
+/\ hardKilled = FALSE
+/\ timeLimitHit = FALSE
+/\ traceParent = <<0, 1, 0>>
+/\ queue = {1}
+/\ stage = "bfs"
+/\ pauseSignal = TRUE
+/\ fps = {1, 2}
+
+State 4: <FlushRestBatch line 100, col 5 to line 109, col 84 of module TlcrsPauseCheckpoint>
+/\ restBatch = {}
+/\ current = 0
+/\ chkptSaved = FALSE
+/\ pc = "halted"
+/\ hardKilled = FALSE
+/\ timeLimitHit = FALSE
+/\ traceParent = <<0, 2, 0>>
+/\ queue = {1, 2}
+/\ stage = "checkpoint"
+/\ pauseSignal = TRUE
+/\ fps = {1, 2}
+
+13 states generated, 11 distinct states found, 5 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 3 and the 95th percentile is 3).
+Finished in 00s at (2026-12-06 01:53:35)

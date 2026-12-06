@@ -70,7 +70,8 @@ Chaque fois que vous créez un fichier `.cfg`, quatre règles simples vous épar
 | [`04-deadlock/`](04-deadlock/README.fr.md) | `DiningPhilosophers.tla` | `3` philosophes, `3` baguettes, `0` bouchée | Verrous Postgres `SELECT FOR UPDATE` dans le désordre | `11` | `DEADLOCK_REACHED` |
 | [`05-temporal-liveness-lasso/`](05-temporal-liveness-lasso/README.fr.md) | `UnfairChannel.tla` | Livreur de pizzas maladroit qui fait tomber chaque boîte | Tempête de réessais / *livelock* (`100%` CPU, `0` progrès) | `13` | `TEMPORAL_VIOLATED` |
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.fr.md) | `UnboundedQueue.tla` | Rouleau de tickets de boulangerie au papier infini | Compteur non borné / supervision `watch` et `query` en direct | `4` | `LIMIT_STOPPED` |
-| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.fr.md) | `SapPricingBr2027.tla` | Camion entre États et villes (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brésil `2027` `CBS`/`IBS` et *Split Payment* | `0` / `12` | `VALID` contre `VIOLATED` |
+| [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.fr.md) | `SapPricingBr2027.tla` | Camion entre États et villes (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brésil `2027` `CBS`/`IBS` et `MVA Ajustée` | `0` / `12` | `VALID` contre `VIOLATED` |
+| [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.fr.md) | `TlcrsPauseCheckpoint.tla` | Médecin passant son propre scanner (*dogfooding*) | `tlc-rs` prouvant son propre `pause` parallèle et `5W2H` | `0` / `12` | `VALID` contre `VIOLATED` |
 
 ---
 

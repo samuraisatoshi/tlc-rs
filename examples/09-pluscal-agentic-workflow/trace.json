@@ -1,0 +1,23 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "VALID_EXHAUSTIVE",
+  "exit": 0,
+  "proof": true,
+  "summary": "Model checking completed with zero errors.",
+  "why": "All configured properties hold across all explored states.",
+  "spec": "TokenBucket.tla",
+  "span": "-",
+  "cfg": "TokenBucket.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": null,
+  "lasso_start_step": null,
+  "changed_vars": [],
+  "dead_actions": [],
+  "metrics": {"generated": 17, "distinct": 13, "queue": 0, "depth": 9, "elapsed_ms": 15, "ram_mib": 0, "workers": 1, "fp_collision": "2.8E-18"},
+  "how": "No action required. Model is valid for the configured constants.",
+  "replay_command": null,
+  "total_steps": 0,
+  "steps": [],
+  "spec_data": []
+}

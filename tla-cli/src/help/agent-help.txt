@@ -34,7 +34,7 @@ TOPICS
   refused (exit 2):   none of the options (only some forms and combinations; topic refused-options)
   limits (off by default):   --tlcrs-max-time, --tlcrs-max-output, --tlcrs-max-memory, --tlcrs-max-disk and the variables TLCRS_MAX_TIME, TLCRS_MAX_OUTPUT, TLCRS_MAX_MEMORY, TLCRS_MAX_DISK
   history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
-  llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML
+  llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html, --tlcrs-trace-json and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML, TLCRS_TRACE_JSON
   static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-translate and the variable TLCRS_TRANSLATE
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
 
@@ -368,6 +368,12 @@ Bare --tlcrs-explain (or =human, =on, =stdout) prints the Junior-Friendly Develo
 --tlcrs-report-html <file>   (or --tlcrs-report-html=<file>, or TLCRS_REPORT_HTML)
 Off by default. Writes a self-contained HTML report for engineers with verdict badges, vacuity warnings, state metrics and a step-delta counterexample timeline. Standard output and exit code do not change.
 
+@topic --tlcrs-trace-json
+--tlcrs-trace-json[=on|off|stdout|<file>]   (or TLCRS_TRACE_JSON)
+Off by default. Emits a deterministic RFC 8259 JSON report using schema tlcrs.trace.v1 with zero external dependencies.
+Includes verdict, exit, proof, spec, span, cfg, violated_property, lasso_start_step, dead_actions, metrics, replay_command, steps (before and changes maps) and isolated spec_data.
+Bare --tlcrs-trace-json (or =on, =stdout, =-) prints JSON to standard output while preserving exact exit codes. --tlcrs-trace-json=<file> writes JSON atomically to <file>.
+
 @topic --tlcrs-pcal
 tlc-rs --tlcrs-pcal [--check | --stdout | --report-labels] <Spec>[.tla]
 Standalone PlusCal translator without JVM. Reads <Spec>.tla and updates the BEGIN/END TRANSLATION block atomically (exit code 0), or inserts a new block with chksum(pcal) and chksum(tla).
@@ -399,6 +405,7 @@ Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves 
 @alias TLCRS_LLM --tlcrs-llm
 @alias TLCRS_EXPLAIN --tlcrs-explain
 @alias TLCRS_REPORT_HTML --tlcrs-report-html
+@alias TLCRS_TRACE_JSON --tlcrs-trace-json
 @alias TLCRS_TRANSLATE --tlcrs-translate
 
 # Synonyms (card CD-TLARS-028): words that lead to a topic by the loose match of --help-llm.
@@ -518,3 +525,5 @@ Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves 
 @synonym pcal --tlcrs-pcal
 @synonym sany --tlcrs-sany
 @synonym translate --tlcrs-translate
+@synonym json --tlcrs-trace-json
+@synonym trace-json --tlcrs-trace-json

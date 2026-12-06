@@ -1,0 +1,29 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "INVARIANT_VIOLATED",
+  "exit": 12,
+  "proof": false,
+  "summary": "Model checking found a safety violation.",
+  "why": "Invariant MutualExclusion is violated.",
+  "spec": "BrokenMutex.tla",
+  "span": "BrokenMutex.tla:19:5",
+  "cfg": "BrokenMutex.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": "MutualExclusion",
+  "lasso_start_step": null,
+  "changed_vars": ["pc", "lockFree"],
+  "dead_actions": [],
+  "metrics": {"generated": 13, "distinct": 9, "queue": 1, "depth": 5, "elapsed_ms": 16, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect BrokenMutex.tla:19:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex",
+  "total_steps": 5,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"pc": "(p1 :> \"idle\" @@ p2 :> \"idle\")", "lockFree": "TRUE"}},
+    {"step": 2, "action": "ObserveFree", "span": "BrokenMutex.tla:13:5", "before": {"pc": "(p1 :> \"idle\" @@ p2 :> \"idle\")"}, "changes": {"pc": "(p1 :> \"entering\" @@ p2 :> \"idle\")"}},
+    {"step": 3, "action": "ObserveFree", "span": "BrokenMutex.tla:13:5", "before": {"pc": "(p1 :> \"entering\" @@ p2 :> \"idle\")"}, "changes": {"pc": "(p1 :> \"entering\" @@ p2 :> \"entering\")"}},
+    {"step": 4, "action": "EnterCS", "span": "BrokenMutex.tla:19:5", "before": {"pc": "(p1 :> \"entering\" @@ p2 :> \"entering\")", "lockFree": "TRUE"}, "changes": {"pc": "(p1 :> \"cs\" @@ p2 :> \"entering\")", "lockFree": "FALSE"}},
+    {"step": 5, "action": "EnterCS", "span": "BrokenMutex.tla:19:5", "before": {"pc": "(p1 :> \"cs\" @@ p2 :> \"entering\")"}, "changes": {"pc": "(p1 :> \"cs\" @@ p2 :> \"cs\")"}}
+  ],
+  "spec_data": []
+}

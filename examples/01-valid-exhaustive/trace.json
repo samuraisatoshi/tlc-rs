@@ -1,0 +1,23 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "VALID_EXHAUSTIVE",
+  "exit": 0,
+  "proof": true,
+  "summary": "Model checking completed with zero errors.",
+  "why": "All configured properties hold across all explored states.",
+  "spec": "TwoPhaseCommit.tla",
+  "span": "-",
+  "cfg": "TwoPhaseCommit.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": null,
+  "lasso_start_step": null,
+  "changed_vars": [],
+  "dead_actions": [],
+  "metrics": {"generated": 61, "distinct": 29, "queue": 0, "depth": 8, "elapsed_ms": 98, "ram_mib": 0, "workers": 1, "fp_collision": "5.0E-17"},
+  "how": "No action required. Model is valid for the configured constants.",
+  "replay_command": null,
+  "total_steps": 0,
+  "steps": [],
+  "spec_data": []
+}

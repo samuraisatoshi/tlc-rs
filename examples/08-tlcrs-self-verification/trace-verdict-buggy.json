@@ -1,0 +1,27 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "INVARIANT_VIOLATED",
+  "exit": 12,
+  "proof": false,
+  "summary": "Model checking found a safety violation.",
+  "why": "Invariant ChattyExhaustiveStillProves is violated.",
+  "spec": "TlcrsVerdictSoundness.tla",
+  "span": "TlcrsVerdictSoundness.tla:101:5",
+  "cfg": "TlcrsVerdictSoundness_Buggy.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": "ChattyExhaustiveStillProves",
+  "lasso_start_step": null,
+  "changed_vars": ["deadActions", "tailHasFooter", "phase", "tsvDeadCount", "emittedBytes", "jsonProof", "coachProof"],
+  "dead_actions": [],
+  "metrics": {"generated": 12, "distinct": 12, "queue": 4, "depth": 3, "elapsed_ms": 17, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect TlcrsVerdictSoundness.tla:101:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness",
+  "total_steps": 3,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"tsvDeadCount": "0", "emittedBytes": "0", "jsonStepCount": "0", "deadActions": "0", "jsonDeadCount": "0", "exitCode": "0", "traceSteps": "0", "tailHasFooter": "FALSE", "verdictProof": "FALSE", "jsonProof": "FALSE", "scenario": "\"CHATTY_EXHAUSTIVE_OK\"", "phase": "\"run\"", "queueLeft": "0", "tsvStepCount": "0", "headHasFooter": "FALSE", "coachProof": "FALSE"}},
+    {"step": 2, "action": "ExecuteEngine", "span": "TlcrsVerdictSoundness.tla:58:5", "before": {"deadActions": "0", "tailHasFooter": "FALSE", "phase": "\"run\""}, "changes": {"deadActions": "1", "tailHasFooter": "TRUE", "phase": "\"emit\""}},
+    {"step": 3, "action": "EmitReport", "span": "TlcrsVerdictSoundness.tla:101:5", "before": {"tsvDeadCount": "0", "emittedBytes": "0", "jsonProof": "FALSE", "phase": "\"emit\"", "coachProof": "FALSE"}, "changes": {"tsvDeadCount": "1", "emittedBytes": "120", "jsonProof": "TRUE", "phase": "\"done\"", "coachProof": "TRUE"}}
+  ],
+  "spec_data": []
+}

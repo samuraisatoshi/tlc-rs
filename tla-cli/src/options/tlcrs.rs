@@ -43,6 +43,13 @@ impl Reader<'_> {
                 .apply_html(val.as_deref(), crate::llm::OPTION_HTML)
                 .map_err(Stop::Usage);
         }
+        if name == crate::llm::OPTION_TRACE_JSON {
+            let val = inline.or_else(|| self.optional_ux_value());
+            return self
+                .llm_ux
+                .apply_trace_json(val.as_deref(), crate::llm::OPTION_TRACE_JSON)
+                .map_err(Stop::Usage);
+        }
         if name == crate::pcal_cmd::OPTION_TRANSLATE {
             let val = inline.or_else(|| self.optional_bool_value());
             return self

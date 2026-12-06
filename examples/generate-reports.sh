@@ -14,7 +14,7 @@ run_case() {
   (
     cd "$ROOT/examples/$dir"
     set +e
-    "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
+    "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
     local rc=$?
     set -e
     rm -rf states
@@ -31,9 +31,9 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
 (
   cd "$ROOT/examples/07-sap-pricing-br-2027"
   set +e
-  "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
+  "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
   rc_ok=$?
-  "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
+  "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html --tlcrs-trace-json=trace-buggy.json -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
   rc_bug=$?
   set -e
   rm -rf states
@@ -44,13 +44,13 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
 (
   cd "$ROOT/examples/08-tlcrs-self-verification"
   set +e
-  "$BIN" --tlcrs-llm=report-pause.tsv --tlcrs-explain=explain-pause.txt --tlcrs-report-html report-pause.html -fp 0 -seed 1 -coverage 1 -config TlcrsPauseCheckpoint.cfg TlcrsPauseCheckpoint.tla > stdout-pause.txt
+  "$BIN" --tlcrs-llm=report-pause.tsv --tlcrs-explain=explain-pause.txt --tlcrs-report-html report-pause.html --tlcrs-trace-json=trace-pause.json -fp 0 -seed 1 -coverage 1 -config TlcrsPauseCheckpoint.cfg TlcrsPauseCheckpoint.tla > stdout-pause.txt
   rc_p_ok=$?
-  "$BIN" --tlcrs-llm=report-pause-buggy.tsv --tlcrs-explain=explain-pause-buggy.txt --tlcrs-report-html report-pause-buggy.html -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint.tla > stdout-pause-buggy.txt
+  "$BIN" --tlcrs-llm=report-pause-buggy.tsv --tlcrs-explain=explain-pause-buggy.txt --tlcrs-report-html report-pause-buggy.html --tlcrs-trace-json=trace-pause-buggy.json -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint.tla > stdout-pause-buggy.txt
   rc_p_bug=$?
-  "$BIN" --tlcrs-llm=report-verdict.tsv --tlcrs-explain=explain-verdict.txt --tlcrs-report-html report-verdict.html -fp 0 -seed 1 -coverage 1 -config TlcrsVerdictSoundness.cfg TlcrsVerdictSoundness.tla > stdout-verdict.txt
+  "$BIN" --tlcrs-llm=report-verdict.tsv --tlcrs-explain=explain-verdict.txt --tlcrs-report-html report-verdict.html --tlcrs-trace-json=trace-verdict.json -fp 0 -seed 1 -coverage 1 -config TlcrsVerdictSoundness.cfg TlcrsVerdictSoundness.tla > stdout-verdict.txt
   rc_v_ok=$?
-  "$BIN" --tlcrs-llm=report-verdict-buggy.tsv --tlcrs-explain=explain-verdict-buggy.txt --tlcrs-report-html report-verdict-buggy.html -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness.tla > stdout-verdict-buggy.txt
+  "$BIN" --tlcrs-llm=report-verdict-buggy.tsv --tlcrs-explain=explain-verdict-buggy.txt --tlcrs-report-html report-verdict-buggy.html --tlcrs-trace-json=trace-verdict-buggy.json -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness.tla > stdout-verdict-buggy.txt
   rc_v_bug=$?
   set -e
   rm -rf states
@@ -60,13 +60,26 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   echo "[08-tlcrs-self-verification verdict-buggy] exit=$rc_v_bug"
 )
 
+(
+  cd "$ROOT/examples/09-pluscal-agentic-workflow"
+  set +e
+  "$BIN" --tlcrs-translate --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 -coverage 1 -config TokenBucket.cfg TokenBucket.tla > stdout.txt
+  rc_tb_ok=$?
+  "$BIN" --tlcrs-translate --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html --tlcrs-trace-json=trace-buggy.json -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket.tla > stdout-buggy.txt
+  rc_tb_bug=$?
+  set -e
+  rm -rf states
+  echo "[09-pluscal-agentic-workflow valid] exit=$rc_tb_ok"
+  echo "[09-pluscal-agentic-workflow buggy] exit=$rc_tb_bug"
+)
+
 TMP_HOME="$(mktemp -d "${TMPDIR:-/tmp}/tlcrs-example-home.XXXXXX")"
 trap 'rm -rf "$TMP_HOME"' EXIT
 
 (
   cd "$ROOT/examples/06-live-query-and-limit"
   set +e
-  "$BIN" --tlcrs-history --tlcrs-home "$TMP_HOME" --tlcrs-max-time 2s --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue.tla > stdout.txt &
+  "$BIN" --tlcrs-history --tlcrs-home "$TMP_HOME" --tlcrs-max-time 2s --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue.tla > stdout.txt &
   PID=$!
   set -e
 

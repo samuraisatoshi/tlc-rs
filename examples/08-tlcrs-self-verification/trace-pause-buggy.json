@@ -1,0 +1,28 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "INVARIANT_VIOLATED",
+  "exit": 12,
+  "proof": false,
+  "summary": "Model checking found a safety violation.",
+  "why": "Invariant TraceNeverSelfParented is violated.",
+  "spec": "TlcrsPauseCheckpoint.tla",
+  "span": "TlcrsPauseCheckpoint.tla:100:5",
+  "cfg": "TlcrsPauseCheckpoint_Buggy.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": "TraceNeverSelfParented",
+  "lasso_start_step": null,
+  "changed_vars": ["pauseSignal", "pc", "restBatch", "traceParent", "queue", "stage"],
+  "dead_actions": [],
+  "metrics": {"generated": 13, "distinct": 11, "queue": 5, "depth": 4, "elapsed_ms": 21, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect TlcrsPauseCheckpoint.tla:100:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint",
+  "total_steps": 4,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"restBatch": "{2}", "current": "0", "chkptSaved": "FALSE", "pc": "\"pop\"", "hardKilled": "FALSE", "timeLimitHit": "FALSE", "traceParent": "<<0, 1, 0>>", "queue": "{1}", "stage": "\"bfs\"", "pauseSignal": "FALSE", "fps": "{1, 2}"}},
+    {"step": 2, "action": "RequestPause", "span": "TlcrsPauseCheckpoint.tla:42:5", "before": {"pauseSignal": "FALSE"}, "changes": {"pauseSignal": "TRUE"}},
+    {"step": 3, "action": "BoundaryStopFromPop", "span": "TlcrsPauseCheckpoint.tla:93:5", "before": {"pc": "\"pop\""}, "changes": {"pc": "\"flush_rest\""}},
+    {"step": 4, "action": "FlushRestBatch", "span": "TlcrsPauseCheckpoint.tla:100:5", "before": {"restBatch": "{2}", "pc": "\"flush_rest\"", "traceParent": "<<0, 1, 0>>", "queue": "{1}", "stage": "\"bfs\""}, "changes": {"restBatch": "{}", "pc": "\"halted\"", "traceParent": "<<0, 2, 0>>", "queue": "{1, 2}", "stage": "\"checkpoint\""}}
+  ],
+  "spec_data": []
+}

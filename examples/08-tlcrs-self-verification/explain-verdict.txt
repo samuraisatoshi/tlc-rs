@@ -2,7 +2,7 @@
 
 1. WHAT HAPPENED
    All Safety & Liveness Rules Hold Exhaustively
-   tlc-rs explored all 12 distinct states (16 transitions, max depth 3) with zero errors and zero dead actions.
+   tlc-rs explored all 15 distinct states (20 transitions, max depth 3) with zero errors and zero dead actions.
 
 2. WHAT TO ADJUST
    1. No fix needed for the configured constants. Keep '-coverage 1' enabled in CI to guard against dead branches.

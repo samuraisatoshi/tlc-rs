@@ -1,11 +1,11 @@
 WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
 WHY	Invariant ChattyExhaustiveStillProves is violated.
-WHERE	spec=TlcrsVerdictSoundness.tla:59:5	cfg=TlcrsVerdictSoundness_Buggy.cfg	stage=done
-WHEN	run=-	elapsed_ms=1	depth=3
-WHO	action=EmitReport	changed_vars=tailHasFooter,phase,emittedBytes	dead_actions=-	workers=1
-HOW_MUCH	gen=10	dist=10	queue=3	ram_mib=0	dead_count=0	fp_coll=-
-HOW	Inspect TlcrsVerdictSoundness.tla:59:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness
+WHERE	spec=TlcrsVerdictSoundness.tla:101:5	cfg=TlcrsVerdictSoundness_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=17	depth=3
+WHO	action=EmitReport	changed_vars=deadActions,tailHasFooter,phase,tsvDeadCount,emittedBytes,jsonProof,coachProof	dead_actions=-	workers=1
+HOW_MUCH	gen=12	dist=12	queue=4	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=3
+HOW	Inspect TlcrsVerdictSoundness.tla:101:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness
 # STEP_DELTA	step	action	span	changes
-STEP_DELTA	1	<Init>	-	emittedBytes=0; exitCode=0; tailHasFooter=FALSE; verdictProof=FALSE; scenario="CHATTY_EXHAUSTIVE_OK"; phase="run"; queueLeft=0; headHasFooter=FALSE
-STEP_DELTA	2	ExecuteEngine	TlcrsVerdictSoundness.tla:34:5	tailHasFooter=TRUE; phase="emit"
-STEP_DELTA	3	EmitReport	TlcrsVerdictSoundness.tla:59:5	emittedBytes=120; phase="done"
+STEP_DELTA	1	<Init>	-	tsvDeadCount=0; emittedBytes=0; jsonStepCount=0; deadActions=0; jsonDeadCount=0; exitCode=0; traceSteps=0; tailHasFooter=FALSE; verdictProof=FALSE; jsonProof=FALSE; scenario="CHATTY_EXHAUSTIVE_OK"; phase="run"; queueLeft=0; tsvStepCount=0; headHasFooter=FALSE; coachProof=FALSE
+STEP_DELTA	2	ExecuteEngine	TlcrsVerdictSoundness.tla:58:5	deadActions=1; tailHasFooter=TRUE; phase="emit"
+STEP_DELTA	3	EmitReport	TlcrsVerdictSoundness.tla:101:5	tsvDeadCount=1; emittedBytes=120; jsonProof=TRUE; phase="done"; coachProof=TRUE

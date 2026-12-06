@@ -2,36 +2,53 @@
 
 1. WHAT HAPPENED
    Safety Rule Broken: 'ChattyExhaustiveStillProves' became FALSE at Step 3
-   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 3, action 'EmitReport' (TlcrsVerdictSoundness.tla:59:5) updated [tailHasFooter, phase, emittedBytes], producing a state that violates 'ChattyExhaustiveStillProves'.
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 3, action 'EmitReport' (TlcrsVerdictSoundness.tla:101:5) updated [deadActions, tailHasFooter, phase, tsvDeadCount, emittedBytes, jsonProof, coachProof], producing a state that violates 'ChattyExhaustiveStillProves'.
 
 2. WHAT TO ADJUST
-   1. Compare action 'EmitReport' (TlcrsVerdictSoundness.tla:59:5) against rule 'ChattyExhaustiveStillProves': check how [tailHasFooter, phase, emittedBytes] was calculated in Step 3.
+   1. Compare action 'EmitReport' (TlcrsVerdictSoundness.tla:101:5) against rule 'ChattyExhaustiveStillProves': check how [deadActions, tailHasFooter, phase, tsvDeadCount, emittedBytes, jsonProof, coachProof] was calculated in Step 3.
    2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
    3. If two workers collided (check-then-act race), merge the guard check and state update into one atomic action (like CAS or SELECT FOR UPDATE).
 
 3. STATE CHANGES IN FAILING STEP (Step 3 — EmitReport)
+   - tsvDeadCount: 0  -->  1
    - emittedBytes: 0  -->  120
+   - jsonProof: FALSE  -->  TRUE
    - phase: "emit"  -->  "done"
+   - coachProof: FALSE  -->  TRUE
 
 4. EXACT .tla CODE TO INSPECT
-   [Action 'EmitReport' — TlcrsVerdictSoundness.tla:59]
-       58 | EmitReport ==
-   >   59 |     /\ phase = "emit"
-       60 |     /\ IF BuggyClassifier
-       61 |        THEN /\ emittedBytes' = IF scenario = "PREPARE_ERROR" THEN 0 ELSE 120
-       62 |             /\ verdictProof' = (exitCode = 0 /\ headHasFooter)
-       63 |        ELSE /\ emittedBytes' = 120
-       64 |             /\ verdictProof' = (exitCode = 0 /\ (headHasFooter \/ tailHasFooter) /\ queueLeft = 0)
-       65 |     /\ phase' = "done"
-       66 |     /\ UNCHANGED <<scenario, exitCode, queueLeft, headHasFooter, tailHasFooter>>
-   [Violated Invariant 'ChattyExhaustiveStillProves' — TlcrsVerdictSoundness.tla:80]
-   >   80 | ChattyExhaustiveStillProves ==
-       81 |     (phase = "done" /\ scenario = "CHATTY_EXHAUSTIVE_OK") => verdictProof
+   [Action 'EmitReport' — TlcrsVerdictSoundness.tla:101]
+      100 | EmitReport ==
+   >  101 |     /\ phase = "emit"
+      102 |     /\ IF BuggyClassifier
+      103 |        THEN /\ emittedBytes' = IF scenario = "PREPARE_ERROR" THEN 0 ELSE 120
+      104 |             /\ verdictProof' = (exitCode = 0 /\ headHasFooter)
+      105 |             /\ coachProof' = (exitCode = 0)
+      106 |             /\ jsonProof' = (exitCode = 0 /\ tailHasFooter)
+      107 |             /\ tsvStepCount' = IF traceSteps > 24 THEN 24 ELSE traceSteps
+      108 |             /\ jsonStepCount' = traceSteps
+      109 |             /\ tsvDeadCount' = deadActions
+      110 |             /\ jsonDeadCount' = 0
+      111 |        ELSE LET canonicalProof ==
+      112 |                     exitCode = 0 /\ (headHasFooter \/ tailHasFooter) /\ queueLeft = 0
+      113 |             IN  /\ emittedBytes' = 120
+      114 |                 /\ verdictProof' = canonicalProof
+      115 |                 /\ coachProof' = canonicalProof
+      116 |                 /\ jsonProof' = canonicalProof
+      117 |                 /\ tsvStepCount' = traceSteps
+      118 |                 /\ jsonStepCount' = traceSteps
+      119 |                 /\ tsvDeadCount' = deadActions
+      120 |                 /\ jsonDeadCount' = deadActions
+      121 |     /\ phase' = "done"
+      122 |     /\ UNCHANGED <<scenario, exitCode, queueLeft, traceSteps, deadActions, headHasFooter, tailHasFooter>>
+   [Violated Invariant 'ChattyExhaustiveStillProves' — TlcrsVerdictSoundness.tla:136]
+   >  136 | ChattyExhaustiveStillProves ==
+      137 |     (phase = "done" /\ scenario = "CHATTY_EXHAUSTIVE_OK") => verdictProof
 
 5. PLAY-BY-PLAY TIMELINE (3 steps)
-   Step 1 [<Init> @ -]: emittedBytes = 0; exitCode = 0; tailHasFooter = FALSE; verdictProof = FALSE; scenario = "CHATTY_EXHAUSTIVE_OK"; phase = "run"; queueLeft = 0; headHasFooter = FALSE
-   Step 2 [ExecuteEngine @ TlcrsVerdictSoundness.tla:34:5]: tailHasFooter = TRUE; phase = "emit"
-   Step 3 [EmitReport @ TlcrsVerdictSoundness.tla:59:5]: emittedBytes = 120; phase = "done"
+   Step 1 [<Init> @ -]: tsvDeadCount = 0; emittedBytes = 0; jsonStepCount = 0; deadActions = 0; jsonDeadCount = 0; exitCode = 0; traceSteps = 0; tailHasFooter = FALSE; verdictProof = FALSE; jsonProof = FALSE; scenario = "CHATTY_EXHAUSTIVE_OK"; phase = "run"; queueLeft = 0; tsvStepCount = 0; headHasFooter = FALSE; coachProof = FALSE
+   Step 2 [ExecuteEngine @ TlcrsVerdictSoundness.tla:58:5]: deadActions = 1; tailHasFooter = TRUE; phase = "emit"
+   Step 3 [EmitReport @ TlcrsVerdictSoundness.tla:101:5]: tsvDeadCount = 1; emittedBytes = 120; jsonProof = TRUE; phase = "done"; coachProof = TRUE
 
 6. REPRODUCE COMMAND
-   Inspect TlcrsVerdictSoundness.tla:59:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness
+   Inspect TlcrsVerdictSoundness.tla:101:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsVerdictSoundness_Buggy.cfg TlcrsVerdictSoundness

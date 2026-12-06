@@ -290,3 +290,66 @@ Bounded == count <= 3
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn trace_json_emits_rfc8259_json_with_1_to_1_parity_against_5w2h() {
+    let dir = temp_dir("trace-json");
+    let tla = dir.join("JsonParity.tla");
+    let cfg = dir.join("JsonParity.cfg");
+    fs::write(
+        &tla,
+        "\
+---- MODULE JsonParity ----
+EXTENDS Naturals, TLC
+VARIABLE val
+Init == val = 0 /\\ PrintT(\"hello \\\"agent\\\"\")
+Inc == val < 2 /\\ val' = val + 1
+DeadAction == val = 99 /\\ val' = 0
+Next == Inc \\/ DeadAction
+Spec == Init /\\ [][Next]_val
+Safe == val < 2
+====
+",
+    )
+    .expect("write tla");
+    fs::write(
+        &cfg,
+        "SPECIFICATION Spec\nINVARIANT Safe\nCHECK_DEADLOCK FALSE\n",
+    )
+    .expect("write cfg");
+
+    let tsv_file = dir.join("report.tsv");
+    let json_file = dir.join("trace.json");
+    let run = Command::new(bin())
+        .current_dir(&dir)
+        .arg(format!("--tlcrs-llm={}", tsv_file.display()))
+        .arg(format!("--tlcrs-trace-json={}", json_file.display()))
+        .args(["-fp", "0", "-seed", "1", "JsonParity"])
+        .output()
+        .expect("run trace json");
+    assert_eq!(run.status.code(), Some(12));
+
+    let tsv = fs::read_to_string(&tsv_file).expect("read tsv");
+    let js = fs::read_to_string(&json_file).expect("read json");
+    assert!(tsv.contains("WHAT\tINVARIANT_VIOLATED\texit=12\tproof=no"));
+    assert!(tsv.contains("trace_steps=3"), "{tsv}");
+    assert!(js.contains("\"schema\": \"tlcrs.trace.v1\""), "{js}");
+    assert!(js.contains("\"verdict\": \"INVARIANT_VIOLATED\""), "{js}");
+    assert!(js.contains("\"exit\": 12"), "{js}");
+    assert!(js.contains("\"proof\": false"), "{js}");
+    assert!(js.contains("\"violated_property\": \"Safe\""), "{js}");
+    assert!(js.contains("\"total_steps\": 3"), "{js}");
+    assert!(js.contains("\\\\\\\"agent\\\\\\\""), "{js}");
+
+    let stdout_run = Command::new(bin())
+        .current_dir(&dir)
+        .args(["--tlcrs-trace-json", "-fp", "0", "-seed", "1", "JsonParity"])
+        .output()
+        .expect("stdout json");
+    assert_eq!(stdout_run.status.code(), Some(12));
+    let stdout_txt = String::from_utf8_lossy(&stdout_run.stdout);
+    assert!(stdout_txt.trim_start().starts_with('{'), "{stdout_txt}");
+    assert!(stdout_txt.trim_end().ends_with('}'), "{stdout_txt}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

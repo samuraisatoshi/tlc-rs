@@ -1,0 +1,40 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
+
+1. WHAT HAPPENED
+   Safety Rule Broken: 'NeverExceedMaxBurst' became FALSE at Step 2
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 2, action 'Run' (TokenBucket.tla:39:8) updated [tokens], producing a state that violates 'NeverExceedMaxBurst'.
+
+2. WHAT TO ADJUST
+   1. Compare action 'Run' (TokenBucket.tla:39:8) against rule 'NeverExceedMaxBurst': check how [tokens] was calculated in Step 2.
+   2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
+   3. If a business formula failed right away, check whether an extra term leaked into the calculation or a guard condition is missing.
+
+3. STATE CHANGES IN FAILING STEP (Step 2 — Run)
+   - tokens: 2  -->  3
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'Run' — TokenBucket.tla:39]
+   >   39 | Run == /\ pc = "Run"
+       40 |        /\ IF served < 4
+       41 |              THEN /\ \/ /\ tokens > 0
+       42 |                         /\ tokens' = tokens - 1
+       43 |                         /\ served' = served + 1
+       44 |                      \/ /\ IF BuggyRefill
+       45 |                               THEN /\ tokens <= MaxBurst
+       46 |                                    /\ tokens' = tokens + 1
+       47 |                               ELSE /\ tokens < MaxBurst
+       48 |                                    /\ tokens' = tokens + 1
+       49 |                         /\ UNCHANGED served
+       50 |                   /\ pc' = "Run"
+       51 |              ELSE /\ pc' = "Done"
+       52 |                   /\ UNCHANGED << tokens, served >>
+   [Violated Invariant 'NeverExceedMaxBurst' — TokenBucket.tla:70]
+   >   70 | NeverExceedMaxBurst ==
+       71 |     tokens <= MaxBurst
+
+5. PLAY-BY-PLAY TIMELINE (2 steps)
+   Step 1 [<Init> @ -]: tokens = 2; pc = "Run"; served = 0
+   Step 2 [Run @ TokenBucket.tla:39:8]: tokens = 3
+
+6. REPRODUCE COMMAND
+   Inspect TokenBucket.tla:39:8 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket

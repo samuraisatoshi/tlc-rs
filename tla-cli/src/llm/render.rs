@@ -47,13 +47,14 @@ pub fn render_5w2h(digest: &Digest) -> String {
     );
     let _ = writeln!(
         out,
-        "HOW_MUCH\tgen={}\tdist={}\tqueue={}\tram_mib={}\tdead_count={}\tfp_coll={}",
+        "HOW_MUCH\tgen={}\tdist={}\tqueue={}\tram_mib={}\tdead_count={}\tfp_coll={}\ttrace_steps={}",
         digest.generated,
         digest.distinct,
         digest.queue,
         digest.ram_mib,
         digest.dead_actions.len(),
-        clean_field(&digest.fp_collision)
+        clean_field(&digest.fp_collision),
+        digest.steps.len()
     );
     let _ = writeln!(out, "HOW\t{}", clean_field(&digest.how_text));
 

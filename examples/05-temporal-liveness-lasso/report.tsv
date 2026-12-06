@@ -1,9 +1,9 @@
 WHAT	TEMPORAL_VIOLATED	exit=13	proof=no	Model checking found a temporal liveness violation.
 WHY	Temporal properties were violated.
 WHERE	spec=UnfairChannel.tla:18:5	cfg=UnfairChannel.cfg	stage=done
-WHEN	run=-	elapsed_ms=1	depth=3
+WHEN	run=-	elapsed_ms=12	depth=3
 WHO	action=DropPacket	changed_vars=chan	dead_actions=-	workers=1
-HOW_MUCH	gen=5	dist=4	queue=0	ram_mib=0	dead_count=0	fp_coll=-
+HOW_MUCH	gen=5	dist=4	queue=0	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=3
 HOW	Inspect UnfairChannel.tla:18:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel
 LASSO_START_STEP	2
 # STEP_DELTA	step	action	span	changes

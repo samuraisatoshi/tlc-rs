@@ -1,7 +1,7 @@
 WHAT	VALID_EXHAUSTIVE	exit=0	proof=yes	Model checking completed with zero errors.
 WHY	All configured properties hold across all explored states.
 WHERE	spec=TlcrsVerdictSoundness.tla	cfg=TlcrsVerdictSoundness.cfg	stage=done
-WHEN	run=-	elapsed_ms=2	depth=3
+WHEN	run=-	elapsed_ms=30	depth=3
 WHO	action=-	changed_vars=-	dead_actions=-	workers=1
-HOW_MUCH	gen=16	dist=12	queue=0	ram_mib=0	dead_count=0	fp_coll=2.6E-18
+HOW_MUCH	gen=20	dist=15	queue=0	ram_mib=0	dead_count=0	fp_coll=4.1E-18	trace_steps=0
 HOW	No action required. Model is valid for the configured constants.

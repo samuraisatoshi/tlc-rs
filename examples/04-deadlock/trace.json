@@ -1,0 +1,28 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "DEADLOCK_REACHED",
+  "exit": 11,
+  "proof": false,
+  "summary": "Model checking reached a deadlock state.",
+  "why": "Deadlock reached.",
+  "spec": "DiningPhilosophers.tla",
+  "span": "DiningPhilosophers.tla:15:5",
+  "cfg": "DiningPhilosophers.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": null,
+  "lasso_start_step": null,
+  "changed_vars": ["state", "forkHolder"],
+  "dead_actions": [],
+  "metrics": {"generated": 27, "distinct": 14, "queue": 1, "depth": 4, "elapsed_ms": 11, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect DiningPhilosophers.tla:15:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config DiningPhilosophers.cfg DiningPhilosophers",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config DiningPhilosophers.cfg DiningPhilosophers",
+  "total_steps": 4,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"state": "(0 :> \"thinking\" @@ 1 :> \"thinking\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> -1 @@ 1 :> -1 @@ 2 :> -1)"}},
+    {"step": 2, "action": "TakeLeft", "span": "DiningPhilosophers.tla:15:5", "before": {"state": "(0 :> \"thinking\" @@ 1 :> \"thinking\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> -1 @@ 1 :> -1 @@ 2 :> -1)"}, "changes": {"state": "(0 :> \"hungry_with_left\" @@ 1 :> \"thinking\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> 0 @@ 1 :> -1 @@ 2 :> -1)"}},
+    {"step": 3, "action": "TakeLeft", "span": "DiningPhilosophers.tla:15:5", "before": {"state": "(0 :> \"hungry_with_left\" @@ 1 :> \"thinking\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> 0 @@ 1 :> -1 @@ 2 :> -1)"}, "changes": {"state": "(0 :> \"hungry_with_left\" @@ 1 :> \"hungry_with_left\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> 0 @@ 1 :> 1 @@ 2 :> -1)"}},
+    {"step": 4, "action": "TakeLeft", "span": "DiningPhilosophers.tla:15:5", "before": {"state": "(0 :> \"hungry_with_left\" @@ 1 :> \"hungry_with_left\" @@ 2 :> \"thinking\")", "forkHolder": "(0 :> 0 @@ 1 :> 1 @@ 2 :> -1)"}, "changes": {"state": "(0 :> \"hungry_with_left\" @@ 1 :> \"hungry_with_left\" @@ 2 :> \"hungry_with_left\")", "forkHolder": "(0 :> 0 @@ 1 :> 1 @@ 2 :> 2)"}}
+  ],
+  "spec_data": []
+}

@@ -1,5 +1,6 @@
 pub mod coach;
 pub mod html;
+pub mod json;
 pub mod parse;
 pub mod render;
 pub mod trace;
@@ -23,6 +24,8 @@ pub const OPTION_EXPLAIN: &str = "--tlcrs-explain";
 pub const ENV_EXPLAIN: &str = "TLCRS_EXPLAIN";
 pub const OPTION_HTML: &str = "--tlcrs-report-html";
 pub const ENV_HTML: &str = "TLCRS_REPORT_HTML";
+pub const OPTION_TRACE_JSON: &str = "--tlcrs-trace-json";
+pub const ENV_TRACE_JSON: &str = "TLCRS_TRACE_JSON";
 
 const MAX_HEAD_LINES: usize = 2048;
 const MAX_TAIL_LINES: usize = 2048;
@@ -52,6 +55,7 @@ pub struct Requested {
     pub llm: Option<LlmTarget>,
     pub explain: Option<ExplainTarget>,
     pub html: Option<PathBuf>,
+    pub trace_json: Option<LlmTarget>,
     pub translate: Option<bool>,
 }
 
@@ -104,6 +108,21 @@ impl Requested {
         }
     }
 
+    pub fn apply_trace_json(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
+        let target = match value {
+            None | Some("1") | Some("on") | Some("stdout") | Some("-") => LlmTarget::Stdout,
+            Some("0") | Some("off") => LlmTarget::Off,
+            Some("") => {
+                return Err(format!(
+                    "Error: {source} requires 'on', 'off', 'stdout' or a file path."
+                ))
+            }
+            Some(path) => LlmTarget::File(PathBuf::from(path)),
+        };
+        self.trace_json = Some(target);
+        Ok(())
+    }
+
     pub fn apply_translate(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
         let enabled = match value {
             None | Some("1") | Some("on") | Some("true") => true,
@@ -133,6 +152,11 @@ impl Requested {
                 self.apply_html(Some(&raw), ENV_HTML)?;
             }
         }
+        if self.trace_json.is_none() {
+            if let Some(raw) = lookup(ENV_TRACE_JSON).filter(|s| !s.is_empty()) {
+                self.apply_trace_json(Some(&raw), ENV_TRACE_JSON)?;
+            }
+        }
         if self.translate.is_none() {
             if let Some(raw) = lookup(crate::pcal_cmd::ENV_TRANSLATE).filter(|s| !s.is_empty()) {
                 self.apply_translate(Some(&raw), crate::pcal_cmd::ENV_TRANSLATE)?;
@@ -143,6 +167,7 @@ impl Requested {
 
     pub fn suppress_stdout(&self) -> bool {
         matches!(self.llm, Some(LlmTarget::Stdout))
+            || matches!(self.trace_json, Some(LlmTarget::Stdout))
             || matches!(
                 self.explain,
                 Some(
@@ -155,6 +180,10 @@ impl Requested {
 
     pub fn active(&self) -> bool {
         matches!(self.llm, Some(LlmTarget::Stdout | LlmTarget::File(_)))
+            || matches!(
+                self.trace_json,
+                Some(LlmTarget::Stdout | LlmTarget::File(_))
+            )
             || matches!(
                 self.explain,
                 Some(
@@ -275,6 +304,22 @@ pub fn emit(
         let html = html::render_html(&digest);
         if let Err(err) = write_atomic(path, &html) {
             eprintln!("tlc-rs: {err}");
+        }
+    }
+
+    if let Some(target) = &options.llm_ux.trace_json {
+        let js = json::render_trace_json(&digest);
+        match target {
+            LlmTarget::Off => {}
+            LlmTarget::Stdout if !stdout_written => {
+                print_final_stdout(&js);
+            }
+            LlmTarget::Stdout => {}
+            LlmTarget::File(path) => {
+                if let Err(err) = write_atomic(path, &js) {
+                    eprintln!("tlc-rs: {err}");
+                }
+            }
         }
     }
 }

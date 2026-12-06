@@ -1,7 +1,7 @@
 ---
 title: Supply-Chain and Static Analysis Posture
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-04
 ---
 
@@ -9,7 +9,7 @@ updated: 2026-12-04
 
 `tlc-rs` ships a zero-dependency Rust binary and isolates all `38` Python and `8` Java offline scripts inside `xtask/`.
 
-## 1. Supply-Chain Baseline (`Cargo.lock` at `v0.4.0`)
+## 1. Supply-Chain Baseline (`Cargo.lock` at `v0.1.0`)
 
 | Metric | Measured Value | Verification Command |
 |---|---:|---|

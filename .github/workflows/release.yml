@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and attach binaries to (e.g. v0.5.0)"
+        description: "Existing release tag to build and attach binaries to (e.g. v0.1.0)"
         required: true
         type: string
 
@@ -253,16 +253,28 @@ jobs:
               GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
               git push origin "HEAD:refs/heads/${BRANCH}" --force
-            EXISTING_PR="$(gh pr list --repo "${TAP_REPO}" --head "${BRANCH}" --base main --json url --jq '.[0].url // empty')"
+            EXISTING_PR="$(gh pr list --repo "${TAP_REPO}" --head "${BRANCH}" --base main --json url --jq '.[0].url // empty' || true)"
             if [[ -z "${EXISTING_PR}" ]]; then
-              EXISTING_PR="$(gh pr create \
+              if ! EXISTING_PR="$(gh pr create \
                 --repo "${TAP_REPO}" \
                 --base main \
                 --head "${BRANCH}" \
                 --title "chore(formula): update tlc-rs and tlc-rs-addons to ${TAG}" \
-                --body "Automated SHA-256 verified formula update from \`${GITHUB_REPOSITORY}@${TAG}\`.")"
+                --body "Automated SHA-256 verified formula update from \`${GITHUB_REPOSITORY}@${TAG}\`." 2>&1)"; then
+                echo "::warning::Branch ${BRANCH} pushed to ${TAP_REPO}. Grant 'Pull requests: Read and write' on HOMEBREW_TAP_TOKEN for automatic PR creation (${EXISTING_PR})."
+                exit 0
+              fi
             fi
+            HEAD_SHA="$(git rev-parse HEAD)"
+            for _ in 1 2 3 4 5 6; do
+              COUNT="$(gh api "repos/${TAP_REPO}/commits/${HEAD_SHA}/check-runs" --jq '.total_count' 2>/dev/null || echo 0)"
+              if [[ "${COUNT}" -gt 0 ]]; then
+                break
+              fi
+              sleep 2
+            done
             gh pr checks "${EXISTING_PR}" --repo "${TAP_REPO}" --watch --interval 5
             gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --delete-branch --admin || \
-              gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch
+              gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch || \
+              echo "::notice::PR ${EXISTING_PR} passed checks and awaits merge."
           fi

@@ -1,7 +1,7 @@
 ---
 title: Technical Documentation Index
 project: tlc-rs
-version: v0.4.0
+version: v0.1.0
 updated: 2026-12-05
 ---
 
@@ -19,10 +19,10 @@ All documents in this vault follow the ASD-STE100 Simplified Technical English s
 | **CLI & Seals** | [`01-Architecture/CLI-REFERENCE.md`](01-Architecture/CLI-REFERENCE.md) | `tlc2.TLC` flags, exit codes, `--tlcrs-*` extensions, and `tla-seal` help |
 | **Verification** | [`02-Verification/PARITY-AND-EQUIVALENCE.md`](02-Verification/PARITY-AND-EQUIVALENCE.md) | Oracle pin, `Fp64` and `Tok` invariants, normalization, and `12` `xtask` rulers |
 | **Limits** | [`02-Verification/DECLARED-LIMITS.md`](02-Verification/DECLARED-LIMITS.md) | Platform boundaries, non-deterministic jar cases, exit-`2` refusals, and filters |
-| **CPU Scaling** | [`03-Performance/CPU-SCALING-CAMPAIGN.md`](03-Performance/CPU-SCALING-CAMPAIGN.md) | ACVC `cpu-scaling` campaign ledger (`Seed` through `H9` at `v0.4.0`) |
+| **CPU Scaling** | [`03-Performance/CPU-SCALING-CAMPAIGN.md`](03-Performance/CPU-SCALING-CAMPAIGN.md) | ACVC `cpu-scaling` campaign ledger (`Seed` through `H9` at `v0.1.0`) |
 | **Census** | [`03-Performance/PERFORMANCE-CENSUS.md`](03-Performance/PERFORMANCE-CENSUS.md) | Measured optimizations, rejected dead ends, and benchmark rules |
 | **Infrastructure** | [`03-Performance/INFRASTRUCTURE-IMPACT.md`](03-Performance/INFRASTRUCTURE-IMPACT.md) | Cloud `vCPU·s`, Peak RSS, `GiB·s`, and tier sizing on complex state machines |
-| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Measured `v0.4.0` status, verified platforms, and CI runbooks |
+| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Measured `v0.1.0` status, verified platforms, and CI runbooks |
 | **Security** | [`04-Operations/SECURITY-POSTURE.md`](04-Operations/SECURITY-POSTURE.md) | Zero-dependency supply chain (`Cargo.lock`) and static analysis baseline |
 
 ## Reading Order

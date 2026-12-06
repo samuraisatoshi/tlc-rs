@@ -45,7 +45,7 @@ To build `tlc-rs`, the engineering workflow governed every LLM coding turn throu
 
 ## Technical Documentation (`obsidian-vault/`)
 
-All technical documentation follows the **ASD-STE100** standard and reflects the `v0.4.0` codebase:
+All technical documentation follows the **ASD-STE100** standard and reflects the `v0.1.0` codebase:
 
 - **Official Wiki (Human + LLM Editions per chapter)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Vault index and reading order**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
@@ -59,9 +59,9 @@ All technical documentation follows the **ASD-STE100** standard and reflects the
 - **Measured project status and CI runbooks**: [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
 - **Zero-dependency supply chain and SAST posture**: [`obsidian-vault/04-Operations/SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md)
 
-### Architectural Differences from Java TLC (`v1.7.4` vs `v0.4.0`)
+### Architectural Differences from Java TLC (`v1.7.4` vs `v0.1.0`)
 
-| Dimension | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.4.0`) | Reference |
+| Dimension | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.1.0`) | Reference |
 |---|---|---|---|
 | **Port Premise** | Reference Java implementation (`5a47802`) | `.refs/tla2tools.jar` is the sole oracle; unsupported combinations exit `2`; evaluation faults map to `EC` | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 | **Startup** | JVM classloading + JIT (`0.702 s` on `DieHard`) | Native AOT binary (`0.065 s` on `DieHard` — **`10.8x` faster**) | [`PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) |
@@ -79,7 +79,7 @@ All technical documentation follows the **ASD-STE100** standard and reflects the
 
 | Stage | ACVC Status | 1W Inst (`B`) | 1W Cycles (`B`) | 8W Cycles (`B`) | 8W CPU (`s`) | 8W Wall (`s`) | Premise Tested |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Seed (`v0.3.0`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Baseline (`+114%` multi-core cycle inflation) |
+| **Seed (`Seed`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Baseline (`+114%` multi-core cycle inflation) |
 | **H1** | `superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Borrow `Tuple.elems` and `SetEnum::with_elem` |
 | **H2** | **`rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | Delayed `32`-state `enqueue_all` starved workers (`+0.27 s` wall) |
 | **H3** | `superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Stack 1/2-var quantifiers, `lookup_ref`, `FastOp::DotDot`, reuse `s1` |
@@ -88,19 +88,19 @@ All technical documentation follows the **ASD-STE100** standard and reflects the
 | **H6** | `superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | `extend_ascii_str` `8 B` step, `NodeInfo` slots, 1/2-level `EXCEPT` |
 | **H7** | `superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` lock-free `AtomicFpShard` shards (`fp >> 58`) + parallel sort |
 | **H8** | `superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `128 B` `WorkerQueue` with level stealing + batch trace commits |
-| **H9 (`v0.4.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Unshare `StateMut` on steal + unshare `Action.con` + batch counters (**`98.8%` cycle efficiency**) |
+| **H9 (`v0.1.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Unshare `StateMut` on steal + unshare `Action.con` + batch counters (**`98.8%` cycle efficiency**) |
 
 ---
 
-## Measured Performance (`tlc-rs v0.4.0` vs Java `tla2tools.jar v1.7.4`)
+## Measured Performance (`tlc-rs v0.1.0` vs Java `tla2tools.jar v1.7.4`)
 
 Benchmark hardware: Apple M2 Max (`8` performance cores and `4` efficiency cores, measured on `2026-12-04`).
 
-| Axis | `tlc-rs` (`v0.3.0`) | `tlc-rs` (`v0.4.0`) | Java `tla2tools.jar` | `v0.4.0` vs Java / `v0.3.0` |
+| Axis | `tlc-rs` (`Seed`) | `tlc-rs` (`v0.1.0`) | Java `tla2tools.jar` | `v0.1.0` vs Java / `Seed` |
 |---|---:|---:|---:|---|
-| **Wall, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` faster than jar** (`-41.6%` vs `v0.3.0`) |
-| **Wall, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` faster than jar** (`-65.1%` vs `v0.3.0`) |
-| **Total CPU, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` less CPU than jar** (`-64.6%` vs `v0.3.0`) |
+| **Wall, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` faster than jar** (`-41.6%` vs `Seed`) |
+| **Wall, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` faster than jar** (`-65.1%` vs `Seed`) |
+| **Total CPU, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` less CPU than jar** (`-64.6%` vs `Seed`) |
 | **Cycles, `MCLamportMutex` (8W)** | `148.07 B` | **`38.96 B`** | — | **`-73.7%` cycles · `98.8%` 8-core efficiency** |
 | **Instructions, `MCLamportMutex`** | `277.07 B` | **`171.62 B`** (`IPC 4.41`) | — | **`-38.1%` (`-105.5 B` instructions)** |
 | **Wall, `DieHard` (`252` states)** | `0.065 s` | **`0.065 s`** | `0.702 s` | **`10.8x` faster than jar** (`0` JVM startup) |
@@ -124,7 +124,7 @@ See [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03
 
 ---
 
-## Parity Status at `v0.4.0` (`12 / 12` Rulers Green)
+## Parity Status at `v0.1.0` (`12 / 12` Rulers Green)
 
 `golden/` stores the versioned manifest and documented exclusion reason for each ruler.
 
@@ -170,7 +170,7 @@ Or download a specific archive and verify `SHA256SUMS.txt` manually from [**GitH
 
 ```sh
 # Example (Linux x86_64 or macOS Apple Silicon: set TARGET accordingly)
-TAG="v0.4.1"
+TAG="v0.1.0"
 TARGET="x86_64-unknown-linux-gnu"   # or aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"

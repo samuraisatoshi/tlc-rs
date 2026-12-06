@@ -45,7 +45,7 @@ Pour construire `tlc-rs`, le flux d'ingénierie a encadré chaque tour de codage
 
 ## Documentation technique (`obsidian-vault/`)
 
-Toute la documentation technique suit la norme **ASD-STE100** et reflète la base de code `v0.4.0` :
+Toute la documentation technique suit la norme **ASD-STE100** et reflète la base de code `v0.1.0` :
 
 - **Wiki Officiel (Édition Humaine + Édition LLM par chapitre)** : [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Index du coffre documentaire et ordre de lecture** : [`obsidian-vault/README.md`](obsidian-vault/README.md)
@@ -59,9 +59,9 @@ Toute la documentation technique suit la norme **ASD-STE100** et reflète la bas
 - **État mesuré du projet et procédures CI** : [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
 - **Chaîne d'approvisionnement zéro dépendance et posture SAST** : [`obsidian-vault/04-Operations/SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md)
 
-### Différences architecturales par rapport à Java TLC (`v1.7.4` contre `v0.4.0`)
+### Différences architecturales par rapport à Java TLC (`v1.7.4` contre `v0.1.0`)
 
-| Dimension | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.4.0`) | Référence |
+| Dimension | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.1.0`) | Référence |
 |---|---|---|---|
 | **Prémisse du portage** | Implémentation Java de référence (`5a47802`) | `.refs/tla2tools.jar` est l'unique oracle ; les combinaisons non prises en charge retournent le code `2` ; les fautes d'évaluation sont mappées sur `EC` | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 | **Démarrage** | Chargement de classes JVM + JIT (`0.702 s` sur `DieHard`) | Binaire natif AOT (`0.065 s` sur `DieHard` — **`10.8x` plus vite**) | [`PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) |
@@ -79,7 +79,7 @@ Toute la documentation technique suit la norme **ASD-STE100** et reflète la bas
 
 | Étape | Statut ACVC | Inst. 1W (`B`) | Cycles 1W (`B`) | Cycles 8W (`B`) | CPU 8W (`s`) | Temps réel 8W (`s`) | Hypothèse testée |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Seed (`v0.3.0`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Ligne de base (`+114%` d'inflation de cycles en multicœur) |
+| **Seed (`Seed`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Ligne de base (`+114%` d'inflation de cycles en multicœur) |
 | **H1** | `superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Emprunt de `Tuple.elems` et `SetEnum::with_elem` |
 | **H2** | **`rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | `enqueue_all` différé à `32` états affamant les workers (`+0.27 s` temps réel) |
 | **H3** | `superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Quantificateurs 1/2 var sur la pile, `lookup_ref`, `FastOp::DotDot`, réutilisation de `s1` |
@@ -88,19 +88,19 @@ Toute la documentation technique suit la norme **ASD-STE100** et reflète la bas
 | **H6** | `superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | Pas de `8 B` dans `extend_ascii_str`, emplacements `NodeInfo`, `EXCEPT` à 1/2 niveaux |
 | **H7** | `superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` fragments sans verrou `AtomicFpShard` (`fp >> 58`) + tri parallèle |
 | **H8** | `superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `WorkerQueue` de `128 B` avec vol par niveau + validation groupée des traces |
-| **H9 (`v0.4.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Dés-partage de `StateMut` au vol + dés-partage de `Action.con` + compteurs groupés (**`98.8%` d'efficacité de cycles**) |
+| **H9 (`v0.1.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Dés-partage de `StateMut` au vol + dés-partage de `Action.con` + compteurs groupés (**`98.8%` d'efficacité de cycles**) |
 
 ---
 
-## Performances mesurées (`tlc-rs v0.4.0` face à Java `tla2tools.jar v1.7.4`)
+## Performances mesurées (`tlc-rs v0.1.0` face à Java `tla2tools.jar v1.7.4`)
 
 Matériel de banc d'essai : Apple M2 Max (`8` cœurs de performance et `4` cœurs d'efficacité, mesuré le `2026-12-04`).
 
-| Axe | `tlc-rs` (`v0.3.0`) | `tlc-rs` (`v0.4.0`) | Java `tla2tools.jar` | `v0.4.0` face à Java / `v0.3.0` |
+| Axe | `tlc-rs` (`Seed`) | `tlc-rs` (`v0.1.0`) | Java `tla2tools.jar` | `v0.1.0` face à Java / `Seed` |
 |---|---:|---:|---:|---|
-| **Temps réel, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` plus rapide que le jar** (`-41.6%` face à `v0.3.0`) |
-| **Temps réel, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` plus rapide que le jar** (`-65.1%` face à `v0.3.0`) |
-| **CPU total, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` moins de CPU que le jar** (`-64.6%` face à `v0.3.0`) |
+| **Temps réel, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` plus rapide que le jar** (`-41.6%` face à `Seed`) |
+| **Temps réel, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` plus rapide que le jar** (`-65.1%` face à `Seed`) |
+| **CPU total, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` moins de CPU que le jar** (`-64.6%` face à `Seed`) |
 | **Cycles, `MCLamportMutex` (8W)** | `148.07 B` | **`38.96 B`** | — | **`-73.7%` cycles · `98.8%` d'efficacité sur 8 cœurs** |
 | **Instructions, `MCLamportMutex`** | `277.07 B` | **`171.62 B`** (`IPC 4.41`) | — | **`-38.1%` (`-105.5 B` instructions)** |
 | **Temps réel, `DieHard` (`252` états)** | `0.065 s` | **`0.065 s`** | `0.702 s` | **`10.8x` plus rapide que le jar** (`0` démarrage JVM) |
@@ -124,7 +124,7 @@ Consultez [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-va
 
 ---
 
-## État de la parité en `v0.4.0` (`12 / 12` règles au vert)
+## État de la parité en `v0.1.0` (`12 / 12` règles au vert)
 
 Le dossier `golden/` conserve le manifeste versionné ainsi que le motif d'exclusion documenté pour chaque règle d'évaluation.
 
@@ -170,7 +170,7 @@ Ou téléchargez manuellement l'archive et vérifiez `SHA256SUMS.txt` depuis [**
 
 ```sh
 # Exemple (Linux x86_64 ou macOS Apple Silicon : ajustez TARGET en conséquence)
-TAG="v0.4.1"
+TAG="v0.1.0"
 TARGET="x86_64-unknown-linux-gnu"   # ou aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"

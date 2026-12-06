@@ -45,7 +45,7 @@ Para construir o `tlc-rs`, o fluxo de engenharia governou cada turno de codifica
 
 ## Documentação Técnica (`obsidian-vault/`)
 
-Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base de código `v0.4.0`:
+Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base de código `v0.1.0`:
 
 - **Wiki Oficial (Edição Humana + Edição LLM por capítulo)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Índice do vault e ordem de leitura**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
@@ -59,9 +59,9 @@ Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base d
 - **Status medido do projeto e runbooks de CI**: [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
 - **Cadeia de suprimentos zero-dependência e postura SAST**: [`obsidian-vault/04-Operations/SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md)
 
-### Diferenças Arquiteturais em Relação ao TLC em Java (`v1.7.4` vs `v0.4.0`)
+### Diferenças Arquiteturais em Relação ao TLC em Java (`v1.7.4` vs `v0.1.0`)
 
-| Dimensão | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.4.0`) | Referência |
+| Dimensão | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.1.0`) | Referência |
 |---|---|---|---|
 | **Premissa do Port** | Implementação Java de referência (`5a47802`) | `.refs/tla2tools.jar` é o único oráculo; combinações não suportadas saem com código `2`; falhas de avaliação mapeiam para `EC` | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 | **Inicialização** | Classloading da JVM + JIT (`0.702 s` no `DieHard`) | Binário nativo AOT (`0.065 s` no `DieHard` — **`10.8x` mais rápido**) | [`PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) |
@@ -79,7 +79,7 @@ O [**ACVC**](https://github.com/samuraisatoshi/acvc) rastreia `4` métricas do t
 
 | Estágio | Status ACVC | 1W Inst (`B`) | 1W Ciclos (`B`) | 8W Ciclos (`B`) | 8W CPU (`s`) | 8W Wall (`s`) | Premissa Testada |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Seed (`v0.3.0`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Linha de base (`+114%` de inflação de ciclos em multi-core) |
+| **Seed (`Seed`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Linha de base (`+114%` de inflação de ciclos em multi-core) |
 | **H1** | `superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Empréstimo de `Tuple.elems` e `SetEnum::with_elem` |
 | **H2** | **`rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | `enqueue_all` atrasado em lotes de `32` estados deixou workers ociosos (`+0.27 s` wall) |
 | **H3** | `superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Quantificadores de 1/2 variáveis na stack, `lookup_ref`, `FastOp::DotDot`, reuso de `s1` |
@@ -88,19 +88,19 @@ O [**ACVC**](https://github.com/samuraisatoshi/acvc) rastreia `4` métricas do t
 | **H6** | `superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | Passo de `8 B` em `extend_ascii_str`, slots `NodeInfo`, `EXCEPT` de 1/2 níveis |
 | **H7** | `superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` shards lock-free `AtomicFpShard` (`fp >> 58`) + ordenação paralela |
 | **H8** | `superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `WorkerQueue` de `128 B` com roubo por nível + commits de trace em lote |
-| **H9 (`v0.4.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Descompartilhar `StateMut` no roubo + descompartilhar `Action.con` + contadores em lote (**`98.8%` de eficiência de ciclos**) |
+| **H9 (`v0.1.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Descompartilhar `StateMut` no roubo + descompartilhar `Action.con` + contadores em lote (**`98.8%` de eficiência de ciclos**) |
 
 ---
 
-## Performance Medida (`tlc-rs v0.4.0` vs Java `tla2tools.jar v1.7.4`)
+## Performance Medida (`tlc-rs v0.1.0` vs Java `tla2tools.jar v1.7.4`)
 
 Hardware de benchmark: Apple M2 Max (`8` núcleos de performance e `4` núcleos de eficiência, medido em `2026-12-04`).
 
-| Eixo | `tlc-rs` (`v0.3.0`) | `tlc-rs` (`v0.4.0`) | Java `tla2tools.jar` | `v0.4.0` vs Java / `v0.3.0` |
+| Eixo | `tlc-rs` (`Seed`) | `tlc-rs` (`v0.1.0`) | Java `tla2tools.jar` | `v0.1.0` vs Java / `Seed` |
 |---|---:|---:|---:|---|
-| **Wall, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` mais rápido que o jar** (`-41.6%` vs `v0.3.0`) |
-| **Wall, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` mais rápido que o jar** (`-65.1%` vs `v0.3.0`) |
-| **CPU Total, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` menos CPU que o jar** (`-64.6%` vs `v0.3.0`) |
+| **Wall, `MCLamportMutex` (1W)** | `20.77 s` | **`12.14 s`** | `~15.0 s` | **`1.24x` mais rápido que o jar** (`-41.6%` vs `Seed`) |
+| **Wall, `MCLamportMutex` (multi-W)** | `5.88 s` (`8`W) | **`2.05 s`** (`8`W) | `3.84 s` (`12`W) | **`1.87x` mais rápido que o jar** (`-65.1%` vs `Seed`) |
+| **CPU Total, `MCLamportMutex`** | `45.84 s` (`8`W) | **`16.22 s`** (`8`W) | `19.37 s` (`4`W) | **`1.19x` menos CPU que o jar** (`-64.6%` vs `Seed`) |
 | **Ciclos, `MCLamportMutex` (8W)** | `148.07 B` | **`38.96 B`** | — | **`-73.7%` ciclos · `98.8%` de eficiência em 8 núcleos** |
 | **Instruções, `MCLamportMutex`** | `277.07 B` | **`171.62 B`** (`IPC 4.41`) | — | **`-38.1%` (`-105.5 B` instruções)** |
 | **Wall, `DieHard` (`252` estados)** | `0.065 s` | **`0.065 s`** | `0.702 s` | **`10.8x` mais rápido que o jar** (`0` startup de JVM) |
@@ -124,7 +124,7 @@ Veja [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/0
 
 ---
 
-## Status de Paridade na `v0.4.0` (`12 / 12` Réguas Verdes)
+## Status de Paridade na `v0.1.0` (`12 / 12` Réguas Verdes)
 
 O diretório `golden/` armazena o manifesto versionado e o motivo documentado de exclusão para cada régua.
 
@@ -170,7 +170,7 @@ Ou baixe manualmente o pacote e valide `SHA256SUMS.txt` em [**GitHub Releases**]
 
 ```sh
 # Exemplo (Linux x86_64 ou macOS Apple Silicon: ajuste TARGET conforme sua plataforma)
-TAG="v0.4.1"
+TAG="v0.1.0"
 TARGET="x86_64-unknown-linux-gnu"   # ou aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"

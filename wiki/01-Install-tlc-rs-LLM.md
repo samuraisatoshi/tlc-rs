@@ -18,7 +18,7 @@ HOW_MUCH=binaries=1,harness_mutations=0
 
 | Condition | Execute Exact Command | Output Path |
 | :--- | :--- | :--- |
-| `command -v brew` exits `0` | `brew tap samuraisatoshi/tap && brew install tlc-rs` | `$(brew --prefix)/bin/tlc-rs` |
+| `command -v brew` exits `0` | `brew tap samuraisatoshi/tap && brew trust samuraisatoshi/tap && brew install tlc-rs` | `$(brew --prefix)/bin/tlc-rs` |
 | macOS/Linux without `brew` | `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh` | `$HOME/.local/bin/tlc-rs` |
 | Specific tag required (`<TAG>`) | `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/download/<TAG>/install.sh \| sh -s -- --version <TAG>` | `$HOME/.local/bin/tlc-rs` |
 | Windows `x86_64` PowerShell | Download `tlc-rs-<TAG>-x86_64-pc-windows-msvc.zip` + verify against `SHA256SUMS.txt` | `%USERPROFILE%\.local\bin\tlc-rs.exe` |
@@ -36,7 +36,7 @@ HOW_MUCH=binaries=1,harness_mutations=0
 
 ## 4. Mandatory Agent Rules
 
-1. Run `command -v tlc-rs && tlc-rs --version` before attempting any installation.
+1. Run `command -v tlc-rs && tlc-rs --help-llm general >/dev/null` before attempting installation.
 2. Do not pass `--host` to `install.sh` when the user requested only the standalone binary.
 3. Do not bypass `SHA256SUMS.txt` verification when downloading release tarballs manually.
-4. Verify installation success with `tlc-rs --version` (expected exit code `0`).
+4. Verify installation success with `tlc-rs -h` (expected exit code `0`).

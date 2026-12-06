@@ -13,6 +13,7 @@ Le dépôt `samuraisatoshi/homebrew-tap` propose deux formules indépendantes su
 1. Ajoutez le tap officiel une seule fois :
    ```sh
    brew tap samuraisatoshi/tap
+   brew trust samuraisatoshi/tap
    ```
 2. Installez uniquement le binaire classique pour l'usage en terminal :
    ```sh

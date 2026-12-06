@@ -18,7 +18,7 @@ HOW_MUCH=harnesses=7+external,core_binary_overwrites=0
 
 | Check | Action if Missing |
 | :--- | :--- |
-| `command -v tlc-rs-plugin` | Run `brew tap samuraisatoshi/tap && brew install tlc-rs-addons` or verify `SHA256SUMS.txt` and extract `tlc-rs-addons-<TAG>-any.tar.gz` to `$HOME/.local`. |
+| `command -v tlc-rs-plugin` | Run `brew tap samuraisatoshi/tap && brew trust samuraisatoshi/tap && brew install tlc-rs-addons` or verify `SHA256SUMS.txt` and extract `tlc-rs-addons-<TAG>.tar.gz` to `$HOME/.local`. |
 | `command -v tlc-rs` | Run [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) first, or pass `TLCRS_BIN=/abs/path/to/tlc-rs`. |
 
 ## 3. Per-Harness Deterministic Dispatch Matrix

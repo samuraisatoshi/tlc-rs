@@ -29,13 +29,13 @@ Verify your first TLA+ or PlusCal specification end-to-end in six short steps.
 
 ## 2. Step-by-Step Verification Workflow
 
-1. **Check syntax and semantics in milliseconds (`SANY` only)**:
+1. **Check syntax, semantics, and `.cfg` bindings in milliseconds (`SANY` preflight)**:
    ```sh
-   tlc-rs --sany-only Counter.tla
+   tlc-rs --tlcrs-sany Counter.tla
    ```
 2. **Translate PlusCal algorithms in-place (when your `.tla` contains `(* --algorithm ... *)`)**:
    ```sh
-   tlc-rs --pcal SpecWithPlusCal.tla
+   tlc-rs --tlcrs-pcal SpecWithPlusCal.tla
    ```
 3. **Run classic exhaustive model checking (`100%` Java `tla2tools.jar` output parity)**:
    ```sh
@@ -48,11 +48,12 @@ Verify your first TLA+ or PlusCal specification end-to-end in six short steps.
    ```
 5. **Render a Mermaid `stateDiagram-v2` from `trace.json` (`tlc-rs-addons`)**:
    ```sh
-   tlc-rs-mermaid trace.json --out counter-trace.mmd
+   tlc-rs-mermaid trace.json > counter-trace.mmd
    ```
-6. **Explain any TLC or SANY error code offline**:
+6. **Inspect sealed exit-code documentation or run Developer Coach explanations**:
    ```sh
-   tlc-rs --tlcrs-explain-ec 2110
+   tlc-rs --help-llm exit-codes
+   tlc-rs --tlcrs-explain=human Counter.tla
    ```
 
 ---
@@ -80,4 +81,5 @@ When an AI harness connects to `tlc-rs --tlcrs-mcp`, five structured tools becom
 | **`11`** | Deadlock reached | Inspect the final trace state or add explicit stuttering (`UNCHANGED vars`) if terminal states are intentional. |
 | **`12`** | Safety invariant or action property violated | Read the minimal counterexample trace (`State 1 .. State k`) or render `tlc-rs-mermaid`. |
 | **`13`** | Temporal liveness property violated (lasso) | Inspect the stem and `Back to state k` cycle in `trace.json`. |
-| **`15`** | SANY parse or semantic error | Fix the reported `line:col` syntax or operator arity error first. |
+| **`150`** | TLA+ specification syntax or semantic error | Fix the reported `line:col` syntax or operator arity error first. |
+| **`151`** | `.cfg` configuration parse or binding error | Check `SPECIFICATION`, `INIT`, `NEXT`, `INVARIANT`, and `CONSTANT` bindings. |

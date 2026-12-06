@@ -14,10 +14,11 @@ Choose one method to get `tlc-rs-plugin` and `tlc-rs-mermaid`:
 1. **Via Homebrew (`macOS` and `Linux`)**:
    ```sh
    brew tap samuraisatoshi/tap
+   brew trust samuraisatoshi/tap
    brew install tlc-rs-addons
    ```
 2. **From the `tlc-rs-addons` Release Archive (`No Homebrew`)**:
-   Download `tlc-rs-addons-v<VERSION>-any.tar.gz` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest), verify the digest, and extract into `$HOME/.local`.
+   Download `tlc-rs-addons-v<VERSION>.tar.gz` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest), verify the digest, and extract into `$HOME/.local`.
 
 > **Note**: If you do not have `tlc-rs` yet, run `install.sh --host <harness>` from [`01-Install-tlc-rs`](./01-Install-tlc-rs) to install both in one command.
 

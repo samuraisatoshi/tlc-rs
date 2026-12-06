@@ -43,9 +43,10 @@
 | **Binary + selected plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host antigravity,grok` |
 | **Binary + all plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host all` |
 
-## 4. Automated Tap Publishing (`GitHub Actions`)
+## 4. Protected-`main` Governance and Automated Tap Publishing
 
-1. Create an empty public repository named `samuraisatoshi/homebrew-tap` on GitHub.
-2. Add a fine-grained token secret named `HOMEBREW_TAP_TOKEN` in `samuraisatoshi/tlc-rs`.
-3. Publish a GitHub Release in `samuraisatoshi/tlc-rs`.
-4. Verify that `release.yml` updates `Formula/tlc-rs.rb` and `Formula/tlc-rs-addons.rb` automatically.
+1. Create a public repository named `samuraisatoshi/homebrew-tap` on GitHub.
+2. Activate `main` branch protection and security settings with `./addons/homebrew/enable-tap-protection.sh samuraisatoshi/homebrew-tap`.
+3. Open the initial governance Pull Request (`ci.yml`, `CODEOWNERS`, `SECURITY.md`) with `./addons/homebrew/open-governance-pr.sh samuraisatoshi/homebrew-tap`.
+4. Add a fine-grained secret `HOMEBREW_TAP_TOKEN` (`Contents: Read/Write` and `Pull requests: Read/Write`) in `samuraisatoshi/tlc-rs`.
+5. Publish a GitHub Release in `samuraisatoshi/tlc-rs` to open and auto-merge the verified formula Pull Request.

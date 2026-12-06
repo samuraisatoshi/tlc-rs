@@ -221,9 +221,12 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Commit and push updated formulas via ephemeral auth header
+      - name: Open PR and enable Squash Auto-Merge on protected main
         if: env.TAP_TOKEN != ''
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ github.repository_owner }}/homebrew-tap
         run: |
           set -euo pipefail
           if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
@@ -235,8 +238,10 @@ jobs:
           test ! -L tap-repo/Formula
           test ! -L tap-repo/Formula/tlc-rs.rb
           test ! -L tap-repo/Formula/tlc-rs-addons.rb
-          cp rendered-formulas/tlc-rs.rb rendered-formulas/tlc-rs-addons.rb tap-repo/Formula/
+          cp -- rendered-formulas/tlc-rs.rb rendered-formulas/tlc-rs-addons.rb tap-repo/Formula/
           cd tap-repo
+          BRANCH="chore/tlc-rs-${TAG}"
+          git checkout -B "${BRANCH}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/tlc-rs.rb Formula/tlc-rs-addons.rb
@@ -247,5 +252,15 @@ jobs:
             GIT_CONFIG_COUNT=1 \
               GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
-              git push origin HEAD
+              git push origin "HEAD:refs/heads/${BRANCH}" --force
+            EXISTING_PR="$(gh pr list --repo "${TAP_REPO}" --head "${BRANCH}" --base main --json url --jq '.[0].url // empty')"
+            if [[ -z "${EXISTING_PR}" ]]; then
+              EXISTING_PR="$(gh pr create \
+                --repo "${TAP_REPO}" \
+                --base main \
+                --head "${BRANCH}" \
+                --title "chore(formula): update tlc-rs and tlc-rs-addons to ${TAG}" \
+                --body "Automated SHA-256 verified formula update from \`${GITHUB_REPOSITORY}@${TAG}\`.")"
+            fi
+            gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch
           fi

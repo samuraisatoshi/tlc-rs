@@ -43,9 +43,10 @@ A fórmula `tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` e os pacote
 | **Binário + plugins escolhidos** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host antigravity,grok` |
 | **Binário + todos os plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host all` |
 
-## 4. Publicação Automática do Tap (`GitHub Actions`)
+## 4. Governança com `main` Protegida e Publicação Automática
 
 1. Crie o repositório público `samuraisatoshi/homebrew-tap` no GitHub.
-2. Cadastre o segredo `HOMEBREW_TAP_TOKEN` em `samuraisatoshi/tlc-rs`.
-3. Publique uma Release em `samuraisatoshi/tlc-rs`.
-4. Verifique a atualização automática de `Formula/tlc-rs.rb` e `Formula/tlc-rs-addons.rb`.
+2. Ative a proteção da `main` e os controles de segurança com `./addons/homebrew/enable-tap-protection.sh samuraisatoshi/homebrew-tap`.
+3. Abra o Pull Request inicial de governança (`ci.yml`, `CODEOWNERS`, `SECURITY.md`) com `./addons/homebrew/open-governance-pr.sh samuraisatoshi/homebrew-tap`.
+4. Cadastre o segredo `HOMEBREW_TAP_TOKEN` (`Contents: Read/Write` e `Pull requests: Read/Write`) em `samuraisatoshi/tlc-rs`.
+5. Publique uma Release em `samuraisatoshi/tlc-rs` para abrir e integrar via Auto-Merge o Pull Request das fórmulas.

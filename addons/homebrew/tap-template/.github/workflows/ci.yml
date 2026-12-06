@@ -1,0 +1,60 @@
+name: Audit Homebrew Formulas
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit-formulas:
+    name: audit-formulas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate repository links, Ruby syntax, HTTPS URLs, and SHA-256 digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find . -not -path './.git*' -type l | grep -q .; then
+            echo "Error: symlinks are prohibited in homebrew-tap." >&2
+            exit 1
+          fi
+          shopt -s nullglob
+          formulas=(Formula/*.rb Casks/*.rb)
+          for rb in "${formulas[@]}"; do
+            echo "Checking ${rb}..."
+            ruby -c "${rb}"
+            python3 - "${rb}" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+for url in re.findall(r'url\s+"([^"]+)"', txt):
+    if not url.startswith("https://github.com/samuraisatoshi/"):
+        raise SystemExit(f"{p}: untrusted download URL: {url}")
+digests = re.findall(r'sha256\s+"([^"]+)"', txt)
+if not digests:
+    raise SystemExit(f"{p}: missing sha256 stanza")
+for d in digests:
+    if not re.fullmatch(r"[0-9a-f]{64}", d):
+        raise SystemExit(f"{p}: invalid sha256 digest: {d}")
+for bad in ("system \"curl", "system 'curl", "`", "%x(", "eval("):
+    if bad in txt:
+        raise SystemExit(f"{p}: forbidden dynamic execution construct: {bad}")
+PY
+          done
+          echo "All formula checks passed (${#formulas[@]} formula(s) audited)."

@@ -42,3 +42,10 @@ Le dépôt `samuraisatoshi/homebrew-tap` propose deux formules indépendantes su
 | **Binaire classique seul** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh` |
 | **Binaire + plugins choisis** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host antigravity,grok` |
 | **Binaire + tous les plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host all` |
+
+## 4. Gouvernance avec `main` Protégée et Publication Automatique
+
+1. Créez le dépôt public `samuraisatoshi/homebrew-tap` sur GitHub.
+2. Activez la protection de `main` avec `./addons/homebrew/enable-tap-protection.sh samuraisatoshi/homebrew-tap`.
+3. Ouvrez la Pull Request initiale de gouvernance avec `./addons/homebrew/open-governance-pr.sh samuraisatoshi/homebrew-tap`.
+4. Ajoutez le secret `HOMEBREW_TAP_TOKEN` (`Contents: Read/Write` et `Pull requests: Read/Write`) dans `samuraisatoshi/tlc-rs`.

@@ -1,8 +1,10 @@
 ## Summary
 
+- **Target Release Tier (`next` | `rc/vX.Y.Z` | `main` Release Promotion)**:
 - **Problem / Goal**:
 - **Root Cause / Mechanism (`file:line`)**:
 - **Solution**:
+- **Regression Trailer (`Fixes: <sha>`, required for `rc/vX.Y.Z`)**:
 
 ## Architectural & Hygiene Checklist
 

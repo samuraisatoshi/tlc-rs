@@ -20,8 +20,76 @@ env:
   NO_COLOR: "1"
 
 jobs:
+  preflight:
+    name: release governance preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout release tag and branch history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify SemVer alignment and mainline ancestry
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${TAG}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-rc[0-9]+)?$ ]]; then
+            echo "Error: tag '${TAG}' must match vX.Y.Z or vX.Y.Z-rcN" >&2
+            exit 1
+          fi
+          BASE_VER="${BASH_REMATCH[1]}"
+          RC_SUFFIX="${BASH_REMATCH[2]:-}"
+          python3 - "${BASE_VER}" <<'PY'
+          import json
+          import pathlib
+          import re
+          import sys
+
+          expected = sys.argv[1]
+          cargo = pathlib.Path("tla-cli/Cargo.toml").read_text(encoding="utf-8")
+          m = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.MULTILINE)
+          if not m or m.group(1) != expected:
+              actual = m.group(1) if m else "<missing>"
+              raise SystemExit(f"Version mismatch: tla-cli/Cargo.toml has {actual}, tag expects {expected}")
+
+          for manifest in (
+              ".claude-plugin/plugin.json",
+              ".cursor-plugin/plugin.json",
+              "addons/plugins/antigravity/plugin.json",
+          ):
+              p = pathlib.Path(manifest)
+              if p.is_file():
+                  ver = json.loads(p.read_text(encoding="utf-8")).get("version")
+                  if ver != expected:
+                      raise SystemExit(f"Version mismatch: {manifest} has {ver}, tag expects {expected}")
+          print(f"[preflight] SemVer alignment verified: {expected}")
+          PY
+          if [[ -z "${RC_SUFFIX}" ]]; then
+            if [[ "${IS_PRERELEASE}" == "true" ]]; then
+              echo "Error: stable tag '${TAG}' must not be marked as a pre-release" >&2
+              exit 1
+            fi
+            if ! git show-ref --verify --quiet refs/remotes/origin/main; then
+              git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+            fi
+            if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+              echo "Error: stable tag '${TAG}' must point to a commit merged into main" >&2
+              exit 1
+            fi
+            echo "[preflight] Mainline ancestry verified for ${TAG}"
+          else
+            echo "[preflight] Release Candidate tag ${TAG} verified (Homebrew Tap sync skipped)"
+          fi
+
   build:
     name: build (${{ matrix.target }})
+    needs: preflight
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -196,6 +264,7 @@ jobs:
   sync-tap:
     name: sync Homebrew Tap
     needs: publish
+    if: ${{ !contains(inputs.tag || github.event.release.tag_name, '-rc') && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

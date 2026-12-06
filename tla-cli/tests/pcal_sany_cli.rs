@@ -1,0 +1,292 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_tlc-rs"))
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
+}
+
+fn temp_dir(label: &str) -> PathBuf {
+    let seq = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "tlcrs-pcal-sany-{label}-{}-{seq}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("mkdir");
+    dir
+}
+
+#[test]
+fn pcal_translate_matches_all_88_golden_specs_and_rejects_5_invalid() {
+    let root = repo_root();
+    let baseline = fs::read_to_string(root.join("golden/pcal/gen-baseline.tsv")).expect("baseline");
+    let mut same_count = 0usize;
+    let mut rejected_count = 0usize;
+    for line in baseline.lines().skip(1) {
+        let mut cols = line.split('\t');
+        let id = cols.next().expect("id");
+        let status = cols.next().expect("status");
+        let stem = id.rsplit('/').next().expect("stem");
+        let spec_path = root
+            .join("corpus/pcal-test-model")
+            .join(id)
+            .with_extension("tla");
+        let text = fs::read_to_string(&spec_path).expect("corpus spec");
+        if status == "same" {
+            let expected_path = root
+                .join("golden/pcal-gen")
+                .join(id.replace('/', "__"))
+                .join(format!("{stem}.tla"));
+            let expected = fs::read_to_string(&expected_path).expect("golden spec");
+            let outcome = tla_pcal::translate(&text, &format!("{stem}.tla"), false)
+                .unwrap_or_else(|e| panic!("{id} failed: {e}"));
+            assert_eq!(outcome.module, expected, "{id} differed from golden");
+            same_count += 1;
+        } else {
+            let res = tla_pcal::translate(&text, &format!("{stem}.tla"), false);
+            assert!(res.is_err(), "{id} should be rejected");
+            rejected_count += 1;
+        }
+    }
+    assert_eq!(same_count, 88);
+    assert_eq!(rejected_count, 5);
+}
+
+#[test]
+fn pcal_cli_inserts_block_checks_drift_and_supports_llm_and_coach() {
+    let dir = temp_dir("pcal-flow");
+    let tla = dir.join("Counter.tla");
+    let raw = "\
+---- MODULE Counter ----
+EXTENDS Naturals
+(* --algorithm Counter {
+  variables x = 0;
+  {
+    Step:
+      while (x < 2) {
+        x := x + 1;
+      }
+  }
+} *)
+====
+";
+    fs::write(&tla, raw).expect("write");
+
+    let check_missing = Command::new(bin())
+        .args(["--tlcrs-pcal", "--check", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("check missing");
+    assert_eq!(check_missing.status.code(), Some(1));
+    let out_missing = String::from_utf8_lossy(&check_missing.stdout);
+    assert!(
+        out_missing.contains("WHAT\tPCAL_DRIFT\texit=1\tproof=no"),
+        "{out_missing}"
+    );
+
+    let stdout_run = Command::new(bin())
+        .args(["--tlcrs-pcal", "--stdout"])
+        .arg(&tla)
+        .output()
+        .expect("stdout run");
+    assert_eq!(stdout_run.status.code(), Some(0));
+    let stdout_mod = String::from_utf8_lossy(&stdout_run.stdout);
+    assert!(stdout_mod.contains("BEGIN TRANSLATION (chksum(pcal) ="));
+    assert_eq!(fs::read_to_string(&tla).expect("unchanged"), raw);
+
+    let write_run = Command::new(bin())
+        .args(["--tlcrs-pcal", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("write run");
+    assert_eq!(write_run.status.code(), Some(0));
+    let write_out = String::from_utf8_lossy(&write_run.stdout);
+    assert!(
+        write_out.contains("WHAT\tPCAL_TRANSLATED\texit=0\tproof=no"),
+        "{write_out}"
+    );
+
+    let check_ok = Command::new(bin())
+        .args(["--tlcrs-pcal", "--check"])
+        .arg(&tla)
+        .output()
+        .expect("check ok");
+    assert_eq!(check_ok.status.code(), Some(0));
+
+    let translated = fs::read_to_string(&tla).expect("translated");
+    let drifted = translated.replace("x < 2", "x < 3");
+    fs::write(&tla, drifted).expect("write drifted");
+    let check_drift = Command::new(bin())
+        .args(["--tlcrs-pcal", "--check", "--tlcrs-explain=human"])
+        .arg(&tla)
+        .output()
+        .expect("check drift");
+    assert_eq!(check_drift.status.code(), Some(1));
+    let coach_out = String::from_utf8_lossy(&check_drift.stdout);
+    assert!(
+        coach_out.contains("[ACTION NEEDED] PlusCal Translator (PCAL_DRIFT, exit=1)"),
+        "{coach_out}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sany_cli_validates_standalone_module_cfg_and_syntax_or_config_errors() {
+    let dir = temp_dir("sany-flow");
+    let tla = dir.join("SafeBox.tla");
+    fs::write(
+        &tla,
+        "\
+---- MODULE SafeBox ----
+EXTENDS Naturals
+CONSTANT Limit
+VARIABLE count
+TypeOK == count \\in 0..Limit
+Init == count = 0
+Inc == count < Limit /\\ count' = count + 1
+Stutter == count = Limit /\\ UNCHANGED count
+Next == Inc \\/ Stutter
+Spec == Init /\\ [][Next]_count
+====
+",
+    )
+    .expect("write tla");
+
+    let mod_only = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("sany module only");
+    assert_eq!(mod_only.status.code(), Some(0));
+    let mod_tsv = String::from_utf8_lossy(&mod_only.stdout);
+    assert!(
+        mod_tsv.contains("WHAT\tSANY_VALID\texit=0\tproof=no"),
+        "{mod_tsv}"
+    );
+    assert!(
+        mod_tsv.contains("WHERE\tspec=SafeBox.tla\tcfg=-\tstage=sany"),
+        "{mod_tsv}"
+    );
+    assert!(mod_tsv.contains("variables=count"), "{mod_tsv}");
+    assert!(mod_tsv.contains("constants=Limit"), "{mod_tsv}");
+
+    let bad_cfg = dir.join("Bad.cfg");
+    fs::write(
+        &bad_cfg,
+        "SPECIFICATION Spec\nINVARIANT UnknownInv\nCONSTANT Limit = 2\n",
+    )
+    .expect("write bad cfg");
+    let cfg_err = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm", "-config"])
+        .arg(&bad_cfg)
+        .arg(&tla)
+        .output()
+        .expect("sany bad cfg");
+    assert_eq!(cfg_err.status.code(), Some(151));
+    let cfg_tsv = String::from_utf8_lossy(&cfg_err.stdout);
+    assert!(
+        cfg_tsv.contains("WHAT\tCONFIG_ERROR\texit=151\tproof=no"),
+        "{cfg_tsv}"
+    );
+
+    let good_cfg = dir.join("SafeBox.cfg");
+    fs::write(
+        &good_cfg,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\nCONSTANT Limit = 2\n",
+    )
+    .expect("write good cfg");
+    let with_cfg = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("sany with cfg");
+    assert_eq!(with_cfg.status.code(), Some(0));
+    let ok_tsv = String::from_utf8_lossy(&with_cfg.stdout);
+    assert!(
+        ok_tsv.contains("WHAT\tSANY_VALID\texit=0\tproof=no"),
+        "{ok_tsv}"
+    );
+    assert!(ok_tsv.contains("actions=Inc,Stutter"), "{ok_tsv}");
+    assert!(ok_tsv.contains("invariants=TypeOK"), "{ok_tsv}");
+
+    let broken = dir.join("BrokenSany.tla");
+    fs::write(
+        &broken,
+        "---- MODULE BrokenSany ----\nVARIABLE x\nInit == x = UndeclaredSymbol\n====\n",
+    )
+    .expect("write broken");
+    let sema_err = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-explain=human"])
+        .arg(&broken)
+        .output()
+        .expect("sany sema err");
+    assert_eq!(sema_err.status.code(), Some(150));
+    let sema_coach = String::from_utf8_lossy(&sema_err.stdout);
+    assert!(
+        sema_coach.contains("[FIX REQUIRED] SANY Static Validator (SYNTAX_OR_SEMA_ERROR, exit=150"),
+        "{sema_coach}"
+    );
+    assert!(sema_coach.contains("UndeclaredSymbol"), "{sema_coach}");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn tlcrs_translate_flag_translates_pluscal_and_checks_model_in_one_pass() {
+    let dir = temp_dir("translate-and-check");
+    let tla = dir.join("AutoPcal.tla");
+    let cfg = dir.join("AutoPcal.cfg");
+    fs::write(
+        &tla,
+        "\
+---- MODULE AutoPcal ----
+EXTENDS Naturals
+(* --algorithm AutoPcal {
+  variables count = 0;
+  {
+    Loop:
+      while (count < 3) {
+        count := count + 1;
+      }
+  }
+} *)
+Bounded == count <= 3
+====
+",
+    )
+    .expect("write pcal");
+    fs::write(
+        &cfg,
+        "SPECIFICATION Spec\nINVARIANT Bounded\nCHECK_DEADLOCK FALSE\n",
+    )
+    .expect("write cfg");
+
+    let run = Command::new(bin())
+        .current_dir(&dir)
+        .args(["--tlcrs-translate", "--tlcrs-llm", "AutoPcal"])
+        .output()
+        .expect("translate + check");
+    assert_eq!(run.status.code(), Some(0));
+    let out = String::from_utf8_lossy(&run.stdout);
+    assert!(
+        out.contains("WHAT\tVALID_EXHAUSTIVE\texit=0\tproof=yes"),
+        "{out}"
+    );
+
+    let updated = fs::read_to_string(&tla).expect("read updated");
+    assert!(updated.contains("BEGIN TRANSLATION (chksum(pcal) ="));
+
+    let _ = fs::remove_dir_all(&dir);
+}

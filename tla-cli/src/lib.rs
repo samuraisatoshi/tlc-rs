@@ -12,9 +12,12 @@ mod limits;
 pub mod live;
 pub mod llm;
 mod options;
+pub mod pcal_cmd;
 mod priority;
 mod refusal;
 mod request;
+pub mod sany_cmd;
+pub mod subcmd;
 mod watchdog;
 mod workers;
 
@@ -93,6 +96,7 @@ fn dispatch(args: &[String]) -> i32 {
             }
         }
         Parsed::Runs { home, command } => run_history_command(home.as_deref(), &command),
+        Parsed::Subcommand(command) => subcmd::execute(&command),
     }
 }
 
@@ -212,6 +216,22 @@ fn execute(
     }
     if options.llm_ux.suppress_stdout() {
         sink::set_quiet(true);
+    }
+    if options.llm_ux.translate == Some(true) {
+        if let Err(err) = pcal_cmd::translate_for_run(&options.main_file) {
+            for line in err.lines() {
+                sink::println(line);
+            }
+            if let Some(watchdog) = watchdog {
+                watchdog.finish();
+            }
+            let fin = finish_with(150, "verdict", None);
+            llm::emit(options, &collector, &recorder, started, 0, 1, fin);
+            history::wiring::finish(recorder, fin);
+            sink::set_tee(None);
+            sink::set_quiet(false);
+            return 150;
+        }
     }
     // `TLCGlobals.tool = true`: o protocolo do Toolbox (CD-TLARS-049).
     sink::set_tool(options.tool);

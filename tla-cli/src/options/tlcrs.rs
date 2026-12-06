@@ -43,6 +43,13 @@ impl Reader<'_> {
                 .apply_html(val.as_deref(), crate::llm::OPTION_HTML)
                 .map_err(Stop::Usage);
         }
+        if name == crate::pcal_cmd::OPTION_TRANSLATE {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .llm_ux
+                .apply_translate(val.as_deref(), crate::pcal_cmd::OPTION_TRANSLATE)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));
@@ -79,6 +86,15 @@ impl Reader<'_> {
             return None;
         }
         if self.main_file.is_some() || self.index + 1 < self.args.len() {
+            self.index += 1;
+            return Some(next.clone());
+        }
+        None
+    }
+
+    fn optional_bool_value(&mut self) -> Option<String> {
+        let next = self.args.get(self.index)?;
+        if matches!(next.as_str(), "0" | "1" | "on" | "off" | "true" | "false") {
             self.index += 1;
             return Some(next.clone());
         }

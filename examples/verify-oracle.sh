@@ -24,6 +24,8 @@ cases = [
     ("07-sap-pricing-br-2027 (buggy-vbc)", "SapPricingBr2027", "SapPricingBr2027_Buggy.cfg", []),
     ("08-tlcrs-self-verification (pause)", "TlcrsPauseCheckpoint", "TlcrsPauseCheckpoint.cfg", []),
     ("08-tlcrs-self-verification (verdict)", "TlcrsVerdictSoundness", "TlcrsVerdictSoundness.cfg", []),
+    ("09-pluscal-agentic-workflow (valid)", "TokenBucket", "TokenBucket.cfg", []),
+    ("09-pluscal-agentic-workflow (buggy)", "TokenBucket", "TokenBucket_Buggy.cfg", []),
 ]
 
 def normalize(text: str) -> str:

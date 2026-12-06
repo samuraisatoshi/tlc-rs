@@ -18,8 +18,13 @@ name = "tla-cli"
 version = "0.1.0"
 dependencies = [
  "tla-check",
+ "tla-eval",
+ "tla-intern",
  "tla-msg",
+ "tla-pcal",
  "tla-seal",
+ "tla-sema",
+ "tla-value",
 ]
 
 [[package]]

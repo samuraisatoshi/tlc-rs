@@ -35,6 +35,7 @@ TOPICS
   limits (off by default):   --tlcrs-max-time, --tlcrs-max-output, --tlcrs-max-memory, --tlcrs-max-disk and the variables TLCRS_MAX_TIME, TLCRS_MAX_OUTPUT, TLCRS_MAX_MEMORY, TLCRS_MAX_DISK
   history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
   llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML
+  static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-translate and the variable TLCRS_TRANSLATE
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
 
 OPTIONS TLC 2.19 HAS AND THIS PROGRAM ALSO RUNS
@@ -360,12 +361,31 @@ Bare --tlcrs-llm (or =on, =stdout, =-) replaces verbose standard output with the
 Off by default. Adapts error and verdict diagnostics to the audience while preserving exact exit codes.
 Bare --tlcrs-explain (or =human, =on, =stdout) prints the Junior-Friendly Developer Coach: plain-English diagnosis, numbered What-to-Adjust checklist, Before -> After variable diffs, highlighted .tla source excerpts and a TLA+ notation decoder.
 --tlcrs-explain=llm emits the strict ASD-STE100 5W2H + STEP_DELTA report for LLM agents.
---tlcrs-explain=auto emits ASD-STE100 5W2H when an AI agent environment is active (TLCRS_LLM, ANTIGRAVITY_AGENT, CLAUDECODE, CODEX_SANDBOX, CURSOR_TRACE_ID, MCP_SERVER_NAME) and the Human Developer Coach otherwise.
+--tlcrs-explain=auto emits ASD-STE100 5W2H when an AI agent environment is active (TLCRS_LLM, ANTIGRAVITY_AGENT, ANTIGRAVITY_CLI_ALIAS, CLAUDECODE, CLAUDE_CODE_ENTRYPOINT, OPENCODE, OPENCODE_CLIENT, CODEX_SANDBOX, CURSOR_TRACE_ID, MCP_SERVER_NAME) and the Human Developer Coach otherwise.
 --tlcrs-explain=<file> keeps standard TLC output on stdout and writes the Human Developer Coach to <file>.
 
 @topic --tlcrs-report-html
 --tlcrs-report-html <file>   (or --tlcrs-report-html=<file>, or TLCRS_REPORT_HTML)
 Off by default. Writes a self-contained HTML report for engineers with verdict badges, vacuity warnings, state metrics and a step-delta counterexample timeline. Standard output and exit code do not change.
+
+@topic --tlcrs-pcal
+tlc-rs --tlcrs-pcal [--check | --stdout | --report-labels] <Spec>[.tla]
+Standalone PlusCal translator without JVM. Reads <Spec>.tla and updates the BEGIN/END TRANSLATION block atomically (exit code 0), or inserts a new block with chksum(pcal) and chksum(tla).
+--check verifies PlusCal syntax and CRC-32 checksums without modifying the file (exit code 0 when synchronized, 1 when drifted, 150 on syntax error).
+--stdout writes the translated module to standard output without modifying the file.
+--report-labels prints auto-inserted label locations. Combine with --tlcrs-llm or --tlcrs-explain for structured 5W2H or Developer Coach diagnostics.
+
+@topic --tlcrs-sany
+tlc-rs --tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>[.tla]
+Standalone SANY syntax, semantic and configuration validator without state-space exploration.
+Validates <Spec>.tla and <Spec>.cfg (when present or named by -config) in milliseconds.
+Returns exit code 0 (WHAT=SANY_VALID, proof=no), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
+Combine with --tlcrs-llm or --tlcrs-explain to inspect declared variables, constants, actions, invariants and properties.
+
+@topic --tlcrs-translate
+--tlcrs-translate[=on|off]   (or TLCRS_TRANSLATE=1 or 0)
+Off by default. Translates any PlusCal algorithm in <Spec>.tla atomically before SANY and TLC model checking run.
+Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves pure TLA+ modules untouched.
 
 @alias TLCRS_MAX_TIME --tlcrs-max-time
 @alias TLCRS_MAX_OUTPUT --tlcrs-max-output
@@ -379,6 +399,7 @@ Off by default. Writes a self-contained HTML report for engineers with verdict b
 @alias TLCRS_LLM --tlcrs-llm
 @alias TLCRS_EXPLAIN --tlcrs-explain
 @alias TLCRS_REPORT_HTML --tlcrs-report-html
+@alias TLCRS_TRANSLATE --tlcrs-translate
 
 # Synonyms (card CD-TLARS-028): words that lead to a topic by the loose match of --help-llm.
 # A term for more than one topic is ambiguous on purpose (--help-llm lists the topics).
@@ -494,3 +515,6 @@ Off by default. Writes a self-contained HTML report for engineers with verdict b
 @synonym intro general
 @synonym start general
 @synonym synopsis general
+@synonym pcal --tlcrs-pcal
+@synonym sany --tlcrs-sany
+@synonym translate --tlcrs-translate

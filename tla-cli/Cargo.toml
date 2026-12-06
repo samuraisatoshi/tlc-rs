@@ -16,8 +16,13 @@ path = "src/main.rs"
 # Só os núcleos do próprio projeto; sem dependências externas (decisão D9).
 [dependencies]
 tla-check = { path = "../tla-check" }
+tla-eval = { path = "../tla-eval" }
+tla-intern = { path = "../tla-intern" }
 tla-msg = { path = "../tla-msg" }
+tla-pcal = { path = "../tla-pcal" }
 tla-seal = { path = "../tla-seal" }
+tla-sema = { path = "../tla-sema" }
+tla-value = { path = "../tla-value" }
 
 # `cargo build --release -p tla-cli --features ir-stats` liga os contadores do IR.
 [features]

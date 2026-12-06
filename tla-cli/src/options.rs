@@ -116,19 +116,27 @@ pub enum Parsed {
     Run(RunOptions),
     /// `-h`, `-help` ou `--help` em qualquer lugar da linha: a ajuda para agents (card 022) do
     /// tópico que vem antes do pedido, se houver, com a saída 0.
-    Help { topic: Option<String> },
+    Help {
+        topic: Option<String>,
+    },
     /// `--help-llm <palavras>` em qualquer lugar da linha (card 027): a ajuda para agents pedida
     /// por palavras (comando, opção, argumentos); tudo o que vem depois de `--help-llm` é o pedido.
-    HelpLlm { words: Vec<String> },
+    HelpLlm {
+        words: Vec<String>,
+    },
     /// `--tlcrs-runs ...` como primeiro argumento: o comando que lista, mostra e limpa o histórico
     /// (card 020), com a pasta pedida na linha, se foi.
     Runs {
         home: Option<String>,
         command: crate::history::command::Command,
     },
+    Subcommand(crate::subcmd::Command),
     /// O jar recusa a linha: o que ele escreveu antes de recusar e a mensagem de erro de uso (já
     /// com o texto "Error: ...").
-    Usage { notes: Vec<String>, message: String },
+    Usage {
+        notes: Vec<String>,
+        message: String,
+    },
     /// O jar aceita a linha, mas ela pede o que o binário não executa: cada pedido, em ordem.
     Unsupported(Vec<String>),
 }
@@ -155,6 +163,15 @@ pub fn parse_in(args: &[String], lookup: &dyn Fn(&str) -> Option<String>) -> Par
                 home: parsed.home,
                 command: parsed.command,
             },
+            Err(message) => Parsed::Usage {
+                notes: Vec::new(),
+                message,
+            },
+        };
+    }
+    if let Some(sub) = crate::subcmd::try_parse(args, lookup) {
+        return match sub {
+            Ok(cmd) => Parsed::Subcommand(cmd),
             Err(message) => Parsed::Usage {
                 notes: Vec::new(),
                 message,

@@ -52,6 +52,7 @@ pub struct Requested {
     pub llm: Option<LlmTarget>,
     pub explain: Option<ExplainTarget>,
     pub html: Option<PathBuf>,
+    pub translate: Option<bool>,
 }
 
 impl Requested {
@@ -103,6 +104,16 @@ impl Requested {
         }
     }
 
+    pub fn apply_translate(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
+        let enabled = match value {
+            None | Some("1") | Some("on") | Some("true") => true,
+            Some("0") | Some("off") | Some("false") => false,
+            Some(_) => return Err(format!("Error: {source} requires 'on', 'off', '1' or '0'.")),
+        };
+        self.translate = Some(enabled);
+        Ok(())
+    }
+
     pub fn fill_from_environment(
         &mut self,
         lookup: &dyn Fn(&str) -> Option<String>,
@@ -120,6 +131,11 @@ impl Requested {
         if self.html.is_none() {
             if let Some(raw) = lookup(ENV_HTML).filter(|s| !s.is_empty()) {
                 self.apply_html(Some(&raw), ENV_HTML)?;
+            }
+        }
+        if self.translate.is_none() {
+            if let Some(raw) = lookup(crate::pcal_cmd::ENV_TRANSLATE).filter(|s| !s.is_empty()) {
+                self.apply_translate(Some(&raw), crate::pcal_cmd::ENV_TRANSLATE)?;
             }
         }
         Ok(())
@@ -156,7 +172,11 @@ pub fn is_agent_environment() -> bool {
     const AGENT_VARS: &[&str] = &[
         "TLCRS_LLM",
         "ANTIGRAVITY_AGENT",
+        "ANTIGRAVITY_CLI_ALIAS",
         "CLAUDECODE",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "OPENCODE",
+        "OPENCODE_CLIENT",
         "CODEX_SANDBOX",
         "CURSOR_TRACE_ID",
         "MCP_SERVER_NAME",

@@ -60,7 +60,7 @@ Siempre que crees un archivo `.cfg`, cuatro reglas sencillas te ahorrarán horas
 
 ---
 
-## 4. Recorrido por las siete historias
+## 4. Recorrido por las nueve historias
 
 | Historia | Especificación | Metáfora cotidiana | Bug real en el backend | Salida | Veredicto `5W2H` |
 |---|---|---|---|---:|---|
@@ -72,6 +72,7 @@ Siempre que crees un archivo `.cfg`, cuatro reglas sencillas te ahorrarán horas
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.es.md) | `UnboundedQueue.tla` | Rollo infinito de turnos en la panadería | Contador sin límite / `watch` y `query` en tiempo real | `4` | `LIMIT_STOPPED` |
 | [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.es.md) | `SapPricingBr2027.tla` | Camión entre estados y municipios (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brasil `2027` `CBS`/`IBS` y `MVA Ajustada` | `0` / `12` | `VALID` vs `VIOLATED` |
 | [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.es.md) | `TlcrsPauseCheckpoint.tla` | Cirujano escaneando su propio corazón (*dogfooding*) | `tlc-rs` probando su propio `pause` paralelo y `5W2H` | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`09-pluscal-agentic-workflow/`](09-pluscal-agentic-workflow/README.es.md) | `TokenBucket.tla` | Cubo de fichas desbordado en el API Gateway | PlusCal sin JVM (`--tlcrs-pcal`) + SANY (`--tlcrs-sany`) | `0` / `12` | `VALID` vs `VIOLATED` |
 
 ---
 

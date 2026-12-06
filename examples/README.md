@@ -60,7 +60,7 @@ Whenever you create a `.cfg` file, four simple rules save hours of confusion:
 
 ---
 
-## 4. Tour of the Seven Stories
+## 4. Tour of the Nine Stories
 
 | Story | Spec | Playful Metaphor | Real Backend Bug | Exit | `5W2H` Verdict |
 |---|---|---|---|---:|---|
@@ -72,6 +72,7 @@ Whenever you create a `.cfg` file, four simple rules save hours of confusion:
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.md) | `UnboundedQueue.tla` | Bakery ticket roll with infinite paper | Unbounded counter / live `watch` & `query` | `4` | `LIMIT_STOPPED` |
 | [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.md) | `SapPricingBr2027.tla` | Soda truck across states & cities (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brazil `2027` `CBS`/`IBS` + `MVA Ajustada` | `0` / `12` | `VALID` vs `VIOLATED` |
 | [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.md) | `TlcrsPauseCheckpoint.tla` | Surgeon scanning their own heart (*dogfooding*) | `tlc-rs` proving its own parallel `pause` & `5W2H` gates | `0` / `12` | `VALID` vs `VIOLATED` |
+| [`09-pluscal-agentic-workflow/`](09-pluscal-agentic-workflow/README.md) | `TokenBucket.tla` | API Gateway token bucket overflow | Zero-JVM PlusCal (`--tlcrs-pcal`) + SANY (`--tlcrs-sany`) | `0` / `12` | `VALID` vs `VIOLATED` |
 
 ---
 

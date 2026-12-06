@@ -213,9 +213,13 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 O `tlc-rs` preserva `100%` da saída padrão `stdout` do `TLC 2.19`, adicionando recursos opt-in de UX para engenheiros de software e agentes de IA:
 
 - **Relatórios LLM ASD-STE100 `5W2H` + `STEP_DELTA` (`--tlcrs-llm`)**: Emite registros econômicos em tokens (`WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW`), além de traces compactos por diferença de estado (`STEP_DELTA`) e alertas de vacuidade por ações mortas (`-coverage`).
+- **Contraexemplos JSON Determinísticos (`--tlcrs-trace-json`)**: Gera `tlcrs.trace.v1` RFC 8259 (`steps` com mapas `before`/`changes`, `violated_property` e `replay_command`) pronto para conversão direta em testes de regressão.
+- **PlusCal e Preflight SANY Sem JVM (`--tlcrs-pcal`, `--tlcrs-sany`, `--tlcrs-translate`)**: Traduz PlusCal (`88/88` paridade) e valida módulos `.tla`/`.cfg` em `< 5 ms` sem Java.
+- **Servidor MCP Nativo Embutido & Skill *Lazy Reader* (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Conecta o `tlc-rs` diretamente ao **Claude Code (CLI/Desktop)**, **OpenCode (CLI/Desktop)** e **Antigravity** (`tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity]`) com zero dependências externas, acompanhado de uma skill em 3 níveis **ASD-STE100** (`SKILL.md <= 45` linhas).
+- **Developer Coach Sensível ao Público (`--tlcrs-explain`)**: Explica falhas em linguagem clara para devs juniores/humanos (checklist de correção, diffs `Before -> After` e trechos do `.tla`) ou em `ASD-STE100` para agentes de IA.
 - **Linha do Tempo HTML Autônoma (`--tlcrs-report-html <file>`)**: Gera um relatório visual sem dependências externas com selos de prova, barras de cobertura de ações e cartões de delta de variáveis.
 - **Consulta e Controle ao Vivo Lock-Free (`--tlcrs-runs`)**: Amostra a telemetria dos workers a cada `250 ms` para que agentes (`query` -> `DECISION=KEEP|PAUSE|STOP`) e engenheiros (HUD `watch`) monitorem execuções ou salvem checkpoints sem perda (`pause`).
-- **Exemplos Guiados por Histórias (`examples/`)**: Sete problemas executáveis (incluindo `DiningPhilosophers` e a precificação SAP S/4HANA da Reforma Tributária Brasileira de `2027`) explicados sem jargão acadêmico de métodos formais em [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md) e [**FR**](examples/README.fr.md).
+- **Exemplos Guiados por Histórias (`examples/`)**: Nove problemas executáveis (incluindo `DiningPhilosophers`, `TokenBucket` em PlusCal e a precificação SAP S/4HANA da Reforma Tributária Brasileira de `2027`) explicados sem jargão acadêmico de métodos formais em [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md) e [**FR**](examples/README.fr.md).
 
 ---
 

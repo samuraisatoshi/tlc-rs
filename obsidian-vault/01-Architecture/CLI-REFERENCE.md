@@ -61,6 +61,12 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-llm` | `TLCRS_LLM` | `on`, `off`, `stdout`, `<file>` | Emits ASD-STE100 `5W2H` and `STEP_DELTA` report to stdout or `<file>` |
 | `--tlcrs-explain` | `TLCRS_EXPLAIN` | `human`, `llm`, `auto`, `off`, `<file>` | Emits Junior Developer Coach or ASD-STE100 `5W2H` based on audience |
 | `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with Developer Coach, source spotlight, and delta timeline |
+| `--tlcrs-trace-json` | `TLCRS_TRACE_JSON` | `on`, `off`, `stdout`, `<file>` | Writes deterministic `tlcrs.trace.v1` JSON counterexample report (`0` external crates) |
+| `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Standalone PlusCal translator and CRC-32 drift checker without JVM |
+| `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Standalone SANY syntax, semantic, and `.cfg` preflight validator (`proof=no`) |
+| `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translates PlusCal atomically before SANY and TLC model checking run |
+| `--tlcrs-mcp` | — | — | Runs standalone JSON-RPC `2.0` STDIO MCP server for Claude Code, OpenCode, and Antigravity |
+| `--tlcrs-mcp-config` | — | `claude`, `opencode`, `antigravity`, `all` | Prints ready-to-paste MCP host configuration snippets |
 | `--tlcrs-runs` | — | `list`, `show`, `summary`, `query`, `stop`, `pause`, `watch`, `clean` | Queries live or saved runs and sends cooperative `stop` or `pause` signals |
 | `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
 | `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |
@@ -83,3 +89,5 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 - **Live query (`--tlcrs-runs query [<run>]`)**: Reads `incoming/<run>/live.tsv` and reports `signal` plus `DECISION=KEEP|PAUSE|STOP|STOP_OR_PAUSE`.
 - **Cooperative control (`--tlcrs-runs pause|stop [<run>]`)**: `pause` saves a recovery checkpoint before exiting `4`; `stop` halts cleanly with partial totals.
 - **Engineer UX (`--tlcrs-runs watch` / `--tlcrs-report-html`)**: Renders a live terminal monitor or a standalone HTML delta-timeline report.
+- **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` with `1:1` field parity against `5W2H` (`proof`, `exit`, `violated_property`, `lasso_start_step`, `steps`, and isolated `spec_data`).
+- **Host-Independent MCP & Lazy-Reader Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` directly to Claude Code, OpenCode, and Antigravity with zero external runtimes, paired with a 3-tier ASD-STE100 progressive-disclosure skill (`SKILL.md <= 45` lines).

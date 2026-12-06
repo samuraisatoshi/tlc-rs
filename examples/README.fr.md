@@ -60,7 +60,7 @@ Chaque fois que vous créez un fichier `.cfg`, quatre règles simples vous épar
 
 ---
 
-## 4. Visite guidée des sept histoires
+## 4. Visite guidée des neuf histoires
 
 | Histoire | Spécification | Métaphore ludique | Vrai bug backend | Code | Verdict `5W2H` |
 |---|---|---|---|---:|---|
@@ -72,6 +72,7 @@ Chaque fois que vous créez un fichier `.cfg`, quatre règles simples vous épar
 | [`06-live-query-and-limit/`](06-live-query-and-limit/README.fr.md) | `UnboundedQueue.tla` | Rouleau de tickets de boulangerie au papier infini | Compteur non borné / supervision `watch` et `query` en direct | `4` | `LIMIT_STOPPED` |
 | [`07-sap-pricing-br-2027/`](07-sap-pricing-br-2027/README.fr.md) | `SapPricingBr2027.tla` | Camion entre États et villes (`ICMS-ST` + `ISS-ST`) | SAP `V/08` Brésil `2027` `CBS`/`IBS` et `MVA Ajustée` | `0` / `12` | `VALID` contre `VIOLATED` |
 | [`08-tlcrs-self-verification/`](08-tlcrs-self-verification/README.fr.md) | `TlcrsPauseCheckpoint.tla` | Médecin passant son propre scanner (*dogfooding*) | `tlc-rs` prouvant son propre `pause` parallèle et `5W2H` | `0` / `12` | `VALID` contre `VIOLATED` |
+| [`09-pluscal-agentic-workflow/`](09-pluscal-agentic-workflow/README.fr.md) | `TokenBucket.tla` | Seau à jetons débordant dans l'API Gateway | PlusCal sans JVM (`--tlcrs-pcal`) + SANY (`--tlcrs-sany`) | `0` / `12` | `VALID` contre `VIOLATED` |
 
 ---
 

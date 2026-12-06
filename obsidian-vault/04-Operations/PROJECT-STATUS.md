@@ -21,7 +21,7 @@ updated: 2026-12-05
 | `pcal-ast-raw` | `89 / 89` | `golden/pcal/ast-raw-baseline.tsv` (`corpus/pcal-test-model`) |
 | `pcal-gen` | `88 / 88` | `golden/pcal/gen-baseline.tsv` (`corpus/pcal-test-model`) |
 | `pcal-crc` | `10 / 10` | `golden/pcal-crc/` (`corpus/pcal-examples`) |
-| `help-check` | `242 / 242` | `golden/help-seals.tsv` (`0` JVMs) |
+| `help-check` | `285 / 285` | `golden/help-seals.tsv` (`0` JVMs) |
 | `liveness-check` | `27 / 27` (`1` excluded: `EWD840/MC`) | `golden/liveness-excluded.tsv` + live jar |
 | `limits-check` | `18 / 18` scenarios (`0` diffs) | `xtask/limit-fixtures` + live jar |
 | `robust-check` | `699` cases (`671` equal, `0` diffs, `0` panics) | `golden/robust-baseline.tsv` + live jar |

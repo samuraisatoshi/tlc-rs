@@ -133,7 +133,7 @@ See [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03
 | `eval-check` | **`297 / 297`**, `1` excluded | Bounded BFS (`1,000` states) evaluator and successor order |
 | `cli-check` | **`295 / 295`**, decisions **`294 / 294`**, directed **`87 / 0`** | Process CLI flags, stdout/stderr, and exit codes |
 | `liveness-check` | **`27 / 27`**, `1` excluded | Temporal properties, `WF`/`SF` fairness, and lasso traces |
-| `help-check` | **`242 / 242`** | Integrity-sealed LLM help topics and `--help-llm` queries |
+| `help-check` | **`285 / 285`** | Integrity-sealed LLM help topics and `--help-llm` queries |
 | `limits-check` | **`18 / 18`** (`0` diffs) | Memory, time, output, disk, option, and signal limits |
 | `robust-check` | **`699`** cases (**`671`** equal, **`0`** diffs, `0` panics) | `29` malformed-input recipes plus `18` concurrent runs |
 | `pcal-port` | **`89 / 89`** comparable | `pcal.trans` parser AST |
@@ -213,10 +213,13 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 `tlc-rs` preserves `100%` standard `TLC 2.19` stdout while adding opt-in UX for software engineers and AI agents:
 
 - **ASD-STE100 `5W2H` + `STEP_DELTA` LLM Reports (`--tlcrs-llm`)**: Emits token-efficient `WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW` records plus compact state-diff traces (`STEP_DELTA`) and dead-action vacuity alerts (`-coverage`).
+- **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` JSON (`steps` `before`/`changes` maps, `violated_property`, `replay_command`, and isolated `spec_data`) for turning violations directly into regression tests.
+- **Zero-JVM PlusCal & SANY Preflight (`--tlcrs-pcal`, `--tlcrs-sany`, `--tlcrs-translate`)**: Translates PlusCal (`88/88` parity) and validates TLA+ / `.cfg` semantics in `< 5 ms` without Java.
+- **Built-In Standalone MCP Server & Lazy-Reader Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` directly to **Claude Code (CLI/Desktop)**, **OpenCode (CLI/Desktop)**, and **Antigravity** (`tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity]`) with zero external runtimes, paired with a 3-tier **ASD-STE100** progressive-disclosure skill (`SKILL.md <= 45` lines).
 - **Audience-Aware Developer Coach (`--tlcrs-explain`)**: Adapts error diagnostics between Junior/Human Engineers (plain-English root cause, numbered fix checklist, `Before -> After` diffs, and `.tla` source excerpts) and LLM Agents (`ASD-STE100`).
 - **Standalone HTML Timeline (`--tlcrs-report-html <file>`)**: Generates a zero-dependency visual report with proof badges, Developer Coach checklists, `.tla` source spotlights, and variable-delta cards.
 - **Lock-Free Live Query & Control (`--tlcrs-runs`)**: Samples worker telemetry every `250 ms` so agents (`query` -> `DECISION=KEEP|PAUSE|STOP`) and engineers (`watch` HUD) can monitor runs or save lossless checkpoints (`pause`).
-- **Story-Driven Examples (`examples/`)**: Seven runnable problems (including `DiningPhilosophers` and Brazil's `2027` SAP S/4HANA Tax Reform pricing) explained without formal-methods jargon in [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md), and [**FR**](examples/README.fr.md).
+- **Story-Driven Examples (`examples/`)**: Nine runnable problems (including `DiningPhilosophers`, PlusCal `TokenBucket`, and Brazil's `2027` SAP S/4HANA Tax Reform pricing) explained without formal-methods jargon in [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md), and [**FR**](examples/README.fr.md).
 
 ---
 

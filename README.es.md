@@ -213,9 +213,13 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 `tlc-rs` preserva al `100%` la salida estándar (`stdout`) de `TLC 2.19`, añadiendo capacidades opcionales diseñadas para ingenieros de software y agentes de IA:
 
 - **Informes LLM `5W2H` + `STEP_DELTA` bajo ASD-STE100 (`--tlcrs-llm`)**: Emite registros compactos en tokens `WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW`, trazas de diferencias de estado (`STEP_DELTA`) y alertas de vacuidad por acciones muertas (`-coverage`).
+- **Contraejemplos JSON deterministas (`--tlcrs-trace-json`)**: Emite `tlcrs.trace.v1` RFC 8259 (`steps` con mapas `before`/`changes`, `violated_property` y `replay_command`) para convertir violaciones en pruebas de regresión.
+- **PlusCal y Preflight SANY sin JVM (`--tlcrs-pcal`, `--tlcrs-sany`, `--tlcrs-translate`)**: Traduce PlusCal (`88/88` paridad) y valida `.tla`/`.cfg` en `< 5 ms` sin Java.
+- **Servidor MCP nativo integrado y Skill *Lazy Reader* (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Conecta `tlc-rs` directamente con **Claude Code (CLI/Desktop)**, **OpenCode (CLI/Desktop)** y **Antigravity** (`tlc-rs --tlcrs-mcp-config [claude|opencode|antigravity]`) sin dependencias externas, junto con una skill modular **ASD-STE100** de 3 niveles (`SKILL.md <= 45` líneas).
+- **Developer Coach adaptable al público (`--tlcrs-explain`)**: Adapta los diagnósticos entre desarrolladores humanos y agentes LLM (`ASD-STE100`).
 - **Línea de tiempo HTML autónoma (`--tlcrs-report-html <file>`)**: Genera un informe visual sin dependencias externas con insignias de prueba formal, barras de cobertura de acciones y tarjetas de cambios por variable.
 - **Consulta y control en vivo sin bloqueos (`--tlcrs-runs`)**: Muestrea la telemetría de los workers cada `250 ms` para que los agentes (`query` -> `DECISION=KEEP|PAUSE|STOP`) y los ingenieros (panel `watch`) supervisen ejecuciones o guarden puntos de control sin pérdida (`pause`).
-- **Ejemplos narrativos (`examples/`)**: Siete problemas ejecutables (incluidos `DiningPhilosophers` y el cálculo de precios de la Reforma Tributaria de Brasil `2027` en SAP S/4HANA) explicados sin jerga académica de métodos formales en [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md) y [**FR**](examples/README.fr.md).
+- **Ejemplos narrativos (`examples/`)**: Nueve problemas ejecutables (incluidos `DiningPhilosophers`, `TokenBucket` en PlusCal y el cálculo de precios de la Reforma Tributaria de Brasil `2027` en SAP S/4HANA) explicados sin jerga académica de métodos formales en [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md) y [**FR**](examples/README.fr.md).
 
 ---
 

@@ -32,7 +32,7 @@ HOW_MUCH=harnesses=7+external,core_binary_overwrites=0
 | `codex` | `tlc-rs-plugin install codex` | `~/.codex/plugins/tlc-rs/{plugin.json,mcp.json,config.toml.example,skills/tlc-rs/}` | `tlc-rs-plugin uninstall codex` |
 | `grok` | `tlc-rs-plugin install grok` | `~/.grok/plugins/tlc-rs/{plugin.json,.mcp.json,skills/tlc-rs/}` | `tlc-rs-plugin uninstall grok` |
 | `hermes` | `tlc-rs-plugin install hermes` | `~/.hermes/plugins/tlc-rs/{plugin.yaml,skills/tlc-rs/}` | `tlc-rs-plugin uninstall hermes` |
-| `cursor` | `tlc-rs-plugin install cursor` | `~/.cursor/plugins/tlc-rs/{.cursor-plugin/plugin.json,.cursor/mcp.json,skills/tlc-rs/}` | `tlc-rs-plugin uninstall cursor` |
+| `cursor` | `tlc-rs-plugin install cursor` | `~/.cursor/plugins/tlc-rs/` + `~/.cursor/skills/tlc-rs/` + `~/.cursor/mcp.json` (`tlc-rs`) | `tlc-rs-plugin uninstall cursor` |
 | `external` | None (`0` files needed) | Invoke `tlc-rs --tlcrs-llm` or `tlc-rs --tlcrs-mcp --tlcrs-mcp-root <DIR> --tlcrs-mcp-mode readonly` | N/A |
 
 ## 4. Mandatory Agent Rules

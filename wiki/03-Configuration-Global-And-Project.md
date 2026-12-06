@@ -58,9 +58,9 @@ Per-project configuration locks the MCP server inside the repository root and en
 
 | `--tlcrs-mcp-mode` | Allowed Tools | Disk Writes | Recommended Scope |
 | :--- | :--- | :--- | :--- |
-| **`readonly`** | `tlcrs_sany_check`, `tlcrs_check_run`, `tlcrs_explain_ec` | **`0` bytes** (`--tlcrs-history=off`, in-memory JSON) | Untrusted specs, CI, PR review agents, strict project sandboxes. |
-| **`stateless`** | All `5` MCP tools (`+ pcal_translate`, `+ trace_to_test`) | Explicit tool outputs only (`0` `.tlcrs/` history) | Global user config or multi-repo development. |
-| **`full`** | All `5` MCP tools + `.tlcrs/` run history | `.tlcrs/` + PlusCal `.tla` + generated tests | Dedicated formal-methods repository under active authoring. |
+| **`readonly`** | `tlcrs_sany_check`, `tlcrs_pcal_translate` (`check_only: true`), `tlcrs_check_run` (with native `mermaid`) | **`0` bytes** (`--tlcrs-history=off`, in-memory JSON + Mermaid) | Untrusted specs, CI, PR review agents, strict project sandboxes. |
+| **`stateless`** | `tlcrs_sany_check`, `tlcrs_pcal_translate`, `tlcrs_check_run` (synchronous) | Explicit PlusCal `.tla` translation only (`0` `.tlcrs/` history) | Global user config or multi-repo development. |
+| **`full`** | All `5` MCP tools (`+ tlcrs_runs_query`, `+ tlcrs_runs_control`) | `.tlcrs/` run history + checkpoints + PlusCal `.tla` | Dedicated formal-methods repository with background runs. |
 
 ### 3.2 Generate Project-Confined MCP Files
 

@@ -4,6 +4,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::llm::json::{json_escape, render_trace_json};
+use crate::llm::mermaid::render_mermaid;
 use crate::llm::parse::{self, RunContext};
 use crate::llm::render::render_5w2h;
 use crate::llm::Captured;
@@ -34,7 +35,7 @@ pub fn tools_list_json() -> &'static str {
         "\"check_only\":{\"type\":\"boolean\",\"description\":\"Check translation checksum without modifying disk\"}",
         "},\"required\":[\"spec\"]}},",
         "{\"name\":\"tlcrs_check_run\",",
-        "\"description\":\"Run bounded TLC model checking returning ASD-STE100 5W2H and tlcrs.trace.v1 JSON.\",",
+        "\"description\":\"Run bounded TLC model checking returning ASD-STE100 5W2H, tlcrs.trace.v1 JSON, and Mermaid stateDiagram-v2.\",",
         "\"inputSchema\":{\"type\":\"object\",\"properties\":{",
         "\"spec\":{\"type\":\"string\",\"description\":\"Path to <Spec>.tla\"},",
         "\"config\":{\"type\":\"string\",\"description\":\"Optional path to <Cfg>.cfg\"},",
@@ -280,11 +281,13 @@ fn run_check(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolErro
         && digest.what_code == "VALID_EXHAUSTIVE"
         && digest.queue == 0
         && digest.dead_actions.is_empty();
+    let mmd = render_mermaid(&digest);
     let is_fatal_err = !matches!(code, 0 | 4 | 10..=15 | 75..=77);
     let body = format!(
-        "{{\"tool\":\"tlcrs_check_run\",\"exit\":{code},\"proof\":{},\"report_5w2h\":\"{}\",\"trace\":{trace_embed},\"stderr\":\"{}\"}}",
+        "{{\"tool\":\"tlcrs_check_run\",\"exit\":{code},\"proof\":{},\"report_5w2h\":\"{}\",\"mermaid\":\"{}\",\"trace\":{trace_embed},\"stderr\":\"{}\"}}",
         if proof { "true" } else { "false" },
         json_escape(tsv.trim_end()),
+        json_escape(mmd.trim_end()),
         json_escape(stderr.trim_end())
     );
     Ok((body, is_fatal_err))

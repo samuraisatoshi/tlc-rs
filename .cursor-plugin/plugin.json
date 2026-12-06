@@ -2,6 +2,14 @@
   "name": "tlc-rs",
   "displayName": "tlc-rs Zero-JVM Formal Verification",
   "version": "0.1.0",
-  "description": "Millisecond TLA+ and PlusCal verification, SANY preflight, and Mermaid statecharts without Java or mise.",
+  "license": "MIT",
+  "description": "Verify TLA+ and PlusCal specifications, run SANY preflight, and render native Mermaid statecharts without Java.",
+  "author": {
+    "name": "Júlio Fábio Chagas",
+    "url": "https://github.com/samuraisatoshi"
+  },
+  "homepage": "https://github.com/samuraisatoshi/tlc-rs/wiki",
+  "repository": "https://github.com/samuraisatoshi/tlc-rs",
+  "keywords": ["tla+", "pluscal", "formal-verification", "model-checking", "mermaid", "mcp"],
   "skills": [".agents/skills/tlc-rs"]
 }

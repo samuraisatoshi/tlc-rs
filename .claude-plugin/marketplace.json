@@ -4,13 +4,19 @@
   "version": "0.1.0",
   "description": "Official zero-JVM TLA+ and PlusCal formal verification plugin from samuraisatoshi/tlc-rs.",
   "owner": {
-    "name": "Júlio Fábio Chagas"
+    "name": "Júlio Fábio Chagas",
+    "url": "https://github.com/samuraisatoshi"
   },
   "plugins": [
     {
       "name": "tlc-rs",
-      "description": "Standalone TLA+ model checker, PlusCal translator, SANY validator, and ASD-STE100 5W2H MCP server.",
+      "version": "0.1.0",
+      "description": "Standalone TLA+ model checker, PlusCal translator, SANY validator, native Mermaid statecharts, and ASD-STE100 5W2H MCP server.",
       "category": "verification",
+      "homepage": "https://github.com/samuraisatoshi/tlc-rs/wiki",
+      "repository": "https://github.com/samuraisatoshi/tlc-rs",
+      "license": "MIT",
+      "keywords": ["tla+", "pluscal", "formal-verification", "model-checking", "mermaid", "mcp"],
       "source": "./"
     }
   ]

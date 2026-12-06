@@ -62,11 +62,14 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-explain` | `TLCRS_EXPLAIN` | `human`, `llm`, `auto`, `off`, `<file>` | Emits Junior Developer Coach or ASD-STE100 `5W2H` based on audience |
 | `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with Developer Coach, source spotlight, and delta timeline |
 | `--tlcrs-trace-json` | `TLCRS_TRACE_JSON` | `on`, `off`, `stdout`, `<file>` | Writes deterministic `tlcrs.trace.v1` JSON counterexample report (`0` external crates) |
+| `--tlcrs-mermaid` | `TLCRS_MERMAID` | `on`, `off`, `stdout`, `<file>` | Writes sanitized Mermaid `stateDiagram-v2` chart natively in Rust (`0` external crates) |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Standalone PlusCal translator and CRC-32 drift checker without JVM |
 | `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Standalone SANY syntax, semantic, and `.cfg` preflight validator (`proof=no`) |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translates PlusCal atomically before SANY and TLC model checking run |
-| `--tlcrs-mcp` | — | — | Runs standalone JSON-RPC `2.0` STDIO MCP server for Claude Code, OpenCode, and Antigravity |
-| `--tlcrs-mcp-config` | — | `claude`, `opencode`, `antigravity`, `all` | Prints ready-to-paste MCP host configuration snippets |
+| `--tlcrs-mcp` | — | — | Runs standalone JSON-RPC `2.0` STDIO MCP server (`0` external runtimes) |
+| `--tlcrs-mcp-root` | — | `<abs_dir>` (requires `--tlcrs-mcp`) | Confines all MCP specification, config, checkpoint, and home paths inside `<abs_dir>` |
+| `--tlcrs-mcp-mode` | — | `full`, `stateless`, `readonly` (requires `--tlcrs-mcp`) | Enforces Security Proxy confinement (`0` disk writes in `readonly` mode) |
+| `--tlcrs-mcp-config` | — | `claude`, `opencode`, `antigravity`, `codex`, `grok`, `hermes`, `cursor`, `all` | Prints ready-to-paste MCP host configuration snippets |
 | `--tlcrs-runs` | — | `list`, `show`, `summary`, `query`, `stop`, `pause`, `watch`, `clean` | Queries live or saved runs and sends cooperative `stop` or `pause` signals |
 | `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
 | `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |

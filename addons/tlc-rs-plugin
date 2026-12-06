@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import shutil
+import stat
 import sys
 
 SUPPORTED_HOSTS = (
@@ -68,6 +69,8 @@ def bundle_paths(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
 def resolve_tlcrs_bin() -> str:
     explicit = os.environ.get("TLCRS_BIN", "").strip()
     if explicit:
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in explicit):
+            raise RuntimeError("TLCRS_BIN contains forbidden control characters.")
         return explicit
     sibling = pathlib.Path(__file__).resolve().parent / "tlc-rs"
     if sibling.is_file() and os.access(sibling, os.X_OK):
@@ -142,6 +145,77 @@ def rewrite_bin_in_bundle(dest: pathlib.Path, bin_cmd: str) -> None:
         yml.write_text(txt, encoding="utf-8")
 
 
+def write_private_json_atomic(target: pathlib.Path, payload: str, mode: int) -> None:
+    tmp = target.parent / f".{target.name}.{os.getpid()}.tmp"
+    try:
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    except FileExistsError as exc:
+        raise RuntimeError(f"Temporary file already exists: {tmp}") from exc
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def upsert_cursor_global_mcp(home: pathlib.Path, bin_cmd: str) -> None:
+    cursor_dir = home / ".cursor"
+    check_ancestors_no_symlink(cursor_dir, home)
+    cursor_dir.mkdir(parents=True, exist_ok=True)
+    mcp_path = cursor_dir / "mcp.json"
+    if mcp_path.is_symlink():
+        raise RuntimeError(f"Refusing symlinked Cursor config: {mcp_path}")
+    data = {}
+    mode = 0o600
+    if mcp_path.is_file():
+        st = mcp_path.stat()
+        mode = stat.S_IMODE(st.st_mode) or 0o600
+        raw = mcp_path.read_text(encoding="utf-8").strip()
+        if raw:
+            parsed = json.loads(raw)
+            if not isinstance(parsed, dict):
+                raise RuntimeError(f"Expected JSON object in {mcp_path}")
+            data = parsed
+    servers = data.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise RuntimeError(f"Expected 'mcpServers' object in {mcp_path}")
+    servers["tlc-rs"] = {
+        "command": bin_cmd,
+        "args": ["--tlcrs-mcp"],
+    }
+    write_private_json_atomic(mcp_path, json.dumps(data, indent=2) + "\n", mode)
+
+
+def remove_cursor_global_mcp(home: pathlib.Path) -> None:
+    mcp_path = home / ".cursor" / "mcp.json"
+    check_ancestors_no_symlink(mcp_path, home)
+    if not mcp_path.is_file():
+        return
+    st = mcp_path.stat()
+    mode = stat.S_IMODE(st.st_mode) or 0o600
+    raw = mcp_path.read_text(encoding="utf-8").strip()
+    if not raw:
+        return
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        return
+    servers = parsed.get("mcpServers")
+    if isinstance(servers, dict) and "tlc-rs" in servers:
+        entry = servers.get("tlc-rs")
+        args_val = entry.get("args") if isinstance(entry, dict) else None
+        if isinstance(args_val, list) and "--tlcrs-mcp" in args_val:
+            del servers["tlc-rs"]
+            write_private_json_atomic(mcp_path, json.dumps(parsed, indent=2) + "\n", mode)
+
+
 def install_host(
     home: pathlib.Path,
     plugins_dir: pathlib.Path,
@@ -157,12 +231,23 @@ def install_host(
         copy_no_symlinks(plugins_dir / host, dest)
         copy_no_symlinks(skill_dir, dest / "skills" / "tlc-rs")
         rewrite_bin_in_bundle(dest, bin_cmd)
+    if host == "cursor":
+        cursor_skill = home / ".cursor" / "skills" / "tlc-rs"
+        safe_prepare_dest(cursor_skill, home)
+        copy_no_symlinks(skill_dir, cursor_skill)
+        upsert_cursor_global_mcp(home, bin_cmd)
     print(f"[installed] {host} -> {dest}")
 
 
 def uninstall_host(home: pathlib.Path, host: str) -> None:
     dest = host_dest(home, host)
     check_ancestors_no_symlink(dest, home)
+    if host == "cursor":
+        cursor_skill = home / ".cursor" / "skills" / "tlc-rs"
+        check_ancestors_no_symlink(cursor_skill, home)
+        if cursor_skill.exists() and has_valid_sentinel(cursor_skill):
+            shutil.rmtree(cursor_skill)
+        remove_cursor_global_mcp(home)
     if not dest.exists():
         print(f"[absent] {host} ({dest})")
         return

@@ -21,12 +21,12 @@ HOW_MUCH=steps=4,max_trace=minimal-bfs
 2. **Gate on SANY Semantic Analysis**:
    - CLI: `tlc-rs --tlcrs-sany <Spec.tla>` | MCP: `tlcrs_sany_check`
    - Stop and fix `line:col` errors if `exit != 0`.
-3. **Execute Model Check with Machine Telemetry**:
-   - CLI: `tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json <Spec.tla>` | MCP: `tlcrs_check_run`
-4. **Post-Process Counterexample (when `exit` in `{11, 12, 13}`)**:
-   - Statechart: `tlc-rs-mermaid trace.json > trace.mmd`
-   - Regression test: MCP `tlcrs_trace_to_test`
-   - Error lookup: `tlc-rs --help-llm exit-codes` or MCP `tlcrs_explain_ec`
+3. **Execute Model Check with Machine Telemetry and Native Statechart**:
+   - CLI: `tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json --tlcrs-mermaid=trace.mmd <Spec.tla>` | MCP: `tlcrs_check_run` (returns `report_5w2h`, `trace`, and `mermaid`)
+4. **Post-Process Counterexample or Long Run**:
+   - Live async control (`full` mode): MCP `tlcrs_runs_query` and `tlcrs_runs_control`
+   - DOT state graph to Mermaid: `tlc-rs-mermaid states.dot > states.mmd`
+   - Error lookup: `tlc-rs --help-llm exit-codes` or `tlc-rs --tlcrs-explain=human <Spec.tla>`
 
 ## 3. Mandatory Proof & Safety Gates
 

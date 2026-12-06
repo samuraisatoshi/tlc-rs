@@ -246,7 +246,9 @@ mod tests {
 
     static NEXT_ID: AtomicU32 = AtomicU32::new(0);
 
-    fn tool_with_property(property: &str) -> Tool {
+    fn tool_with_property(property: &str) -> (Tool, tla_intern::Exclusive) {
+        let gate = tla_intern::exclusive();
+        tla_intern::reset();
         let dir = std::env::temp_dir().join(format!(
             "tlars-live-{}-{}",
             std::process::id(),
@@ -273,7 +275,8 @@ mod tests {
             config_text: concat!("INIT Init\n", "NEXT Next\n", "PROPERTY Prop\n").to_string(),
             standard_modules: None,
         };
-        construct(&source, Fp64::from_index(0).expect("fp64")).expect("construir")
+        let tool = construct(&source, Fp64::from_index(0).expect("fp64")).expect("construir");
+        (tool, gate)
     }
 
     fn translate(tool: &ToolInner) -> Vec<LiveExpr> {
@@ -287,7 +290,7 @@ mod tests {
 
     #[test]
     fn lead_to_becomes_all_disjunction_with_eventually() {
-        let tool = tool_with_property("x = 0 ~> x = 1");
+        let (tool, _gate) = tool_with_property("x = 0 ~> x = 1");
         let expressions = translate(&tool);
         let LiveExpr::All(body) = &expressions[0] else {
             panic!("forma errada: {:?}", expressions[0]);
@@ -301,7 +304,7 @@ mod tests {
 
     #[test]
     fn enabled_keeps_its_node_and_context() {
-        let tool = tool_with_property("ENABLED(x' = x + 1)");
+        let (tool, _gate) = tool_with_property("ENABLED(x' = x + 1)");
         let expressions = translate(&tool);
         assert!(expressions
             .iter()
@@ -310,11 +313,12 @@ mod tests {
 
     #[test]
     fn quantifiers_expand_with_their_contexts() {
-        let exists = tool_with_property(r"\E d \in 1..2 : <>(x = d)");
+        let (exists, gate) = tool_with_property(r"\E d \in 1..2 : <>(x = d)");
         assert!(translate(&exists)
             .iter()
             .any(|expr| matches!(expr, LiveExpr::Disj(_))));
-        let forall = tool_with_property(r"\A d \in 1..2 : [](x >= d)");
+        drop(gate);
+        let (forall, _gate) = tool_with_property(r"\A d \in 1..2 : [](x >= d)");
         assert!(translate(&forall)
             .iter()
             .any(|expr| matches!(expr, LiveExpr::Conj(_))));
@@ -322,7 +326,7 @@ mod tests {
 
     #[test]
     fn a_user_operator_expands_before_the_level_fallback() {
-        let tool = tool_with_property("Op(0)");
+        let (tool, _gate) = tool_with_property("Op(0)");
         assert!(translate(&tool)
             .iter()
             .any(|expr| matches!(expr, LiveExpr::Even(_))));
@@ -330,7 +334,7 @@ mod tests {
 
     #[test]
     fn arrow_keeps_the_java_level_error() {
-        let tool = tool_with_property("x = 0 -+-> x = 1");
+        let (tool, _gate) = tool_with_property("x = 0 -+-> x = 1");
         let action = lock(&tool.spec).implied_temporals[0].0.clone();
         let error = from_action(&tool, &action).expect_err("arrow temporal");
         assert_eq!(error.code, ec::TLC_LIVE_CANNOT_HANDLE_FORMULA);

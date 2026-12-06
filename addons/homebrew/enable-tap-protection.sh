@@ -112,7 +112,7 @@ RULESET_CODEOWNER_APPROVAL="$(cat <<'JSON'
     {
       "actor_id": 5,
       "actor_type": "RepositoryRole",
-      "bypass_mode": "pull_request"
+      "bypass_mode": "always"
     }
   ],
   "conditions": {

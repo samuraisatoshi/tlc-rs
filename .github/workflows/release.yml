@@ -262,5 +262,7 @@ jobs:
                 --title "chore(formula): update tlc-rs and tlc-rs-addons to ${TAG}" \
                 --body "Automated SHA-256 verified formula update from \`${GITHUB_REPOSITORY}@${TAG}\`.")"
             fi
-            gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch
+            gh pr checks "${EXISTING_PR}" --repo "${TAP_REPO}" --watch --interval 5
+            gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --delete-branch --admin || \
+              gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch
           fi

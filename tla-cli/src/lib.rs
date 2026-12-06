@@ -260,7 +260,7 @@ fn execute(
                 banner::print_finished(started.elapsed().as_millis());
                 let exit = exit_status(tla_msg::ec::GENERAL);
                 let fin = finish_with(exit, "verdict", None);
-                emit_llm_ux(options, &collector, &recorder, started, 0, 1, fin);
+                llm::emit(options, &collector, &recorder, started, 0, 1, fin);
                 history::wiring::finish(recorder, fin);
                 return exit;
             }
@@ -269,7 +269,7 @@ fn execute(
                     sink::eprintln(&line);
                 }
                 let fin = finish_with(EXIT_REFUSED, "refused", None);
-                emit_llm_ux(options, &collector, &recorder, started, 0, 1, fin);
+                llm::emit(options, &collector, &recorder, started, 0, 1, fin);
                 history::wiring::finish(recorder, fin);
                 return EXIT_REFUSED;
             }
@@ -301,68 +301,11 @@ fn execute(
             (EXIT_DEFECT, finish_with(EXIT_DEFECT, "defect", None))
         }
     };
-    emit_llm_ux(
+    llm::emit(
         options, &collector, &recorder, started, fp_index, seed, finish,
     );
     history::wiring::finish(recorder, finish);
     code
-}
-
-fn emit_llm_ux(
-    options: &RunOptions,
-    collector: &Option<llm::Collector>,
-    recorder: &Option<history::recorder::Recorder>,
-    started: Instant,
-    fp_index: usize,
-    seed: i64,
-    finish: history::recorder::Finish,
-) {
-    let Some(collector) = collector else {
-        return;
-    };
-    let captured = collector.snapshot();
-    let cfg = options.config_file.as_deref().unwrap_or(&options.main_file);
-    let ctx = llm::parse::RunContext {
-        spec: options.main_file.clone(),
-        cfg: format!("{}.cfg", cfg.strip_suffix(".cfg").unwrap_or(cfg)),
-        fp_index,
-        seed,
-        workers: options.workers,
-        simulate: options.simulate,
-        dfid: options.dfid,
-        elapsed_ms: started.elapsed().as_millis(),
-        run_id: recorder.as_ref().map(|r| r.id()),
-        ram_bytes: allocator::live_bytes(),
-        checkpoint_dir: tla_msg::telemetry::state().saved_checkpoint(),
-        stage: tla_msg::telemetry::state().snapshot().stage.as_str(),
-    };
-    let digest = llm::parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
-    if let Some(target) = &options.llm_ux.llm {
-        let text = llm::render::render_5w2h(&digest);
-        match target {
-            llm::LlmTarget::Off => {}
-            llm::LlmTarget::Stdout => {
-                sink::set_tee(None);
-                sink::set_echo(true);
-                tla_msg::limits::unmetered(|| {
-                    for line in text.lines() {
-                        sink::println(line);
-                    }
-                });
-            }
-            llm::LlmTarget::File(path) => {
-                if let Err(err) = llm::write_atomic(path, &text) {
-                    eprintln!("tlc-rs: {err}");
-                }
-            }
-        }
-    }
-    if let Some(path) = &options.llm_ux.html {
-        let html = llm::html::render_html(&digest);
-        if let Err(err) = llm::write_atomic(path, &html) {
-            eprintln!("tlc-rs: {err}");
-        }
-    }
 }
 
 fn finish_with(

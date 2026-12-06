@@ -1,0 +1,36 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
+
+1. WHAT HAPPENED
+   Safety Rule Broken: 'MutualExclusion' became FALSE at Step 5
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 5, action 'EnterCS' (BrokenMutex.tla:19:5) updated [pc, lockFree], producing a state that violates 'MutualExclusion'.
+
+2. WHAT TO ADJUST
+   1. Compare action 'EnterCS' (BrokenMutex.tla:19:5) against rule 'MutualExclusion': check how [pc, lockFree] was calculated in Step 5.
+   2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
+   3. If two workers collided (check-then-act race), merge the guard check and state update into one atomic action (like CAS or SELECT FOR UPDATE).
+
+3. STATE CHANGES IN FAILING STEP (Step 5 — EnterCS)
+   - pc: (p1 :> "cs" @@ p2 :> "entering")  -->  (p1 :> "cs" @@ p2 :> "cs")
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'EnterCS' — BrokenMutex.tla:19]
+       18 | EnterCS(p) ==
+   >   19 |     /\ pc[p] = "entering"
+       20 |     /\ lockFree' = FALSE
+       21 |     /\ pc' = [pc EXCEPT ![p] = "cs"]
+   [Violated Invariant 'MutualExclusion' — BrokenMutex.tla:34]
+   >   34 | MutualExclusion ==
+       35 |     \A p, q \in Proc : (pc[p] = "cs" /\ pc[q] = "cs") => p = q
+
+5. PLAY-BY-PLAY TIMELINE (5 steps)
+   Step 1 [<Init> @ -]: pc = (p1 :> "idle" @@ p2 :> "idle"); lockFree = TRUE
+   Step 2 [ObserveFree @ BrokenMutex.tla:13:5]: pc = (p1 :> "entering" @@ p2 :> "idle")
+   Step 3 [ObserveFree @ BrokenMutex.tla:13:5]: pc = (p1 :> "entering" @@ p2 :> "entering")
+   Step 4 [EnterCS @ BrokenMutex.tla:19:5]: pc = (p1 :> "cs" @@ p2 :> "entering"); lockFree = FALSE
+   Step 5 [EnterCS @ BrokenMutex.tla:19:5]: pc = (p1 :> "cs" @@ p2 :> "cs")
+
+6. QUICK TLA+ NOTATION DECODER
+   - k1 :> v1 @@ k2 :> v2 => Dictionary / Map { k1: v1, k2: v2 }
+
+7. REPRODUCE COMMAND
+   Inspect BrokenMutex.tla:19:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config BrokenMutex.cfg BrokenMutex

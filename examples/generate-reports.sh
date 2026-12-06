@@ -14,7 +14,7 @@ run_case() {
   (
     cd "$ROOT/examples/$dir"
     set +e
-    "$BIN" --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
+    "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
     local rc=$?
     set -e
     rm -rf states
@@ -31,9 +31,9 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
 (
   cd "$ROOT/examples/07-sap-pricing-br-2027"
   set +e
-  "$BIN" --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
+  "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
   rc_ok=$?
-  "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-report-html report-buggy.html -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
+  "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
   rc_bug=$?
   set -e
   rm -rf states
@@ -47,7 +47,7 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 (
   cd "$ROOT/examples/06-live-query-and-limit"
   set +e
-  "$BIN" --tlcrs-history --tlcrs-home "$TMP_HOME" --tlcrs-max-time 2s --tlcrs-llm=report.tsv --tlcrs-report-html report.html -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue.tla > stdout.txt &
+  "$BIN" --tlcrs-history --tlcrs-home "$TMP_HOME" --tlcrs-max-time 2s --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue.tla > stdout.txt &
   PID=$!
   set -e
 

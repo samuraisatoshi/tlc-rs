@@ -65,7 +65,66 @@ fn sideband_llm_file_and_html_report_preserve_standard_tlc_stdout() {
     assert!(tsv.contains("WHAT\tINVARIANT_VIOLATED\texit=12\tproof=no\t"));
     let html = fs::read_to_string(&html_file).unwrap();
     assert!(html.contains("EXHAUSTIVE PROOF: NO"));
+    assert!(html.contains("What to Adjust (Developer Guide)"));
     assert!(html.contains("Counterexample Delta Timeline"));
+}
+
+#[test]
+fn explain_adapts_output_between_junior_developer_coach_and_llm_ste100() {
+    let world = World::new("explain-personas");
+    let human = world.run(&[
+        "--tlcrs-explain=human",
+        "-fp",
+        "0",
+        "-seed",
+        "1",
+        "-config",
+        "Violation.cfg",
+        "Violation.tla",
+    ]);
+    assert_eq!(code(&human), 12);
+    let hout = text(&human);
+    assert!(hout.contains("=== tlc-rs Developer Coach"), "{hout}");
+    assert!(hout.contains("2. WHAT TO ADJUST"), "{hout}");
+    assert!(hout.contains("4. EXACT .tla CODE TO INSPECT"), "{hout}");
+
+    let agent = world.run(&[
+        "--tlcrs-explain=llm",
+        "-fp",
+        "0",
+        "-seed",
+        "1",
+        "-config",
+        "Violation.cfg",
+        "Violation.tla",
+    ]);
+    assert_eq!(code(&agent), 12);
+    let aout = text(&agent);
+    assert!(
+        aout.starts_with("WHAT\tINVARIANT_VIOLATED\texit=12\tproof=no\t"),
+        "{aout}"
+    );
+
+    let auto_agent = world
+        .command(&[
+            "--tlcrs-explain=auto",
+            "-fp",
+            "0",
+            "-seed",
+            "1",
+            "-config",
+            "Violation.cfg",
+            "Violation.tla",
+        ])
+        .env("ANTIGRAVITY_AGENT", "1")
+        .output()
+        .expect("run auto agent");
+    assert_eq!(code(&auto_agent), 12);
+    assert!(
+        text(&auto_agent).starts_with("WHAT\tINVARIANT_VIOLATED\texit=12\tproof=no\t"),
+        "{}",
+        text(&auto_agent)
+    );
 }
 
 #[test]

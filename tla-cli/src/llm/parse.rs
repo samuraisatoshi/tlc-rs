@@ -23,11 +23,13 @@ pub struct StepDelta {
     pub number: usize,
     pub action: String,
     pub span: String,
+    pub before: Vec<(String, String)>,
     pub changes: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
 pub struct Digest {
+    pub spec_dir: PathBuf,
     pub what_code: &'static str,
     pub exit: i32,
     pub proof: bool,
@@ -133,7 +135,13 @@ pub fn build(
     let why_text = build_why(what_code, error_line.as_deref(), limit, &dead_actions);
     let how_text = build_how(what_code, ctx, &dead_actions, &where_spec);
 
+    let spec_dir = std::path::Path::new(&ctx.spec)
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map_or_else(|| PathBuf::from("."), std::path::Path::to_path_buf);
+
     Digest {
+        spec_dir,
         what_code,
         exit,
         proof,
@@ -366,6 +374,16 @@ fn parse_trace(lines: &[String]) -> (Vec<StepDelta>, Option<usize>, Vec<String>)
                 if let Some((k, v)) = assign.split_once(" = ") {
                     vars.push((clean_field(k.trim()), clean_field(v.trim())));
                 }
+            } else if vars.is_empty()
+                && !trimmed.starts_with("Error:")
+                && !trimmed.starts_with("@!@!@")
+                && trimmed.split_once(" = ").is_some_and(|(k, _)| {
+                    !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+            {
+                if let Some((k, v)) = trimmed.split_once(" = ") {
+                    vars.push((clean_field(k.trim()), clean_field(v.trim())));
+                }
             } else if trimmed.is_empty()
                 || trimmed.ends_with(" states left on queue.")
                 || trimmed.starts_with("Finished ")
@@ -389,10 +407,14 @@ fn parse_trace(lines: &[String]) -> (Vec<StepDelta>, Option<usize>, Vec<String>)
     let mut steps = Vec::new();
     let mut changed_union: Vec<String> = Vec::new();
     for (number, action, span, vars) in raw_states {
+        let mut before = Vec::new();
         let mut changes = Vec::new();
         for (k, v) in &vars {
-            let unchanged = prev.iter().any(|(pk, pv)| pk == k && pv == v);
-            if !unchanged {
+            let prev_val = prev.iter().find(|(pk, _)| pk == k).map(|(_, pv)| pv);
+            if prev_val != Some(v) {
+                if let Some(pv) = prev_val {
+                    before.push((k.clone(), truncate(pv, 96)));
+                }
                 changes.push((k.clone(), truncate(v, 96)));
                 if number > 1 && !changed_union.contains(k) {
                     changed_union.push(k.clone());
@@ -406,6 +428,7 @@ fn parse_trace(lines: &[String]) -> (Vec<StepDelta>, Option<usize>, Vec<String>)
             number,
             action,
             span,
+            before,
             changes,
         });
     }

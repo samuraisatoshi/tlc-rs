@@ -28,6 +28,12 @@ impl Reader<'_> {
                 .apply_llm(inline.as_deref(), crate::llm::OPTION_LLM)
                 .map_err(Stop::Usage);
         }
+        if name == crate::llm::OPTION_EXPLAIN {
+            return self
+                .llm_ux
+                .apply_explain(inline.as_deref(), crate::llm::OPTION_EXPLAIN)
+                .map_err(Stop::Usage);
+        }
         if name == crate::llm::OPTION_HTML {
             let val = inline.or_else(|| self.value());
             return self

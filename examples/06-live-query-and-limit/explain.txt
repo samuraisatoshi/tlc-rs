@@ -1,0 +1,12 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | LIMIT_STOPPED | exit=4] ===
+
+1. WHAT HAPPENED
+   Search Stopped Early at 146459 Distinct States (Not an Exhaustive Proof Yet)
+   Zero rule violations were found so far, and execution stopped early: tlc-rs stopped: the time limit of 2 seconds was reached (2 seconds elapsed).
+
+2. WHAT TO ADJUST
+   1. Check if an integer counter or queue grows without bound (e.g. 'nextId' = nextId + 1' with no upper guard).
+   2. To prove a finite window exhaustively, add 'StateConstraint == <var> <= MAX' in .tla and 'CONSTRAINT StateConstraint' in UnboundedQueue.cfg.
+
+3. REPRODUCE COMMAND
+   Inspect UnboundedQueue.tla and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnboundedQueue.cfg UnboundedQueue

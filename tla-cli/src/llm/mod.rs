@@ -1,3 +1,4 @@
+pub mod coach;
 pub mod html;
 pub mod parse;
 pub mod render;
@@ -5,11 +6,18 @@ pub mod render;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
-use tla_msg::sink::{Stream, Tee};
+use tla_msg::sink::{self, Stream, Tee};
+
+use crate::allocator;
+use crate::history;
+use crate::options::RunOptions;
 
 pub const OPTION_LLM: &str = "--tlcrs-llm";
 pub const ENV_LLM: &str = "TLCRS_LLM";
+pub const OPTION_EXPLAIN: &str = "--tlcrs-explain";
+pub const ENV_EXPLAIN: &str = "TLCRS_EXPLAIN";
 pub const OPTION_HTML: &str = "--tlcrs-report-html";
 pub const ENV_HTML: &str = "TLCRS_REPORT_HTML";
 
@@ -24,8 +32,19 @@ pub enum LlmTarget {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum ExplainTarget {
+    #[default]
+    Off,
+    HumanStdout,
+    LlmStdout,
+    AutoStdout,
+    File(PathBuf),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Requested {
     pub llm: Option<LlmTarget>,
+    pub explain: Option<ExplainTarget>,
     pub html: Option<PathBuf>,
 }
 
@@ -42,6 +61,25 @@ impl Requested {
             Some(path) => LlmTarget::File(PathBuf::from(path)),
         };
         self.llm = Some(target);
+        Ok(())
+    }
+
+    pub fn apply_explain(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
+        let target = match value {
+            None | Some("1") | Some("on") | Some("human") | Some("stdout") | Some("-") => {
+                ExplainTarget::HumanStdout
+            }
+            Some("llm") | Some("agent") => ExplainTarget::LlmStdout,
+            Some("auto") => ExplainTarget::AutoStdout,
+            Some("0") | Some("off") => ExplainTarget::Off,
+            Some("") => {
+                return Err(format!(
+                    "Error: {source} requires 'human', 'llm', 'auto', 'off' or a file path."
+                ))
+            }
+            Some(path) => ExplainTarget::File(PathBuf::from(path)),
+        };
+        self.explain = Some(target);
         Ok(())
     }
 
@@ -68,6 +106,11 @@ impl Requested {
                 self.apply_llm(Some(&raw), ENV_LLM)?;
             }
         }
+        if self.explain.is_none() {
+            if let Some(raw) = lookup(ENV_EXPLAIN).filter(|s| !s.is_empty()) {
+                self.apply_explain(Some(&raw), ENV_EXPLAIN)?;
+            }
+        }
         if self.html.is_none() {
             if let Some(raw) = lookup(ENV_HTML).filter(|s| !s.is_empty()) {
                 self.apply_html(Some(&raw), ENV_HTML)?;
@@ -78,11 +121,140 @@ impl Requested {
 
     pub fn suppress_stdout(&self) -> bool {
         matches!(self.llm, Some(LlmTarget::Stdout))
+            || matches!(
+                self.explain,
+                Some(
+                    ExplainTarget::HumanStdout
+                        | ExplainTarget::LlmStdout
+                        | ExplainTarget::AutoStdout
+                )
+            )
     }
 
     pub fn active(&self) -> bool {
-        matches!(self.llm, Some(LlmTarget::Stdout | LlmTarget::File(_))) || self.html.is_some()
+        matches!(self.llm, Some(LlmTarget::Stdout | LlmTarget::File(_)))
+            || matches!(
+                self.explain,
+                Some(
+                    ExplainTarget::HumanStdout
+                        | ExplainTarget::LlmStdout
+                        | ExplainTarget::AutoStdout
+                        | ExplainTarget::File(_)
+                )
+            )
+            || self.html.is_some()
     }
+}
+
+pub fn is_agent_environment() -> bool {
+    const AGENT_VARS: &[&str] = &[
+        "TLCRS_LLM",
+        "ANTIGRAVITY_AGENT",
+        "CLAUDECODE",
+        "CODEX_SANDBOX",
+        "CURSOR_TRACE_ID",
+        "MCP_SERVER_NAME",
+    ];
+    AGENT_VARS.iter().any(|k| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.is_empty() && v != "0" && v != "off")
+            .is_some()
+    })
+}
+
+pub fn emit(
+    options: &RunOptions,
+    collector: &Option<Collector>,
+    recorder: &Option<history::recorder::Recorder>,
+    started: Instant,
+    fp_index: usize,
+    seed: i64,
+    finish: history::recorder::Finish,
+) {
+    let Some(collector) = collector else {
+        return;
+    };
+    let captured = collector.snapshot();
+    let cfg = options.config_file.as_deref().unwrap_or(&options.main_file);
+    let ctx = parse::RunContext {
+        spec: options.main_file.clone(),
+        cfg: format!("{}.cfg", cfg.strip_suffix(".cfg").unwrap_or(cfg)),
+        fp_index,
+        seed,
+        workers: options.workers,
+        simulate: options.simulate,
+        dfid: options.dfid,
+        elapsed_ms: started.elapsed().as_millis(),
+        run_id: recorder.as_ref().map(|r| r.id()),
+        ram_bytes: allocator::live_bytes(),
+        checkpoint_dir: tla_msg::telemetry::state().saved_checkpoint(),
+        stage: tla_msg::telemetry::state().snapshot().stage.as_str(),
+    };
+    let digest = parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
+    let mut stdout_written = false;
+
+    if let Some(target) = &options.llm_ux.llm {
+        let text = render::render_5w2h(&digest);
+        match target {
+            LlmTarget::Off => {}
+            LlmTarget::Stdout => {
+                print_unmetered(&text);
+                stdout_written = true;
+            }
+            LlmTarget::File(path) => {
+                if let Err(err) = write_atomic(path, &text) {
+                    eprintln!("tlc-rs: {err}");
+                }
+            }
+        }
+    }
+
+    if let Some(target) = &options.llm_ux.explain {
+        match target {
+            ExplainTarget::Off => {}
+            ExplainTarget::LlmStdout if !stdout_written => {
+                print_unmetered(&render::render_5w2h(&digest));
+            }
+            ExplainTarget::AutoStdout if !stdout_written => {
+                if is_agent_environment() {
+                    print_unmetered(&render::render_5w2h(&digest));
+                } else {
+                    let coach = coach::build_coach(&digest);
+                    print_unmetered(&coach::render_human(&digest, &coach));
+                }
+            }
+            ExplainTarget::HumanStdout if !stdout_written => {
+                let coach = coach::build_coach(&digest);
+                print_unmetered(&coach::render_human(&digest, &coach));
+            }
+            ExplainTarget::File(path) => {
+                let coach = coach::build_coach(&digest);
+                let text = coach::render_human(&digest, &coach);
+                if let Err(err) = write_atomic(path, &text) {
+                    eprintln!("tlc-rs: {err}");
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if let Some(path) = &options.llm_ux.html {
+        let html = html::render_html(&digest);
+        if let Err(err) = write_atomic(path, &html) {
+            eprintln!("tlc-rs: {err}");
+        }
+    }
+}
+
+fn print_unmetered(text: &str) {
+    sink::set_tee(None);
+    sink::set_echo(true);
+    tla_msg::limits::unmetered(|| {
+        for line in text.lines() {
+            sink::println(line);
+        }
+    });
 }
 
 #[derive(Clone, Default)]

@@ -1,10 +1,10 @@
 WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
-WHY	Invariant PorForaNonCascadingBase is violated.
-WHERE	spec=SapPricingBr2027.tla:58:5	cfg=SapPricingBr2027_Buggy.cfg	stage=done
-WHEN	run=-	elapsed_ms=2	depth=2
-WHO	action=RunSapPricingProcedure	changed_vars=jibs,vbc,docStatus,nfTotal,jicms,jcbs	dead_actions=-	workers=1
-HOW_MUCH	gen=41	dist=41	queue=35	ram_mib=0	dead_count=0	fp_coll=-
-HOW	Inspect SapPricingBr2027.tla:58:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027
+WHY	Invariant NoStOrIssCascadingIntoVbc is violated.
+WHERE	spec=SapPricingBr2027.tla:101:5	cfg=SapPricingBr2027_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=4	depth=2
+WHO	action=RunSapPricingProcedure	changed_vars=jicmsSt,vbc,destStateCode,docStatus,jibsCity,destCityCode,jicmsOwn,invoiceTotal,jcbs,jibsState	dead_actions=-	workers=1
+HOW_MUCH	gen=37	dist=37	queue=31	ram_mib=0	dead_count=0	fp_coll=-
+HOW	Inspect SapPricingBr2027.tla:101:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027
 # STEP_DELTA	step	action	span	changes
-STEP_DELTA	1	<Init>	-	jibs=0; discount=0; buyerCredit=0; vbc=0; treasurySplit=0; jpis=0; docStatus="draft"; nfTotal=0; icmsRate=12; jicms=0; pr00=10000; itemClass="STANDARD"; jsel=0; jcbs=0; jcof=0; supplierReceived=0
-STEP_DELTA	2	RunSapPricingProcedure	SapPricingBr2027.tla:58:5	jibs=11; vbc=11200; docStatus="priced"; nfTotal=10996; jicms=1200; jcbs=985
+STEP_DELTA	1	<Init>	-	buyerIvaCredit=0; discount=0; jicmsSt=0; regime="STATE_ICMS_ST_MVA40"; vbc=0; jpis=0; originCityIbs=0; destStateCode="UNSET"; federalSplit=0; docStatus="draft"; route="SP_CAP_TO_CAMPINAS_SP"; jibsCity=0; supplierNetCash=0; destCityCode="UNSET"; pr00=100000; jicmsOwn=0; jsel=0; jissRet=0; invoiceTotal=0; destStateSplit=0; jcbs=0; destCitySplit=0; jcof=0; jibsState=0
+STEP_DELTA	2	RunSapPricingProcedure	SapPricingBr2027.tla:101:5	jicmsSt=7200; vbc=107200; destStateCode="SP"; docStatus="priced"; jibsCity=53; destCityCode="CAMPINAS"; jicmsOwn=18000; invoiceTotal=116739; jcbs=9433; jibsState=53

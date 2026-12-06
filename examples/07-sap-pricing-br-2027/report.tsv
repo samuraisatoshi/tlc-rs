@@ -1,7 +1,7 @@
 WHAT	VALID_EXHAUSTIVE	exit=0	proof=yes	Model checking completed with zero errors.
 WHY	All configured properties hold across all explored states.
 WHERE	spec=SapPricingBr2027.tla	cfg=SapPricingBr2027.cfg	stage=done
-WHEN	run=-	elapsed_ms=2	depth=4
+WHEN	run=-	elapsed_ms=5	depth=4
 WHO	action=-	changed_vars=-	dead_actions=-	workers=1
-HOW_MUCH	gen=180	dist=144	queue=0	ram_mib=0	dead_count=0	fp_coll=2.8E-16
+HOW_MUCH	gen=160	dist=128	queue=0	ram_mib=0	dead_count=0	fp_coll=2.2E-16
 HOW	No action required. Model is valid for the configured constants.

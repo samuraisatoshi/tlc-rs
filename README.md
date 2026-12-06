@@ -1,5 +1,7 @@
 # tlc-rs (`tla-rs`)
 
+Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](README.fr.md)
+
 `tlc-rs` ports the **TLC** model checker, **SANY** semantic analyzer, and **PlusCal** translator to Rust.
 The codebase derives from [**TLA+ Tools 2.19** (`v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus).
 **Leslie Lamport**, **Yuan Yu**, and the TLA+ Tools team created the upstream Java implementation.
@@ -203,6 +205,17 @@ cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools.jar --bi
 cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs
 cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work <new-dir>
 ```
+
+---
+
+## LLM `5W2H` Reports, Live Telemetry, and Guided Examples (`examples/`)
+
+`tlc-rs` preserves `100%` standard `TLC 2.19` stdout while adding opt-in UX for software engineers and AI agents:
+
+- **ASD-STE100 `5W2H` + `STEP_DELTA` LLM Reports (`--tlcrs-llm`)**: Emits token-efficient `WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW` records plus compact state-diff traces (`STEP_DELTA`) and dead-action vacuity alerts (`-coverage`).
+- **Standalone HTML Timeline (`--tlcrs-report-html <file>`)**: Generates a zero-dependency visual report with proof badges, action coverage bars, and variable-delta cards.
+- **Lock-Free Live Query & Control (`--tlcrs-runs`)**: Samples worker telemetry every `250 ms` so agents (`query` -> `DECISION=KEEP|PAUSE|STOP`) and engineers (`watch` HUD) can monitor runs or save lossless checkpoints (`pause`).
+- **Story-Driven Examples (`examples/`)**: Seven runnable problems (including `DiningPhilosophers` and Brazil's `2027` SAP S/4HANA Tax Reform pricing) explained without formal-methods jargon in [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md), and [**FR**](examples/README.fr.md).
 
 ---
 

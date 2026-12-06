@@ -1,7 +1,7 @@
 WHAT	RUNNING_CHECK	signal=STEADY_BOUNDED	proof=no	Model checker is exploring reachable states.
 WHY	Stage bfs is active at novelty 50%.
-WHERE	spec=UnboundedQueue.tla	stage=bfs	level=388..389
-WHEN	run=20261206T020716Z-63515	elapsed_s=0	stage_s=0	queue_eta_s=none	ram_eta_s=none	time_left_s=2
+WHERE	spec=UnboundedQueue.tla	stage=bfs	level=303..304
+WHEN	run=20261206T024422Z-70013	elapsed_s=0	stage_s=0	queue_eta_s=none	ram_eta_s=none	time_left_s=2
 WHO	workers_busy=1/1	pool_eff_pct=100
-HOW_MUCH	gen=75177	dist=37880	states_s=273370	queue=194	d_queue_s=+705	novelty_pct=50	ram_mib=3	b_per_state=105
-HOW	DECISION=KEEP	keep="no action"	pause="tlc-rs --tlcrs-runs pause 20261206T020716Z-63515"	stop="tlc-rs --tlcrs-runs stop 20261206T020716Z-63515"
+HOW_MUCH	gen=45834	dist=23145	states_s=169755	queue=152	d_queue_s=+562	novelty_pct=50	ram_mib=2	b_per_state=116
+HOW	DECISION=KEEP	keep="no action"	pause="tlc-rs --tlcrs-runs pause 20261206T024422Z-70013"	stop="tlc-rs --tlcrs-runs stop 20261206T024422Z-70013"

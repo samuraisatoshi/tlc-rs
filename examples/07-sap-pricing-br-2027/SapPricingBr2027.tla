@@ -1,103 +1,174 @@
 ---- MODULE SapPricingBr2027 ----
 EXTENDS Naturals
 
-CONSTANT LegacyBaseBug
+CONSTANT LegacyStBaseBug
 
-BasePrices == {10000, 20000}
-Discounts == {0, 1000}
-ItemClasses == {"STANDARD", "SELETIVO", "ISENTO_CBS_IBS"}
-IcmsRates == {0, 12, 18}
+BasePrices == {100000, 200000}
+Discounts == {0, 10000}
 
-CbsPermille2027 == 88
-IbsTestPermille2027 == 1
-SeletivoPermille2027 == 100
+Routes == {
+    "SP_CAP_TO_CAMPINAS_SP",
+    "SP_CAP_TO_BH_MG"
+}
+
+TaxRegimes == {
+    "REGULAR_NO_ST",
+    "STATE_ICMS_ST_MVA40",
+    "MUNICIPAL_ISS_ST_RET",
+    "EXCISE_AND_ICMS_ST"
+}
+
+CbsBps2027 == 880
+IbsStateBps2027 == 5
+IbsCityBps2027 == 5
+ExcisePermille2027 == 100
+MvaPercent == 40
+IssRetPercent == 5
+
+OriginIcmsRate(r) ==
+    IF r = "SP_CAP_TO_BH_MG" THEN 12 ELSE 18
+
+DestInternalIcmsRate(r) == 18
+
+DestStateOf(r) ==
+    IF r = "SP_CAP_TO_BH_MG" THEN "MG" ELSE "SP"
+
+DestCityOf(r) ==
+    IF r = "SP_CAP_TO_BH_MG" THEN "BELO_HORIZONTE" ELSE "CAMPINAS"
 
 VARIABLES
     docStatus,
-    itemClass,
-    icmsRate,
+    route,
+    regime,
     pr00,
     discount,
-    jicms,
+    jicmsOwn,
+    jicmsSt,
+    jissRet,
     jsel,
     jpis,
     jcof,
     vbc,
     jcbs,
-    jibs,
-    nfTotal,
-    supplierReceived,
-    treasurySplit,
-    buyerCredit
+    jibsState,
+    jibsCity,
+    destStateCode,
+    destCityCode,
+    originCityIbs,
+    invoiceTotal,
+    supplierNetCash,
+    federalSplit,
+    destStateSplit,
+    destCitySplit,
+    buyerIvaCredit
 
 vars == <<
-    docStatus, itemClass, icmsRate, pr00, discount,
-    jicms, jsel, jpis, jcof, vbc, jcbs, jibs,
-    nfTotal, supplierReceived, treasurySplit, buyerCredit
+    docStatus, route, regime, pr00, discount,
+    jicmsOwn, jicmsSt, jissRet, jsel, jpis, jcof,
+    vbc, jcbs, jibsState, jibsCity,
+    destStateCode, destCityCode, originCityIbs,
+    invoiceTotal, supplierNetCash, federalSplit,
+    destStateSplit, destCitySplit, buyerIvaCredit
 >>
 
 Init ==
     /\ docStatus = "draft"
-    /\ itemClass \in ItemClasses
-    /\ icmsRate \in IcmsRates
+    /\ route \in Routes
+    /\ regime \in TaxRegimes
     /\ pr00 \in BasePrices
     /\ discount \in Discounts
-    /\ jicms = 0
+    /\ jicmsOwn = 0
+    /\ jicmsSt = 0
+    /\ jissRet = 0
     /\ jsel = 0
     /\ jpis = 0
     /\ jcof = 0
     /\ vbc = 0
     /\ jcbs = 0
-    /\ jibs = 0
-    /\ nfTotal = 0
-    /\ supplierReceived = 0
-    /\ treasurySplit = 0
-    /\ buyerCredit = 0
+    /\ jibsState = 0
+    /\ jibsCity = 0
+    /\ destStateCode = "UNSET"
+    /\ destCityCode = "UNSET"
+    /\ originCityIbs = 0
+    /\ invoiceTotal = 0
+    /\ supplierNetCash = 0
+    /\ federalSplit = 0
+    /\ destStateSplit = 0
+    /\ destCitySplit = 0
+    /\ buyerIvaCredit = 0
 
 RunSapPricingProcedure ==
     /\ docStatus = "draft"
-    /\ LET netAfterDiscount == pr00 - discount
-           calcIcms == (netAfterDiscount * icmsRate) \div 100
-           calcIs == IF itemClass = "SELETIVO"
-                     THEN (netAfterDiscount * SeletivoPermille2027) \div 1000
+    /\ LET net == pr00 - discount
+           isService == regime = "MUNICIPAL_ISS_ST_RET"
+           hasSt == regime \in {"STATE_ICMS_ST_MVA40", "EXCISE_AND_ICMS_ST"}
+           hasExcise == regime = "EXCISE_AND_ICMS_ST"
+           calcIs == IF hasExcise
+                     THEN (net * ExcisePermille2027) \div 1000
                      ELSE 0
-           calcVbc == IF itemClass = "ISENTO_CBS_IBS"
-                      THEN 0
-                      ELSE IF LegacyBaseBug
-                           THEN netAfterDiscount + calcIs + calcIcms
-                           ELSE netAfterDiscount + calcIs
-           calcCbs == (calcVbc * CbsPermille2027) \div 1000
-           calcIbs == (calcVbc * IbsTestPermille2027) \div 1000
+           calcIcmsOwn == IF isService
+                          THEN 0
+                          ELSE (net * OriginIcmsRate(route)) \div 100
+           stPresumedBase == ((net + calcIs) * (100 + MvaPercent)) \div 100
+           calcIcmsSt == IF hasSt
+                         THEN ((stPresumedBase * DestInternalIcmsRate(route)) \div 100) - calcIcmsOwn
+                         ELSE 0
+           calcIssRet == IF isService
+                         THEN (net * IssRetPercent) \div 100
+                         ELSE 0
+           calcVbc == IF LegacyStBaseBug
+                      THEN net + calcIs + calcIcmsSt + calcIssRet
+                      ELSE net + calcIs
+           calcCbs == (calcVbc * CbsBps2027) \div 10000
+           calcIbsState == (calcVbc * IbsStateBps2027) \div 10000
+           calcIbsCity == (calcVbc * IbsCityBps2027) \div 10000
        IN /\ docStatus' = "priced"
-          /\ jicms' = calcIcms
+          /\ jicmsOwn' = calcIcmsOwn
+          /\ jicmsSt' = calcIcmsSt
+          /\ jissRet' = calcIssRet
           /\ jsel' = calcIs
           /\ jpis' = 0
           /\ jcof' = 0
           /\ vbc' = calcVbc
           /\ jcbs' = calcCbs
-          /\ jibs' = calcIbs
-          /\ nfTotal' = netAfterDiscount + calcIs + calcCbs + calcIbs
-          /\ UNCHANGED <<itemClass, icmsRate, pr00, discount, supplierReceived, treasurySplit, buyerCredit>>
+          /\ jibsState' = calcIbsState
+          /\ jibsCity' = calcIbsCity
+          /\ destStateCode' = DestStateOf(route)
+          /\ destCityCode' = DestCityOf(route)
+          /\ originCityIbs' = 0
+          /\ invoiceTotal' = net + calcIs + calcIcmsSt + calcCbs + calcIbsState + calcIbsCity
+          /\ UNCHANGED <<
+              route, regime, pr00, discount,
+              supplierNetCash, federalSplit, destStateSplit, destCitySplit, buyerIvaCredit
+             >>
 
-IssueNotaFiscal2027 ==
+IssueElectronicInvoice2027 ==
     /\ docStatus = "priced"
     /\ docStatus' = "billed"
     /\ UNCHANGED <<
-        itemClass, icmsRate, pr00, discount,
-        jicms, jsel, jpis, jcof, vbc, jcbs, jibs,
-        nfTotal, supplierReceived, treasurySplit, buyerCredit
+        route, regime, pr00, discount,
+        jicmsOwn, jicmsSt, jissRet, jsel, jpis, jcof,
+        vbc, jcbs, jibsState, jibsCity,
+        destStateCode, destCityCode, originCityIbs,
+        invoiceTotal, supplierNetCash, federalSplit,
+        destStateSplit, destCitySplit, buyerIvaCredit
        >>
 
 SettleViaSplitPayment ==
     /\ docStatus = "billed"
-    /\ LET taxSplit == jcbs + jibs
+    /\ LET ivaTotal == jcbs + jibsState + jibsCity
+           withheldTotal == ivaTotal + jissRet
        IN /\ docStatus' = "settled_split"
-          /\ treasurySplit' = taxSplit
-          /\ supplierReceived' = nfTotal - taxSplit
-          /\ buyerCredit' = taxSplit
+          /\ federalSplit' = jcbs
+          /\ destStateSplit' = jibsState
+          /\ destCitySplit' = jibsCity + jissRet
+          /\ supplierNetCash' = invoiceTotal - withheldTotal
+          /\ buyerIvaCredit' = ivaTotal
           /\ UNCHANGED <<
-              itemClass, icmsRate, pr00, discount,
-              jicms, jsel, jpis, jcof, vbc, jcbs, jibs, nfTotal
+              route, regime, pr00, discount,
+              jicmsOwn, jicmsSt, jissRet, jsel, jpis, jcof,
+              vbc, jcbs, jibsState, jibsCity,
+              destStateCode, destCityCode, originCityIbs, invoiceTotal
              >>
 
 Completed ==
@@ -106,28 +177,35 @@ Completed ==
 
 Next ==
     \/ RunSapPricingProcedure
-    \/ IssueNotaFiscal2027
+    \/ IssueElectronicInvoice2027
     \/ SettleViaSplitPayment
     \/ Completed
 
 PisCofinsExtinguished2027 ==
     docStatus # "draft" => (jpis = 0 /\ jcof = 0)
 
-PorForaNonCascadingBase ==
-    (docStatus # "draft" /\ itemClass # "ISENTO_CBS_IBS") =>
+NoStOrIssCascadingIntoVbc ==
+    docStatus # "draft" =>
         vbc = (pr00 - discount) + jsel
 
-IbsTestRate2027Exact ==
-    (docStatus # "draft" /\ itemClass # "ISENTO_CBS_IBS") =>
-        jibs = (vbc * IbsTestPermille2027) \div 1000
+FederativeDestinationRouting ==
+    docStatus # "draft" =>
+        /\ originCityIbs = 0
+        /\ destStateCode = DestStateOf(route)
+        /\ destCityCode = DestCityOf(route)
+        /\ destCityCode # "SAO_PAULO_CAPITAL"
+        /\ jibsState = (vbc * IbsStateBps2027) \div 10000
+        /\ jibsCity = (vbc * IbsCityBps2027) \div 10000
 
-SplitPaymentConservation ==
+SplitPaymentFederativeConservation ==
     docStatus = "settled_split" =>
-        /\ supplierReceived + treasurySplit = nfTotal
-        /\ treasurySplit = jcbs + jibs
+        /\ supplierNetCash + federalSplit + destStateSplit + destCitySplit = invoiceTotal
+        /\ federalSplit = jcbs
+        /\ destStateSplit = jibsState
+        /\ destCitySplit = jibsCity + jissRet
 
-CreditLockedUntilSplitSettlement ==
-    buyerCredit > 0 =>
+BuyerCreditExcludesStAndIss ==
+    buyerIvaCredit > 0 =>
         /\ docStatus = "settled_split"
-        /\ buyerCredit = treasurySplit
+        /\ buyerIvaCredit = jcbs + jibsState + jibsCity
 ====

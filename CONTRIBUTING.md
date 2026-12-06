@@ -1,17 +1,25 @@
 # Contributing to `tlc-rs`
 
 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))** maintains `tlc-rs` under strict architectural and behavioral-oracle contracts.
-External contributors submit changes exclusively through forks and pull requests against `main`.
+Contributors submit changes through a Linux-inspired release train (`feat/*` and `fix/*` -> `next` -> `rc/vX.Y.Z` -> `main`).
 
 ---
 
-## 1. Branch Protection and Merge Governance
+## 1. Linux-Inspired Branch Topology and Merge Governance
 
-1. **No Direct Pushes to `main`**: Repository rulesets block direct pushes, force-pushes, and branch deletions on `main` for everyone, including administrators.
-2. **Mandatory Code Owner Approval**: [`.github/CODEOWNERS`](.github/CODEOWNERS) requires explicit approval from `@samuraisatoshi` (or delegated code owners) on every pull request.
-3. **Mandatory CI Gates**: Every pull request must pass the `fmt + clippy + test + PlusCal rulers` check in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-4. **Linear Squash History**: Pull requests merge into `main` via **Squash Merge** only and delete the source branch automatically.
-5. **Delegating Maintainership**: To grant review authority to another maintainer or team, add their GitHub handle to [`.github/CODEOWNERS`](.github/CODEOWNERS) via pull request.
+| Tier | Branch Pattern | Role | Permitted Pull Requests |
+| :--- | :--- | :--- | :--- |
+| **Subsystem Topic** | `feat/<subsys>-<topic>`, `fix/<subsys>-<defect>` | Short-lived contributor worktree. | Targets `next` (Merge Window) or `rc/vX.Y.Z` (Stabilization). |
+| **Integration Tree** | `next` | Linux-next integration branch. | Validated features, refactors, performance work, and tooling updates. |
+| **Release Candidate** | `rc/vX.Y.Z` | Stabilization freeze branch. | Defect fixes with `Fixes: <sha>`, security hardening, parity fixes, and docs. |
+| **Sovereign Mainline** | `main` | Immutable production release line. | Single Release Promotion PR (`rc/vX.Y.Z -> main`) after full validation. |
+
+1. **Protected Branches (`main`, `next`, `rc/*`)**: Repository rulesets block direct pushes, force-pushes, and deletions on `main`, `next`, and `rc/*`.
+2. **No Routine Pull Requests to `main`**: Submit everyday feature and fix Pull Requests to `next` or `rc/vX.Y.Z`, not `main`.
+3. **Mandatory Code Owner Approval**: [`.github/CODEOWNERS`](.github/CODEOWNERS) requires explicit approval from `@samuraisatoshi` (or delegated code owners) on every Pull Request.
+4. **Mandatory CI Gates**: Every Pull Request must pass the `fmt + clippy + test + PlusCal rulers` check in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+5. **Linear Squash History**: Pull Requests merge via **Squash Merge** only and delete short-lived topic branches automatically.
+6. **Release Tags Only on `main`**: Cut official `vX.Y.Z` tags only on `main` after explicit owner sign-off and `Cargo.toml` alignment.
 
 ---
 
@@ -37,7 +45,7 @@ Every bug report or semantic change must include an executable command and compa
 
 ## 4. Contribution Procedure
 
-1. Fork `samuraisatoshi/tlc-rs` on GitHub and create a topic branch from `main`.
+1. Fork `samuraisatoshi/tlc-rs` and create a topic branch (`feat/<subsys>-<topic>` or `fix/<subsys>-<defect>`) from `next` (or `rc/vX.Y.Z` for RC fixes).
 2. Implement your change while keeping every `.rs` file at or below `550` lines.
 3. Run all mandatory local gates before opening a pull request:
 
@@ -61,18 +69,17 @@ cargo run --release -q -p xtask -- pcal-crc --corpus corpus/pcal-examples
 ./target/release/xtask cli-check --binary target/release/tlc-rs --work /tmp/tlc-cli-check
 ```
 
-5. Open a pull request against `main` and complete every item in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
+5. Open a pull request against `next` (or `rc/vX.Y.Z` with a `Fixes: <sha>` trailer) and complete [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
 
 ---
 
-## 5. Activating Native `main` Rulesets After Switching Visibility to Public
+## 5. Applying Repository Rulesets (`main`, `next`, `rc/*`)
 
-GitHub Free unlocks native Repository Rulesets as soon as repository visibility changes from `Private` to `Public`.
-Immediately after switching visibility to `Public`, run:
+Run the ruleset provisioning script whenever repository branch governance changes:
 
 ```sh
 ./.github/scripts/enable-main-protection.sh
 ```
 
-The script configures Squash-only merges, enables Private Vulnerability Reporting, and enforces pull-request and CI gates on `main`.
+The script configures Squash-only merges, enables Private Vulnerability Reporting, and enforces pull-request and CI gates across `main`, `next`, and `rc/*`.
 All non-admin pull requests also require explicit Code Owner review approval.

@@ -38,7 +38,7 @@ upsert_ruleset() {
   fi
 }
 
-echo "[4/4] Applying two-layer main branch rulesets..."
+echo "[4/4] Applying Linux-inspired branch rulesets (main, next, rc/*)..."
 
 RULESET_MANDATORY_PR_CI="$(cat <<JSON
 {
@@ -116,8 +116,86 @@ RULESET_CODEOWNER_APPROVAL="$(cat <<'JSON'
 JSON
 )"
 
+RULESET_NEXT_RC_PR_CI="$(cat <<JSON
+{
+  "name": "next-and-rc-mandatory-pr-and-ci",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/next", "refs/heads/rc/*"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "required_linear_history" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": true,
+        "required_status_checks": [
+          { "context": "$CHECK_CONTEXT" }
+        ]
+      }
+    }
+  ]
+}
+JSON
+)"
+
+RULESET_NEXT_RC_CODEOWNER="$(cat <<'JSON'
+{
+  "name": "next-and-rc-codeowner-approval",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    {
+      "actor_id": 5,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "pull_request"
+    }
+  ],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/next", "refs/heads/rc/*"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
+        "required_review_thread_resolution": true,
+        "allowed_merge_methods": ["squash"]
+      }
+    }
+  ]
+}
+JSON
+)"
+
 upsert_ruleset "main-mandatory-pr-and-ci" "$RULESET_MANDATORY_PR_CI"
 upsert_ruleset "main-codeowner-approval" "$RULESET_CODEOWNER_APPROVAL"
+upsert_ruleset "next-and-rc-mandatory-pr-and-ci" "$RULESET_NEXT_RC_PR_CI"
+upsert_ruleset "next-and-rc-codeowner-approval" "$RULESET_NEXT_RC_CODEOWNER"
 
-echo "SUCCESS: '$REPO' main branch protection rulesets are active."
+echo "SUCCESS: '$REPO' branch protection rulesets (main, next, rc/*) are active."
 gh api "repos/$REPO/rulesets" --jq '.[] | {id, name, enforcement}'

@@ -9,3 +9,4 @@
 - [02-Install-Addons-By-Harness-LLM](./02-Install-Addons-By-Harness-LLM.md): Selective add-on and plugin installation per AI harness type.
 - [03-Configuration-Global-And-Project-LLM](./03-Configuration-Global-And-Project-LLM.md): Global vs per-project configuration schemas and MCP security confinement.
 - [04-Quick-Guide-LLM](./04-Quick-Guide-LLM.md): Operational playbook for SANY, PlusCal, TLC `5W2H`, and Mermaid statecharts.
+- [05-Release-Governance-LLM](./05-Release-Governance-LLM.md): Linux-inspired `next` -> `rc/vX.Y.Z` -> `main` branch and release governance.

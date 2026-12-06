@@ -54,7 +54,8 @@ jobs:
             01-Install-tlc-rs.md 01-Install-tlc-rs-LLM.md \
             02-Install-Addons-By-Harness.md 02-Install-Addons-By-Harness-LLM.md \
             03-Configuration-Global-And-Project.md 03-Configuration-Global-And-Project-LLM.md \
-            04-Quick-Guide.md 04-Quick-Guide-LLM.md; do
+            04-Quick-Guide.md 04-Quick-Guide-LLM.md \
+            05-Release-Governance.md 05-Release-Governance-LLM.md; do
             test -f "wiki/${required}"
           done
 

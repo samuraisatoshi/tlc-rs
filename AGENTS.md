@@ -23,3 +23,13 @@
 1. Do not modify files or branches outside the active workspace repository.
 2. Preserve `100%` classic CLI behavior (`tlc-rs [options] <Spec>`) with zero external crates (`0` dependencies) and `LOC <= 550`.
 3. Do not include code comments in added or modified Rust source lines.
+
+## 4. Linux-Inspired Branch and Release Governance
+
+1. Branch topic work (`feat/<subsys>-<topic>`, `fix/<subsys>-<defect>`) from `next` or `rc/vX.Y.Z`.
+2. Open routine Pull Requests against `next` during the Merge Window.
+3. Open stabilization Pull Requests against `rc/vX.Y.Z` during the Release Candidate freeze.
+4. Do not open routine feature or defect Pull Requests directly against `main`.
+5. Restrict `rc/vX.Y.Z` Pull Requests to defect fixes (`Fixes: <sha>`), security hardening, parity fixes, and documentation.
+6. Promote `rc/vX.Y.Z` to `main` through one Release Promotion Pull Request after all release gates pass.
+7. Do not create any Git tag or GitHub Release without an explicit owner command naming `vX.Y.Z`.

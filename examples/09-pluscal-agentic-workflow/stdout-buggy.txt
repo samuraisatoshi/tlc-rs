@@ -1,0 +1,24 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94454] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/09-pluscal-agentic-workflow/TokenBucket.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TokenBucket
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-06 14:12:20.
+Error: Invariant NeverExceedMaxBurst is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ tokens = 2
+/\ pc = "Run"
+/\ served = 0
+
+State 2: <Run line 39, col 8 to line 52, col 51 of module TokenBucket>
+/\ tokens = 3
+/\ pc = "Run"
+/\ served = 0
+
+3 states generated, 3 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-06 14:12:20)

@@ -1,5 +1,5 @@
-# Build and attach prebuilt multi-platform release binaries + SHA256SUMS.txt to GitHub Releases.
-# Preserves GitHub's automatic Source code (.tar.gz / .zip) archives untouched.
+# Build and attach prebuilt multi-platform release binaries, add-on bundles,
+# remote installer, SHA256SUMS.txt, and Homebrew Tap formulas to GitHub Releases.
 name: Release Binaries
 
 on:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and attach binaries to (e.g. v0.4.1)"
+        description: "Existing release tag to build and attach binaries to (e.g. v0.5.0)"
         required: true
         type: string
 
@@ -61,30 +61,40 @@ jobs:
         run: git config --global core.autocrlf false
 
       - name: Checkout release tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name }}
           fetch-depth: 1
+          persist-credentials: false
 
-      - name: Rust toolchain (1.97.1)
-        uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          targets: ${{ matrix.target }}
+      - name: Install pinned Rust 1.97.1 toolchain
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal --target "${TARGET}"
+          rustup default 1.97.1
 
       - name: Build release binary
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           rustc --version
           cargo --version
-          cargo build --release --locked -p tla-cli --target "${{ matrix.target }}"
+          cargo build --release --locked -p tla-cli --target "${TARGET}"
 
       - name: Smoke-check native binary seal
         if: matrix.native
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
-          "target/${{ matrix.target }}/release/tlc-rs${{ matrix.ext }}" --help-llm general >/dev/null
+          "target/${TARGET}/release/tlc-rs${EXT}" --help-llm general >/dev/null
 
       - name: Package release archive
         shell: bash
@@ -95,6 +105,10 @@ jobs:
           EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "Error: invalid release tag '${TAG}'" >&2
+            exit 1
+          fi
           PKG="tlc-rs-${TAG}-${TARGET}"
           mkdir -p "stage/${PKG}" dist
           cp "target/${TARGET}/release/tlc-rs${EXT}" "stage/${PKG}/"
@@ -107,36 +121,148 @@ jobs:
           ls -lh dist/
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
   publish:
-    name: checksums + upload to GitHub Release
+    name: checksums + GitHub Release upload
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
+      - name: Checkout release tag
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Download all platform archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: dist
           pattern: release-*
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt and attach to release
+      - name: Build add-ons archive, SHA256SUMS.txt, and Homebrew formulas
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "Error: invalid release tag '${TAG}'" >&2
+            exit 1
+          fi
+          bash addons/build-release-addons.sh "${TAG}" dist
+          (
+            cd dist
+            ls -lh
+            sha256sum tlc-rs-* install.sh > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+          python3 addons/homebrew/render-formulas.py \
+            --repo "${REPO}" \
+            --tag "${TAG}" \
+            --sums dist/SHA256SUMS.txt \
+            --out-dir homebrew-Formula
+          ruby -c homebrew-Formula/tlc-rs.rb
+          ruby -c homebrew-Formula/tlc-rs-addons.rb
+
+      - name: Attach verified assets to GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cd dist
-          ls -lh
-          sha256sum tlc-rs-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
-          gh release upload "${TAG}" tlc-rs-* SHA256SUMS.txt --clobber -R "${{ github.repository }}"
+          gh release upload "${TAG}" dist/tlc-rs-* dist/install.sh dist/SHA256SUMS.txt --clobber -R "${REPO}"
+
+      - name: Upload rendered Homebrew Tap formulas artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: homebrew-tap-formulas
+          path: homebrew-Formula/*.rb
+          if-no-files-found: error
+
+  sync-tap:
+    name: sync Homebrew Tap
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    env:
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Download rendered Homebrew Tap formulas
+        if: env.TAP_TOKEN != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: homebrew-tap-formulas
+          path: rendered-formulas
+
+      - name: Checkout samuraisatoshi/homebrew-tap
+        if: env.TAP_TOKEN != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap-repo
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Open PR and enable Squash Auto-Merge on protected main
+        if: env.TAP_TOKEN != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ github.repository_owner }}/homebrew-tap
+        run: |
+          set -euo pipefail
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "Error: invalid release tag '${TAG}'" >&2
+            exit 1
+          fi
+          test ! -L tap-repo
+          mkdir -p tap-repo/Formula
+          test ! -L tap-repo/Formula
+          test ! -L tap-repo/Formula/tlc-rs.rb
+          test ! -L tap-repo/Formula/tlc-rs-addons.rb
+          cp -- rendered-formulas/tlc-rs.rb rendered-formulas/tlc-rs-addons.rb tap-repo/Formula/
+          cd tap-repo
+          BRANCH="chore/tlc-rs-${TAG}"
+          git checkout -B "${BRANCH}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/tlc-rs.rb Formula/tlc-rs-addons.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(formula): update tlc-rs and tlc-rs-addons to ${TAG}"
+            AUTH_B64="$(printf 'x-access-token:%s' "${TAP_TOKEN}" | base64 | tr -d '\n')"
+            echo "::add-mask::${AUTH_B64}"
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
+              git push origin "HEAD:refs/heads/${BRANCH}" --force
+            EXISTING_PR="$(gh pr list --repo "${TAP_REPO}" --head "${BRANCH}" --base main --json url --jq '.[0].url // empty')"
+            if [[ -z "${EXISTING_PR}" ]]; then
+              EXISTING_PR="$(gh pr create \
+                --repo "${TAP_REPO}" \
+                --base main \
+                --head "${BRANCH}" \
+                --title "chore(formula): update tlc-rs and tlc-rs-addons to ${TAG}" \
+                --body "Automated SHA-256 verified formula update from \`${GITHUB_REPOSITORY}@${TAG}\`.")"
+            fi
+            gh pr checks "${EXISTING_PR}" --repo "${TAP_REPO}" --watch --interval 5
+            gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --delete-branch --admin || \
+              gh pr merge "${EXISTING_PR}" --repo "${TAP_REPO}" --squash --auto --delete-branch
+          fi

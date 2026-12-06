@@ -17,6 +17,7 @@ mod simulate;
 mod tlcrs;
 
 use environment::fill_priority;
+#[cfg(test)]
 use numbers::{parse_int, parse_long};
 use requests::{help_llm_request, help_request};
 
@@ -102,8 +103,7 @@ pub struct RunOptions {
     /// A prioridade do processo (`--tlcrs-priority` e `TLCRS_PRIORITY`, card 026): sem pedido, a
     /// do sistema. Não muda a saída e por isso não entra no hash do trabalho.
     pub priority: Option<crate::priority::Level>,
-    /// As opções explícitas que mudam a saída, com o texto que o usuário deu: o que entra no hash
-    /// do trabalho (card 020). Se uma se repete, a última vale.
+    pub llm_ux: crate::llm::Requested,
     pub hashed: Vec<(String, String)>,
 }
 
@@ -116,19 +116,27 @@ pub enum Parsed {
     Run(RunOptions),
     /// `-h`, `-help` ou `--help` em qualquer lugar da linha: a ajuda para agents (card 022) do
     /// tópico que vem antes do pedido, se houver, com a saída 0.
-    Help { topic: Option<String> },
+    Help {
+        topic: Option<String>,
+    },
     /// `--help-llm <palavras>` em qualquer lugar da linha (card 027): a ajuda para agents pedida
     /// por palavras (comando, opção, argumentos); tudo o que vem depois de `--help-llm` é o pedido.
-    HelpLlm { words: Vec<String> },
+    HelpLlm {
+        words: Vec<String>,
+    },
     /// `--tlcrs-runs ...` como primeiro argumento: o comando que lista, mostra e limpa o histórico
     /// (card 020), com a pasta pedida na linha, se foi.
     Runs {
         home: Option<String>,
         command: crate::history::command::Command,
     },
+    Subcommand(crate::subcmd::Command),
     /// O jar recusa a linha: o que ele escreveu antes de recusar e a mensagem de erro de uso (já
     /// com o texto "Error: ...").
-    Usage { notes: Vec<String>, message: String },
+    Usage {
+        notes: Vec<String>,
+        message: String,
+    },
     /// O jar aceita a linha, mas ela pede o que o binário não executa: cada pedido, em ordem.
     Unsupported(Vec<String>),
 }
@@ -155,6 +163,15 @@ pub fn parse_in(args: &[String], lookup: &dyn Fn(&str) -> Option<String>) -> Par
                 home: parsed.home,
                 command: parsed.command,
             },
+            Err(message) => Parsed::Usage {
+                notes: Vec::new(),
+                message,
+            },
+        };
+    }
+    if let Some(sub) = crate::subcmd::try_parse(args, lookup) {
+        return match sub {
+            Ok(cmd) => Parsed::Subcommand(cmd),
             Err(message) => Parsed::Usage {
                 notes: Vec::new(),
                 message,
@@ -200,6 +217,7 @@ pub fn parse_in(args: &[String], lookup: &dyn Fn(&str) -> Option<String>) -> Par
         limits: Requested::default(),
         history: history_request::Requested::default(),
         priority: None,
+        llm_ux: crate::llm::Requested::default(),
         hashed: Vec::new(),
     };
     match reader.read() {
@@ -261,6 +279,7 @@ struct Reader<'a> {
     limits: Requested,
     history: history_request::Requested,
     priority: Option<crate::priority::Level>,
+    llm_ux: crate::llm::Requested,
     hashed: Vec<(String, String)>,
 }
 
@@ -283,7 +302,8 @@ impl Reader<'_> {
         };
         let filled = limits::fill_from_environment(&mut self.limits, lookup)
             .and_then(|()| history_request::fill_from_environment(&mut self.history, lookup))
-            .and_then(|()| fill_priority(&mut self.priority, lookup));
+            .and_then(|()| fill_priority(&mut self.priority, lookup))
+            .and_then(|()| self.llm_ux.fill_from_environment(lookup));
         if let Err(message) = filled {
             return Parsed::Usage {
                 notes: self.notes,
@@ -337,6 +357,7 @@ impl Reader<'_> {
             limits: self.limits,
             history: self.history,
             priority: self.priority,
+            llm_ux: self.llm_ux,
             hashed: self.hashed,
         })
     }
@@ -446,43 +467,9 @@ impl Reader<'_> {
             "-dump" => self.dump()?,
             "-coverage" => self.coverage()?,
             "-checkpoint" => self.checkpoint()?,
-            // O jar só usa o valor no simulador (`traceDepth`); no model checking não muda nada.
-            "-depth" => {
-                let Some(text) = self.value() else {
-                    return usage("Error: trace length required.");
-                };
-                let Some(depth) = parse_int(&text) else {
-                    return usage(format!(
-                        "Error: An integer for trace length required. But encountered {text}"
-                    ));
-                };
-                self.depth = Some(depth);
-            }
-            "-seed" => match self.value() {
-                Some(text) => match parse_long(&text) {
-                    Some(seed) => {
-                        self.seed = Some(seed);
-                        self.hashed.push(("-seed".to_string(), seed.to_string()));
-                    }
-                    None => {
-                        return usage(format!(
-                            "Error: An integer for seed required. But encountered {text}"
-                        ))
-                    }
-                },
-                None => return usage("Error: seed required."),
-            },
-            "-aril" => match self.value() {
-                Some(text) => match parse_long(&text) {
-                    Some(aril) => self.aril = Some(aril),
-                    None => {
-                        return usage(format!(
-                            "Error: An integer for aril required. But encountered {text}"
-                        ))
-                    }
-                },
-                None => return usage("Error: aril required."),
-            },
+            "-depth" => self.depth_opt()?,
+            "-seed" => self.seed_opt()?,
+            "-aril" => self.aril_opt()?,
             "-maxSetSize" => self.max_set_size()?,
             "-recover" => match self.value() {
                 Some(dir) => {

@@ -96,10 +96,22 @@ impl Checker {
         drop(sender);
         // Repassa as linhas enquanto as threads trabalham; depois de todas terminarem, o canal
         // fecha e o resto sai no laço.
+        let mut ticks = 0u32;
+        let mut msg_ticks = 0u32;
         loop {
             match receiver.recv_timeout(std::time::Duration::from_millis(1)) {
-                Ok((stream, text)) => tla_msg::sink::push_record(stream, &text),
+                Ok((stream, text)) => {
+                    tla_msg::sink::push_record(stream, &text);
+                    msg_ticks = msg_ticks.wrapping_add(1);
+                    if msg_ticks.is_multiple_of(256) {
+                        shared.publish_telemetry(self.initial_states, threads);
+                    }
+                }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    ticks = ticks.wrapping_add(1);
+                    if ticks.is_multiple_of(50) {
+                        shared.publish_telemetry(self.initial_states, threads);
+                    }
                     if handles.iter().all(|handle| handle.is_finished()) {
                         break;
                     }
@@ -173,7 +185,10 @@ fn worker(
         if shared.stop.load(Ordering::Acquire) {
             break;
         }
-        if tla_msg::limits::stopped() {
+        if tla_msg::limits::stopped() || tla_msg::telemetry::state().pause_requested() {
+            if tla_msg::telemetry::state().pause_requested() {
+                tla_msg::limits::state().trip(tla_msg::limits::Kind::Pause, 0, 0);
+            }
             shared.fail(Fault::Limit);
             break;
         }
@@ -199,15 +214,28 @@ fn worker(
             local_pending.extend(pending);
             // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
-            if shared.stop.load(Ordering::Acquire) {
-                // O estado em mãos e os do lote que sobraram não serão expandidos: saem da conta.
+            if shared.stop.load(Ordering::Acquire) || tla_msg::telemetry::state().pause_requested()
+            {
+                if tla_msg::telemetry::state().pause_requested() {
+                    tla_msg::limits::state().trip(tla_msg::limits::Kind::Pause, 0, 0);
+                    shared.fail(Fault::Limit);
+                }
+                let leftover: Vec<Entry> = rest.collect();
+                let extra_done = if tla_msg::telemetry::state().pause_requested() {
+                    0
+                } else {
+                    leftover.len()
+                };
                 shared.commit_batch(
                     worker_id,
                     local_pending,
-                    done_since_commit + rest.len(),
+                    done_since_commit + extra_done,
                     generated_since_commit,
                     drop_last_pending,
                 );
+                if tla_msg::telemetry::state().pause_requested() {
+                    shared.requeue_unexpanded(worker_id, leftover);
+                }
                 break 'search;
             }
             if tla_eval::modules::stop_requested() {

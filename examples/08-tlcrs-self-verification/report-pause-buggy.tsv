@@ -1,0 +1,12 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant TraceNeverSelfParented is violated.
+WHERE	spec=TlcrsPauseCheckpoint.tla:100:5	cfg=TlcrsPauseCheckpoint_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=4	depth=4
+WHO	action=FlushRestBatch	changed_vars=pauseSignal,pc,restBatch,traceParent,queue,stage	dead_actions=-	workers=1
+HOW_MUCH	gen=13	dist=11	queue=5	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=4
+HOW	Inspect TlcrsPauseCheckpoint.tla:100:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TlcrsPauseCheckpoint_Buggy.cfg TlcrsPauseCheckpoint
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	restBatch={2}; current=0; chkptSaved=FALSE; pc="pop"; hardKilled=FALSE; timeLimitHit=FALSE; traceParent=<<0, 1, 0>>; queue={1}; stage="bfs"; pauseSignal=FALSE; fps={1, 2}
+STEP_DELTA	2	RequestPause	TlcrsPauseCheckpoint.tla:42:5	pauseSignal=TRUE
+STEP_DELTA	3	BoundaryStopFromPop	TlcrsPauseCheckpoint.tla:93:5	pc="flush_rest"
+STEP_DELTA	4	FlushRestBatch	TlcrsPauseCheckpoint.tla:100:5	restBatch={}; pc="halted"; traceParent=<<0, 2, 0>>; queue={1, 2}; stage="checkpoint"

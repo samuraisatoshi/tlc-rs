@@ -11,7 +11,7 @@ const DEFAULT_LIMIT: usize = 50;
 /// O menor prefixo de hash aceito.
 const MIN_PREFIX: usize = 4;
 /// Quantos caracteres do hash a tabela mostra.
-const SHOWN_HASH: usize = 12;
+pub(super) const SHOWN_HASH: usize = 12;
 
 /// O que `clean` apaga.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +38,7 @@ pub enum Command {
         selector: Selector,
         dry_run: bool,
     },
+    Live(super::live_cmd::LiveCommand),
 }
 
 /// Qual arquivo guardado `show` imprime.
@@ -70,7 +71,7 @@ fn usage(message: impl Into<String>) -> String {
 pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let Some((name, rest)) = args.split_first() else {
         return Err(usage(
-            "expect list, show or clean after --tlcrs-runs (see: tlc-rs --tlcrs-runs -h)",
+            "expect list, show, summary, query, stop, pause, watch or clean after --tlcrs-runs (see: tlc-rs --tlcrs-runs -h)",
         ));
     };
     let mut home = None;
@@ -92,7 +93,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                     .ok_or_else(|| usage(format!("expect a value for the {arg} option.")))?;
                 flags.push((arg, Some(value)));
             }
-            "--stdout" | "--stderr" | "--dry-run" | "--all" => flags.push((arg, None)),
+            "--stdout" | "--stderr" | "--dry-run" | "--all" | "--once" => flags.push((arg, None)),
             other if other.starts_with("--") => {
                 return Err(usage(format!(
                     "unrecognized option for --tlcrs-runs {name}: {other}"
@@ -105,11 +106,14 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         "list" => list_command(&words, &flags)?,
         "show" => show_command(&words, &flags)?,
         "clean" => clean_command(&words, &flags)?,
-        other => {
-            return Err(usage(format!(
-                "unknown command {other} for --tlcrs-runs: use list, show or clean"
-            )))
-        }
+        other => match super::live_cmd::parse_subcommand(other, &words, &flags)? {
+            Some(cmd) => Command::Live(cmd),
+            None => {
+                return Err(usage(format!(
+                    "unknown command {other} for --tlcrs-runs: use list, show, clean, query, summary, stop, pause or watch"
+                )))
+            }
+        },
     };
     Ok(Parsed { command, home })
 }
@@ -218,11 +222,11 @@ pub fn execute(home: &Home, command: &Command, now_unix: i64) -> Result<Report, 
         Command::List { hash, limit } => list(&found, hash.as_deref(), *limit),
         Command::Show { hash, run, stream } => show(&found, hash, run.as_deref(), *stream),
         Command::Clean { selector, dry_run } => clean(home, &found, selector, *dry_run, now_unix),
+        Command::Live(cmd) => super::live_cmd::execute(home, &found, cmd),
     }
 }
 
-/// O hash inteiro a que um prefixo se refere, entre os hashes que há.
-fn resolve_hash(prefix: &str, found: &Scan) -> Result<String, String> {
+pub(super) fn resolve_hash(prefix: &str, found: &Scan) -> Result<String, String> {
     if prefix.len() < MIN_PREFIX
         || prefix.len() > 64
         || !prefix

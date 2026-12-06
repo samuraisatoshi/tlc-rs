@@ -16,9 +16,11 @@ pub mod reader;
 pub mod report;
 pub mod token;
 pub mod tokenize;
+pub mod trans;
 pub mod validator;
 
 pub use generate::{generate_module, GenerateError};
+pub use trans::{translate, TranslateOutcome};
 
 /// O AST sem espaço fora das cadeias: o layout do `-writeAST` é do impressor do jar, não é a
 /// estrutura. A comparação é da sequência de tokens; dentro das aspas nada muda.

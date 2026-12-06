@@ -1,0 +1,167 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94441] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/07-sap-pricing-br-2027/SapPricingBr2027.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module SapPricingBr2027
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Computed 8 initial states...
+Computed 16 initial states...
+Finished computing initial states: 32 distinct states generated at 2026-12-06 14:12:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.2E-16
+The coverage statistics at 2026-12-06 14:12:20
+<Init line 83, col 1 to line 83, col 4 of module SapPricingBr2027>: 32:32
+  line 84, col 5 to line 108, col 25 of module SapPricingBr2027: 59
+<RunSapPricingProcedure line 110, col 1 to line 110, col 22 of module SapPricingBr2027>: 32:32
+  line 111, col 5 to line 158, col 15 of module SapPricingBr2027: 960
+  |line 111, col 8 to line 111, col 26 of module SapPricingBr2027: 128
+  |line 112, col 26 to line 112, col 40 of module SapPricingBr2027: 32
+  |line 118, col 22 to line 120, col 27 of module SapPricingBr2027: 64
+  ||line 118, col 25 to line 118, col 33 of module SapPricingBr2027: 192
+  ||line 119, col 27 to line 119, col 73 of module SapPricingBr2027: 16
+  |||line 119, col 28 to line 119, col 62 of module SapPricingBr2027: 16
+  ||||line 119, col 28 to line 119, col 41 of module SapPricingBr2027: 224
+  ||||line 119, col 45 to line 119, col 62 of module SapPricingBr2027: 16
+  |line 122, col 27 to line 124, col 60 of module SapPricingBr2027: 32
+  ||line 122, col 30 to line 122, col 38 of module SapPricingBr2027: 96
+  ||line 124, col 32 to line 124, col 60 of module SapPricingBr2027: 24
+  |||line 124, col 33 to line 124, col 50 of module SapPricingBr2027: 24
+  ||||line 124, col 33 to line 124, col 40 of module SapPricingBr2027: 400
+  ||||line 124, col 44 to line 124, col 50 of module SapPricingBr2027: 144
+  |line 126, col 26 to line 128, col 31 of module SapPricingBr2027: 64
+  ||line 126, col 29 to line 126, col 33 of module SapPricingBr2027: 256
+  ||line 127, col 31 to line 127, col 94 of module SapPricingBr2027: 32
+  |||line 127, col 32 to line 127, col 79 of module SapPricingBr2027: 32
+  ||||line 127, col 33 to line 127, col 69 of module SapPricingBr2027: 32
+  |||||line 127, col 33 to line 127, col 46 of module SapPricingBr2027: 1152
+  |||||line 127, col 50 to line 127, col 69 of module SapPricingBr2027: 32
+  |||line 127, col 84 to line 127, col 94 of module SapPricingBr2027: 1040
+  |line 129, col 26 to line 131, col 31 of module SapPricingBr2027: 32
+  ||line 129, col 29 to line 129, col 37 of module SapPricingBr2027: 96
+  ||line 130, col 31 to line 130, col 67 of module SapPricingBr2027: 8
+  |||line 130, col 32 to line 130, col 57 of module SapPricingBr2027: 8
+  ||||line 130, col 32 to line 130, col 41 of module SapPricingBr2027: 32
+  ||||line 130, col 45 to line 130, col 57 of module SapPricingBr2027: 8
+  |line 132, col 23 to line 134, col 75 of module SapPricingBr2027: 32
+  ||line 132, col 26 to line 132, col 40 of module SapPricingBr2027: 32
+  ||line 134, col 28 to line 134, col 75 of module SapPricingBr2027: 32
+  |||line 134, col 28 to line 134, col 62 of module SapPricingBr2027: 32
+  ||||line 134, col 29 to line 134, col 47 of module SapPricingBr2027: 32
+  |||||line 134, col 29 to line 134, col 38 of module SapPricingBr2027: 128
+  |||||line 134, col 42 to line 134, col 47 of module SapPricingBr2027: 296
+  ||||line 134, col 52 to line 134, col 62 of module SapPricingBr2027: 752
+  |||line 134, col 66 to line 134, col 75 of module SapPricingBr2027: 216
+  |line 135, col 23 to line 135, col 51 of module SapPricingBr2027: 64
+  ||line 39, col 5 to line 39, col 38 of module SapPricingBr2027: 64
+  |||line 39, col 6 to line 39, col 26 of module SapPricingBr2027: 64
+  ||||line 39, col 7 to line 39, col 18 of module SapPricingBr2027: 64
+  |||||line 39, col 7 to line 39, col 12 of module SapPricingBr2027: 3232
+  |||||line 39, col 16 to line 39, col 18 of module SapPricingBr2027: 128
+  |line 137, col 28 to line 137, col 42 of module SapPricingBr2027: 64
+  ||line 137, col 28 to line 137, col 35 of module SapPricingBr2027: 3680
+  |line 138, col 27 to line 138, col 49 of module SapPricingBr2027: 64
+  ||line 138, col 27 to line 138, col 34 of module SapPricingBr2027: 3680
+  ||line 138, col 38 to line 138, col 49 of module SapPricingBr2027: 3808
+  ||line 139, col 14 to line 139, col 34 of module SapPricingBr2027: 0
+  ||line 140, col 14 to line 140, col 36 of module SapPricingBr2027: 0
+  ||line 141, col 14 to line 141, col 34 of module SapPricingBr2027: 0
+  ||line 142, col 14 to line 142, col 34 of module SapPricingBr2027: 0
+  ||line 143, col 14 to line 143, col 27 of module SapPricingBr2027: 0
+  ||line 144, col 14 to line 144, col 22 of module SapPricingBr2027: 0
+  ||line 145, col 14 to line 145, col 22 of module SapPricingBr2027: 0
+  ||line 146, col 14 to line 146, col 27 of module SapPricingBr2027: 0
+  ||line 147, col 14 to line 147, col 28 of module SapPricingBr2027: 0
+  ||line 148, col 14 to line 148, col 38 of module SapPricingBr2027: 0
+  ||line 149, col 14 to line 149, col 36 of module SapPricingBr2027: 0
+  ||line 150, col 14 to line 150, col 48 of module SapPricingBr2027: 0
+  ||line 151, col 14 to line 151, col 46 of module SapPricingBr2027: 0
+  ||line 152, col 14 to line 152, col 31 of module SapPricingBr2027: 0
+  ||line 153, col 14 to line 153, col 100 of module SapPricingBr2027: 0
+<IssueElectronicInvoice2027 line 160, col 1 to line 160, col 26 of module SapPricingBr2027>: 32:32
+  line 161, col 5 to line 170, col 9 of module SapPricingBr2027: 32
+  |line 161, col 8 to line 161, col 27 of module SapPricingBr2027: 128
+  |line 162, col 8 to line 162, col 28 of module SapPricingBr2027: 0
+<SettleViaSplitPayment line 172, col 1 to line 172, col 21 of module SapPricingBr2027>: 32:32
+  line 173, col 5 to line 187, col 15 of module SapPricingBr2027: 352
+  |line 173, col 8 to line 173, col 27 of module SapPricingBr2027: 128
+  |line 174, col 24 to line 174, col 50 of module SapPricingBr2027: 64
+  ||line 175, col 14 to line 175, col 41 of module SapPricingBr2027: 0
+  ||line 176, col 14 to line 176, col 36 of module SapPricingBr2027: 0
+  ||line 177, col 14 to line 177, col 43 of module SapPricingBr2027: 0
+  ||line 178, col 14 to line 178, col 41 of module SapPricingBr2027: 0
+  ||line 179, col 14 to line 179, col 40 of module SapPricingBr2027: 0
+  ||line 180, col 14 to line 180, col 65 of module SapPricingBr2027: 0
+  ||line 181, col 14 to line 181, col 39 of module SapPricingBr2027: 0
+<Completed line 189, col 1 to line 189, col 9 of module SapPricingBr2027>: 0:32
+  line 190, col 5 to line 191, col 21 of module SapPricingBr2027: 32
+  |line 190, col 8 to line 190, col 34 of module SapPricingBr2027: 128
+<TypeOK line 199, col 1 to line 199, col 6 of module SapPricingBr2027>
+  line 200, col 5 to line 210, col 51 of module SapPricingBr2027: 128
+<PisCofinsExtinguished2027 line 212, col 1 to line 212, col 25 of module SapPricingBr2027>
+  line 213, col 5 to line 213, col 49 of module SapPricingBr2027: 128
+  |line 213, col 5 to line 213, col 23 of module SapPricingBr2027: 128
+  |line 213, col 29 to line 213, col 48 of module SapPricingBr2027: 96
+<LegacyTaxesAndStExcludedFromVbc line 215, col 1 to line 215, col 31 of module SapPricingBr2027>
+  line 216, col 5 to line 217, col 59 of module SapPricingBr2027: 128
+  |line 216, col 5 to line 216, col 23 of module SapPricingBr2027: 128
+  |line 217, col 9 to line 217, col 59 of module SapPricingBr2027: 96
+<InterstateMvaAjustadaApplied line 219, col 1 to line 219, col 28 of module SapPricingBr2027>
+  line 220, col 5 to line 223, col 37 of module SapPricingBr2027: 128
+  |line 220, col 6 to line 220, col 111 of module SapPricingBr2027: 128
+  ||line 220, col 6 to line 220, col 53 of module SapPricingBr2027: 128
+  |||line 220, col 6 to line 220, col 24 of module SapPricingBr2027: 128
+  |||line 220, col 29 to line 220, col 53 of module SapPricingBr2027: 96
+  ||line 220, col 58 to line 220, col 111 of module SapPricingBr2027: 48
+  |line 223, col 12 to line 223, col 37 of module SapPricingBr2027: 24
+  ||line 223, col 12 to line 223, col 18 of module SapPricingBr2027: 24
+  ||line 223, col 22 to line 223, col 37 of module SapPricingBr2027: 384
+<IcmsStBoundedByRetailMargin line 225, col 1 to line 225, col 27 of module SapPricingBr2027>
+  line 226, col 5 to line 229, col 24 of module SapPricingBr2027: 128
+  |line 226, col 5 to line 226, col 23 of module SapPricingBr2027: 128
+  |line 227, col 9 to line 229, col 24 of module SapPricingBr2027: 96
+  ||line 227, col 12 to line 227, col 65 of module SapPricingBr2027: 96
+  ||line 228, col 14 to line 228, col 55 of module SapPricingBr2027: 48
+  ||line 229, col 14 to line 229, col 24 of module SapPricingBr2027: 48
+<FederativeDestinationAndRateCap2027 line 231, col 1 to line 231, col 35 of module SapPricingBr2027>
+  line 232, col 5 to line 236, col 99 of module SapPricingBr2027: 128
+  |line 232, col 5 to line 232, col 23 of module SapPricingBr2027: 128
+  |line 233, col 9 to line 236, col 99 of module SapPricingBr2027: 96
+  ||line 233, col 12 to line 233, col 28 of module SapPricingBr2027: 96
+  ||line 234, col 12 to line 234, col 45 of module SapPricingBr2027: 96
+  ||line 235, col 12 to line 235, col 64 of module SapPricingBr2027: 96
+  |||line 235, col 12 to line 235, col 31 of module SapPricingBr2027: 96
+  |||line 235, col 35 to line 235, col 64 of module SapPricingBr2027: 96
+  ||||line 39, col 5 to line 39, col 38 of module SapPricingBr2027: 96
+  |||||line 39, col 6 to line 39, col 26 of module SapPricingBr2027: 96
+  ||||||line 39, col 7 to line 39, col 18 of module SapPricingBr2027: 96
+  |||||||line 39, col 7 to line 39, col 12 of module SapPricingBr2027: 192
+  |||||||line 39, col 16 to line 39, col 18 of module SapPricingBr2027: 192
+  ||||line 235, col 44 to line 235, col 46 of module SapPricingBr2027: 96
+  ||line 236, col 12 to line 236, col 99 of module SapPricingBr2027: 96
+  |||line 236, col 12 to line 236, col 38 of module SapPricingBr2027: 96
+  |||line 236, col 42 to line 236, col 99 of module SapPricingBr2027: 96
+  ||||line 236, col 42 to line 236, col 66 of module SapPricingBr2027: 576
+  |||||line 236, col 51 to line 236, col 53 of module SapPricingBr2027: 192
+  |||||line 236, col 56 to line 236, col 65 of module SapPricingBr2027: 96
+  ||||line 236, col 70 to line 236, col 99 of module SapPricingBr2027: 576
+  |||||line 236, col 79 to line 236, col 81 of module SapPricingBr2027: 192
+  |||||line 236, col 84 to line 236, col 98 of module SapPricingBr2027: 96
+<SplitPaymentAndWithholdingConservation line 238, col 1 to line 238, col 38 of module SapPricingBr2027>
+  line 239, col 5 to line 242, col 37 of module SapPricingBr2027: 128
+  |line 239, col 5 to line 239, col 31 of module SapPricingBr2027: 128
+  |line 240, col 9 to line 242, col 37 of module SapPricingBr2027: 32
+<BuyerCreditStrictlyIvaDual line 244, col 1 to line 244, col 26 of module SapPricingBr2027>
+  line 245, col 5 to line 247, col 55 of module SapPricingBr2027: 128
+  |line 245, col 5 to line 245, col 22 of module SapPricingBr2027: 128
+  |line 246, col 9 to line 247, col 55 of module SapPricingBr2027: 32
+End of statistics.
+160 states generated, 128 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-06 14:12:20)

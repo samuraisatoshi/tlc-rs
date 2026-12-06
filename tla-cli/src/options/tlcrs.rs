@@ -22,6 +22,41 @@ impl Reader<'_> {
             self.priority = Some(priority::parse(&text, priority::OPTION).map_err(Stop::Usage)?);
             return Ok(());
         }
+        if name == crate::llm::OPTION_LLM {
+            let val = inline.or_else(|| self.optional_ux_value());
+            return self
+                .llm_ux
+                .apply_llm(val.as_deref(), crate::llm::OPTION_LLM)
+                .map_err(Stop::Usage);
+        }
+        if name == crate::llm::OPTION_EXPLAIN {
+            let val = inline.or_else(|| self.optional_ux_value());
+            return self
+                .llm_ux
+                .apply_explain(val.as_deref(), crate::llm::OPTION_EXPLAIN)
+                .map_err(Stop::Usage);
+        }
+        if name == crate::llm::OPTION_HTML {
+            let val = inline.or_else(|| self.value());
+            return self
+                .llm_ux
+                .apply_html(val.as_deref(), crate::llm::OPTION_HTML)
+                .map_err(Stop::Usage);
+        }
+        if name == crate::llm::OPTION_TRACE_JSON {
+            let val = inline.or_else(|| self.optional_ux_value());
+            return self
+                .llm_ux
+                .apply_trace_json(val.as_deref(), crate::llm::OPTION_TRACE_JSON)
+                .map_err(Stop::Usage);
+        }
+        if name == crate::pcal_cmd::OPTION_TRANSLATE {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .llm_ux
+                .apply_translate(val.as_deref(), crate::pcal_cmd::OPTION_TRANSLATE)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));
@@ -42,5 +77,34 @@ impl Reader<'_> {
                 .map_err(Stop::Usage);
         }
         usage(format!("Error: unrecognized option: {option}"))
+    }
+
+    fn optional_ux_value(&mut self) -> Option<String> {
+        let next = self.args.get(self.index)?;
+        let known_mode = matches!(
+            next.as_str(),
+            "-" | "0" | "1" | "on" | "off" | "stdout" | "human" | "llm" | "agent" | "auto"
+        );
+        if known_mode {
+            self.index += 1;
+            return Some(next.clone());
+        }
+        if next.starts_with('-') || next.ends_with(".tla") {
+            return None;
+        }
+        if self.main_file.is_some() || self.index + 1 < self.args.len() {
+            self.index += 1;
+            return Some(next.clone());
+        }
+        None
+    }
+
+    fn optional_bool_value(&mut self) -> Option<String> {
+        let next = self.args.get(self.index)?;
+        if matches!(next.as_str(), "0" | "1" | "on" | "off" | "true" | "false") {
+            self.index += 1;
+            return Some(next.clone());
+        }
+        None
     }
 }

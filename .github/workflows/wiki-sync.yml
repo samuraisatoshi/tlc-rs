@@ -1,0 +1,97 @@
+name: Sync GitHub Wiki
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "wiki/**"
+      - ".github/workflows/wiki-sync.yml"
+
+permissions: {}
+
+concurrency:
+  group: wiki-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NO_COLOR: "1"
+
+jobs:
+  sync-wiki:
+    name: publish wiki/ to GitHub Wiki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate Wiki pages and publish to .wiki.git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN}" ]]; then
+            echo "Error: GH_TOKEN is empty" >&2
+            exit 1
+          fi
+          if [[ ! "${REPO}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || [[ "${REPO}" == *".."* ]]; then
+            echo "Error: invalid repository '${REPO}'" >&2
+            exit 1
+          fi
+          for required in \
+            Home.md Home-LLM.md _Sidebar.md _Footer.md llms.txt \
+            01-Install-tlc-rs.md 01-Install-tlc-rs-LLM.md \
+            02-Install-Addons-By-Harness.md 02-Install-Addons-By-Harness-LLM.md \
+            03-Configuration-Global-And-Project.md 03-Configuration-Global-And-Project-LLM.md \
+            04-Quick-Guide.md 04-Quick-Guide-LLM.md; do
+            test -f "wiki/${required}"
+          done
+
+          AUTH_B64="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+          echo "::add-mask::${AUTH_B64}"
+
+          WIKI_URL="https://github.com/${REPO}.wiki.git"
+          CLONE_ERR="$(mktemp)"
+          if ! GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
+            git clone --depth 1 "${WIKI_URL}" wiki-repo 2>"${CLONE_ERR}"; then
+            if grep -qiE "repository not found|wiki.*not.*enabled" "${CLONE_ERR}"; then
+              echo "Notice: ${REPO}.wiki.git is not initialized yet. Create the first page once in the GitHub Wiki tab to enable automated sync."
+              rm -f "${CLONE_ERR}"
+              exit 0
+            fi
+            cat "${CLONE_ERR}" >&2
+            rm -f "${CLONE_ERR}"
+            exit 1
+          fi
+          rm -f "${CLONE_ERR}"
+
+          find wiki-repo -maxdepth 1 -type f \( -name '*.md' -o -name 'llms.txt' \) -delete
+          for src in wiki/*.md wiki/llms.txt; do
+            test ! -L "${src}"
+            cp -- "${src}" wiki-repo/
+          done
+
+          cd wiki-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "docs(wiki): sync official wiki from ${SHA:0:7}"
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
+              git push origin HEAD
+          fi

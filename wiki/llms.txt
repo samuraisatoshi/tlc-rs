@@ -1,0 +1,11 @@
+# tlc-rs Official Wiki (LLM Index)
+
+> Deterministic zero-dependency Rust port of TLC, SANY, and PlusCal (`ASD-STE100` standard).
+
+## LLM Chapters
+
+- [Home-LLM](./Home-LLM.md): Wiki routing table and mandatory formal verification invariants.
+- [01-Install-tlc-rs-LLM](./01-Install-tlc-rs-LLM.md): Standalone `tlc-rs` binary installation matrix and SHA-256 verification.
+- [02-Install-Addons-By-Harness-LLM](./02-Install-Addons-By-Harness-LLM.md): Selective add-on and plugin installation per AI harness type.
+- [03-Configuration-Global-And-Project-LLM](./03-Configuration-Global-And-Project-LLM.md): Global vs per-project configuration schemas and MCP security confinement.
+- [04-Quick-Guide-LLM](./04-Quick-Guide-LLM.md): Operational playbook for SANY, PlusCal, TLC `5W2H`, and Mermaid statecharts.

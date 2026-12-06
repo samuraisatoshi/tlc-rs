@@ -3,7 +3,7 @@
 //! Derivado de `tlc2/TLC.java` (`handleParameters`) do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
-use super::numbers::{parse_double, parse_int};
+use super::numbers::{parse_double, parse_int, parse_long};
 use super::{usage, Reader, Stop, FP_POLYNOMIALS, MAX_FPBITS};
 
 impl Reader<'_> {
@@ -151,7 +151,50 @@ impl Reader<'_> {
                 ))
             }
         }
-        // O número de bits do `MultiFPSet` só particiona o conjunto em disco: sem efeito aqui.
         Ok(())
+    }
+
+    pub(super) fn depth_opt(&mut self) -> Result<(), Stop> {
+        let Some(text) = self.value() else {
+            return usage("Error: trace length required.");
+        };
+        let Some(depth) = parse_int(&text) else {
+            return usage(format!(
+                "Error: An integer for trace length required. But encountered {text}"
+            ));
+        };
+        self.depth = Some(depth);
+        Ok(())
+    }
+
+    pub(super) fn seed_opt(&mut self) -> Result<(), Stop> {
+        match self.value() {
+            Some(text) => match parse_long(&text) {
+                Some(seed) => {
+                    self.seed = Some(seed);
+                    self.hashed.push(("-seed".to_string(), seed.to_string()));
+                    Ok(())
+                }
+                None => usage(format!(
+                    "Error: An integer for seed required. But encountered {text}"
+                )),
+            },
+            None => usage("Error: seed required."),
+        }
+    }
+
+    pub(super) fn aril_opt(&mut self) -> Result<(), Stop> {
+        match self.value() {
+            Some(text) => match parse_long(&text) {
+                Some(aril) => {
+                    self.aril = Some(aril);
+                    Ok(())
+                }
+                None => usage(format!(
+                    "Error: An integer for aril required. But encountered {text}"
+                )),
+            },
+            None => usage("Error: aril required."),
+        }
     }
 }

@@ -28,19 +28,17 @@ pub struct Config {
     pub tolerance: Duration,
     /// Os bytes de memória em uso agora.
     pub memory: Box<dyn Fn() -> u64 + Send>,
-    /// A parada rígida: no programa escreve a mensagem e sai.
     pub hard_stop: Box<dyn Fn(Hit) + Send>,
-    /// O que fazer antes da parada rígida, se algo.
     pub before_exit: Option<BeforeExit>,
+    pub live: Option<crate::live::LiveTracker>,
 }
 
 impl Config {
-    /// A configuração do programa: a tolerância de 3 segundos, a memória do alocador contador e a
-    /// parada rígida que encerra o processo.
     pub fn program(
         settings: Settings,
         started: Instant,
         before_exit: Option<BeforeExit>,
+        live: Option<crate::live::LiveTracker>,
     ) -> Config {
         Config {
             settings,
@@ -49,6 +47,7 @@ impl Config {
             memory: Box::new(crate::allocator::live_bytes),
             hard_stop: Box::new(exit_hard),
             before_exit,
+            live,
         }
     }
 }
@@ -75,7 +74,7 @@ pub struct Watchdog {
 
 /// Liga o relógio se algum limite foi pedido; sem limite não existe thread.
 pub fn start(state: &'static LimitState, config: Config) -> Option<Watchdog> {
-    if !config.settings.any() {
+    if !config.settings.any() && config.live.is_none() {
         return None;
     }
     let shared = Arc::new(Shared {
@@ -105,11 +104,20 @@ impl Watchdog {
     }
 }
 
-fn watch(shared: &Shared, state: &'static LimitState, config: Config) {
+fn watch(shared: &Shared, state: &'static LimitState, mut config: Config) {
     let mut flagged_at: Option<Instant> = None;
     loop {
+        let cur_ram = (config.memory)();
+        tla_msg::telemetry::state().record_ram(cur_ram);
+        if let Some(live) = config.live.as_mut() {
+            live.tick(state, config.started, cur_ram);
+        }
         check_limits(state, &config);
-        if state.stopped() && flagged_at.is_none() {
+        let in_checkpoint =
+            tla_msg::telemetry::state().snapshot().stage == tla_msg::telemetry::Stage::Checkpoint;
+        if in_checkpoint {
+            flagged_at = None;
+        } else if state.stopped() && flagged_at.is_none() {
             flagged_at = Some(Instant::now());
         }
         let mut wait = TICK;
@@ -227,6 +235,7 @@ mod tests {
                 sender.lock().unwrap().send(hit).unwrap();
             }),
             before_exit: None,
+            live: None,
         };
         (config, receiver)
     }

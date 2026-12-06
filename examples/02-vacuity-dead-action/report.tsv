@@ -1,0 +1,7 @@
+WHAT	VALID_EXHAUSTIVE	exit=0	proof=yes	Model checking completed with zero errors.
+WHY	Configured properties hold. Warning: 1 action(s) generated 0 states (RefundOnExpired).
+WHERE	spec=PaymentEscrow.tla	cfg=PaymentEscrow.cfg	stage=done
+WHEN	run=-	elapsed_ms=3	depth=3
+WHO	action=-	changed_vars=-	dead_actions=RefundOnExpired	workers=1
+HOW_MUCH	gen=4	dist=3	queue=0	ram_mib=0	dead_count=1	fp_coll=1.6E-19	trace_steps=0
+HOW	Inspect dead action guards (RefundOnExpired) before accepting this model.

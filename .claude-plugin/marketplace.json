@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "tlc-rs-marketplace",
+  "version": "0.1.0",
+  "description": "Official zero-JVM TLA+ and PlusCal formal verification plugin from samuraisatoshi/tlc-rs.",
+  "owner": {
+    "name": "Júlio Fábio Chagas"
+  },
+  "plugins": [
+    {
+      "name": "tlc-rs",
+      "description": "Standalone TLA+ model checker, PlusCal translator, SANY validator, and ASD-STE100 5W2H MCP server.",
+      "category": "verification",
+      "source": "./"
+    }
+  ]
+}

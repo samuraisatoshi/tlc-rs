@@ -1,0 +1,10 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant NeverExceedMaxBurst is violated.
+WHERE	spec=TokenBucket.tla:39:8	cfg=TokenBucket_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=3	depth=2
+WHO	action=Run	changed_vars=tokens	dead_actions=-	workers=1
+HOW_MUCH	gen=3	dist=3	queue=1	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=2
+HOW	Inspect TokenBucket.tla:39:8 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	tokens=2; pc="Run"; served=0
+STEP_DELTA	2	Run	TokenBucket.tla:39:8	tokens=3

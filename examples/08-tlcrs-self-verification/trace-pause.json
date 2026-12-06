@@ -1,0 +1,23 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "VALID_EXHAUSTIVE",
+  "exit": 0,
+  "proof": true,
+  "summary": "Model checking completed with zero errors.",
+  "why": "All configured properties hold across all explored states.",
+  "spec": "TlcrsPauseCheckpoint.tla",
+  "span": "-",
+  "cfg": "TlcrsPauseCheckpoint.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": null,
+  "lasso_start_step": null,
+  "changed_vars": [],
+  "dead_actions": [],
+  "metrics": {"generated": 37, "distinct": 24, "queue": 0, "depth": 7, "elapsed_ms": 5, "ram_mib": 0, "workers": 1, "fp_collision": "1.7E-17"},
+  "how": "No action required. Model is valid for the configured constants.",
+  "replay_command": null,
+  "total_steps": 0,
+  "steps": [],
+  "spec_data": []
+}

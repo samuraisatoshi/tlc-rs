@@ -1,0 +1,21 @@
+=== tlc-rs Developer Coach [PASS WITH VACUITY WARNING | VALID_EXHAUSTIVE | exit=0] ===
+
+1. WHAT HAPPENED
+   False-Green Alert: Dead Action(s) Never Executed (RefundOnExpired)
+   All invariants held across 3 states, EXCEPT action(s) [RefundOnExpired] generated 0 states! A bug inside a dead branch passes 100% only because its guard condition was never satisfied.
+
+2. WHAT TO ADJUST
+   1. Open your .tla file at [RefundOnExpired] and inspect the guard condition (e.g. 'status = "expired"').
+   2. Confirm that an earlier action actually sets that state value, and check for spelling mismatches in string states.
+
+3. EXACT .tla CODE TO INSPECT
+   [Unreachable Dead Action 'RefundOnExpired' — PaymentEscrow.tla:29]
+   >   29 | RefundOnExpired ==
+       30 |     /\ status = "expired"
+       31 |     /\ status' = "refunded"
+       32 |     /\ buyer' = buyer + escrow
+       33 |     /\ escrow' = 0
+       34 |     /\ UNCHANGED seller
+
+4. REPRODUCE COMMAND
+   Inspect dead action guards (RefundOnExpired) before accepting this model.

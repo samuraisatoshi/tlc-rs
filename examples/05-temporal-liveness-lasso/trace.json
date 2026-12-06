@@ -1,0 +1,27 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "TEMPORAL_VIOLATED",
+  "exit": 13,
+  "proof": false,
+  "summary": "Model checking found a temporal liveness violation.",
+  "why": "Temporal properties were violated.",
+  "spec": "UnfairChannel.tla",
+  "span": "UnfairChannel.tla:18:5",
+  "cfg": "UnfairChannel.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": null,
+  "lasso_start_step": 2,
+  "changed_vars": ["chan"],
+  "dead_actions": [],
+  "metrics": {"generated": 5, "distinct": 4, "queue": 0, "depth": 3, "elapsed_ms": 3, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect UnfairChannel.tla:18:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel",
+  "total_steps": 3,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"delivered": "FALSE", "chan": "\"ready\""}},
+    {"step": 2, "action": "Send", "span": "UnfairChannel.tla:13:5", "before": {"chan": "\"ready\""}, "changes": {"chan": "\"in_transit\""}},
+    {"step": 3, "action": "DropPacket", "span": "UnfairChannel.tla:18:5", "before": {"chan": "\"in_transit\""}, "changes": {"chan": "\"lost\""}}
+  ],
+  "spec_data": []
+}

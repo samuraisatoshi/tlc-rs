@@ -1,0 +1,113 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94445] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/08-tlcrs-self-verification/TlcrsPauseCheckpoint.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TlcrsPauseCheckpoint
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-06 14:12:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.7E-17
+The coverage statistics at 2026-12-06 14:12:20
+<Init line 28, col 1 to line 28, col 4 of module TlcrsPauseCheckpoint>: 1:1
+  line 29, col 5 to line 39, col 25 of module TlcrsPauseCheckpoint: 30
+<RequestPause line 41, col 1 to line 41, col 12 of module TlcrsPauseCheckpoint>: 3:5
+  line 42, col 5 to line 46, col 113 of module TlcrsPauseCheckpoint: 32
+  |line 42, col 8 to line 42, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 43, col 8 to line 43, col 19 of module TlcrsPauseCheckpoint: 17
+  |line 45, col 8 to line 45, col 26 of module TlcrsPauseCheckpoint: 0
+<TripTimeLimit line 48, col 1 to line 48, col 13 of module TlcrsPauseCheckpoint>: 3:5
+  line 49, col 5 to line 53, col 112 of module TlcrsPauseCheckpoint: 10
+  |line 49, col 8 to line 49, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 50, col 8 to line 50, col 20 of module TlcrsPauseCheckpoint: 17
+  |line 51, col 8 to line 51, col 19 of module TlcrsPauseCheckpoint: 11
+  |line 52, col 8 to line 52, col 27 of module TlcrsPauseCheckpoint: 0
+<PopState line 55, col 1 to line 55, col 8 of module TlcrsPauseCheckpoint>: 1:1
+  line 56, col 5 to line 65, col 110 of module TlcrsPauseCheckpoint: 7
+  |line 56, col 8 to line 56, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 57, col 8 to line 57, col 17 of module TlcrsPauseCheckpoint: 17
+  |line 58, col 8 to line 58, col 19 of module TlcrsPauseCheckpoint: 6
+  |line 59, col 8 to line 59, col 20 of module TlcrsPauseCheckpoint: 4
+  |line 60, col 8 to line 60, col 17 of module TlcrsPauseCheckpoint: 2
+  |||line 62, col 12 to line 62, col 23 of module TlcrsPauseCheckpoint: 0
+  |||line 63, col 12 to line 63, col 31 of module TlcrsPauseCheckpoint: 0
+  |||line 64, col 12 to line 64, col 26 of module TlcrsPauseCheckpoint: 0
+<PutSuccessorInFps line 67, col 1 to line 67, col 17 of module TlcrsPauseCheckpoint>: 3:3
+  line 68, col 5 to line 73, col 123 of module TlcrsPauseCheckpoint: 15
+  |line 68, col 8 to line 68, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 69, col 8 to line 69, col 21 of module TlcrsPauseCheckpoint: 17
+  |line 70, col 20 to line 70, col 35 of module TlcrsPauseCheckpoint: 3
+  ||line 71, col 14 to line 71, col 35 of module TlcrsPauseCheckpoint: 0
+  ||line 72, col 14 to line 72, col 33 of module TlcrsPauseCheckpoint: 0
+<ResolveSuccessorStep line 75, col 1 to line 75, col 20 of module TlcrsPauseCheckpoint>: 3:3
+  line 76, col 5 to line 90, col 113 of module TlcrsPauseCheckpoint: 52
+  |line 76, col 8 to line 76, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 77, col 8 to line 77, col 26 of module TlcrsPauseCheckpoint: 17
+  |||line 79, col 16 to line 79, col 44 of module TlcrsPauseCheckpoint: 0
+  |||line 80, col 16 to line 80, col 33 of module TlcrsPauseCheckpoint: 0
+  |||||line 84, col 27 to line 84, col 52 of module TlcrsPauseCheckpoint: 0
+  |||||line 85, col 27 to line 85, col 79 of module TlcrsPauseCheckpoint: 0
+  |||line 87, col 19 to line 89, col 34 of module TlcrsPauseCheckpoint: 0
+  |||||||line 87, col 60 to line 87, col 70 of module TlcrsPauseCheckpoint: 0
+<BoundaryStopFromPop line 92, col 1 to line 92, col 19 of module TlcrsPauseCheckpoint>: 3:7
+  line 93, col 5 to line 97, col 122 of module TlcrsPauseCheckpoint: 25
+  |line 93, col 8 to line 93, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 94, col 8 to line 94, col 17 of module TlcrsPauseCheckpoint: 17
+  |line 96, col 8 to line 96, col 25 of module TlcrsPauseCheckpoint: 0
+<FlushRestBatch line 99, col 1 to line 99, col 14 of module TlcrsPauseCheckpoint>: 5:5
+  line 100, col 5 to line 109, col 84 of module TlcrsPauseCheckpoint: 64
+  |line 100, col 8 to line 100, col 20 of module TlcrsPauseCheckpoint: 24
+  |line 101, col 8 to line 101, col 24 of module TlcrsPauseCheckpoint: 17
+  |line 102, col 8 to line 102, col 36 of module TlcrsPauseCheckpoint: 0
+  |line 103, col 8 to line 103, col 22 of module TlcrsPauseCheckpoint: 0
+  |line 104, col 8 to line 106, col 38 of module TlcrsPauseCheckpoint: 0
+  |line 107, col 8 to line 107, col 77 of module TlcrsPauseCheckpoint: 0
+  |line 108, col 8 to line 108, col 21 of module TlcrsPauseCheckpoint: 0
+<WriteCheckpointOrKill line 111, col 1 to line 111, col 21 of module TlcrsPauseCheckpoint>: 2:2
+  line 112, col 5 to line 121, col 95 of module TlcrsPauseCheckpoint: 8
+  |line 112, col 8 to line 112, col 27 of module TlcrsPauseCheckpoint: 24
+  ||||line 114, col 19 to line 114, col 36 of module TlcrsPauseCheckpoint: 0
+  ||||line 115, col 19 to line 115, col 37 of module TlcrsPauseCheckpoint: 0
+  ||||line 116, col 19 to line 116, col 37 of module TlcrsPauseCheckpoint: 0
+  ||||line 117, col 19 to line 117, col 36 of module TlcrsPauseCheckpoint: 0
+  |||line 118, col 16 to line 118, col 34 of module TlcrsPauseCheckpoint: 0
+  |||line 119, col 16 to line 119, col 33 of module TlcrsPauseCheckpoint: 0
+  |line 120, col 8 to line 120, col 22 of module TlcrsPauseCheckpoint: 0
+<Completed line 123, col 1 to line 123, col 9 of module TlcrsPauseCheckpoint>: 0:5
+  line 124, col 5 to line 125, col 21 of module TlcrsPauseCheckpoint: 5
+  |line 124, col 8 to line 124, col 21 of module TlcrsPauseCheckpoint: 24
+<TraceNeverSelfParented line 138, col 1 to line 138, col 22 of module TlcrsPauseCheckpoint>
+  line 139, col 5 to line 139, col 40 of module TlcrsPauseCheckpoint: 24
+  |line 139, col 23 to line 139, col 40 of module TlcrsPauseCheckpoint: 72
+  |line 139, col 14 to line 139, col 19 of module TlcrsPauseCheckpoint: 24
+<NoOrphanSeenSuccessorOnCheckpoint line 141, col 1 to line 141, col 33 of module TlcrsPauseCheckpoint>
+  line 142, col 5 to line 143, col 79 of module TlcrsPauseCheckpoint: 24
+  |line 142, col 5 to line 142, col 14 of module TlcrsPauseCheckpoint: 24
+  |line 143, col 9 to line 143, col 79 of module TlcrsPauseCheckpoint: 2
+  ||line 143, col 24 to line 143, col 79 of module TlcrsPauseCheckpoint: 4
+  |||line 143, col 25 to line 143, col 32 of module TlcrsPauseCheckpoint: 4
+  |||line 143, col 39 to line 143, col 78 of module TlcrsPauseCheckpoint: 2
+  ||line 143, col 18 to line 143, col 20 of module TlcrsPauseCheckpoint: 2
+<NeverHardKilledDuringCheckpoint line 145, col 1 to line 145, col 31 of module TlcrsPauseCheckpoint>
+  line 146, col 5 to line 146, col 15 of module TlcrsPauseCheckpoint: 24
+<NoPauseTimeSplitBrain line 148, col 1 to line 148, col 21 of module TlcrsPauseCheckpoint>
+  line 149, col 5 to line 149, col 52 of module TlcrsPauseCheckpoint: 24
+  |line 149, col 5 to line 149, col 18 of module TlcrsPauseCheckpoint: 24
+  |line 149, col 23 to line 149, col 52 of module TlcrsPauseCheckpoint: 5
+  ||line 149, col 25 to line 149, col 51 of module TlcrsPauseCheckpoint: 5
+  |||line 149, col 25 to line 149, col 35 of module TlcrsPauseCheckpoint: 5
+  |||line 149, col 40 to line 149, col 51 of module TlcrsPauseCheckpoint: 2
+<PauseGuaranteesSavedCheckpoint line 151, col 1 to line 151, col 30 of module TlcrsPauseCheckpoint>
+  line 152, col 5 to line 152, col 49 of module TlcrsPauseCheckpoint: 24
+  |line 152, col 6 to line 152, col 34 of module TlcrsPauseCheckpoint: 24
+  ||line 152, col 6 to line 152, col 19 of module TlcrsPauseCheckpoint: 24
+  ||line 152, col 24 to line 152, col 34 of module TlcrsPauseCheckpoint: 5
+  |line 152, col 40 to line 152, col 49 of module TlcrsPauseCheckpoint: 2
+End of statistics.
+37 states generated, 24 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 7.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 3 and the 95th percentile is 3).
+Finished in 00s at (2026-12-06 14:12:20)

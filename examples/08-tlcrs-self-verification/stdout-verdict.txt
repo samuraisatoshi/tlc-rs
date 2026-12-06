@@ -1,0 +1,100 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94447] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/08-tlcrs-self-verification/TlcrsVerdictSoundness.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TlcrsVerdictSoundness
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Finished computing initial states: 5 distinct states generated at 2026-12-06 14:12:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 4.1E-18
+The coverage statistics at 2026-12-06 14:12:20
+<Init line 39, col 1 to line 39, col 4 of module TlcrsVerdictSoundness>: 5:5
+  line 40, col 5 to line 55, col 24 of module TlcrsVerdictSoundness: 31
+<ExecuteEngine line 57, col 1 to line 57, col 13 of module TlcrsVerdictSoundness>: 5:5
+  line 58, col 5 to line 98, col 9 of module TlcrsVerdictSoundness: 45
+  |line 58, col 8 to line 58, col 20 of module TlcrsVerdictSoundness: 15
+  ||||line 60, col 16 to line 60, col 28 of module TlcrsVerdictSoundness: 0
+  ||||line 61, col 16 to line 61, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 62, col 16 to line 62, col 30 of module TlcrsVerdictSoundness: 0
+  ||||line 63, col 16 to line 63, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 64, col 16 to line 64, col 36 of module TlcrsVerdictSoundness: 0
+  ||||line 65, col 16 to line 65, col 36 of module TlcrsVerdictSoundness: 0
+  ||||line 67, col 16 to line 67, col 28 of module TlcrsVerdictSoundness: 0
+  ||||line 68, col 16 to line 68, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 69, col 16 to line 69, col 30 of module TlcrsVerdictSoundness: 0
+  ||||line 70, col 16 to line 70, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 71, col 16 to line 71, col 37 of module TlcrsVerdictSoundness: 0
+  ||||line 72, col 16 to line 72, col 36 of module TlcrsVerdictSoundness: 0
+  ||||line 74, col 16 to line 74, col 28 of module TlcrsVerdictSoundness: 0
+  ||||line 75, col 16 to line 75, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 76, col 16 to line 76, col 30 of module TlcrsVerdictSoundness: 0
+  ||||line 77, col 16 to line 77, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 78, col 16 to line 78, col 36 of module TlcrsVerdictSoundness: 0
+  ||||line 79, col 16 to line 79, col 36 of module TlcrsVerdictSoundness: 0
+  ||||line 81, col 16 to line 81, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 82, col 16 to line 82, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 83, col 16 to line 83, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 84, col 16 to line 84, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 85, col 16 to line 85, col 37 of module TlcrsVerdictSoundness: 0
+  ||||line 86, col 16 to line 86, col 37 of module TlcrsVerdictSoundness: 0
+  ||||line 88, col 16 to line 88, col 28 of module TlcrsVerdictSoundness: 0
+  ||||line 89, col 16 to line 89, col 29 of module TlcrsVerdictSoundness: 0
+  ||||line 90, col 16 to line 90, col 30 of module TlcrsVerdictSoundness: 0
+  ||||line 91, col 16 to line 91, col 31 of module TlcrsVerdictSoundness: 0
+  ||||line 92, col 16 to line 92, col 37 of module TlcrsVerdictSoundness: 0
+  ||||line 93, col 16 to line 93, col 37 of module TlcrsVerdictSoundness: 0
+  |line 94, col 8 to line 94, col 22 of module TlcrsVerdictSoundness: 0
+<EmitReport line 100, col 1 to line 100, col 10 of module TlcrsVerdictSoundness>: 5:5
+  line 101, col 5 to line 122, col 105 of module TlcrsVerdictSoundness: 144
+  |line 101, col 8 to line 101, col 21 of module TlcrsVerdictSoundness: 15
+  |||line 103, col 16 to line 103, col 76 of module TlcrsVerdictSoundness: 0
+  |||line 104, col 16 to line 104, col 62 of module TlcrsVerdictSoundness: 0
+  |||line 105, col 16 to line 105, col 43 of module TlcrsVerdictSoundness: 0
+  |||line 106, col 16 to line 106, col 59 of module TlcrsVerdictSoundness: 0
+  |||line 107, col 16 to line 107, col 73 of module TlcrsVerdictSoundness: 0
+  |||line 108, col 16 to line 108, col 42 of module TlcrsVerdictSoundness: 0
+  |||line 109, col 16 to line 109, col 42 of module TlcrsVerdictSoundness: 0
+  |||line 110, col 16 to line 110, col 33 of module TlcrsVerdictSoundness: 0
+  |||line 113, col 20 to line 113, col 38 of module TlcrsVerdictSoundness: 0
+  |||line 114, col 20 to line 114, col 49 of module TlcrsVerdictSoundness: 0
+  |||line 115, col 20 to line 115, col 47 of module TlcrsVerdictSoundness: 0
+  |||line 116, col 20 to line 116, col 46 of module TlcrsVerdictSoundness: 0
+  |||line 117, col 20 to line 117, col 45 of module TlcrsVerdictSoundness: 0
+  |||line 118, col 20 to line 118, col 46 of module TlcrsVerdictSoundness: 0
+  |||line 119, col 20 to line 119, col 46 of module TlcrsVerdictSoundness: 0
+  |||line 120, col 20 to line 120, col 47 of module TlcrsVerdictSoundness: 0
+  |line 121, col 8 to line 121, col 22 of module TlcrsVerdictSoundness: 0
+<Completed line 124, col 1 to line 124, col 9 of module TlcrsVerdictSoundness>: 0:5
+  line 125, col 5 to line 126, col 21 of module TlcrsVerdictSoundness: 5
+  |line 125, col 8 to line 125, col 21 of module TlcrsVerdictSoundness: 15
+<ProofImpliesZeroQueue line 133, col 1 to line 133, col 21 of module TlcrsVerdictSoundness>
+  line 134, col 5 to line 134, col 71 of module TlcrsVerdictSoundness: 15
+  |line 134, col 6 to line 134, col 35 of module TlcrsVerdictSoundness: 15
+  ||line 134, col 6 to line 134, col 19 of module TlcrsVerdictSoundness: 15
+  ||line 134, col 24 to line 134, col 35 of module TlcrsVerdictSoundness: 5
+  |line 134, col 42 to line 134, col 70 of module TlcrsVerdictSoundness: 2
+<ChattyExhaustiveStillProves line 136, col 1 to line 136, col 27 of module TlcrsVerdictSoundness>
+  line 137, col 5 to line 137, col 73 of module TlcrsVerdictSoundness: 15
+  |line 137, col 6 to line 137, col 56 of module TlcrsVerdictSoundness: 15
+  ||line 137, col 6 to line 137, col 19 of module TlcrsVerdictSoundness: 15
+  ||line 137, col 24 to line 137, col 56 of module TlcrsVerdictSoundness: 5
+  |line 137, col 62 to line 137, col 73 of module TlcrsVerdictSoundness: 1
+<NeverSilentZeroByteOutput line 139, col 1 to line 139, col 25 of module TlcrsVerdictSoundness>
+  line 140, col 5 to line 140, col 38 of module TlcrsVerdictSoundness: 15
+  |line 140, col 5 to line 140, col 18 of module TlcrsVerdictSoundness: 15
+  |line 140, col 23 to line 140, col 38 of module TlcrsVerdictSoundness: 5
+<CrossChannelParity line 142, col 1 to line 142, col 18 of module TlcrsVerdictSoundness>
+  line 143, col 5 to line 147, col 39 of module TlcrsVerdictSoundness: 15
+  |line 143, col 5 to line 143, col 18 of module TlcrsVerdictSoundness: 15
+  |line 144, col 9 to line 147, col 39 of module TlcrsVerdictSoundness: 5
+End of statistics.
+20 states generated, 15 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 3.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-06 14:12:20)

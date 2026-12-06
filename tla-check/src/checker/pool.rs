@@ -187,6 +187,14 @@ impl Shared {
                 continue;
             }
             if self.inflight.load(Ordering::SeqCst) == 0 {
+                let late_ready = self
+                    .queues
+                    .iter()
+                    .any(|wq| wq.front_level.load(Ordering::Acquire) < u32::MAX);
+                if late_ready {
+                    self.waiting.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
                 self.waiting.fetch_sub(1, Ordering::SeqCst);
                 self.stop.store(true, Ordering::SeqCst);
                 self.available.notify_all();
@@ -266,6 +274,26 @@ impl Shared {
         }
     }
 
+    pub(super) fn requeue_unexpanded(&self, worker_id: usize, entries: Vec<Entry>) {
+        let count = entries.len();
+        if count == 0 {
+            return;
+        }
+        let wq = &self.queues[worker_id];
+        let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+        for item in entries.into_iter().rev() {
+            q.push_front(item);
+        }
+        WorkerQueue::refresh_front(&q, &wq.front_level);
+        drop(q);
+        self.queue_len.fetch_add(count, Ordering::Relaxed);
+        let prev = self.inflight.fetch_sub(count, Ordering::SeqCst);
+        if prev == count || self.waiting.load(Ordering::SeqCst) > 0 {
+            let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+            self.available.notify_all();
+        }
+    }
+
     /// Recolhe os estados que sobraram nas filas locais (quando a busca parou por erro ou limite).
     pub(super) fn drain_queues(&self) -> VecDeque<Entry> {
         let mut all = VecDeque::new();
@@ -284,6 +312,27 @@ impl Shared {
             distinct: self.distinct.load(Ordering::Relaxed) as i64,
             queue: self.queue_len.load(Ordering::Relaxed) as i64,
         });
+    }
+
+    pub(super) fn publish_telemetry(&self, initial_states: u64, threads: usize) {
+        let max_level = self.max_level.load(Ordering::Relaxed);
+        let front_level = self
+            .queues
+            .iter()
+            .map(|wq| wq.front_level.load(Ordering::Relaxed))
+            .filter(|&lvl| lvl != u32::MAX)
+            .min()
+            .unwrap_or(max_level);
+        let waiting = self.waiting.load(Ordering::Relaxed).min(threads);
+        tla_msg::telemetry::state().publish(
+            initial_states + self.generated.load(Ordering::Relaxed),
+            self.distinct.load(Ordering::Relaxed),
+            self.queue_len.load(Ordering::Relaxed) as u64,
+            front_level,
+            max_level,
+            (threads - waiting) as u32,
+            threads as u32,
+        );
     }
 
     /// Reúne os 64 fragmentos já ordenados em paralelo pelas threads da busca.

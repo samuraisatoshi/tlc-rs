@@ -13,23 +13,23 @@ pub const MAX_BYTES: u64 = 1 << 40;
 
 const KINDS: [Kind; 4] = [Kind::Time, Kind::Output, Kind::Memory, Kind::Disk];
 
-/// O nome da opção de um limite.
 pub fn option_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Time => "--tlcrs-max-time",
         Kind::Output => "--tlcrs-max-output",
         Kind::Memory => "--tlcrs-max-memory",
         Kind::Disk => "--tlcrs-max-disk",
+        Kind::Client | Kind::Pause => "",
     }
 }
 
-/// O nome da variável de ambiente de um limite.
 pub fn variable_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Time => "TLCRS_MAX_TIME",
         Kind::Output => "TLCRS_MAX_OUTPUT",
         Kind::Memory => "TLCRS_MAX_MEMORY",
         Kind::Disk => "TLCRS_MAX_DISK",
+        Kind::Client | Kind::Pause => "",
     }
 }
 
@@ -131,6 +131,7 @@ pub fn apply(
                 requested.disk_percent = None;
             }
         },
+        Kind::Client | Kind::Pause => {}
     }
     Ok(())
 }
@@ -161,6 +162,7 @@ fn is_set(requested: &Requested, kind: Kind) -> bool {
         Kind::Output => settings.output_bytes.is_some(),
         Kind::Memory => settings.memory_bytes.is_some(),
         Kind::Disk => settings.disk_bytes.is_some() || requested.disk_percent.is_some(),
+        Kind::Client | Kind::Pause => false,
     }
 }
 

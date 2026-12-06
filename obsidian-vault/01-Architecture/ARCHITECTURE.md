@@ -23,7 +23,7 @@ updated: 2026-12-04
 | `tla-eval` | `tla-eval/src/lib.rs` | Pre-resolves `Resolved` metadata and evaluates constants, states, actions, and `ENABLED` |
 | `tla-check` | `tla-check/src/lib.rs` | Runs sequential BFS, multi-worker BFS (`pool.rs`), DFID (`dfid.rs`), and liveness (`liveness/`) |
 | `tla-seal` | `tla-seal/src/lib.rs` | Verifies SHA-256 integrity digests over embedded LLM help topics before printing |
-| `tla-cli` | `tla-cli/src/main.rs` | Exposes the `tlc-rs` binary, slab allocator, `--tlcrs-*` flags, and run history |
+| `tla-cli` | `tla-cli/src/main.rs` | Exposes `tlc-rs`, slab allocator, `--tlcrs-*` preflight (`pcal`/`sany`), `tlcrs.trace.v1`, and STDIO MCP |
 | `xtask` | `xtask/src/cli/mod.rs` | Runs oracle dumps, corpus filters, normalizers, and `12` parity rulers |
 
 ## 2. Execution Pipeline

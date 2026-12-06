@@ -1,0 +1,12 @@
+WHAT	DEADLOCK_REACHED	exit=11	proof=no	Model checking reached a deadlock state.
+WHY	Deadlock reached.
+WHERE	spec=DiningPhilosophers.tla:15:5	cfg=DiningPhilosophers.cfg	stage=done
+WHEN	run=-	elapsed_ms=3	depth=4
+WHO	action=TakeLeft	changed_vars=state,forkHolder	dead_actions=-	workers=1
+HOW_MUCH	gen=27	dist=14	queue=1	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=4
+HOW	Inspect DiningPhilosophers.tla:15:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config DiningPhilosophers.cfg DiningPhilosophers
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	state=(0 :> "thinking" @@ 1 :> "thinking" @@ 2 :> "thinking"); forkHolder=(0 :> -1 @@ 1 :> -1 @@ 2 :> -1)
+STEP_DELTA	2	TakeLeft	DiningPhilosophers.tla:15:5	state=(0 :> "hungry_with_left" @@ 1 :> "thinking" @@ 2 :> "thinking"); forkHolder=(0 :> 0 @@ 1 :> -1 @@ 2 :> -1)
+STEP_DELTA	3	TakeLeft	DiningPhilosophers.tla:15:5	state=(0 :> "hungry_with_left" @@ 1 :> "hungry_with_left" @@ 2 :> "thinking"); forkHolder=(0 :> 0 @@ 1 :> 1 @@ 2 :> -1)
+STEP_DELTA	4	TakeLeft	DiningPhilosophers.tla:15:5	state=(0 :> "hungry_with_left" @@ 1 :> "hungry_with_left" @@ 2 :> "hungry_with_left"); forkHolder=(0 :> 0 @@ 1 :> 1 @@ 2 :> 2)

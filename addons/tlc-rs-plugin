@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import shutil
+import sys
+
+SUPPORTED_HOSTS = (
+    "antigravity",
+    "claude",
+    "opencode",
+    "codex",
+    "grok",
+    "hermes",
+    "cursor",
+)
+
+SENTINEL = ".tlcrs-plugin-managed"
+
+
+def usage() -> str:
+    return (
+        "Usage:\n"
+        "  tlc-rs-plugin list\n"
+        "  tlc-rs-plugin status\n"
+        "  tlc-rs-plugin install <host...|all>\n"
+        "  tlc-rs-plugin uninstall <host...|all>\n\n"
+        "Hosts: antigravity, claude, opencode, codex, grok, hermes, cursor, all\n"
+    )
+
+
+def resolve_home() -> pathlib.Path:
+    raw = os.environ.get("TLCRS_TARGET_HOME") or os.environ.get("HOME", "")
+    if not raw or raw.startswith("-") or "\x00" in raw:
+        raise RuntimeError("HOME environment variable is missing or invalid.")
+    p = pathlib.Path(raw)
+    if not p.is_absolute():
+        raise RuntimeError(f"Target HOME must be an absolute path (got {raw}).")
+    if p.is_symlink():
+        raise RuntimeError(f"Target HOME must not be a symlink: {raw}")
+    return p.resolve()
+
+
+def resolve_bundle_root() -> pathlib.Path:
+    env_dir = os.environ.get("TLCRS_ADDONS_SHARE", "").strip()
+    if env_dir:
+        cand = pathlib.Path(env_dir).resolve()
+        if (cand / "plugins").is_dir() and (cand / "skill" / "SKILL.md").is_file():
+            return cand
+    script_path = pathlib.Path(__file__).resolve()
+    repo_root = script_path.parent.parent
+    if (repo_root / "addons" / "plugins").is_dir() and (
+        repo_root / ".agents" / "skills" / "tlc-rs" / "SKILL.md"
+    ).is_file():
+        return repo_root
+    brew_share = script_path.parent.parent / "share" / "tlc-rs-addons"
+    if (brew_share / "plugins").is_dir() and (brew_share / "skill" / "SKILL.md").is_file():
+        return brew_share
+    raise RuntimeError("Cannot locate tlc-rs plugin templates and skill directory.")
+
+
+def bundle_paths(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    if (root / "addons" / "plugins").is_dir():
+        return root / "addons" / "plugins", root / ".agents" / "skills" / "tlc-rs"
+    return root / "plugins", root / "skill"
+
+
+def resolve_tlcrs_bin() -> str:
+    explicit = os.environ.get("TLCRS_BIN", "").strip()
+    if explicit:
+        return explicit
+    sibling = pathlib.Path(__file__).resolve().parent / "tlc-rs"
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return str(sibling)
+    found = shutil.which("tlc-rs")
+    return found if found else "tlc-rs"
+
+
+def host_dest(home: pathlib.Path, host: str) -> pathlib.Path:
+    mapping = {
+        "antigravity": home / ".gemini" / "config" / "plugins" / "tlc-rs",
+        "claude": home / ".claude" / "skills" / "tlc-rs",
+        "opencode": home / ".config" / "opencode" / "skills" / "tlc-rs",
+        "codex": home / ".codex" / "plugins" / "tlc-rs",
+        "grok": home / ".grok" / "plugins" / "tlc-rs",
+        "hermes": home / ".hermes" / "plugins" / "tlc-rs",
+        "cursor": home / ".cursor" / "plugins" / "tlc-rs",
+    }
+    return mapping[host]
+
+
+def copy_no_symlinks(src: pathlib.Path, dst: pathlib.Path) -> None:
+    if src.is_symlink():
+        raise RuntimeError(f"Refusing symlinked source directory: {src}")
+    for item in src.rglob("*"):
+        if item.is_symlink():
+            raise RuntimeError(f"Refusing symlink in source bundle: {item}")
+    shutil.copytree(src, dst, dirs_exist_ok=True)
+
+
+def check_ancestors_no_symlink(dest: pathlib.Path, home: pathlib.Path) -> None:
+    for anc in [dest] + list(dest.parents):
+        if anc == home:
+            break
+        if anc.is_symlink():
+            raise RuntimeError(f"Refusing symlinked destination component: {anc}")
+
+
+def has_valid_sentinel(dest: pathlib.Path) -> bool:
+    s = dest / SENTINEL
+    return not dest.is_symlink() and not s.is_symlink() and s.is_file()
+
+
+def safe_prepare_dest(dest: pathlib.Path, home: pathlib.Path) -> None:
+    check_ancestors_no_symlink(dest, home)
+    if dest.exists():
+        if not has_valid_sentinel(dest):
+            raise RuntimeError(
+                f"Destination exists without {SENTINEL}; remove it manually first: {dest}"
+            )
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / SENTINEL).write_text("tlc-rs\n", encoding="utf-8")
+
+
+def rewrite_bin_in_bundle(dest: pathlib.Path, bin_cmd: str) -> None:
+    for p in dest.rglob("*.json"):
+        if p.is_symlink():
+            continue
+        if p.name in ("mcp_config.json", ".mcp.json", "mcp.json"):
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if "mcpServers" in data and "tlc-rs" in data["mcpServers"]:
+                data["mcpServers"]["tlc-rs"]["command"] = bin_cmd
+                p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    for yml in dest.rglob("*.yaml"):
+        if yml.is_symlink():
+            continue
+        txt = yml.read_text(encoding="utf-8")
+        esc = json.dumps(bin_cmd)
+        txt = txt.replace("command: tlc-rs", f"command: {esc}")
+        txt = txt.replace('command: "tlc-rs"', f"command: {esc}")
+        yml.write_text(txt, encoding="utf-8")
+
+
+def install_host(
+    home: pathlib.Path,
+    plugins_dir: pathlib.Path,
+    skill_dir: pathlib.Path,
+    bin_cmd: str,
+    host: str,
+) -> None:
+    dest = host_dest(home, host)
+    safe_prepare_dest(dest, home)
+    if host in ("claude", "opencode"):
+        copy_no_symlinks(skill_dir, dest)
+    else:
+        copy_no_symlinks(plugins_dir / host, dest)
+        copy_no_symlinks(skill_dir, dest / "skills" / "tlc-rs")
+        rewrite_bin_in_bundle(dest, bin_cmd)
+    print(f"[installed] {host} -> {dest}")
+
+
+def uninstall_host(home: pathlib.Path, host: str) -> None:
+    dest = host_dest(home, host)
+    check_ancestors_no_symlink(dest, home)
+    if not dest.exists():
+        print(f"[absent] {host} ({dest})")
+        return
+    if not has_valid_sentinel(dest):
+        raise RuntimeError(
+            f"Refusing to remove unmanaged directory without {SENTINEL}: {dest}"
+        )
+    shutil.rmtree(dest)
+    print(f"[removed] {host} ({dest})")
+
+
+def parse_targets(raw_targets: list[str]) -> list[str]:
+    tokens = [tok.strip().lower() for arg in raw_targets for tok in arg.split(",") if tok.strip()]
+    if not tokens:
+        raise RuntimeError("Specify at least one host or 'all'.")
+    if "all" in tokens:
+        return list(SUPPORTED_HOSTS)
+    out = []
+    for h in tokens:
+        if h not in SUPPORTED_HOSTS:
+            raise RuntimeError(
+                f"Unsupported host '{h}'. Expected one of: {', '.join(SUPPORTED_HOSTS)}, all."
+            )
+        if h not in out:
+            out.append(h)
+    return out
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help", "help"):
+        sys.stdout.write(usage())
+        return 0
+    cmd = args[0]
+    try:
+        if cmd == "list":
+            for h in SUPPORTED_HOSTS:
+                print(h)
+            return 0
+        home = resolve_home()
+        if cmd == "status":
+            for h in SUPPORTED_HOSTS:
+                dest = host_dest(home, h)
+                state = "installed" if has_valid_sentinel(dest) else "not-installed"
+                print(f"{h}\t{state}\t{dest}")
+            return 0
+        if cmd == "install":
+            targets = parse_targets(args[1:])
+            root = resolve_bundle_root()
+            plugins_dir, skill_dir = bundle_paths(root)
+            bin_cmd = resolve_tlcrs_bin()
+            for h in targets:
+                install_host(home, plugins_dir, skill_dir, bin_cmd, h)
+            return 0
+        if cmd == "uninstall":
+            targets = parse_targets(args[1:])
+            for h in targets:
+                uninstall_host(home, h)
+            return 0
+        sys.stderr.write(f"Error: unknown subcommand '{cmd}'.\n" + usage())
+        return 1
+    except RuntimeError as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

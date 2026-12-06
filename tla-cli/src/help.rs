@@ -345,6 +345,17 @@ mod tests {
             "TLCRS_HOME",
             "TLCRS_HISTORY_KEEP",
             "TLCRS_HISTORY_MAX_SIZE",
+            "--tlcrs-llm",
+            "--tlcrs-explain",
+            "--tlcrs-report-html",
+            "TLCRS_LLM",
+            "TLCRS_EXPLAIN",
+            "TLCRS_REPORT_HTML",
+            "summary",
+            "query",
+            "stop",
+            "pause",
+            "watch",
         ] {
             assert!(corpus.topic(option).is_some(), "sem tópico para {option}");
         }

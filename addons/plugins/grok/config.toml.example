@@ -1,0 +1,4 @@
+[mcp_servers.tlc-rs]
+command = "tlc-rs"
+args = ["--tlcrs-mcp"]
+startup_timeout_sec = 10

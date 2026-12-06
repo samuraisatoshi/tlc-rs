@@ -1,0 +1,28 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | TEMPORAL_VIOLATED | exit=13] ===
+
+1. WHAT HAPPENED
+   Infinite Retry / Starvation Loop (Cycles back to Step 2)
+   No data-corrupting safety bug occurred, and the system never froze, yet execution can loop forever from Step 3 ('DropPacket') back to Step 2 without ever satisfying your temporal PROPERTY.
+
+2. WHAT TO ADJUST
+   1. Inspect the loop between Step 2 and Step 3 (UnfairChannel.tla:18:5): those actions can repeat endlessly.
+   2. In production code, cap retries (e.g. 'retries < MAX_RETRIES' routing to a Dead-Letter Queue) or add backoff.
+   3. In TLA+, if external environment drops cannot happen 100% forever, add Strong Fairness 'SF_vars(<SuccessAction>)' to Spec.
+
+3. STATE CHANGES IN FAILING STEP (Step 3 — DropPacket)
+   - chan: "in_transit"  -->  "lost"
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'DropPacket' — UnfairChannel.tla:18]
+       17 | DropPacket ==
+   >   18 |     /\ chan = "in_transit"
+       19 |     /\ chan' = "lost"
+       20 |     /\ UNCHANGED delivered
+
+5. PLAY-BY-PLAY TIMELINE (3 steps)
+   Step 1 [<Init> @ -]: delivered = FALSE; chan = "ready"
+   Step 2 [Send @ UnfairChannel.tla:13:5] [LOOP REPEATS FROM HERE]: chan = "in_transit"
+   Step 3 [DropPacket @ UnfairChannel.tla:18:5]: chan = "lost"
+
+6. REPRODUCE COMMAND
+   Inspect UnfairChannel.tla:18:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config UnfairChannel.cfg UnfairChannel

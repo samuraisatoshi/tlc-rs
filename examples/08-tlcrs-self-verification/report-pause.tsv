@@ -1,0 +1,7 @@
+WHAT	VALID_EXHAUSTIVE	exit=0	proof=yes	Model checking completed with zero errors.
+WHY	All configured properties hold across all explored states.
+WHERE	spec=TlcrsPauseCheckpoint.tla	cfg=TlcrsPauseCheckpoint.cfg	stage=done
+WHEN	run=-	elapsed_ms=5	depth=7
+WHO	action=-	changed_vars=-	dead_actions=-	workers=1
+HOW_MUCH	gen=37	dist=24	queue=0	ram_mib=0	dead_count=0	fp_coll=1.7E-17	trace_steps=0
+HOW	No action required. Model is valid for the configured constants.

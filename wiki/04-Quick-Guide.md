@@ -1,0 +1,83 @@
+# Chapter 4 — Quick Guide (`5 Minutes`)
+
+> **LLM Edition**: Read [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) for the deterministic `5W2H` verification loop and validity proof gates.
+
+Verify your first TLA+ or PlusCal specification end-to-end in six short steps.
+
+---
+
+## 1. Create a Minimal Specification (`Counter.tla` and `Counter.cfg`)
+
+1. Save `Counter.tla` in an empty working directory:
+   ```tla
+   ---- MODULE Counter ----
+   EXTENDS Naturals
+   VARIABLE x
+   Init == x = 0
+   Next == x < 3 /\ x' = x + 1
+   Inv  == x <= 3
+   ====
+   ```
+2. Save `Counter.cfg` next to `Counter.tla`:
+   ```cfg
+   INIT Init
+   NEXT Next
+   INVARIANT Inv
+   ```
+
+---
+
+## 2. Step-by-Step Verification Workflow
+
+1. **Check syntax and semantics in milliseconds (`SANY` only)**:
+   ```sh
+   tlc-rs --sany-only Counter.tla
+   ```
+2. **Translate PlusCal algorithms in-place (when your `.tla` contains `(* --algorithm ... *)`)**:
+   ```sh
+   tlc-rs --pcal SpecWithPlusCal.tla
+   ```
+3. **Run classic exhaustive model checking (`100%` Java `tla2tools.jar` output parity)**:
+   ```sh
+   tlc-rs -deadlock -workers auto Counter.tla
+   ```
+   > Note: State `x = 3` in `Counter.tla` has no outgoing transition. Omit `-deadlock` to observe deadlock detection (exit `11`), or pass `-deadlock` to disable deadlock checking (exit `0`).
+4. **Emit deterministic `ASD-STE100 5W2H` telemetry and `tlcrs.trace.v1` JSON**:
+   ```sh
+   tlc-rs --tlcrs-llm --tlcrs-trace-json=trace.json Counter.tla
+   ```
+5. **Render a Mermaid `stateDiagram-v2` from `trace.json` (`tlc-rs-addons`)**:
+   ```sh
+   tlc-rs-mermaid trace.json --out counter-trace.mmd
+   ```
+6. **Explain any TLC or SANY error code offline**:
+   ```sh
+   tlc-rs --tlcrs-explain-ec 2110
+   ```
+
+---
+
+## 3. MCP Tool Reference (`For AI Harnesses`)
+
+When an AI harness connects to `tlc-rs --tlcrs-mcp`, five structured tools become available:
+
+| MCP Tool | Purpose | Available in `readonly` Mode |
+| :--- | :--- | :---: |
+| `tlcrs_sany_check` | Parse and type-check module imports and operators via SANY. | Yes |
+| `tlcrs_check_run` | Run bounded BFS/lasso model checking and return `5W2H` + `tlcrs.trace.v1`. | Yes |
+| `tlcrs_explain_ec` | Return structured root-cause and remediation guidance for an `EC` code. | Yes |
+| `tlcrs_pcal_translate` | Translate embedded PlusCal into TLA+ between `BEGIN/END TRANSLATION`. | `stateless` / `full` |
+| `tlcrs_trace_to_test` | Convert a counterexample trace into a deterministic Rust test scaffold. | `stateless` / `full` |
+
+---
+
+## 4. Essential Exit Codes
+
+| Exit Code | Meaning | Immediate Action |
+| :---: | :--- | :--- |
+| **`0`** | Model check completed with zero errors | Inspect `queue=0` and `dead_count=0` before claiming exhaustive validity. |
+| **`2`** | CLI flag or configuration error | Check `tlc-rs -help` and `.cfg` syntax. |
+| **`11`** | Deadlock reached | Inspect the final trace state or add explicit stuttering (`UNCHANGED vars`) if terminal states are intentional. |
+| **`12`** | Safety invariant or action property violated | Read the minimal counterexample trace (`State 1 .. State k`) or render `tlc-rs-mermaid`. |
+| **`13`** | Temporal liveness property violated (lasso) | Inspect the stem and `Back to state k` cycle in `trace.json`. |
+| **`15`** | SANY parse or semantic error | Fix the reported `line:col` syntax or operator arity error first. |

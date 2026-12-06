@@ -1,0 +1,1 @@
+**Standard**: ASD-STE100 · **Oracle**: `tla2tools.jar v1.7.4` (`100%` byte-exact parity) · **Repository**: [`samuraisatoshi/tlc-rs`](https://github.com/samuraisatoshi/tlc-rs) · **Homebrew Tap**: `samuraisatoshi/tap`

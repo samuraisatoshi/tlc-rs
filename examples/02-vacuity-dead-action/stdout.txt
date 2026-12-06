@@ -1,0 +1,43 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94429] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/02-vacuity-dead-action/PaymentEscrow.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module PaymentEscrow
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-06 14:12:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.6E-19
+The coverage statistics at 2026-12-06 14:12:20
+<Init line 8, col 1 to line 8, col 4 of module PaymentEscrow>: 1:1
+  line 9, col 5 to line 12, col 17 of module PaymentEscrow: 1
+<FundEscrow line 14, col 1 to line 14, col 10 of module PaymentEscrow>: 1:1
+  line 15, col 5 to line 20, col 23 of module PaymentEscrow: 6
+  |line 15, col 8 to line 15, col 25 of module PaymentEscrow: 3
+  |line 17, col 8 to line 17, col 25 of module PaymentEscrow: 0
+  |line 18, col 8 to line 18, col 27 of module PaymentEscrow: 0
+  |line 19, col 8 to line 19, col 29 of module PaymentEscrow: 0
+<ReleaseEscrow line 22, col 1 to line 22, col 13 of module PaymentEscrow>: 1:1
+  line 23, col 5 to line 27, col 22 of module PaymentEscrow: 4
+  |line 23, col 8 to line 23, col 24 of module PaymentEscrow: 3
+  |line 24, col 8 to line 24, col 26 of module PaymentEscrow: 0
+  |line 25, col 8 to line 25, col 32 of module PaymentEscrow: 0
+  |line 26, col 8 to line 26, col 18 of module PaymentEscrow: 0
+<RefundOnExpired line 29, col 1 to line 29, col 15 of module PaymentEscrow>: 0:0
+  |line 30, col 8 to line 30, col 25 of module PaymentEscrow: 3
+  |line 31, col 8 to line 31, col 27 of module PaymentEscrow: 0
+  |line 32, col 8 to line 32, col 30 of module PaymentEscrow: 0
+  |line 33, col 8 to line 33, col 18 of module PaymentEscrow: 0
+<Completed line 36, col 1 to line 36, col 9 of module PaymentEscrow>: 0:1
+  line 37, col 5 to line 38, col 21 of module PaymentEscrow: 1
+  |line 37, col 8 to line 37, col 41 of module PaymentEscrow: 3
+<ConservationOfFunds line 46, col 1 to line 46, col 19 of module PaymentEscrow>
+  line 47, col 5 to line 47, col 33 of module PaymentEscrow: 3
+End of statistics.
+4 states generated, 3 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 3.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-06 14:12:20)

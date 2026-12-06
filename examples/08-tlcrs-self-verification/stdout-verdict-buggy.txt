@@ -1,0 +1,71 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94448] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/08-tlcrs-self-verification/TlcrsVerdictSoundness.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module TlcrsVerdictSoundness
+Starting... (2026-12-06 14:12:20)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Finished computing initial states: 5 distinct states generated at 2026-12-06 14:12:20.
+Error: Invariant ChattyExhaustiveStillProves is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ tsvDeadCount = 0
+/\ emittedBytes = 0
+/\ jsonStepCount = 0
+/\ deadActions = 0
+/\ jsonDeadCount = 0
+/\ exitCode = 0
+/\ traceSteps = 0
+/\ tailHasFooter = FALSE
+/\ verdictProof = FALSE
+/\ jsonProof = FALSE
+/\ scenario = "CHATTY_EXHAUSTIVE_OK"
+/\ phase = "run"
+/\ queueLeft = 0
+/\ tsvStepCount = 0
+/\ headHasFooter = FALSE
+/\ coachProof = FALSE
+
+State 2: <ExecuteEngine line 58, col 5 to line 98, col 9 of module TlcrsVerdictSoundness>
+/\ tsvDeadCount = 0
+/\ emittedBytes = 0
+/\ jsonStepCount = 0
+/\ deadActions = 1
+/\ jsonDeadCount = 0
+/\ exitCode = 0
+/\ traceSteps = 0
+/\ tailHasFooter = TRUE
+/\ verdictProof = FALSE
+/\ jsonProof = FALSE
+/\ scenario = "CHATTY_EXHAUSTIVE_OK"
+/\ phase = "emit"
+/\ queueLeft = 0
+/\ tsvStepCount = 0
+/\ headHasFooter = FALSE
+/\ coachProof = FALSE
+
+State 3: <EmitReport line 101, col 5 to line 122, col 105 of module TlcrsVerdictSoundness>
+/\ tsvDeadCount = 1
+/\ emittedBytes = 120
+/\ jsonStepCount = 0
+/\ deadActions = 1
+/\ jsonDeadCount = 0
+/\ exitCode = 0
+/\ traceSteps = 0
+/\ tailHasFooter = TRUE
+/\ verdictProof = FALSE
+/\ jsonProof = TRUE
+/\ scenario = "CHATTY_EXHAUSTIVE_OK"
+/\ phase = "done"
+/\ queueLeft = 0
+/\ tsvStepCount = 0
+/\ headHasFooter = FALSE
+/\ coachProof = TRUE
+
+12 states generated, 12 distinct states found, 4 states left on queue.
+The depth of the complete state graph search is 3.
+The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-06 14:12:20)

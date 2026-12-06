@@ -1,5 +1,7 @@
 # tlc-rs (`tla-rs`)
 
+Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](README.fr.md)
+
 `tlc-rs` ports the **TLC** model checker, **SANY** semantic analyzer, and **PlusCal** translator to Rust.
 The codebase derives from [**TLA+ Tools 2.19** (`v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus).
 **Leslie Lamport**, **Yuan Yu**, and the TLA+ Tools team created the upstream Java implementation.
@@ -45,6 +47,7 @@ To build `tlc-rs`, the engineering workflow governed every LLM coding turn throu
 
 All technical documentation follows the **ASD-STE100** standard and reflects the `v0.4.0` codebase:
 
+- **Official Wiki (Human + LLM Editions per chapter)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
 - **Vault index and reading order**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **System architecture and `11` workspace crates**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **CLI flags, exit codes, `--tlcrs-*` extensions, and `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
@@ -131,7 +134,7 @@ See [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03
 | `eval-check` | **`297 / 297`**, `1` excluded | Bounded BFS (`1,000` states) evaluator and successor order |
 | `cli-check` | **`295 / 295`**, decisions **`294 / 294`**, directed **`87 / 0`** | Process CLI flags, stdout/stderr, and exit codes |
 | `liveness-check` | **`27 / 27`**, `1` excluded | Temporal properties, `WF`/`SF` fairness, and lasso traces |
-| `help-check` | **`242 / 242`** | Integrity-sealed LLM help topics and `--help-llm` queries |
+| `help-check` | **`285 / 285`** | Integrity-sealed LLM help topics and `--help-llm` queries |
 | `limits-check` | **`18 / 18`** (`0` diffs) | Memory, time, output, disk, option, and signal limits |
 | `robust-check` | **`699`** cases (**`671`** equal, **`0`** diffs, `0` panics) | `29` malformed-input recipes plus `18` concurrent runs |
 | `pcal-port` | **`89 / 89`** comparable | `pcal.trans` parser AST |
@@ -147,9 +150,23 @@ See [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) fo
 
 ## Install, Build, Test, and Run
 
-### Install Prebuilt Binary (No Compiler Required)
+### Install via Homebrew, Remote Script, or Native Agent Harnesses
 
-Download the prebuilt archive and `SHA256SUMS.txt` for your platform (`x86_64` / `aarch64` Linux, `aarch64` / `x86_64` macOS, or `x86_64` Windows) from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest):
+```sh
+# 1. Homebrew Tap (macOS and Linux — standalone CLI or optional AI plugins)
+brew tap samuraisatoshi/tap
+brew install tlc-rs                                         # standalone classic CLI only
+brew install tlc-rs-addons && tlc-rs-plugin install grok    # optional: antigravity, claude, opencode, codex, grok, hermes, cursor, all
+
+# 2. One-line SHA-256 verified remote installer (Linux / macOS)
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh -s -- --host antigravity,grok
+
+# 3. Direct GitHub repository discovery inside agent harnesses
+npx skills add samuraisatoshi/tlc-rs -g
+```
+
+Or download a specific archive and verify `SHA256SUMS.txt` manually from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (see [`addons/homebrew/README.md`](addons/homebrew/README.md)):
 
 ```sh
 # Example (Linux x86_64 or macOS Apple Silicon: set TARGET accordingly)
@@ -203,6 +220,22 @@ cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools.jar --bi
 cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs
 cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work <new-dir>
 ```
+
+---
+
+## LLM `5W2H` Reports, Live Telemetry, and Guided Examples (`examples/`)
+
+`tlc-rs` preserves `100%` standard `TLC 2.19` stdout while adding opt-in UX for software engineers and AI agents:
+
+- **ASD-STE100 `5W2H` + `STEP_DELTA` LLM Reports (`--tlcrs-llm`)**: Emits token-efficient `WHAT / WHY / WHERE / WHEN / WHO / HOW_MUCH / HOW` records plus compact state-diff traces (`STEP_DELTA`) and dead-action vacuity alerts (`-coverage`).
+- **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` JSON (`steps` `before`/`changes` maps, `violated_property`, `replay_command`, and isolated `spec_data`) for turning violations directly into regression tests.
+- **Zero-JVM PlusCal & SANY Preflight (`--tlcrs-pcal`, `--tlcrs-sany`, `--tlcrs-translate`)**: Translates PlusCal (`88/88` parity) and validates TLA+ / `.cfg` semantics in `< 5 ms` without Java.
+- **Built-In Standalone MCP Server & Lazy-Reader Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` directly to **Claude Code**, **OpenCode**, **Antigravity**, **OpenAI Codex**, **Grok**, **Hermes**, and **Cursor** (`tlc-rs --tlcrs-mcp-config all`) with zero external runtimes, paired with a 3-tier **ASD-STE100** progressive-disclosure skill (`SKILL.md <= 45` lines).
+- **Decoupled Multi-Host Add-ons, Security Proxy Contract & Mermaid Statecharts ([`addons/`](addons/README.md))**: Optional plugin bundles (`addons/plugins/`), Zero-Trust `HTTPS/mTLS/OAuth2 <-> STDIO` proxy confinement (`--tlcrs-mcp-root`, `--tlcrs-mcp-mode`), and `stateDiagram-v2` Mermaid rendering (`addons/statechart/`) with zero impact on classic standalone CLI execution.
+- **Audience-Aware Developer Coach (`--tlcrs-explain`)**: Adapts error diagnostics between Junior/Human Engineers (plain-English root cause, numbered fix checklist, `Before -> After` diffs, and `.tla` source excerpts) and LLM Agents (`ASD-STE100`).
+- **Standalone HTML Timeline (`--tlcrs-report-html <file>`)**: Generates a zero-dependency visual report with proof badges, Developer Coach checklists, `.tla` source spotlights, and variable-delta cards.
+- **Lock-Free Live Query & Control (`--tlcrs-runs`)**: Samples worker telemetry every `250 ms` so agents (`query` -> `DECISION=KEEP|PAUSE|STOP`) and engineers (`watch` HUD) can monitor runs or save lossless checkpoints (`pause`).
+- **Story-Driven Examples (`examples/`)**: Nine runnable problems (including `DiningPhilosophers`, PlusCal `TokenBucket`, and Brazil's `2027` SAP S/4HANA Tax Reform pricing) explained without formal-methods jargon in [**EN-US**](examples/README.md), [**PT-BR**](examples/README.pt-BR.md), [**ES**](examples/README.es.md), and [**FR**](examples/README.fr.md).
 
 ---
 

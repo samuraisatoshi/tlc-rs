@@ -314,6 +314,27 @@ impl Shared {
         });
     }
 
+    pub(super) fn is_pause_stop(pause_req: bool) -> bool {
+        pause_req
+            || tla_msg::limits::state()
+                .hit()
+                .is_some_and(|h| h.kind == tla_msg::limits::Kind::Pause)
+    }
+
+    pub(super) fn tick_main(
+        &self,
+        initial_states: u64,
+        threads: usize,
+        progress: &mut super::summary::ProgressTracker,
+    ) {
+        self.publish_telemetry(initial_states, threads);
+        let depth = self.max_level.load(Ordering::Relaxed).max(1);
+        let gen = initial_states + self.generated.load(Ordering::Relaxed);
+        let dist = self.distinct.load(Ordering::Relaxed);
+        let queue = self.queue_len.load(Ordering::Relaxed) as u64;
+        progress.maybe_report(depth, gen, dist, queue);
+    }
+
     pub(super) fn publish_telemetry(&self, initial_states: u64, threads: usize) {
         let max_level = self.max_level.load(Ordering::Relaxed);
         let front_level = self

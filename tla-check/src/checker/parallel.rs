@@ -94,8 +94,8 @@ impl Checker {
             handles.push(handle);
         }
         drop(sender);
-        // Repassa as linhas enquanto as threads trabalham; depois de todas terminarem, o canal
-        // fecha e o resto sai no laço.
+        let mut progress =
+            super::summary::ProgressTracker::new(self.initial_states, initial.len() as u64);
         let mut ticks = 0u32;
         let mut msg_ticks = 0u32;
         loop {
@@ -104,13 +104,13 @@ impl Checker {
                     tla_msg::sink::push_record(stream, &text);
                     msg_ticks = msg_ticks.wrapping_add(1);
                     if msg_ticks.is_multiple_of(256) {
-                        shared.publish_telemetry(self.initial_states, threads);
+                        shared.tick_main(self.initial_states, threads, &mut progress);
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     ticks = ticks.wrapping_add(1);
                     if ticks.is_multiple_of(50) {
-                        shared.publish_telemetry(self.initial_states, threads);
+                        shared.tick_main(self.initial_states, threads, &mut progress);
                     }
                     if handles.iter().all(|handle| handle.is_finished()) {
                         break;
@@ -201,7 +201,7 @@ fn worker(
         let mut done_since_commit = 0usize;
         let mut generated_since_commit = 0u64;
         while let Some(entry) = rest.next() {
-            let (pending, added, drop_last_pending) = expand(
+            let (pending, added, drop_last_pending, aborted) = expand(
                 shared,
                 &tool,
                 &invariants,
@@ -212,20 +212,23 @@ fn worker(
             done_since_commit += 1;
             generated_since_commit += added as u64;
             local_pending.extend(pending);
-            // O `TLC.Print` do estado sai agora: a thread principal o repassa na hora.
             flush_lines(sender);
-            if shared.stop.load(Ordering::Acquire) || tla_msg::telemetry::state().pause_requested()
-            {
-                if tla_msg::telemetry::state().pause_requested() {
+            let pause_req = tla_msg::telemetry::state().pause_requested();
+            if shared.stop.load(Ordering::Acquire) || pause_req {
+                if pause_req {
                     tla_msg::limits::state().trip(tla_msg::limits::Kind::Pause, 0, 0);
                     shared.fail(Fault::Limit);
                 }
-                let leftover: Vec<Entry> = rest.collect();
-                let extra_done = if tla_msg::telemetry::state().pause_requested() {
-                    0
-                } else {
-                    leftover.len()
-                };
+                let is_pause = Shared::is_pause_stop(pause_req);
+                let mut leftover: Vec<Entry> = Vec::new();
+                if is_pause {
+                    if let Some(unexpanded) = aborted {
+                        done_since_commit -= 1;
+                        leftover.push(unexpanded);
+                    }
+                }
+                leftover.extend(rest);
+                let extra_done = if is_pause { 0 } else { leftover.len() };
                 shared.commit_batch(
                     worker_id,
                     local_pending,
@@ -233,7 +236,7 @@ fn worker(
                     generated_since_commit,
                     drop_last_pending,
                 );
-                if tla_msg::telemetry::state().pause_requested() {
+                if is_pause {
                     shared.requeue_unexpanded(worker_id, leftover);
                 }
                 break 'search;
@@ -296,7 +299,6 @@ fn flush_lines(sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>
     }
 }
 
-/// Expande o estado: a mesma ordem de `Worker.addElement`, com o erro guardado em vez de impresso.
 fn expand(
     shared: &Shared,
     tool: &tla_eval::tool::Tool,
@@ -304,13 +306,12 @@ fn expand(
     implied_actions: &[(Action, String)],
     entry: Entry,
     local: &mut OutDegree,
-) -> (Vec<Entry>, usize, bool) {
+) -> (Vec<Entry>, usize, bool, Option<Entry>) {
     tla_eval::modules::set_current_state(Some((
         Arc::as_ptr(&entry.state) as usize,
         entry.fingerprint,
         entry.level,
     )));
-    // O `TLCGet` da expansão vê os totais vivos, como no `Worker` de um thread.
     shared.publish();
     let state = State::Mut(Arc::clone(&entry.state));
     let mut adapter = Adapter {
@@ -332,11 +333,10 @@ fn expand(
     let drop_last_pending = adapter.drop_last_pending;
     let pending = std::mem::take(&mut adapter.pending);
     drop(adapter);
-    match outcome {
+    let aborted = match outcome {
         Ok(()) => {
             local.add_sample(unseen);
             if shared.check_deadlock && added == 0 {
-                // Um estado sem sucessor algum, dentro do modelo ou não.
                 shared.fail(Fault::Violation {
                     current: entry,
                     successor: None,
@@ -344,14 +344,16 @@ fn expand(
                     parameter: None,
                 });
             }
+            None
         }
         Err(error) => {
             if !failed {
                 fault::record_thrown(shared, &entry, error);
             }
+            Some(entry)
         }
-    }
-    (pending, added, drop_last_pending)
+    };
+    (pending, added, drop_last_pending, aborted)
 }
 
 /// `Worker` como quem recebe cada sucessor, escrevendo no estado partilhado.

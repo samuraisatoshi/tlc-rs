@@ -1,22 +1,44 @@
 //! O traço: para cada estado novo, a sua impressão digital e a posição do predecessor.
 
-/// Um registro do traço (`TLCTrace`, `ConcurrentTLCTrace.Record`): a impressão digital do estado,
-/// a posição do predecessor (`None` nos estados iniciais) e o nível, que vale 1 nos estados
-/// iniciais e o do predecessor mais 1 nos outros (`TLCState.setPredecessor`).
+const NO_PREDECESSOR: u32 = u32::MAX;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TraceRecord {
     pub fingerprint: u64,
-    pub predecessor: Option<usize>,
+    raw_pred: u32,
     pub level: u32,
 }
 
-/// O registro dos estados escritos, em ordem de escrita; a posição de um estado é o seu índice
-/// (o `uid` do `TLCState`). O jar o guarda num arquivo e o lê de volta para montar o contraexemplo;
-/// o que a busca precisa dele é a cadeia de predecessores e o maior nível.
+impl TraceRecord {
+    #[inline]
+    pub fn new(fingerprint: u64, predecessor: Option<usize>, level: u32) -> TraceRecord {
+        let raw_pred = match predecessor {
+            None => NO_PREDECESSOR,
+            Some(idx) => {
+                assert!(idx < NO_PREDECESSOR as usize, "trace index overflow");
+                idx as u32
+            }
+        };
+        TraceRecord {
+            fingerprint,
+            raw_pred,
+            level,
+        }
+    }
+
+    #[inline]
+    pub fn predecessor(&self) -> Option<usize> {
+        if self.raw_pred == NO_PREDECESSOR {
+            None
+        } else {
+            Some(self.raw_pred as usize)
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct TraceLog {
     records: Vec<TraceRecord>,
-    /// O maior nível já escrito, mantido a cada escrita para a consulta sair em tempo constante.
     deepest: u32,
 }
 
@@ -25,27 +47,17 @@ impl TraceLog {
         TraceLog::default()
     }
 
-    /// `writeState(initialState, fp)`: um estado sem predecessor. Devolve a posição.
     pub fn write_initial(&mut self, fingerprint: u64) -> usize {
         self.deepest = self.deepest.max(1);
-        self.records.push(TraceRecord {
-            fingerprint,
-            predecessor: None,
-            level: 1,
-        });
+        self.records.push(TraceRecord::new(fingerprint, None, 1));
         self.records.len() - 1
     }
 
-    /// `writeState(curState, fp, succState)`: um estado novo com o predecessor na posição
-    /// `predecessor`. Devolve a posição.
     pub fn write_successor(&mut self, predecessor: usize, fingerprint: u64) -> usize {
         let level = self.record(predecessor).level + 1;
         self.deepest = self.deepest.max(level);
-        self.records.push(TraceRecord {
-            fingerprint,
-            predecessor: Some(predecessor),
-            level,
-        });
+        self.records
+            .push(TraceRecord::new(fingerprint, Some(predecessor), level));
         self.records.len() - 1
     }
 
@@ -74,11 +86,11 @@ impl TraceLog {
     /// inicial até o predecessor direto: o que `getTrace` junta antes de refazer os estados.
     pub fn ancestors(&self, location: usize) -> Vec<u64> {
         let mut chain = Vec::new();
-        let mut current = self.record(location).predecessor;
+        let mut current = self.record(location).predecessor();
         while let Some(parent) = current {
             let record = self.record(parent);
             chain.push(record.fingerprint);
-            current = record.predecessor;
+            current = record.predecessor();
         }
         chain.reverse();
         chain
@@ -129,9 +141,10 @@ mod tests {
             [1, 1, 2, 2, 3],
             "inicial vale 1; sucessor, o do predecessor mais 1"
         );
+        assert_eq!(std::mem::size_of::<TraceRecord>(), 16);
         assert_eq!(log.len(), 5);
-        assert_eq!(log.record(c).predecessor, Some(a));
-        assert_eq!(log.record(b).predecessor, None);
+        assert_eq!(log.record(c).predecessor(), Some(a));
+        assert_eq!(log.record(b).predecessor(), None);
     }
 
     #[test]

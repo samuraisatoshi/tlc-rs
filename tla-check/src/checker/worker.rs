@@ -61,11 +61,12 @@ impl Checker {
             && !tla_msg::sink::has_user_output()
     }
 
-    /// O laço de `Worker.run`: até a fila esvaziar ou uma parada.
     fn search_loop(&mut self) {
         let tool = Arc::clone(&self.tool);
+        let mut progress =
+            super::summary::ProgressTracker::new(self.total_generated(), self.fps.len() as u64);
+        let mut step_ticks = 0u32;
         loop {
-            // O ponto de parada dos limites de execução (card 019), a cada estado.
             if tla_msg::limits::stopped() {
                 self.stopped_by_limit = true;
                 self.done = true;
@@ -81,7 +82,15 @@ impl Checker {
                 self.done = true;
                 return;
             }
-            // `-checkpoint`: o ponto periódico é conferido antes de expandir o estado retirado.
+            step_ticks = step_ticks.wrapping_add(1);
+            if step_ticks.is_multiple_of(512) {
+                progress.maybe_report(
+                    self.depth_for_reporting(),
+                    self.total_generated(),
+                    self.fps.len() as u64,
+                    self.queue.len() as u64,
+                );
+            }
             self.maybe_checkpoint();
             let Some(current) = self.queue.dequeue() else {
                 self.done = true;

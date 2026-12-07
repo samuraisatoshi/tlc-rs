@@ -136,6 +136,22 @@ thread_local! {
     static INT: Value = UserValue::new(Box::new(integers::IntSet));
     static STRING_SET: Value = UserValue::new(Box::new(strings::StringSet));
     static ANY: Value = UserValue::new(Box::new(strings::AnySet));
+    static IMPURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[inline]
+pub fn clear_impure() {
+    IMPURE.with(|flag| flag.set(false));
+}
+
+#[inline]
+pub fn mark_impure() {
+    IMPURE.with(|flag| flag.set(true));
+}
+
+#[inline]
+pub fn take_impure() -> bool {
+    IMPURE.with(|flag| flag.replace(false))
 }
 
 /// `Naturals.SetNat`: o conjunto `Nat`, o mesmo objeto cada vez.

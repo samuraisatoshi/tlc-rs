@@ -180,6 +180,7 @@ pub fn current_level() -> Option<u32> {
 }
 
 fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
+    super::mark_impure();
     RANDOM.with(|random| {
         let mut random = random.borrow_mut();
         let seed = random.seed;

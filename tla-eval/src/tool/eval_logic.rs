@@ -8,10 +8,9 @@ use tla_sema::graph::Nid;
 use tla_value::error::{fail, fail_params, VResult};
 use tla_value::Value;
 
-use crate::action::ActionItemList;
 use crate::context::Context;
 use crate::opcode::*;
-use crate::state::{State, StateFun};
+use crate::state::State;
 use crate::tool::ToolInner;
 
 impl ToolInner {
@@ -264,8 +263,7 @@ impl ToolInner {
             }
             OPCODE_ENABLED => {
                 let c1 = Context::branch(c);
-                let sfun = self.enabled(args[0], &ActionItemList::empty(), &c1, s0, &StateFun::empty())?;
-                Ok(Value::Bool(sfun.is_some()))
+                Ok(Value::Bool(self.is_enabled_action(args[0], None, &c1, s0)?))
             }
             OPCODE_CDOT => fail("The current version of TLC does not support action composition."),
             OPCODE_SF | OPCODE_WF | OPCODE_TE | OPCODE_TF | OPCODE_LEADTO | OPCODE_ARROW | OPCODE_BOX

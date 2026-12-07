@@ -85,6 +85,7 @@ pub struct ProcessOptions {
     /// O tamanho do conjunto de threads da busca (CD-TLARS-092): resolvido da opção, de
     /// `TLARS_WORKERS` ou de uma fração dos núcleos, preso entre o piso e o teto.
     pub pool: usize,
+    pub pool_explicit: bool,
     /// `-maxSetSize N`: o máximo de elementos de um conjunto construído; sem a opção vale o do jar.
     pub max_set_size: Option<usize>,
     /// `false` com `-nowarning`: nenhum aviso sai.
@@ -134,6 +135,7 @@ impl Default for ProcessOptions {
             check_deadlock: true,
             workers: 1,
             pool: 1,
+            pool_explicit: false,
             max_set_size: None,
             warnings: true,
             lncheck: LnCheck::Final,

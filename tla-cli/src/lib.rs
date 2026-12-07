@@ -435,6 +435,7 @@ mod tests {
             check_deadlock: true,
             workers: 1,
             pool: 1,
+            pool_explicit: false,
             max_set_size: None,
             warnings: true,
             lncheck: tla_check::LnCheck::Default,

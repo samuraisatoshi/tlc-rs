@@ -50,12 +50,11 @@ impl Checker {
         // do jar com um worker, byte a byte, e os casos dirigidos da linha de comando contam com
         // isso. O conjunto resolvido (CD-TLARS-092) diz quantas threads esse pedido custa.
         self.pool > 1
-            && self.workers > 1
+            && (self.workers > 1 || self.pool_explicit)
             && self.liveness.is_none()
             && self.dump.is_none()
             && self.mermaid_dump.is_none()
             && self.checkpoint.is_none()
-            && !self.coverage
             && self.recover.is_none()
             && self.dfid.is_none()
             && !self.continuation

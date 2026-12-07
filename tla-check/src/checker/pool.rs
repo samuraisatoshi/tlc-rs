@@ -16,6 +16,14 @@ use crate::store::{AtomicFpShard, FingerprintSet, OutDegree, TraceLog};
 use super::fault::Fault;
 use super::Entry;
 
+pub(super) fn flush_worker_lines(
+    sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
+) {
+    for (stream, text) in tla_msg::sink::take_records() {
+        let _ = sender.send((stream, text));
+    }
+}
+
 /// A pilha de cada thread da busca: a mesma das expressões muito aninhadas da thread principal.
 pub(super) const WORKER_STACK_BYTES: usize = 512 * 1024 * 1024;
 /// Quantos estados uma thread tira da fila por vez: um lote corta as tomadas da trava da fila.
@@ -87,9 +95,9 @@ pub(super) struct Shared {
     pub(super) queue_len: AtomicUsize,
     /// `Worker.maxLevel`: o maior nível escrito.
     pub(super) max_level: AtomicU32,
-    /// O grau de saída, por thread, junto no fim.
     pub(super) outdegree: Mutex<OutDegree>,
-    /// Um erro achado: o primeiro vale e para todas as threads.
+    pub(super) coverage_fork: Option<tla_eval::coverage::Fork>,
+    pub(super) coverage_merged: Mutex<Vec<tla_eval::coverage::Counts>>,
     pub(super) fault: Mutex<Option<Fault>>,
     /// A parada sem erro (`TLCSet("exit", TRUE)` ou um limite).
     pub(super) stop: AtomicBool,
@@ -106,6 +114,33 @@ impl Shared {
         }
         self.stop.store(true, Ordering::SeqCst);
         self.available.notify_all();
+    }
+
+    pub(super) fn finish_worker(
+        &self,
+        local: &OutDegree,
+        sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
+    ) {
+        self.outdegree
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .merge(local);
+        if let Some(counts) = tla_eval::coverage::take_counts() {
+            self.coverage_merged
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(counts);
+        }
+        loop {
+            let idx = self.finalize_next.fetch_add(1, Ordering::Relaxed);
+            if idx >= self.fps.len() {
+                break;
+            }
+            self.fps[idx].finalize();
+        }
+        tla_eval::modules::set_current_state(None);
+        flush_worker_lines(sender);
+        tla_eval::modules::remove_checker();
     }
 
     fn try_pop_from(&self, idx: usize, n: usize, max_lvl: u32) -> Vec<Entry> {

@@ -70,6 +70,7 @@ pub(crate) fn request_of(
             check_deadlock: options.check_deadlock,
             workers: options.workers,
             pool: options.pool,
+            pool_explicit: options.pool_explicit,
             max_set_size: options.max_set_size,
             warnings: options.warnings,
             lncheck: options.lncheck,

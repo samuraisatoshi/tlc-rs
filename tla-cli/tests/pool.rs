@@ -109,6 +109,39 @@ fn the_pool_runs_the_requested_number_of_workers() {
             "no pool line for -workers {workers} (expected {expected}); the error output was:\n{stderr}"
         );
     }
+    if cores >= 2 {
+        let mut env_cmd = Command::new(env!("CARGO_BIN_EXE_tlc-rs"));
+        env_cmd
+            .current_dir(&folder.dir)
+            .args([
+                "-coverage",
+                "1",
+                "-fp",
+                "0",
+                "-seed",
+                "1",
+                "-config",
+                "Diamond.cfg",
+                "Diamond.tla",
+            ])
+            .env("TLARS_WORKERS", "auto")
+            .env("TLARS_LOCK_STATS", "1");
+        let env_out = env_cmd
+            .output()
+            .expect("run with TLARS_WORKERS=auto and -coverage 1");
+        assert_eq!(env_out.status.code(), Some(0));
+        let env_err = String::from_utf8_lossy(&env_out.stderr);
+        let expected_auto = cores.min(8);
+        assert!(
+            env_err.contains(&format!("tlc-rs lock stats: workers={expected_auto} ")),
+            "expected multi-core pool with TLARS_WORKERS=auto + -coverage 1:\n{env_err}"
+        );
+        let env_stdout = stdout_of(&env_out);
+        assert!(
+            env_stdout.contains("The coverage statistics at "),
+            "{env_stdout}"
+        );
+    }
 }
 
 #[test]

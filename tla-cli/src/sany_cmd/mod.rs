@@ -1,4 +1,5 @@
-mod render;
+pub mod deps;
+pub mod render;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -16,7 +17,11 @@ use tla_value::Fp64;
 use crate::llm::Requested;
 use crate::pcal_cmd::{apply_ux, consume_optional_mode, resolve_tla_path, split_tlcrs_ux};
 use crate::request::standard_modules_location;
-use render::{absolute_parent, finish_sany, first_meaningful_error, pcal_drift_warning};
+use deps::{analyze_module, analyze_tool, SanyDeps};
+use render::{
+    absolute_parent, finish_sany, first_meaningful_error, pcal_drift_warning, resolve_cfg,
+    CfgResolution,
+};
 
 pub const OPTION_SANY: &str = "--tlcrs-sany";
 
@@ -38,6 +43,7 @@ pub(crate) struct SanySummary {
     pub actions: Vec<String>,
     pub invariants: Vec<String>,
     pub properties: Vec<String>,
+    pub deps: SanyDeps,
     pub stdout_text: String,
     pub stderr_text: String,
     pub error_file: PathBuf,
@@ -63,6 +69,7 @@ impl SanySummary {
             actions: Vec::new(),
             invariants: Vec::new(),
             properties: Vec::new(),
+            deps: SanyDeps::default(),
             stdout_text,
             stderr_text,
             error_file,
@@ -198,63 +205,6 @@ pub fn execute(args: &SanyArgs) -> i32 {
     )
 }
 
-enum CfgResolution {
-    Present { path: PathBuf, display: String },
-    MissingExplicit { path: PathBuf, display: String },
-    None,
-}
-
-fn resolve_cfg(tla_path: &Path, root_name: &str, explicit: Option<&str>) -> CfgResolution {
-    if let Some(raw) = explicit {
-        let with_ext = if raw.ends_with(".cfg") {
-            raw.to_string()
-        } else {
-            format!("{raw}.cfg")
-        };
-        let direct = PathBuf::from(&with_ext);
-        let candidate = if direct.is_file() || direct.is_absolute() {
-            direct
-        } else if let Some(parent) = tla_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            let joined = parent.join(&with_ext);
-            if joined.is_file() {
-                joined
-            } else {
-                PathBuf::from(&with_ext)
-            }
-        } else {
-            direct
-        };
-        let display = candidate
-            .file_name()
-            .map_or_else(|| with_ext.clone(), |n| n.to_string_lossy().into_owned());
-        if candidate.is_file() {
-            CfgResolution::Present {
-                path: candidate,
-                display,
-            }
-        } else {
-            CfgResolution::MissingExplicit {
-                path: candidate,
-                display,
-            }
-        }
-    } else {
-        let default_name = format!("{root_name}.cfg");
-        let candidate = match tla_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            Some(parent) => parent.join(&default_name),
-            None => PathBuf::from(&default_name),
-        };
-        if candidate.is_file() {
-            CfgResolution::Present {
-                path: candidate,
-                display: default_name,
-            }
-        } else {
-            CfgResolution::None
-        }
-    }
-}
-
 fn validate_with_cfg(
     tla_path: &Path,
     spec_dir: &Path,
@@ -320,6 +270,7 @@ fn validate_with_cfg(
             let invariants: Vec<String> = guard.invariants.iter().map(|(_, n)| n.clone()).collect();
             let properties: Vec<String> = guard.temporals.iter().map(|(_, n)| n.clone()).collect();
             drop(guard);
+            let deps = analyze_tool(&tool);
 
             let pcal_warn = if warnings {
                 pcal_drift_warning(tla_path, root_name)
@@ -358,6 +309,7 @@ fn validate_with_cfg(
                 actions,
                 invariants,
                 properties,
+                deps,
                 stdout_text,
                 stderr_text: String::new(),
                 error_file: tla_path.to_path_buf(),
@@ -465,16 +417,20 @@ fn validate_module_only(
         let mut variables = Vec::new();
         let mut constants = Vec::new();
         let mut actions = Vec::new();
+        let mut deps = SanyDeps::default();
         if let Some(root_mod) = spec.sema.modules.root {
-            for vid in spec.sema.variable_decls(root_mod) {
+            let var_ids = spec.sema.variable_decls(root_mod);
+            for &vid in &var_ids {
                 variables.push(spec.sema.name(vid).to_string());
             }
             for cid in spec.sema.constant_decls(root_mod) {
                 constants.push(spec.sema.name(cid).to_string());
             }
-            for oid in spec.sema.module_op_defs(root_mod) {
+            let op_ids = spec.sema.module_op_defs(root_mod);
+            for &oid in &op_ids {
                 actions.push(spec.sema.name(oid).to_string());
             }
+            deps = analyze_module(&spec.sema, &var_ids, &op_ids);
         }
         let pcal_warn = if warnings {
             pcal_drift_warning(tla_path, root_name)
@@ -512,6 +468,7 @@ fn validate_module_only(
             actions,
             invariants: Vec::new(),
             properties: Vec::new(),
+            deps,
             stdout_text,
             stderr_text: spec.err,
             error_file: tla_path.to_path_buf(),

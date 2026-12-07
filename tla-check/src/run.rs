@@ -103,6 +103,7 @@ pub struct ProcessOptions {
     pub coverage: Option<i32>,
     /// `-dump ... arquivo`: o arquivo dos estados, se pedido.
     pub dump: Option<DumpOptions>,
+    pub mermaid_dump: Option<crate::mermaid_dump::MermaidCollector>,
     /// `-tool`: o protocolo do Toolbox (`TLCGlobals.tool`).
     pub tool: bool,
     /// `-debug`: o rastro de cada chamada de `MP` e do model checker (`TLCGlobals.debug`).
@@ -142,6 +143,7 @@ impl Default for ProcessOptions {
             difftrace: false,
             coverage: None,
             dump: None,
+            mermaid_dump: None,
             tool: false,
             debug: false,
             generate_spec_te: false,
@@ -332,6 +334,16 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                             .to_string(),
                     );
                 }
+            }
+
+            if request.options.mermaid_dump.is_some()
+                && (request.options.dfid.is_some()
+                    || matches!(request.options.mode, Mode::Simulate { .. }))
+            {
+                return Outcome::Refused(
+                    "Error: --tlcrs-dump-mermaid requires breadth-first model checking (do not combine with -simulate or -dfid)."
+                        .to_string(),
+                );
             }
 
             if request.options.coverage.is_some() {

@@ -100,6 +100,7 @@ fn option_takes_separate_value(opt: &str) -> bool {
             | "-fpbits"
             | "--tlcrs-priority"
             | "--tlcrs-report-html"
+            | "--tlcrs-dump-mermaid-max"
             | "--tlcrs-max-time"
             | "--tlcrs-max-output"
             | "--tlcrs-max-memory"

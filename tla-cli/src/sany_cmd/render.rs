@@ -2,10 +2,12 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::llm::json::json_escape;
 use crate::llm::parse::clean_field;
 use crate::llm::trace::shell_arg;
 use crate::subcmd::{emit_subcmd_output, parse_line_col, render_source_excerpt};
 
+use super::deps::ActionDep;
 use super::{SanyArgs, SanySummary};
 
 pub(super) fn finish_sany(
@@ -71,14 +73,33 @@ pub(super) fn finish_sany(
     );
     let _ = writeln!(
         tsv,
-        "HOW_MUCH\tvars={}\tconsts={}\tactions={}\tinvariants={}\tproperties={}",
+        "HOW_MUCH\tvars={}\tconsts={}\tactions={}\tinvariants={}\tproperties={}\tindependent_pairs={}",
         summary.variables.len(),
         summary.constants.len(),
         summary.actions.len(),
         summary.invariants.len(),
-        summary.properties.len()
+        summary.properties.len(),
+        summary.deps.independent_pairs.len()
     );
     let _ = writeln!(tsv, "HOW\t{}", clean_field(&how));
+    if summary.exit == 0 {
+        let reads_row = format_dep_cols(&summary.deps.actions, true);
+        let writes_row = format_dep_cols(&summary.deps.actions, false);
+        let pairs_row = if summary.deps.independent_pairs.is_empty() {
+            "-".to_string()
+        } else {
+            summary
+                .deps
+                .independent_pairs
+                .iter()
+                .map(|(a, b)| clean_field(&format!("{a}:{b}")))
+                .collect::<Vec<_>>()
+                .join("\t")
+        };
+        let _ = writeln!(tsv, "ACTION_READS\t{reads_row}");
+        let _ = writeln!(tsv, "ACTION_WRITES\t{writes_row}");
+        let _ = writeln!(tsv, "INDEPENDENT_PAIRS\t{pairs_row}");
+    }
 
     let mut coach = String::new();
     let badge = if summary.exit == 0 {
@@ -100,6 +121,13 @@ pub(super) fn finish_sany(
             join_or_dash(&summary.actions),
             join_or_dash(&summary.invariants)
         );
+        let pairs: Vec<String> = summary
+            .deps
+            .independent_pairs
+            .iter()
+            .map(|(a, b)| format!("{a}:{b}"))
+            .collect();
+        let _ = writeln!(coach, "  Independent Actions: [{}]", join_or_dash(&pairs));
     } else if let Some((line, _)) = loc {
         if let Some(snippet) = render_source_excerpt(&summary.error_file, line) {
             coach.push_str(&snippet);
@@ -158,6 +186,67 @@ pub(super) fn first_meaningful_error(text: &str) -> Option<String> {
     }
 }
 
+pub(super) enum CfgResolution {
+    Present { path: PathBuf, display: String },
+    MissingExplicit { path: PathBuf, display: String },
+    None,
+}
+
+pub(super) fn resolve_cfg(
+    tla_path: &Path,
+    root_name: &str,
+    explicit: Option<&str>,
+) -> CfgResolution {
+    if let Some(raw) = explicit {
+        let with_ext = if raw.ends_with(".cfg") {
+            raw.to_string()
+        } else {
+            format!("{raw}.cfg")
+        };
+        let direct = PathBuf::from(&with_ext);
+        let candidate = if direct.is_file() || direct.is_absolute() {
+            direct
+        } else if let Some(parent) = tla_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let joined = parent.join(&with_ext);
+            if joined.is_file() {
+                joined
+            } else {
+                PathBuf::from(&with_ext)
+            }
+        } else {
+            direct
+        };
+        let display = candidate
+            .file_name()
+            .map_or_else(|| with_ext.clone(), |n| n.to_string_lossy().into_owned());
+        if candidate.is_file() {
+            CfgResolution::Present {
+                path: candidate,
+                display,
+            }
+        } else {
+            CfgResolution::MissingExplicit {
+                path: candidate,
+                display,
+            }
+        }
+    } else {
+        let default_name = format!("{root_name}.cfg");
+        let candidate = match tla_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            Some(parent) => parent.join(&default_name),
+            None => PathBuf::from(&default_name),
+        };
+        if candidate.is_file() {
+            CfgResolution::Present {
+                path: candidate,
+                display: default_name,
+            }
+        } else {
+            CfgResolution::None
+        }
+    }
+}
+
 pub(super) fn absolute_parent(path: &Path) -> PathBuf {
     let parent = path.parent().unwrap_or_else(|| Path::new(""));
     if parent.is_absolute() {
@@ -167,5 +256,77 @@ pub(super) fn absolute_parent(path: &Path) -> PathBuf {
         Ok(cwd) if parent.as_os_str().is_empty() => cwd,
         Ok(cwd) => cwd.join(parent),
         Err(_) => PathBuf::from("."),
+    }
+}
+
+fn format_dep_cols(actions: &[ActionDep], is_reads: bool) -> String {
+    if actions.is_empty() {
+        return "-".to_string();
+    }
+    actions
+        .iter()
+        .map(|dep| {
+            let list = if is_reads { &dep.reads } else { &dep.writes };
+            let joined = if list.is_empty() {
+                "-".to_string()
+            } else {
+                list.join(",")
+            };
+            clean_field(&format!("{}={joined}", dep.name))
+        })
+        .collect::<Vec<_>>()
+        .join("\t")
+}
+
+pub fn extract_deps_json(report_5w2h: &str) -> String {
+    let mut reads_entries = Vec::new();
+    let mut writes_entries = Vec::new();
+    let mut pairs_entries = Vec::new();
+    for line in report_5w2h.lines() {
+        if let Some(rest) = line.strip_prefix("ACTION_READS\t") {
+            parse_dep_row(rest, &mut reads_entries);
+        } else if let Some(rest) = line.strip_prefix("ACTION_WRITES\t") {
+            parse_dep_row(rest, &mut writes_entries);
+        } else if let Some(rest) = line.strip_prefix("INDEPENDENT_PAIRS\t") {
+            if rest.trim() != "-" {
+                for item in rest.split('\t') {
+                    if let Some((a, b)) = item.split_once(':') {
+                        pairs_entries.push(format!(
+                            "[\"{}\",\"{}\"]",
+                            json_escape(a),
+                            json_escape(b)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    let _ = write!(
+        out,
+        "\"action_reads\":{{{}}},\"action_writes\":{{{}}},\"independent_pairs\":[{}]",
+        reads_entries.join(","),
+        writes_entries.join(","),
+        pairs_entries.join(",")
+    );
+    out
+}
+
+fn parse_dep_row(rest: &str, out: &mut Vec<String>) {
+    if rest.trim() == "-" {
+        return;
+    }
+    for col in rest.split('\t') {
+        if let Some((act, vars)) = col.split_once('=') {
+            let list = if vars == "-" || vars.is_empty() {
+                String::new()
+            } else {
+                vars.split(',')
+                    .map(|v| format!("\"{}\"", json_escape(v)))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            out.push(format!("\"{}\":[{list}]", json_escape(act)));
+        }
     }
 }

@@ -434,3 +434,83 @@ EXTENDS Naturals
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sany_action_dependency_analysis_computes_reads_writes_and_independent_pairs() {
+    let dir = temp_dir("sany-deps");
+    let tla = dir.join("DisjointSubsys.tla");
+    let cfg = dir.join("DisjointSubsys.cfg");
+    fs::write(
+        &tla,
+        "\
+---- MODULE DisjointSubsys ----
+EXTENDS Naturals
+VARIABLES lockState, clock, auditCount
+Init == lockState = 0 /\\ clock = 0 /\\ auditCount = 0
+Acquire == lockState = 0 /\\ lockState' = 1 /\\ UNCHANGED <<clock, auditCount>>
+Release == lockState = 1 /\\ lockState' = 0 /\\ UNCHANGED <<clock, auditCount>>
+Tick == clock < 3 /\\ clock' = clock + 1 /\\ UNCHANGED <<lockState, auditCount>>
+Snapshot == ENABLED Release /\\ auditCount' = clock /\\ UNCHANGED <<lockState, clock>>
+Next == Acquire \\/ Release \\/ Tick \\/ Snapshot
+Spec == Init /\\ [][Next]_<<lockState, clock, auditCount>>
+====
+",
+    )
+    .expect("write deps tla");
+
+    let mod_run = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("sany deps module-only");
+    assert_eq!(mod_run.status.code(), Some(0));
+    let mod_tsv = String::from_utf8_lossy(&mod_run.stdout);
+    assert!(
+        mod_tsv.contains(
+            "ACTION_READS\tAcquire=lockState\tRelease=lockState\tTick=clock\tSnapshot=clock,lockState"
+        ),
+        "{mod_tsv}"
+    );
+    assert!(
+        mod_tsv.contains(
+            "ACTION_WRITES\tAcquire=lockState\tRelease=lockState\tTick=clock\tSnapshot=auditCount"
+        ),
+        "{mod_tsv}"
+    );
+    assert!(
+        mod_tsv.contains("INDEPENDENT_PAIRS\tAcquire:Tick\tRelease:Tick"),
+        "{mod_tsv}"
+    );
+
+    fs::write(&cfg, "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n").expect("write deps cfg");
+    let cfg_run = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&tla)
+        .output()
+        .expect("sany deps with cfg");
+    assert_eq!(cfg_run.status.code(), Some(0));
+    let cfg_tsv = String::from_utf8_lossy(&cfg_run.stdout);
+    assert!(
+        cfg_tsv.contains("HOW_MUCH\tvars=3\tconsts=0\tactions=4\tinvariants=0\tproperties=0\tindependent_pairs=2"),
+        "{cfg_tsv}"
+    );
+    assert!(
+        cfg_tsv.contains("INDEPENDENT_PAIRS\tAcquire:Tick\tRelease:Tick"),
+        "{cfg_tsv}"
+    );
+    let json_frag = tla_cli::sany_cmd::render::extract_deps_json(&cfg_tsv);
+    assert!(
+        json_frag.contains("\"Acquire\":[\"lockState\"]"),
+        "{json_frag}"
+    );
+    assert!(
+        json_frag.contains("\"Snapshot\":[\"auditCount\"]"),
+        "{json_frag}"
+    );
+    assert!(
+        json_frag.contains("[\"Acquire\",\"Tick\"],[\"Release\",\"Tick\"]"),
+        "{json_frag}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -34,7 +34,7 @@ TOPICS
   refused (exit 2):   none of the options (only some forms and combinations; topic refused-options)
   limits (off by default):   --tlcrs-max-time, --tlcrs-max-output, --tlcrs-max-memory, --tlcrs-max-disk and the variables TLCRS_MAX_TIME, TLCRS_MAX_OUTPUT, TLCRS_MAX_MEMORY, TLCRS_MAX_DISK
   history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
-  llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html, --tlcrs-trace-json, --tlcrs-mermaid and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML, TLCRS_TRACE_JSON, TLCRS_MERMAID
+  llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html, --tlcrs-trace-json, --tlcrs-mermaid, --tlcrs-dump-mermaid, --tlcrs-dump-mermaid-max and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML, TLCRS_TRACE_JSON, TLCRS_MERMAID, TLCRS_DUMP_MERMAID, TLCRS_DUMP_MERMAID_MAX
   static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-translate and the variable TLCRS_TRANSLATE
   native MCP server (off by default):   --tlcrs-mcp, --tlcrs-mcp-config
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
@@ -381,6 +381,17 @@ Off by default. Emits a sanitized Mermaid stateDiagram-v2 chart from the verific
 Renders safety counterexample steps, temporal liveness lasso back-edges, and violated property notes directly in Rust.
 Bare --tlcrs-mermaid (or =on, =stdout, =-) writes the diagram to standard output while preserving exact exit codes. --tlcrs-mermaid=<file> writes atomically to <file>.
 
+@topic --tlcrs-dump-mermaid
+--tlcrs-dump-mermaid[=on|off|stdout|<file>]   (or TLCRS_DUMP_MERMAID)
+Off by default. Exports the reachable breadth-first state graph directly as a sanitized Mermaid stateDiagram-v2 chart without Graphviz or Python.
+Records initial states ([*] --> S1) and deduplicated action transitions (Si --> Sj : Action) up to --tlcrs-dump-mermaid-max distinct states while full model checking runs to completion.
+Bare --tlcrs-dump-mermaid (or =on, =stdout, =-) writes the diagram to standard output while preserving exact exit codes. --tlcrs-dump-mermaid=<file> writes atomically to <file>. Refused (exit code 2) when combined with -simulate or -dfid.
+
+@topic --tlcrs-dump-mermaid-max
+--tlcrs-dump-mermaid-max <N>   (or TLCRS_DUMP_MERMAID_MAX)
+Sets the maximum number of distinct reachable state nodes rendered by --tlcrs-dump-mermaid (default 200, range 1 to 100000).
+When the reachable state space exceeds <N> distinct states, model checking still explores all states for an exact verdict and appends a Mermaid truncation note reporting the omitted state and edge counts.
+
 @topic --tlcrs-pcal
 tlc-rs --tlcrs-pcal [--check | --stdout | --report-labels] <Spec>[.tla]
 Standalone PlusCal translator without JVM. Reads <Spec>.tla and updates the BEGIN/END TRANSLATION block atomically (exit code 0), or inserts a new block with chksum(pcal) and chksum(tla).
@@ -393,7 +404,7 @@ tlc-rs --tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>[.tla]
 Standalone SANY syntax, semantic and configuration validator without state-space exploration.
 Validates <Spec>.tla and <Spec>.cfg (when present or named by -config) in milliseconds.
 Returns exit code 0 (WHAT=SANY_VALID, proof=no), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
-Combine with --tlcrs-llm or --tlcrs-explain to inspect declared variables, constants, actions, invariants and properties.
+Combine with --tlcrs-llm or --tlcrs-explain to inspect declared variables, constants, actions, invariants, properties, and static action dependency rows (ACTION_READS, ACTION_WRITES, INDEPENDENT_PAIRS).
 
 @topic --tlcrs-translate
 --tlcrs-translate[=on|off]   (or TLCRS_TRANSLATE=1 or 0)
@@ -425,6 +436,8 @@ Defaults to all when no host argument is given. Exit code 0.
 @alias TLCRS_REPORT_HTML --tlcrs-report-html
 @alias TLCRS_TRACE_JSON --tlcrs-trace-json
 @alias TLCRS_MERMAID --tlcrs-mermaid
+@alias TLCRS_DUMP_MERMAID --tlcrs-dump-mermaid
+@alias TLCRS_DUMP_MERMAID_MAX --tlcrs-dump-mermaid-max
 @alias TLCRS_TRANSLATE --tlcrs-translate
 
 # Synonyms (card CD-TLARS-028): words that lead to a topic by the loose match of --help-llm.
@@ -550,3 +563,6 @@ Defaults to all when no host argument is given. Exit code 0.
 @synonym mcp-config --tlcrs-mcp-config
 @synonym mermaid --tlcrs-mermaid
 @synonym statechart --tlcrs-mermaid
+@synonym dump-mermaid --tlcrs-dump-mermaid
+@synonym state-graph --tlcrs-dump-mermaid
+@synonym commutativity --tlcrs-sany

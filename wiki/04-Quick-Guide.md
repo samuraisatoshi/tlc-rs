@@ -69,8 +69,9 @@ Every structured output flag accepts `on`, `off`, `stdout`, or `<file>` (except 
 | **2. `5W2H` Machine TSV** | `--tlcrs-llm` | `TLCRS_LLM` | `on`, `off`, `stdout`, `<file>` | Tab-separated `WHAT`, `WHY`, `WHERE`, `WHEN`, `WHO`, `HOW_MUCH`, `HOW`, `STEP_DELTA`, `SPEC_DATA`. |
 | **3. Trace JSON (`v1`)** | `--tlcrs-trace-json` | `TLCRS_TRACE_JSON` | `on`, `off`, `stdout`, `<file>` | RFC 8259 `tlcrs.trace.v1` object for test scaffolding and programmatic parsing. |
 | **4. Native Mermaid** | `--tlcrs-mermaid` | `TLCRS_MERMAID` | `on`, `off`, `stdout`, `<file>` | Sanitized `stateDiagram-v2` counterexample or exhaustive summary (`0` Python). |
-| **5. Developer Coach** | `--tlcrs-explain` | `TLCRS_EXPLAIN` | `human`, `llm`, `auto`, `off`, `<file>` | Actionable root-cause diagnosis with source-line excerpt and next command. |
-| **6. HTML Report** | `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Self-contained visual HTML timeline with variable deltas and source spotlight. |
+| **5. Full Graph Mermaid** | `--tlcrs-dump-mermaid` | `TLCRS_DUMP_MERMAID` | `on`, `off`, `stdout`, `<file>` | Full reachable BFS `stateDiagram-v2` graph capped by `--tlcrs-dump-mermaid-max` (`200` default). |
+| **6. Developer Coach** | `--tlcrs-explain` | `TLCRS_EXPLAIN` | `human`, `llm`, `auto`, `off`, `<file>` | Actionable root-cause diagnosis with source-line excerpt and next command. |
+| **7. HTML Report** | `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Self-contained visual HTML timeline with variable deltas and source spotlight. |
 
 ### 3.1 `5W2H` TSV Row Structure (`--tlcrs-llm`)
 
@@ -130,7 +131,8 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 
 | Parameter | Env Variable | Arguments / Syntax | Behavior |
 | :--- | :--- | :--- | :--- |
-| `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Validate TLA+ syntax, semantics, and `.cfg` bindings without running BFS (`proof=no`). |
+| `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Validate TLA+ syntax, `.cfg`, and `ACTION_READS` / `ACTION_WRITES` / `INDEPENDENT_PAIRS` (`proof=no`). |
+| `--tlcrs-dump-mermaid-max` | `TLCRS_DUMP_MERMAID_MAX` | `<1..100000>` (`200` default) | Cap distinct node count in `--tlcrs-dump-mermaid` while full BFS completes. |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Translate PlusCal in-place, print to stdout, or verify CRC-32 sync (`--check`). |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translate PlusCal automatically before SANY and TLC model checking start. |
 | `--tlcrs-max-time` | `TLCRS_MAX_TIME` | `90`, `60s`, `10m`, `2h`, `1d` (`<= 365d`) | Stop search cleanly at wall-clock deadline with partial totals (`exit 4`). |
@@ -165,7 +167,7 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 
 | MCP Tool | Input Arguments (`*` = required) | JSON Response Keys | `readonly` Mode |
 | :--- | :--- | :--- | :---: |
-| `tlcrs_sany_check` | `spec*`, `config` | `tool`, `exit`, `ok`, `report_5w2h`, `stderr` | Allowed |
+| `tlcrs_sany_check` | `spec*`, `config` | `tool`, `exit`, `ok`, `action_reads`, `action_writes`, `independent_pairs`, `report_5w2h`, `stderr` | Allowed |
 | `tlcrs_pcal_translate` | `spec*`, `check_only` (`bool`) | `tool`, `exit`, `ok`, `report_5w2h`, `stderr` | Requires `check_only: true` |
 | `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `workers` (`1..64`), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
 | `tlcrs_runs_query` | `run_id`, `home` | `tool`, `exit`, `ok`, `report_5w2h` (includes `DECISION=KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`) | Disabled (`full` only) |

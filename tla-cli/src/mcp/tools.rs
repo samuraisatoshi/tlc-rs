@@ -120,8 +120,9 @@ fn run_sany(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolError
     }
     cmd_args.push(spec_abs.display().to_string());
     let (code, stdout, stderr) = exec_sync(&cmd_args, policy.root.as_deref(), FAST_SUBCMD_TIMEOUT)?;
+    let deps_json = crate::sany_cmd::render::extract_deps_json(&stdout);
     let body = format!(
-        "{{\"tool\":\"tlcrs_sany_check\",\"exit\":{code},\"ok\":{},\"report_5w2h\":\"{}\",\"stderr\":\"{}\"}}",
+        "{{\"tool\":\"tlcrs_sany_check\",\"exit\":{code},\"ok\":{},{deps_json},\"report_5w2h\":\"{}\",\"stderr\":\"{}\"}}",
         if code == 0 { "true" } else { "false" },
         json_escape(stdout.trim_end()),
         json_escape(stderr.trim_end())

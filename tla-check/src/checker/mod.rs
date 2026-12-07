@@ -112,6 +112,7 @@ pub struct Checker {
 
     /// `-dump`: o escritor dos estados, aberto antes da busca e fechado no fim.
     pub(crate) dump: Option<crate::writer::StateWriter>,
+    pub(crate) mermaid_dump: Option<crate::mermaid_dump::MermaidCollector>,
 
     /// `-checkpoint N`: o diretório do ponto de checagem e o intervalo em minutos. `None` quando a
     /// linha não pediu nenhum ponto.
@@ -194,6 +195,7 @@ impl Checker {
             tool_mode: options.tool,
 
             dump: None,
+            mermaid_dump: options.mermaid_dump,
 
             checkpoint: options.checkpoint,
             last_checkpoint: std::time::Instant::now(),

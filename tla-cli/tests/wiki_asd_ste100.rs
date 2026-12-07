@@ -82,7 +82,55 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
     let sidebar = fs::read_to_string(wiki.join("_Sidebar.md")).expect("_Sidebar.md");
     let footer = fs::read_to_string(wiki.join("_Footer.md")).expect("_Footer.md");
     let llms_txt = fs::read_to_string(wiki.join("llms.txt")).expect("llms.txt");
+    let qg_llm =
+        fs::read_to_string(wiki.join("04-Quick-Guide-LLM.md")).expect("04-Quick-Guide-LLM.md");
     assert!(footer.contains("ASD-STE100"));
+    for required_token in [
+        "VALID_EXHAUSTIVE",
+        "DFID_BOUNDED_VALID",
+        "SIMULATION_COMPLETED",
+        "LIMIT_STOPPED",
+        "PAUSED_CHECKPOINT",
+        "DEADLOCK_REACHED",
+        "INVARIANT_VIOLATED",
+        "TEMPORAL_VIOLATED",
+        "ASSUME_VIOLATED",
+        "ASSERT_FAILED",
+        "EVALUATION_ERROR",
+        "SYNTAX_OR_SEMA_ERROR",
+        "CONFIG_ERROR",
+        "PCAL_TRANSLATED",
+        "PCAL_SYNCED",
+        "PCAL_DRIFT",
+        "SANY_VALID",
+        "tlcrs.trace.v1",
+        "STEP_DELTA",
+        "SPEC_DATA",
+        "--tlcrs-max-time",
+        "--tlcrs-max-memory",
+        "--tlcrs-report-html",
+        "tlcrs_check_run",
+        "translate_pcal",
+        "recover_from",
+    ] {
+        assert!(
+            qg_llm.contains(required_token),
+            "04-Quick-Guide-LLM.md missing contract token {required_token}"
+        );
+    }
+    for stale_token in [
+        "INVARIANT_VIOLATION|",
+        "TEMPORAL_VIOLATION|",
+        "SANY_ERROR",
+        "CFG_ERROR",
+        "BOUNDED_PARTIAL",
+        "VALID_WITH_DEAD_ACTIONS",
+    ] {
+        assert!(
+            !qg_llm.contains(stale_token),
+            "04-Quick-Guide-LLM.md contains stale verdict token {stale_token}"
+        );
+    }
 
     for (human, llm) in pairs {
         let h_path = wiki.join(human);

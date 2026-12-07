@@ -149,22 +149,25 @@ impl ToolInner {
     /// contexto, se o operador do argumento já é um valor preguiçoso); um argumento que é um
     /// operador vale o que o operador vale.
     pub fn get_val(&self, expr: Nid, c: &Context, cachable: bool) -> Obj {
+        if let Some(lit) = self.info(expr).and_then(|info| info.literal.as_ref()) {
+            return Obj::Value(lit.clone());
+        }
         if matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
             let appl = self.sema.op_appl(expr);
             let operator = appl.operator;
-            if let Some(Obj::Value(value)) = c.lookup_ref(operator) {
+            let op_info = self.info(operator);
+            let found = c
+                .lookup_ref(operator)
+                .or_else(|| op_info.and_then(|info| info.tail.as_ref()));
+            if let Some(Obj::Value(value)) = found {
                 if LazyValue::of(value).is_some() {
                     return Obj::Value(value.clone());
                 }
-                // Um argumento que é só o nome de um parâmetro ou de uma variável ligada que o
-                // contexto já tem como valor concreto valeria, avaliado de novo, esse mesmo valor:
-                // passa-se o valor, sem o valor preguiçoso (uma alocação e uma cópia do contexto
-                // por argumento). Uma variável de estado fica de fora: a consulta dela depende do
-                // corte do contexto e do estado em que se avalia.
-                if appl.operands.is_empty()
-                    && self.sema.kind(operator) != VARIABLE_DECL_KIND
-                    && is_concrete(value)
-                {
+                let is_var = op_info.map_or_else(
+                    || self.sema.kind(operator) == VARIABLE_DECL_KIND,
+                    |info| info.kind == VARIABLE_DECL_KIND,
+                );
+                if appl.operands.is_empty() && !is_var && is_concrete(value) {
                     return Obj::Value(value.clone());
                 }
             }

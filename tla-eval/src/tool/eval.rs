@@ -95,11 +95,23 @@ impl ToolInner {
         let Data::LetIn(let_in) = &self.sema.node(expr).data else {
             unreachable!("LetInNode")
         };
+        let strict_mask = if !crate::callstack::recording_threads() && !crate::coverage::enabled() {
+            self.info(expr).map_or(0, |info| info.let_strict_mask)
+        } else {
+            0
+        };
         let mut c1 = c.clone();
-        for op_def in &let_in.op_defs {
+        for (idx, op_def) in let_in.op_defs.iter().enumerate() {
             if self.sema.arity(*op_def) == 0 {
                 let body = self.sema.op_def(*op_def).body;
-                let rhs = LazyValue::new(&self.handle(), body, c1.clone(), true);
+                let rhs = if idx < 8 && (strict_mask & (1u8 << idx)) != 0 {
+                    self.eval(body, &c1, s0, s1, control)?
+                } else {
+                    match self.get_val(body, &c1, true) {
+                        Obj::Value(val) => val,
+                        Obj::Node(_) => LazyValue::new(&self.handle(), body, c1.clone(), true),
+                    }
+                };
                 c1 = c1.cons(*op_def, Obj::Value(rhs));
             }
         }

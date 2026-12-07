@@ -1,0 +1,314 @@
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use tla_eval::action::Action;
+use tla_eval::state::{State, StateMut};
+use tla_eval::tool::NextStateFunctor;
+use tla_msg::ec;
+use tla_value::error::{catch_throwable, Thrown, VResult, ValueError};
+
+use crate::store::OutDegree;
+
+use super::fault::{self, Fault};
+use super::pool::Shared;
+use super::thrown;
+use super::Entry;
+
+pub(super) fn expand(
+    shared: &Shared,
+    tool: &tla_eval::tool::Tool,
+    invariants: &[(Action, String)],
+    implied_actions: &[(Action, String)],
+    entry: Entry,
+    local: &mut OutDegree,
+) -> (Vec<Entry>, usize, bool, Option<Entry>) {
+    tla_eval::modules::set_current_state(Some((
+        Arc::as_ptr(&entry.state) as usize,
+        entry.fingerprint,
+        entry.level,
+    )));
+    shared.publish();
+    let state = State::Mut(Arc::clone(&entry.state));
+    let mut adapter = Adapter {
+        shared,
+        tool,
+        invariants,
+        implied_actions,
+        current: entry.clone(),
+        unseen: 0,
+        added: 0,
+        failed: false,
+        drop_last_pending: false,
+        stage: EvalStage::Next,
+        last_succ: None,
+        pending: Vec::new(),
+    };
+    let outcome = catch_throwable(|| tool.get_next_states(&mut adapter, &state));
+    let added = adapter.added;
+    let unseen = adapter.unseen;
+    let failed = adapter.failed;
+    let mut drop_last_pending = adapter.drop_last_pending;
+    let stage = adapter.stage;
+    let last_succ = adapter.last_succ.take();
+    let pending = std::mem::take(&mut adapter.pending);
+    drop(adapter);
+    let aborted = match outcome {
+        Ok(()) => {
+            local.add_sample(unseen);
+            if shared.check_deadlock && added == 0 {
+                shared.fail(Fault::Violation {
+                    current: entry,
+                    successor: None,
+                    code: ec::TLC_DEADLOCK_REACHED,
+                    parameter: None,
+                });
+            }
+            None
+        }
+        Err(error) => {
+            if !failed {
+                match stage {
+                    EvalStage::Invariant(idx) => {
+                        drop_last_pending = true;
+                        record_check_error(
+                            shared,
+                            &entry,
+                            last_succ,
+                            ec::TLC_INVARIANT_EVALUATION_FAILED,
+                            &invariants[idx].1,
+                            error,
+                        );
+                    }
+                    EvalStage::Implied(idx, drop_on_err) => {
+                        if drop_on_err {
+                            drop_last_pending = true;
+                        }
+                        record_check_error(
+                            shared,
+                            &entry,
+                            last_succ,
+                            ec::TLC_ACTION_PROPERTY_EVALUATION_FAILED,
+                            &implied_actions[idx].1,
+                            error,
+                        );
+                    }
+                    EvalStage::Next => fault::record_thrown(shared, &entry, error),
+                }
+            }
+            Some(entry)
+        }
+    };
+    (pending, added, drop_last_pending, aborted)
+}
+
+#[cold]
+fn record_check_error(
+    shared: &Shared,
+    current: &Entry,
+    last_succ: Option<State>,
+    code: i32,
+    name: &str,
+    error: Thrown,
+) {
+    if thrown::is_limit(&error) {
+        shared.fail(Fault::Limit);
+        return;
+    }
+    let successor = match last_succ {
+        Some(State::Mut(s)) => s,
+        _ => Arc::new(StateMut::empty()),
+    };
+    shared.fail(Fault::EvalFailed {
+        current: current.clone(),
+        successor,
+        code,
+        name: name.to_string(),
+        error,
+    });
+}
+
+#[derive(Clone, Copy)]
+enum EvalStage {
+    Next,
+    Invariant(usize),
+    Implied(usize, bool),
+}
+
+struct Adapter<'a> {
+    shared: &'a Shared,
+    tool: &'a tla_eval::tool::Tool,
+    invariants: &'a [(Action, String)],
+    implied_actions: &'a [(Action, String)],
+    current: Entry,
+    unseen: usize,
+    added: usize,
+    failed: bool,
+    drop_last_pending: bool,
+    stage: EvalStage,
+    last_succ: Option<State>,
+    pending: Vec<Entry>,
+}
+
+impl NextStateFunctor for Adapter<'_> {
+    fn add_next(
+        &mut self,
+        current: &State,
+        action: &Action,
+        successor: Arc<StateMut>,
+    ) -> VResult<()> {
+        self.added += 1;
+        self.stage = EvalStage::Next;
+        let res = self.process(current, action, successor);
+        self.stage = EvalStage::Next;
+        match res {
+            Ok(()) => Ok(()),
+            Err(err) if self.failed => Err(err),
+            Err(err) => {
+                self.failed = true;
+                fault::record_thrown(self.shared, &self.current, Thrown::Error(err));
+                Err(ValueError::stop())
+            }
+        }
+    }
+}
+
+impl Adapter<'_> {
+    fn process(
+        &mut self,
+        current: &State,
+        action: &Action,
+        successor: Arc<StateMut>,
+    ) -> VResult<()> {
+        let tool = self.tool;
+        self.last_succ = Some(State::Mut(successor));
+        let succ_ref = self.last_succ.as_ref().expect("installed");
+        if !tool.is_good_state(succ_ref) {
+            let succ_arc = Arc::clone(succ_ref.as_mut_arc());
+            self.failed = true;
+            self.shared.fail(Fault::Incomplete {
+                current: self.current.clone(),
+                successor: succ_arc,
+                action: action.clone(),
+            });
+            return Err(ValueError::stop());
+        }
+        let in_model = tool.is_in_model(succ_ref)? && tool.is_in_actions(current, succ_ref)?;
+        let mut unseen = true;
+        if in_model {
+            let fingerprint = tool.state_fingerprint(succ_ref.as_mut_arc())?;
+            let seen = self.shared.put(fingerprint);
+            if !seen {
+                let next_level = self.current.level.saturating_add(1);
+                if self.unseen == 0 && next_level > self.shared.max_level.load(Ordering::Relaxed) {
+                    self.shared
+                        .max_level
+                        .fetch_max(next_level, Ordering::Relaxed);
+                }
+                self.unseen += 1;
+                self.pending.push(Entry {
+                    state: Arc::clone(succ_ref.as_mut_arc()),
+                    loc: self.current.loc,
+                    fingerprint,
+                    level: next_level,
+                });
+            }
+            unseen = !seen;
+        }
+        if unseen && self.check_invariants()? {
+            self.drop_last_pending = true;
+            return Err(ValueError::stop());
+        }
+        if self.check_implied(current, in_model && unseen)? {
+            if in_model && unseen {
+                self.drop_last_pending = true;
+            }
+            return Err(ValueError::stop());
+        }
+        self.last_succ = None;
+        Ok(())
+    }
+
+    fn check_invariants(&mut self) -> VResult<bool> {
+        let tool = self.tool;
+        for (idx, (action, name)) in self.invariants.iter().enumerate() {
+            self.stage = EvalStage::Invariant(idx);
+            let succ_state = self.last_succ.as_ref().expect("installed");
+            match tool.is_valid_in(action, succ_state) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let succ_arc = Arc::clone(succ_state.as_mut_arc());
+                    self.failed = true;
+                    self.shared.fail(Fault::Violation {
+                        current: self.current.clone(),
+                        successor: Some(succ_arc),
+                        code: ec::TLC_INVARIANT_VIOLATED_BEHAVIOR,
+                        parameter: Some(name.clone()),
+                    });
+                    return Ok(true);
+                }
+                Err(err) => {
+                    self.failed = true;
+                    self.drop_last_pending = true;
+                    let thrown = Thrown::Error(err);
+                    let is_lim = thrown::is_limit(&thrown);
+                    record_check_error(
+                        self.shared,
+                        &self.current,
+                        self.last_succ.take(),
+                        ec::TLC_INVARIANT_EVALUATION_FAILED,
+                        name,
+                        thrown,
+                    );
+                    if is_lim {
+                        return Err(ValueError::limit());
+                    }
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn check_implied(&mut self, current_state: &State, drop_on_err: bool) -> VResult<bool> {
+        let tool = self.tool;
+        for (idx, (action, name)) in self.implied_actions.iter().enumerate() {
+            self.stage = EvalStage::Implied(idx, drop_on_err);
+            let succ_state = self.last_succ.as_ref().expect("installed");
+            match tool.is_valid(action, current_state, succ_state) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let succ_arc = Arc::clone(succ_state.as_mut_arc());
+                    self.failed = true;
+                    self.shared.fail(Fault::Violation {
+                        current: self.current.clone(),
+                        successor: Some(succ_arc),
+                        code: ec::TLC_ACTION_PROPERTY_VIOLATED_BEHAVIOR,
+                        parameter: Some(name.clone()),
+                    });
+                    return Ok(true);
+                }
+                Err(err) => {
+                    self.failed = true;
+                    if drop_on_err {
+                        self.drop_last_pending = true;
+                    }
+                    let thrown = Thrown::Error(err);
+                    let is_lim = thrown::is_limit(&thrown);
+                    record_check_error(
+                        self.shared,
+                        &self.current,
+                        self.last_succ.take(),
+                        ec::TLC_ACTION_PROPERTY_EVALUATION_FAILED,
+                        name,
+                        thrown,
+                    );
+                    if is_lim {
+                        return Err(ValueError::limit());
+                    }
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+}

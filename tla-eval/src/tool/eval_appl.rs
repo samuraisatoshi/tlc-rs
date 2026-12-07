@@ -90,18 +90,44 @@ impl ToolInner {
                         return Ok(value.clone());
                     }
                     None if info.kind == USER_DEFINED_OP_KIND => {
+                        if args.is_empty() {
+                            if let Some(pred) = info.state_pred.as_ref() {
+                                if !crate::callstack::recording_threads()
+                                    && !crate::coverage::enabled()
+                                    && !crate::tool::ir_stats::enabled()
+                                    && !eval_control::is_enabled(control)
+                                    && !eval_control::is_primed(control)
+                                    && (c.raw_mask() & pred.sym_mask) == 0
+                                {
+                                    if let Some(flag) = pred.eval(s0, s1) {
+                                        return Ok(Value::Bool(flag));
+                                    }
+                                }
+                            }
+                        }
                         if let Some(value) =
                             self.eval_compiled(op_node, args, c, s0, s1, control)?
                         {
                             return Ok(value);
                         }
-                        if let Some(param) = info.strict_single_param {
-                            if args.len() == 1
+                        if let Some((pcount, params, strict_mask)) = info.strict_params {
+                            if args.len() == pcount as usize
                                 && !crate::callstack::recording_threads()
                                 && !crate::coverage::enabled()
                             {
-                                let val = self.eval(args[0], c, s0, s1, control)?;
-                                let c1 = c.cons(param, Obj::Value(val));
+                                let mut c1 = c.clone();
+                                for (k, &arg_nid) in args.iter().enumerate() {
+                                    let obj = if (strict_mask & (1u8 << k)) != 0 {
+                                        Obj::Value(self.eval(arg_nid, c, s0, s1, control)?)
+                                    } else if let Some(borrowed) =
+                                        self.eval_borrowed(arg_nid, c, s0, s1, control)?
+                                    {
+                                        Obj::Value(borrowed.clone())
+                                    } else {
+                                        self.get_val(arg_nid, c, true)
+                                    };
+                                    c1 = c1.cons(params[k], obj);
+                                }
                                 return self.eval(info.op_body, &c1, s0, s1, control);
                             }
                         }
@@ -227,6 +253,11 @@ impl ToolInner {
         match args {
             [only] => {
                 let arg = self.eval(*only, c, s0, s1, control)?;
+                if let Some(method) = MethodValue::of(value) {
+                    if let Some(result) = method.fast_unary(&arg) {
+                        return Ok(result);
+                    }
+                }
                 value.apply_args_with(std::slice::from_ref(&arg), control)
             }
             [first, second] => {

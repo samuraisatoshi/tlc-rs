@@ -373,7 +373,6 @@ impl ToolInner {
             }
             return Ok(None);
         }
-        let mut env = Vec::with_capacity(args.len());
         for arg in args {
             if !pure_argument(self, *arg) {
                 if stats {
@@ -381,6 +380,9 @@ impl ToolInner {
                 }
                 return Ok(None);
             }
+        }
+        let mut env = Vec::with_capacity(args.len());
+        for arg in args {
             match self.eval(*arg, c, s0, s1, control)? {
                 value @ (Value::Int(_) | Value::Bool(_)) => env.push(value),
                 _ => {

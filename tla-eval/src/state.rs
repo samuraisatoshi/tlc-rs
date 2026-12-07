@@ -48,6 +48,13 @@ impl StateMut {
         }
     }
 
+    #[inline]
+    pub fn from_opt_values(values: Vec<Option<Value>>) -> StateMut {
+        StateMut {
+            values: Arc::from(values.into_boxed_slice()),
+        }
+    }
+
     /// `bind(name, value)`: uma variável fora da tabela é `ArrayIndexOutOfBoundsException`.
     pub fn bind(&mut self, name: Tok, value: Value) {
         let loc = var_slot(name);
@@ -107,6 +114,11 @@ impl StateMut {
     /// `unbind(name)` por posição, quando a posição já é conhecida.
     pub fn unbind_at(&mut self, loc: usize) {
         Arc::make_mut(&mut self.values)[loc] = None;
+    }
+
+    #[inline]
+    pub fn slots_mut(&mut self) -> &mut [Option<Value>] {
+        Arc::make_mut(&mut self.values)
     }
 
     /// `copy()`: os mesmos valores (o mesmo objeto de cada um), em outro estado. A fotografia é

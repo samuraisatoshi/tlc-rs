@@ -186,6 +186,9 @@ impl ToolInner {
                 }
             }
             OPCODE_IN => {
+                if let Some(res) = self.try_eval_in_set_of_fcns(args[0], args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(res));
+                }
                 if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
                     if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
                         return Ok(Value::Bool(arg2.member(arg1)?));
@@ -201,6 +204,9 @@ impl ToolInner {
                 Ok(Value::Bool(arg2.member(&arg1)?))
             }
             OPCODE_NOTIN => {
+                if let Some(res) = self.try_eval_in_set_of_fcns(args[0], args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(!res));
+                }
                 if let Some(arg1) = self.eval_borrowed(args[0], c, s0, s1, control)? {
                     if let Some(arg2) = self.eval_borrowed(args[1], c, s0, s1, control)? {
                         return Ok(Value::Bool(!arg2.member(arg1)?));
@@ -221,9 +227,14 @@ impl ToolInner {
                 self.eval(args[0], c, next, None, eval_control::set_primed_if_enabled(control))
             }
             OPCODE_UNCHANGED => {
+                let next = self.require_state(s1);
+                if !eval_control::is_enabled(control) {
+                    if let Some(eq) = self.try_unchanged_fast(args[0], c, s0, next, 0)? {
+                        return Ok(Value::Bool(eq));
+                    }
+                }
                 let empty = self.empty_state();
                 let v0 = self.eval(args[0], c, s0, Some(&empty), control)?;
-                let next = self.require_state(s1);
                 let v1 = self.eval(args[0], c, next, None, eval_control::set_primed_if_enabled(control))?;
                 Ok(Value::Bool(v0.equals(&v1)?))
             }
@@ -238,9 +249,14 @@ impl ToolInner {
                 if !flag {
                     return Ok(Value::Bool(false));
                 }
+                let next = self.require_state(s1);
+                if !eval_control::is_enabled(control) {
+                    if let Some(eq) = self.try_unchanged_fast(args[1], c, s0, next, 0)? {
+                        return Ok(Value::Bool(!eq));
+                    }
+                }
                 let empty = self.empty_state();
                 let v0 = self.eval(args[1], c, s0, Some(&empty), control)?;
-                let next = self.require_state(s1);
                 let v1 = self.eval(args[1], c, next, None, eval_control::set_primed_if_enabled(control))?;
                 Ok(Value::Bool(!v0.equals(&v1)?))
             }
@@ -255,9 +271,14 @@ impl ToolInner {
                 if flag {
                     return Ok(Value::Bool(true));
                 }
+                let next = self.require_state(s1);
+                if !eval_control::is_enabled(control) {
+                    if let Some(eq) = self.try_unchanged_fast(args[1], c, s0, next, 0)? {
+                        return Ok(Value::Bool(eq));
+                    }
+                }
                 let empty = self.empty_state();
                 let v0 = self.eval(args[1], c, s0, Some(&empty), control)?;
-                let next = self.require_state(s1);
                 let v1 = self.eval(args[1], c, next, None, eval_control::set_primed_if_enabled(control))?;
                 Ok(Value::Bool(v0.equals(&v1)?))
             }
@@ -297,5 +318,112 @@ impl ToolInner {
             )),
             _ => fail(format!("TLC BUG: could not evaluate this expression.\n{}", self.node_text(expr))),
         }
+    }
+
+    fn try_eval_in_set_of_fcns(
+        &self,
+        lhs_nid: Nid,
+        rhs_nid: Nid,
+        c: &Context,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> VResult<Option<bool>> {
+        if crate::callstack::recording_threads() || crate::coverage::enabled() {
+            return Ok(None);
+        }
+        let Some(rhs_info) = self.info(rhs_nid) else {
+            return Ok(None);
+        };
+        if rhs_info.appl_opcode != OPCODE_SOF {
+            return Ok(None);
+        }
+        let rhs_args = &self.sema.op_appl(rhs_nid).operands;
+        if rhs_args.len() != 2 {
+            return Ok(None);
+        }
+        let elem_owned;
+        let elem = match self.eval_borrowed(lhs_nid, c, s0, s1, control)? {
+            Some(v) => v,
+            None => {
+                elem_owned = self.eval(lhs_nid, c, s0, s1, control)?;
+                &elem_owned
+            }
+        };
+        let dom_owned;
+        let dom = match self.eval_borrowed(rhs_args[0], c, s0, s1, control)? {
+            Some(v) => v,
+            None => {
+                dom_owned = self.eval(rhs_args[0], c, s0, s1, control)?;
+                &dom_owned
+            }
+        };
+        let rng_owned;
+        let rng = match self.eval_borrowed(rhs_args[1], c, s0, s1, control)? {
+            Some(v) => v,
+            None => {
+                rng_owned = self.eval(rhs_args[1], c, s0, s1, control)?;
+                &rng_owned
+            }
+        };
+        tla_value::lazy::SetOfFcns::check_member_direct(elem, dom, rng).map(Some)
+    }
+
+    pub(super) fn try_unchanged_fast(
+        &self,
+        expr: Nid,
+        c: &Context,
+        s0: &State,
+        next: &State,
+        depth: usize,
+    ) -> VResult<Option<bool>> {
+        if depth > 8 || crate::callstack::recording_threads() || crate::coverage::enabled() {
+            return Ok(None);
+        }
+        let Some(info) = self.info(expr) else {
+            return Ok(None);
+        };
+        if let Some((var, slot)) = info.appl_var_slot {
+            if !c.may_bind(var) {
+                let loc = slot as usize;
+                if let (Some(Some(v0)), Some(Some(v1))) =
+                    (s0.value_ref_at(loc), next.value_ref_at(loc))
+                {
+                    if matches!(v0, Value::Ext(_)) || matches!(v1, Value::Ext(_)) {
+                        return Ok(None);
+                    }
+                    if v0.same_object(v1) {
+                        return Ok(Some(true));
+                    }
+                    return v0.equals(v1).map(Some);
+                }
+            }
+        }
+        if info.kind != tla_sema::ast::OP_APPL_KIND {
+            return Ok(None);
+        }
+        let appl = self.sema.op_appl(expr);
+        if info.appl_opcode == OPCODE_TUP {
+            for &elem in &appl.operands {
+                match self.try_unchanged_fast(elem, c, s0, next, depth + 1)? {
+                    Some(true) => {}
+                    Some(false) => return Ok(Some(false)),
+                    None => return Ok(None),
+                }
+            }
+            return Ok(Some(true));
+        }
+        if info.appl_opcode == 0 && appl.operands.is_empty() {
+            if let Some(op_info) = self.info(appl.operator) {
+                if op_info.kind == tla_sema::ast::USER_DEFINED_OP_KIND
+                    && !c.may_bind(appl.operator)
+                    && op_info.tail.is_none()
+                    && !op_info.op_body.is_null()
+                {
+                    return self.try_unchanged_fast(op_info.op_body, c, s0, next, depth + 1);
+                }
+            }
+        }
+        Ok(None)
     }
 }

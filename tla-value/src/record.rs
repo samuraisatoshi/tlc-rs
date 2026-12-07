@@ -140,12 +140,57 @@ impl Record {
         self.read_values(|values| values[index].clone())
     }
 
-    /// O valor do campo `name`, se existe, lendo a lista de nomes numa só passagem.
+    #[inline]
+    pub fn with_raw_parts<R>(&self, read: impl FnOnce(&[Tok], &[Value]) -> R) -> R {
+        self.names
+            .with(|names| self.read_values(|values| read(names, values)))
+    }
+
     pub fn select(&self, name: Tok) -> Option<Value> {
-        let index = self
-            .names
-            .with(|names| names.iter().position(|&n| n == name))?;
+        if let Some(val) = self.select_ref(name) {
+            return Some(val.clone());
+        }
+        let index = self.find_field_index(name)?;
         Some(self.value_at(index))
+    }
+
+    #[inline]
+    pub fn find_field_index(&self, name: Tok) -> Option<usize> {
+        if let Some(names) = self.names.frozen() {
+            if names.len() > 8 && self.is_normalized() {
+                let target = name.get();
+                return names.binary_search_by_key(&target, |n| n.get()).ok();
+            }
+            return names.iter().position(|&n| n == name);
+        }
+        self.names
+            .with(|names| names.iter().position(|&n| n == name))
+    }
+
+    #[inline]
+    pub fn select_ref(&self, name: Tok) -> Option<&Value> {
+        if !self.is_normalized() {
+            return None;
+        }
+        let names = self.names.frozen()?;
+        let index = if names.len() > 8 {
+            let target = name.get();
+            names.binary_search_by_key(&target, |n| n.get()).ok()?
+        } else {
+            names.iter().position(|&n| n == name)?
+        };
+        let values = unsafe { self.values.peek_unlocked() };
+        Some(&values[index])
+    }
+
+    pub fn replace_value(&self, index: usize, updated: Value) -> Vec<Value> {
+        self.read_values(|values| {
+            let mut out = Vec::with_capacity(values.len());
+            out.extend_from_slice(&values[..index]);
+            out.push(updated);
+            out.extend_from_slice(&values[index + 1..]);
+            out
+        })
     }
 
     /// O valor da posição `index`, lido no lugar: quem só lê (a impressão digital, a comparação)

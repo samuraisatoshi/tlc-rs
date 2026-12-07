@@ -42,13 +42,11 @@ pub(crate) struct NodeInfo {
     pub appl_opcode: i32,
     /// `false` quando a subárvore não contém `@` (`AT_NODE_KIND`).
     pub has_at: bool,
-    /// Parâmetro formal único de arity 0 avaliado incondicionalmente antes de qualquer operação
-    /// falível num construtor de registro ou tupla (`ReqMessage(c) == [type |-> "req", clock |-> c]`).
-    pub strict_single_param: Option<Nid>,
-    /// O valor de um literal (numeral, decimal ou cadeia), se o nó é um.
+    pub strict_params: Option<(u8, [Nid; 4], u8)>,
+    pub let_strict_mask: u8,
     pub literal: Option<Value>,
-    /// O IR do operador puro, quando o corpo cabe na classe compilada (v2).
     pub compiled: Option<crate::tool::compiled::Ir>,
+    pub state_pred: Option<std::sync::Arc<crate::tool::state_ir::CompiledPred>>,
 }
 
 /// O que o `SpecData` guarda e a busca lê a cada estado, copiado uma vez. Sem isto a expansão de
@@ -79,10 +77,24 @@ pub(crate) struct Resolved {
 impl Resolved {
     /// Monta a tabela sobre o grafo e as tabelas já preenchidas do avaliador.
     fn build(tool: &ToolInner) -> Resolved {
-        let (variables, frozen) = {
+        let (variables, root_preds, frozen) = {
             let spec = lock(&tool.spec);
+            let mut roots = std::collections::HashSet::new();
+            for (act, _) in &spec.invariants {
+                roots.insert(act.pred);
+            }
+            for (act, _) in &spec.implied_actions {
+                roots.insert(act.pred);
+            }
+            for &c in &spec.model_constraints {
+                roots.insert(c);
+            }
+            for &c in &spec.action_constraints {
+                roots.insert(c);
+            }
             (
                 spec.variables.clone(),
+                roots,
                 Frozen {
                     actions: spec.actions.clone(),
                     model_constraints: spec.model_constraints.clone(),
@@ -181,10 +193,15 @@ impl Resolved {
                 _ => None,
             };
             let has_at = may_use_at(&tool.sema, node);
-            let strict_single_param = if kind == USER_DEFINED_OP_KIND {
-                detect_strict_single_param(tool, node)
+            let strict_params = if kind == USER_DEFINED_OP_KIND {
+                super::strict_analysis::detect_strict_params(tool, node)
             } else {
                 None
+            };
+            let let_strict_mask = if kind == LET_IN_KIND {
+                super::strict_analysis::detect_let_strict_mask(tool, node)
+            } else {
+                0
             };
             let compiled = if kind == USER_DEFINED_OP_KIND {
                 let definition = tool.sema.op_def(node);
@@ -194,8 +211,24 @@ impl Resolved {
             } else {
                 None
             };
+            let state_pred = if kind == USER_DEFINED_OP_KIND && tail.is_none() {
+                let definition = tool.sema.op_def(node);
+                if definition.params.as_ref().is_none_or(Vec::is_empty) {
+                    super::state_ir_compile::compile_nullary_pred(tool, &variables, definition.body)
+                } else {
+                    None
+                }
+            } else if root_preds.contains(&node) {
+                super::state_ir_compile::compile_nullary_pred(tool, &variables, node)
+            } else {
+                None
+            };
             if collect_stats && kind == USER_DEFINED_OP_KIND {
-                stat_ops.push((node.0, tool.sema.name(node).to_string(), compiled.is_some()));
+                stat_ops.push((
+                    node.0,
+                    tool.sema.name(node).to_string(),
+                    compiled.is_some() || state_pred.is_some(),
+                ));
             }
             info.push(NodeInfo {
                 kind,
@@ -209,9 +242,11 @@ impl Resolved {
                 primed_var_slot,
                 appl_opcode,
                 has_at,
-                strict_single_param,
+                strict_params,
+                let_strict_mask,
                 literal,
                 compiled,
+                state_pred,
             });
         }
         if collect_stats {
@@ -253,9 +288,14 @@ impl Resolved {
                 primed_var_slot: item.primed_var_slot,
                 appl_opcode: item.appl_opcode,
                 has_at: item.has_at,
-                strict_single_param: item.strict_single_param,
+                strict_params: item.strict_params,
+                let_strict_mask: item.let_strict_mask,
                 literal: item.literal.as_ref().map(Value::unshared_copy),
                 compiled: item.compiled.clone(),
+                state_pred: item
+                    .state_pred
+                    .as_ref()
+                    .map(|p| std::sync::Arc::new(p.unshared_copy())),
             })
             .collect();
         let objects = self
@@ -384,47 +424,4 @@ fn may_use_at(sema: &tla_sema::sema::Sema, node: Nid) -> bool {
         NUMERAL_KIND | DECIMAL_KIND | STRING_KIND => false,
         _ => true,
     }
-}
-
-fn detect_strict_single_param(tool: &ToolInner, op_def: Nid) -> Option<Nid> {
-    let def = tool.sema.op_def(op_def);
-    let [param] = def.params.as_deref()? else {
-        return None;
-    };
-    if tool.sema.arity(*param) != 0 {
-        return None;
-    }
-    let body = def.body;
-    if tool.sema.kind(body) != OP_APPL_KIND {
-        return None;
-    }
-    let appl = tool.sema.op_appl(body);
-    let opcode = tool.op_code_of(appl.operator);
-    if opcode == crate::opcode::OPCODE_RC {
-        let mut seen_param = false;
-        for pair_node in &appl.operands {
-            if tool.sema.kind(*pair_node) != OP_APPL_KIND {
-                return None;
-            }
-            let pair = &tool.sema.op_appl(*pair_node).operands;
-            if pair.len() != 2 {
-                return None;
-            }
-            let val_node = pair[1];
-            match tool.sema.kind(val_node) {
-                NUMERAL_KIND | DECIMAL_KIND | STRING_KIND => {}
-                OP_APPL_KIND => {
-                    let val_appl = tool.sema.op_appl(val_node);
-                    if !seen_param && val_appl.operator == *param && val_appl.operands.is_empty() {
-                        seen_param = true;
-                    } else {
-                        return None;
-                    }
-                }
-                _ => return None,
-            }
-        }
-        return seen_param.then_some(*param);
-    }
-    None
 }

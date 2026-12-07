@@ -48,7 +48,7 @@ impl ToolInner {
         let s1_ref = s1.clone();
         let visited =
             self.for_each_range_value(pred, c, s0, Some(&s1_ref), eval_control::CLEAR, |c1| {
-                self.get_next_states_node(action, body, acts, &c1, s0, s1, nss)?;
+                self.get_next_states_node(action, body, acts, c1, s0, s1, nss)?;
                 Ok(false)
             })?;
         if visited.is_some() {
@@ -75,7 +75,7 @@ impl ToolInner {
         let mut items: Vec<(Nid, Context)> = Vec::new();
         let visited =
             self.for_each_range_value(pred, c, s0, Some(s1), eval_control::CLEAR, |c1| {
-                items.push((body, c1));
+                items.push((body, c1.clone()));
                 Ok(false)
             })?;
         if visited.is_some() {

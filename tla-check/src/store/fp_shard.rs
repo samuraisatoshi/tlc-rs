@@ -1,19 +1,24 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use super::FingerprintSet;
+use super::fingerprints::{FingerprintSet, PARALLEL_FP_SHIFT};
 
 const HASH_MULTIPLIER: u64 = 0x9E37_79B1_85EB_CA87;
-const SHARD_LEVEL0_CAP: usize = 32_768;
-const TIER_PROBES: usize = 24;
-const EXTRA_TIERS: usize = 5;
-const EXTRA_CAPS: [usize; EXTRA_TIERS] = [131_072, 524_288, 2_097_152, 8_388_608, 33_554_432];
+const SHARD_LEVEL0_CAP: usize = 2_048;
+const TIER_PROBES: usize = 32;
+const EXTRA_TIERS: usize = 8;
+const EXTRA_CAPS: [usize; EXTRA_TIERS] = [
+    4_096, 8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288,
+];
 const EXTRA_MIX: [u64; EXTRA_TIERS] = [
     0xC2B2_AE3D_27D4_EB4F,
     0x1656_67B1_9E37_79F9,
     0x85EB_CA77_C2B2_AE63,
     0x27D4_EB2F_1656_67C5,
     0x94D0_49BB_1331_11EB,
+    0xBF58_476D_1CE4_E5B9,
+    0xD6E8_FEB8_6659_FD93,
+    0xA5A3_5625_E3C1_9B4D,
 ];
 
 struct FpTier {
@@ -95,6 +100,11 @@ impl FpTier {
             }
         }
     }
+
+    fn clear_memory(&mut self) {
+        self.slots = Box::new([]);
+        self.used_chunks = Box::new([]);
+    }
 }
 
 pub struct AtomicFpShard {
@@ -124,7 +134,7 @@ impl AtomicFpShard {
 
     #[inline]
     pub fn shard_index(fingerprint: u64) -> usize {
-        (fingerprint >> 58) as usize
+        (fingerprint >> PARALLEL_FP_SHIFT) as usize
     }
 
     #[inline]
@@ -170,6 +180,32 @@ impl AtomicFpShard {
             .min()
             .unwrap_or(i64::MAX);
         *self.finalized.lock().unwrap_or_else(|e| e.into_inner()) = (all, min_dist);
+    }
+
+    pub fn finalize_and_free(&mut self) -> (Vec<u64>, i64) {
+        let mut all = Vec::new();
+        if self.has_zero.load(Ordering::Relaxed) {
+            all.push(0);
+        }
+        self.tier0.collect_into(&mut all);
+        self.tier0.clear_memory();
+        for slot in &mut self.extra {
+            if let Some(mut tier) = slot.take() {
+                tier.collect_into(&mut all);
+                tier.clear_memory();
+            }
+        }
+        let overflow = std::mem::take(self.overflow.get_mut().unwrap_or_else(|e| e.into_inner()));
+        if !overflow.is_empty() {
+            all.extend(overflow.fingerprints());
+        }
+        all.sort_unstable();
+        let min_dist = all
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]) as i64)
+            .min()
+            .unwrap_or(i64::MAX);
+        (all, min_dist)
     }
 
     pub fn take_finalized(&self) -> (Vec<u64>, i64) {

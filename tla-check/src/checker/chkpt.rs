@@ -98,8 +98,8 @@ impl Checker {
         );
         let point = checkpoint::Checkpoint {
             fingerprints: self.fps.fingerprints(),
-            records: self.trace.records().to_vec(),
-            queue: self.queue.iter().map(|entry| entry.loc).collect(),
+            records: self.trace.records_vec(),
+            queue: self.queue.collect_locs(),
         };
         match point.write(dir) {
             Ok(()) => {

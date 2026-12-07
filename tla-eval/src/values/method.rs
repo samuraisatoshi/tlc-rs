@@ -32,11 +32,17 @@ enum FastOp {
     Mod,
     Div,
     DotDot,
+    Neg,
+    Cardinality,
+    IsFiniteSet,
+    SeqLen,
+    SeqHead,
+    SeqTail,
+    SeqAppend,
+    SeqConcat,
 }
 
 impl FastOp {
-    /// O operador rápido de uma assinatura como
-    /// `public static ... tlc2.module.Naturals.Plus(IntValue,IntValue)`.
     fn of_signature(signature: &str) -> FastOp {
         let Some(start) = signature.find("tlc2.module.") else {
             return FastOp::None;
@@ -45,20 +51,35 @@ impl FastOp {
         let Some((module, method)) = rest.split_once('.') else {
             return FastOp::None;
         };
-        if module != "Naturals" && module != "Integers" {
-            return FastOp::None;
-        }
-        match method.split('(').next().unwrap_or_default() {
-            "Plus" => FastOp::Plus,
-            "Minus" => FastOp::Minus,
-            "Times" => FastOp::Times,
-            "LT" => FastOp::Lt,
-            "LE" => FastOp::Le,
-            "GT" => FastOp::Gt,
-            "GEQ" => FastOp::Geq,
-            "Mod" => FastOp::Mod,
-            "Divide" => FastOp::Div,
-            "DotDot" => FastOp::DotDot,
+        let name = method.split('(').next().unwrap_or_default();
+        match module {
+            "Naturals" | "Integers" => match name {
+                "Plus" => FastOp::Plus,
+                "Minus" => FastOp::Minus,
+                "Times" => FastOp::Times,
+                "LT" => FastOp::Lt,
+                "LE" => FastOp::Le,
+                "GT" => FastOp::Gt,
+                "GEQ" => FastOp::Geq,
+                "Mod" => FastOp::Mod,
+                "Divide" => FastOp::Div,
+                "DotDot" => FastOp::DotDot,
+                "Neg" => FastOp::Neg,
+                _ => FastOp::None,
+            },
+            "FiniteSets" => match name {
+                "Cardinality" => FastOp::Cardinality,
+                "IsFiniteSet" => FastOp::IsFiniteSet,
+                _ => FastOp::None,
+            },
+            "Sequences" => match name {
+                "Len" => FastOp::SeqLen,
+                "Head" => FastOp::SeqHead,
+                "Tail" => FastOp::SeqTail,
+                "Append" => FastOp::SeqAppend,
+                "Concat" => FastOp::SeqConcat,
+                _ => FastOp::None,
+            },
             _ => FastOp::None,
         }
     }
@@ -101,7 +122,72 @@ impl MethodValue {
     /// O resultado do operador sobre dois inteiros, ou `None` quando a função nativa tem de
     /// decidir (outros tipos, ou um estouro, que ela reporta com a mensagem própria).
     #[inline]
+    pub fn fast_unary(&self, arg: &Value) -> Option<Value> {
+        match self.fast {
+            FastOp::Neg => match arg {
+                Value::Int(a) => a.checked_neg().map(Value::Int),
+                _ => None,
+            },
+            FastOp::Cardinality => match arg {
+                Value::Set(set) => set
+                    .size()
+                    .ok()
+                    .and_then(|n| i32::try_from(n).ok())
+                    .map(Value::Int),
+                Value::Interval(intv) => intv.size().ok().map(Value::Int),
+                _ => None,
+            },
+            FastOp::IsFiniteSet => match arg {
+                Value::Set(_) | Value::Interval(_) => Some(Value::Bool(true)),
+                _ => None,
+            },
+            FastOp::SeqLen => match arg {
+                Value::Tuple(tup) => i32::try_from(tup.elems.len()).ok().map(Value::Int),
+                _ => None,
+            },
+            FastOp::SeqHead => match arg {
+                Value::Tuple(tup) if !tup.elems.is_empty() => Some(tup.elems[0].clone()),
+                _ => None,
+            },
+            FastOp::SeqTail => match arg {
+                Value::Tuple(tup) if !tup.elems.is_empty() => {
+                    Some(Value::tuple(tup.elems[1..].to_vec()))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    #[inline]
     pub fn fast_binary(&self, left: &Value, right: &Value) -> Option<Value> {
+        match self.fast {
+            FastOp::SeqAppend => {
+                if let Value::Tuple(tup) = left {
+                    let mut out = Vec::with_capacity(tup.elems.len() + 1);
+                    out.extend_from_slice(&tup.elems);
+                    out.push(right.clone());
+                    return Some(Value::tuple(out));
+                }
+                return None;
+            }
+            FastOp::SeqConcat => {
+                if let (Value::Tuple(a), Value::Tuple(b)) = (left, right) {
+                    if a.elems.is_empty() {
+                        return Some(right.clone());
+                    }
+                    if b.elems.is_empty() {
+                        return Some(left.clone());
+                    }
+                    let mut out = Vec::with_capacity(a.elems.len() + b.elems.len());
+                    out.extend_from_slice(&a.elems);
+                    out.extend_from_slice(&b.elems);
+                    return Some(Value::tuple(out));
+                }
+                return None;
+            }
+            _ => {}
+        }
         let (Value::Int(a), Value::Int(b)) = (left, right) else {
             return None;
         };
@@ -138,7 +224,7 @@ impl MethodValue {
                 Some(Value::Int(quotient))
             }
             FastOp::DotDot => Some(Value::interval(a, b)),
-            FastOp::None => None,
+            _ => None,
         }
     }
 

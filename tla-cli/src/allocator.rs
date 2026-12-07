@@ -109,8 +109,16 @@ pub struct Counting;
 #[inline]
 fn add(bytes: usize) {
     if METERED.load(Ordering::Relaxed) {
-        LIVE.fetch_add(bytes as isize, Ordering::Relaxed);
+        let now = LIVE.fetch_add(bytes as isize, Ordering::Relaxed) + bytes as isize;
         COUNTED.fetch_add(1, Ordering::Relaxed);
+        if now > 0 {
+            let state = tla_msg::limits::state();
+            if let Some(max) = state.max_memory_bytes() {
+                if (now as u64) > max {
+                    state.trip(tla_msg::limits::Kind::Memory, max, now as u64);
+                }
+            }
+        }
     }
 }
 

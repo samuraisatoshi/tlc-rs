@@ -97,7 +97,7 @@ impl ToolInner {
             OPCODE_BE => {
                 let body = args[0];
                 if let Some(found) = self.for_each_range_value(expr, c, s0, s1, control, |c1| {
-                    let bval = self.eval(body, &c1, s0, s1, control)?;
+                    let bval = self.eval(body, c1, s0, s1, control)?;
                     self.expect_bool(&bval, expr)
                 })? {
                     return Ok(Value::Bool(found));
@@ -115,7 +115,7 @@ impl ToolInner {
                 let body = args[0];
                 if let Some(stopped) =
                     self.for_each_range_value(expr, c, s0, s1, control, |c1| {
-                        let bval = self.eval(body, &c1, s0, s1, control)?;
+                        let bval = self.eval(body, c1, s0, s1, control)?;
                         Ok(!self.expect_bool(&bval, expr)?)
                     })?
                 {
@@ -179,7 +179,7 @@ impl ToolInner {
                 let body = args[0];
                 if self
                     .for_each_range_value(expr, c, s0, s1, control, |c1| {
-                        let val = self.eval(body, &c1, s0, s1, control)?;
+                        let val = self.eval(body, c1, s0, s1, control)?;
                         check_room(vals.len())?;
                         vals.push(val);
                         Ok(false)

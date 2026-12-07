@@ -1,21 +1,21 @@
-# Ejemplo 07 — El Camión entre Estados y Municipios: Sustitución Tributaria, MVA Ajustada y `LC 214/2025` en SAP (`SapPricingBr2027`)
+# Ejemplo 07 — Reforma Tributaria de Brasil y Motor SAP S/4HANA (`SapPricingBr2027`)
 
 Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr.md)
 
 ---
 
-## 1. La Historia Lúdica: Una Fábrica, Dos Estados, Tres Alcaldes y Dos Trampas Ocultas
+## 1. Alcance Legal (`10.800` Estados Distintos, `37` Variables, `12` Invariantes Legales)
 
-Una fábrica en **São Paulo Capital (`SP`)** despacha pedidos brutos de **`BRL 1,000.00`** (`pr00 = 100000` centavos) el **2 de enero de 2027** hacia **Campinas (`SP`)** y **Belo Horizonte (`MG`)** bajo `EC 132/2023`, `LC 214/2025` y el `Convênio ICMS 142/2018`:
+`SapPricingBr2027.tla` modela la determinación fiscal SAP S/4HANA (`V/08` + `J1BTAX`), facturación electrónica (`NF-e / NFS-e NT 2025.002`) y liquidación financiera (`Split Payment` + reembolso `CGIBS`) bajo las leyes brasileñas vigentes (`EC 132/2023`, `LC 214/2025`, `LC 227/2026`, `STF Tema 69`, `Convênio ICMS 142/2018`, `Res. Senado 22/1989` y `13/2012`, `EC 87/2015` `DIFAL`, `EC 31/2000` `FCP`, `LC 116/2003` `ISS-ST` y `LC 123/2006` `Simples Nacional`).
 
-1. **Fin de `PIS`/`COFINS` (`= 0`) y Techo `2027` del `IVA Dual` (`LC 214/2025` Arts. 343–344)**: **`CBS = 8.70%` (`870 bps`) + `IBS = 0.10%` (`10 bps`) = `8.80%`**, con `IBS` `100%` en destino (`SP`/`MG` y alcaldías de `Campinas`/`BH`).
-2. **Exclusión de `ICMS` e `ISS` *Por Dentro* en `vBC` (`LC 214/2025` Art. 12 §2º V y Art. 417 §4º)**: `vbc = (grossPrice + jsel) - jicmsOwn - jissRet`, sin `ICMS-ST`.
-3. **`MVA Ajustada` Interestatal (`Convênio ICMS 142/2018`)**: `40%` dentro de `SP`, y **`50.24%`** en `SP -> BH/MG` (`12% -> 18%`, generando `BRL 150.43` de `ICMS-ST`).
-4. **Split Payment Bancario vs Retención Municipal de `ISS-ST`**: El banco separa solo `CBS + IBS`, mientras el comprador retiene el `5%` de `ISS-ST` para su municipio.
+## 2. Siete Perfiles `.cfg` Verificados Contra `tla2tools.jar v1.7.4`
 
----
-
-## 2. Veredicto en `128` Estados (`SapPricingBr2027_Buggy.cfg` vs `SapPricingBr2027.cfg`)
-
-- **[`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) (`LegacyStBaseBug = TRUE`)**: Falla `LegacyTaxesAndStExcludedFromVbc` en **`2` pasos (`exit=12`)** ([`explain-buggy.txt`](explain-buggy.txt), [`report-buggy.html`](report-buggy.html)).
-- **[`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) (`LegacyStBaseBug = FALSE`)**: Prueba **`TypeOK` + `7` invariantes legales** en los `128` estados (`exit=0`, `proof=yes`, `dead_count=0`), `BYTE-EXACT` frente a `tla2tools.jar`.
+| Perfil (`.cfg`) | Directivas `.cfg` | Exit (`rs` / `jar`) | Estados (`gen` / `dist`) | Paridad |
+| :--- | :--- | :---: | :---: | :---: |
+| [`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) | `INIT`, `NEXT`, `<-` Override, `CONSTRAINT`, `ACTION_CONSTRAINT`, `ASSUME`, `12` `INVARIANT`s | `0 / 0` | `15.840 / 10.800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Liveness.cfg`](SapPricingBr2027_Liveness.cfg) | `SPECIFICATION Spec` (`5` `WF_vars`), `PROPERTY`, `12` `INVARIANT`s | `0 / 0` | `15.840 / 10.800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Symmetry.cfg`](SapPricingBr2027_Symmetry.cfg) | Model Values `{w1, w2}`, `SYMMETRY WorkerSymmetry`, `12` `INVARIANT`s | `0 / 0` | `16.560 / 10.800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_View.cfg`](SapPricingBr2027_View.cfg) | `VIEW FiscalAuditView`, `<-` Override, `4` `INVARIANT`s | `0 / 0` | `8.280 / 5.400` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) | `LegacyStBaseBug = TRUE` (viola `LegacyTaxesAndStExcludedFromVbc`) | `12 / 12` | `361 / 361` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyCredit.cfg`](SapPricingBr2027_BuggyCredit.cfg) | `PrematureCreditBug = TRUE` (viola `CreditConditionedOnEffectiveTaxPayment`) | `12 / 12` | `1.085 / 1.085` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyFciSimples.cfg`](SapPricingBr2027_BuggyFciSimples.cfg) | `IgnoreFciAndSimplesCapBug = TRUE` (viola `SenateResolutionsAndMvaAjustadaCompliance`) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |

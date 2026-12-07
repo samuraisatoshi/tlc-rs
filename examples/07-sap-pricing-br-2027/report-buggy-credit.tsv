@@ -1,0 +1,12 @@
+WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
+WHY	Invariant CreditConditionedOnEffectiveTaxPayment is violated.
+WHERE	spec=SapPricingBr2027.tla:527:5	cfg=SapPricingBr2027_BuggyCredit.cfg	stage=done
+WHEN	run=-	elapsed_ms=92	depth=4
+WHO	action=RecordContingencyPaymentWithoutSplit	changed_vars=destCityCode,jicmsSt,vbc,jibsCity,destStateCode,docStatus,invoiceTotal,jcbs,jibsState,jicmsOwn,supplierNetCash,buyerIvaCredit	dead_actions=-	workers=1
+HOW_MUCH	gen=1085	dist=1085	queue=363	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=4
+HOW	Inspect SapPricingBr2027.tla:527:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_BuggyCredit.cfg SapPricingBr2027
+# STEP_DELTA	step	action	span	changes
+STEP_DELTA	1	<Init>	-	jsel=0; excessSplitHeld=0; destCityCode="UNSET"; jissRet=0; jdifal=0; jicmsSt=0; jfcp=0; vbc=0; jibsCity=0; destStateCode="UNSET"; route="SP_CAP_TO_CAMPINAS_SP"; discount=0; regime="B2B_STANDARD_ST_MVA"; docStatus="draft"; jcofGross=0; supplierNetCash=0; destStateIbsSplit=0; invoiceTotal=0; destCityIbsSplit=0; b2cCashback=0; federalCbsSplit=0; supplierRegime="REGULAR_LUCRO_REAL"; jcbs=0; buyerIssWithheld=0; jcof=0; buyerIvaCredit=0; originCityIbs=0; taxYear=2027; originContent="DOMESTIC_CONTENT"; pr00=100000; freight=0; jibsState=0; jipi=0; jpis=0; worker="W1"; jicmsOwn=0; jpisGross=0
+STEP_DELTA	2	RunSapPricingProcedure	SapPricingBr2027.tla:252:5	destCityCode="CAMPINAS"; jicmsSt=7200; vbc=82000; jibsCity=41; destStateCode="SP"; docStatus="priced"; invoiceTotal=114416; jcbs=7134; jibsState=41; jicmsOwn=18000
+STEP_DELTA	3	IssueElectronicInvoice2027	SapPricingBr2027.tla:348:5	docStatus="billed"
+STEP_DELTA	4	RecordContingencyPaymentWithoutSplit	SapPricingBr2027.tla:527:5	docStatus="pending_manual_darf"; supplierNetCash=114416; buyerIvaCredit=7216

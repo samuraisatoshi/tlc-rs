@@ -6,21 +6,21 @@
   "summary": "Model checking found a safety violation.",
   "why": "Invariant LegacyTaxesAndStExcludedFromVbc is violated.",
   "spec": "SapPricingBr2027.tla",
-  "span": "SapPricingBr2027.tla:111:5",
+  "span": "SapPricingBr2027.tla:252:5",
   "cfg": "SapPricingBr2027_Buggy.cfg",
   "stage": "done",
   "run_id": null,
   "violated_property": "LegacyTaxesAndStExcludedFromVbc",
   "lasso_start_step": null,
-  "changed_vars": ["vbc", "destStateCode", "docStatus", "jibsCity", "destCityCode", "jicmsOwn", "invoiceTotal", "jcbs", "jibsState"],
+  "changed_vars": ["destCityCode", "jicmsSt", "vbc", "jibsCity", "destStateCode", "docStatus", "invoiceTotal", "jcbs", "jibsState", "jicmsOwn"],
   "dead_actions": [],
-  "metrics": {"generated": 33, "distinct": 33, "queue": 31, "depth": 2, "elapsed_ms": 5, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
-  "how": "Inspect SapPricingBr2027.tla:111:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027",
+  "metrics": {"generated": 361, "distinct": 361, "queue": 359, "depth": 2, "elapsed_ms": 13, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect SapPricingBr2027.tla:252:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027",
   "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027",
   "total_steps": 2,
   "steps": [
-    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"buyerIvaCredit": "0", "discount": "0", "jicmsSt": "0", "regime": "\"REGULAR_NO_ST\"", "vbc": "0", "destCityIbsSplit": "0", "federalCbsSplit": "0", "jpis": "0", "destStateIbsSplit": "0", "originCityIbs": "0", "destStateCode": "\"UNSET\"", "buyerIssWithheld": "0", "docStatus": "\"draft\"", "route": "\"SP_CAP_TO_CAMPINAS_SP\"", "jibsCity": "0", "supplierNetCash": "0", "destCityCode": "\"UNSET\"", "pr00": "100000", "jicmsOwn": "0", "jsel": "0", "jissRet": "0", "invoiceTotal": "0", "jcbs": "0", "jcof": "0", "jibsState": "0"}},
-    {"step": 2, "action": "RunSapPricingProcedure", "span": "SapPricingBr2027.tla:111:5", "before": {"vbc": "0", "destStateCode": "\"UNSET\"", "docStatus": "\"draft\"", "jibsCity": "0", "destCityCode": "\"UNSET\"", "jicmsOwn": "0", "invoiceTotal": "0", "jcbs": "0", "jibsState": "0"}, "changes": {"vbc": "100000", "destStateCode": "\"SP\"", "docStatus": "\"priced\"", "jibsCity": "50", "destCityCode": "\"CAMPINAS\"", "jicmsOwn": "18000", "invoiceTotal": "108800", "jcbs": "8700", "jibsState": "50"}}
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"jsel": "0", "excessSplitHeld": "0", "destCityCode": "\"UNSET\"", "jissRet": "0", "jdifal": "0", "jicmsSt": "0", "jfcp": "0", "vbc": "0", "jibsCity": "0", "destStateCode": "\"UNSET\"", "route": "\"SP_CAP_TO_CAMPINAS_SP\"", "discount": "0", "regime": "\"B2B_STANDARD_ST_MVA\"", "docStatus": "\"draft\"", "jcofGross": "0", "supplierNetCash": "0", "destStateIbsSplit": "0", "invoiceTotal": "0", "destCityIbsSplit": "0", "b2cCashback": "0", "federalCbsSplit": "0", "supplierRegime": "\"REGULAR_LUCRO_REAL\"", "jcbs": "0", "buyerIssWithheld": "0", "jcof": "0", "buyerIvaCredit": "0", "originCityIbs": "0", "taxYear": "2027", "originContent": "\"DOMESTIC_CONTENT\"", "pr00": "100000", "freight": "0", "jibsState": "0", "jipi": "0", "jpis": "0", "worker": "\"W1\"", "jicmsOwn": "0", "jpisGross": "0"}},
+    {"step": 2, "action": "RunSapPricingProcedure", "span": "SapPricingBr2027.tla:252:5", "before": {"destCityCode": "\"UNSET\"", "jicmsSt": "0", "vbc": "0", "jibsCity": "0", "destStateCode": "\"UNSET\"", "docStatus": "\"draft\"", "invoiceTotal": "0", "jcbs": "0", "jibsState": "0", "jicmsOwn": "0"}, "changes": {"destCityCode": "\"CAMPINAS\"", "jicmsSt": "7200", "vbc": "107200", "jibsCity": "54", "destStateCode": "\"SP\"", "docStatus": "\"priced\"", "invoiceTotal": "116633", "jcbs": "9326", "jibsState": "53", "jicmsOwn": "18000"}}
   ],
   "spec_data": []
 }

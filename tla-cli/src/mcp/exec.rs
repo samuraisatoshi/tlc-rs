@@ -141,6 +141,36 @@ fn read_capped(pipe: &mut dyn Read, max_bytes: usize) -> Vec<u8> {
     buf
 }
 
+pub struct TempDirGuard(pub PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn make_tmp_guard(prefix: &str) -> Result<TempDirGuard, ToolError> {
+    make_tmp_dir(prefix).map(TempDirGuard)
+}
+
+pub fn make_home_metadir(home: &Path) -> Result<PathBuf, ToolError> {
+    let base = home.join("metadirs");
+    fs::create_dir_all(&base)
+        .map_err(|e| ToolError::Internal(format!("cannot create {}: {e}", base.display())))?;
+    let pid = std::process::id();
+    for attempt in 0..32u32 {
+        let seq = MCP_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let nonce = random_u64() ^ ((attempt as u64) << 32);
+        let dir = base.join(format!("meta-{pid}-{seq}-{nonce:016x}"));
+        if fs::create_dir(&dir).is_ok() {
+            return Ok(dir);
+        }
+    }
+    Err(ToolError::Internal(
+        "failed to create exclusive async metadir".to_string(),
+    ))
+}
+
 pub fn make_tmp_dir(prefix: &str) -> Result<PathBuf, ToolError> {
     let base = std::env::temp_dir();
     let pid = std::process::id();

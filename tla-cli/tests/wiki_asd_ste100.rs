@@ -77,6 +77,10 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
         ),
         ("04-Quick-Guide.md", "04-Quick-Guide-LLM.md"),
         ("05-Release-Governance.md", "05-Release-Governance-LLM.md"),
+        (
+            "06-Oracle-Parity-And-SAP-Benchmark.md",
+            "06-Oracle-Parity-And-SAP-Benchmark-LLM.md",
+        ),
     ];
 
     let sidebar = fs::read_to_string(wiki.join("_Sidebar.md")).expect("_Sidebar.md");

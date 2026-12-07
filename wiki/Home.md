@@ -29,6 +29,7 @@ Every chapter provides a **Human Edition** and a deterministic **LLM Edition** (
 | **Chapter 3** | [`03-Configuration-Global-And-Project`](./03-Configuration-Global-And-Project) | [`03-Configuration-Global-And-Project-LLM`](./03-Configuration-Global-And-Project-LLM) | Configure global user defaults, per-project workspaces, and `--tlcrs-mcp-root` security confinement. |
 | **Chapter 4** | [`04-Quick-Guide`](./04-Quick-Guide) | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | Run SANY, PlusCal, exhaustive TLC, `5W2H` telemetry, counterexample tests, and Mermaid statecharts. |
 | **Chapter 5** | [`05-Release-Governance`](./05-Release-Governance) | [`05-Release-Governance-LLM`](./05-Release-Governance-LLM) | Follow the Linux-inspired `next` -> `rc/vX.Y.Z` -> `main` branch and release train. |
+| **Chapter 6** | [`06-Oracle-Parity-And-SAP-Benchmark`](./06-Oracle-Parity-And-SAP-Benchmark) | [`06-Oracle-Parity-And-SAP-Benchmark-LLM`](./06-Oracle-Parity-And-SAP-Benchmark-LLM) | Inspect differential `tla2tools.jar` parity, `.cfg` stress directives, and the Brazilian statutory SAP tax benchmark. |
 
 ---
 
@@ -39,3 +40,4 @@ Every chapter provides a **Human Edition** and a deterministic **LLM Edition** (
 3. Open [`03-Configuration-Global-And-Project`](./03-Configuration-Global-And-Project) to isolate project specifications with `--tlcrs-mcp-root`.
 4. Open [`04-Quick-Guide`](./04-Quick-Guide) to verify your first TLA+ or PlusCal specification in five minutes.
 5. Open [`05-Release-Governance`](./05-Release-Governance) before creating branches, Pull Requests, or release candidates.
+6. Open [`06-Oracle-Parity-And-SAP-Benchmark`](./06-Oracle-Parity-And-SAP-Benchmark) to audit `tla2tools.jar` parity and Brazilian SAP tax rules.

@@ -43,7 +43,7 @@ flowchart LR
     DARF --> MAN["settled_manual (DARF Paid)"]
 ```
 
-| Profile (`.cfg`) | TLC Directives Exercised | Exit (`rs` / `jar`) | States (`gen` / `dist`) | Oracle Parity |
+| Profile (`.cfg`) | TLC Directives Exercised | Exit (`rs` / `jar`) | States (`gen` / `dist`) | Java TLC Parity |
 | :--- | :--- | :---: | :---: | :---: |
 | [`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) | `INIT`, `NEXT`, `CONSTANT =`, `<-` Override, `CONSTRAINT`, `ACTION_CONSTRAINT`, `ASSUME`, `12` `INVARIANT`s | `0 / 0` | `15,840 / 10,800` | `BYTE-EXACT` |
 | [`SapPricingBr2027_Liveness.cfg`](SapPricingBr2027_Liveness.cfg) | `SPECIFICATION Spec` (`5` `WF_vars`), `PROPERTY` (`[] (billed => <> terminal)`), `12` `INVARIANT`s | `0 / 0` | `15,840 / 10,800` | `BYTE-EXACT` |

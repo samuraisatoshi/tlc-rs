@@ -76,9 +76,9 @@ Chaque fois que vous créez un fichier `.cfg`, quatre règles simples vous épar
 
 ---
 
-## 5. Parité mesurée face à l'oracle Java d'origine (`tla2tools.jar v1.7.4`)
+## 5. Parité mesurée face à la référence Java TLC 2.19 (`tla2tools.jar v1.7.4`)
 
-Chaque exemple a été exécuté à la fois sur `tlc-rs` et sur l'oracle amont `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) :
+Chaque exemple a été exécuté à la fois sur `tlc-rs` et sur la référence amont `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) :
 
 | Scénario (`-workers 1 -fp 0 -seed 1`) | Sortie (`rs` / `jar`) | Générés / Distincts | Stdout normalisé | `tlc-rs` | `tla2tools.jar` |
 |---|---|---|---:|---:|---:|

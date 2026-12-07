@@ -76,7 +76,7 @@ Sempre que você criar um arquivo `.cfg`, quatro regras simples poupam horas de 
 
 ---
 
-## 5. Paridade Medida Contra o Oráculo Original em Java (`tla2tools.jar v1.7.4`)
+## 5. Paridade Medida Contra a Referência Java TLC 2.19 (`tla2tools.jar v1.7.4`)
 
 Cada exemplo foi executado tanto no `tlc-rs` quanto no `.refs/tla2tools.jar` oficial (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
 

@@ -1,22 +1,22 @@
-# Chapter 6 — Oracle Parity and SAP Tax Benchmark (`06-Oracle-Parity-And-SAP-Benchmark-LLM`)
+# Chapter 6 — Java TLC 2.19 Reference Parity and TLA+ Model-Checking Benchmarks (`06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM`)
 
-> **Human Edition**: [`06-Oracle-Parity-And-SAP-Benchmark`](./06-Oracle-Parity-And-SAP-Benchmark)
+> **Human Edition**: [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks)
 
 ## 1. `5W2H` Context Header
 
 ```text
 WHO=llm-agent
-WHAT=ORACLE_PARITY_AND_STATUTORY_SAP_BENCHMARK
-WHEN=auditing-parity-or-authoring-complex-cfg-models
+WHAT=JAVA_TLC_REFERENCE_PARITY_AND_TLA_MODEL_CHECKING_BENCHMARKS
+WHEN=auditing-tla2tools-parity-or-benchmarking-tlc-rs-vs-java-tlc
 WHERE=examples/07-sap-pricing-br-2027,xtask,golden
-WHY=guarantee-100pct-tla2tools-v1.7.4-equivalence-under-extreme-rules
-HOW=run-verify-oracle-and-13-differential-xtask-rulers
-HOW_MUCH=sap_states=10800,sap_vars=37,sap_invariants=12,sap_cfgs=7,diffs=0
+WHY=guarantee-100pct-java-tlc-v2.19-equivalence-and-measure-model-checker-speed
+HOW=compare-tlc-rs-against-tla2tools-jar-across-12-xtask-rulers
+HOW_MUCH=tla_case_states=10800,tla_case_vars=37,tla_case_invariants=12,tla_case_cfgs=7,diffs=0
 ```
 
-## 2. Differential Oracle Rulers (`tla2tools.jar v1.7.4` SHA-256 `936a2620...`)
+## 2. Differential Parity Rulers Against Java TLC 2.19 (`tla2tools.jar v1.7.4` SHA-256 `936a2620...`)
 
-| Ruler Command | Scope | Pass Criterion |
+| Ruler Command | TLA+ Corpus Scope | Java TLC 2.19 Pass Criterion |
 | :--- | :--- | :--- |
 | `xtask lexer-check` / `parser-check` / `config-check` | `382` `.tla` + `.cfg` manifests | `0` diffs |
 | `xtask sema-check` / `intern-check` / `value-check` | SANY semantic graph + intern + values | `0` diffs |
@@ -26,11 +26,11 @@ HOW_MUCH=sap_states=10800,sap_vars=37,sap_invariants=12,sap_cfgs=7,diffs=0
 | `xtask liveness-check --jar .refs/tla2tools.jar` | `27` temporal `WF`/`SF` tableau specs | `27/27` identical |
 | `xtask pcal-port` / `pcal-labels` / `pcal-ast-raw` / `pcal-gen` / `pcal-crc` | `93` PlusCal specs | `0` regressions |
 | `xtask bench-check --jar .refs/tla2tools.jar --classes same` | `139` `tlaplus-examples` industrial specs | `139/139` identical |
-| `./examples/verify-oracle.sh` | `18` showcase + `7` `SapPricingBr2027` profiles | `18/18` `BYTE-EXACT` |
+| `./examples/verify-oracle.sh` | `18` showcase TLA+ specs (`tlc-rs` vs `tla2tools.jar`) | `18/18` `BYTE-EXACT` |
 
 ## 3. Verified `.cfg` Directives (`ModelConfig v1.7.4`)
 
-| Directive | Syntax Pattern | Verified By |
+| Directive | Syntax Pattern | Verified TLA+ Profile |
 | :--- | :--- | :--- |
 | Transition & Temporal | `INIT`, `NEXT`, `SPECIFICATION` | `SapPricingBr2027.cfg`, `SapPricingBr2027_Liveness.cfg` |
 | Constants & Model Values | `CONSTANT K = {2026, 2027}`, `SapWorkers = {w1, w2}` | `SapPricingBr2027_Symmetry.cfg` |
@@ -39,9 +39,9 @@ HOW_MUCH=sap_states=10800,sap_vars=37,sap_invariants=12,sap_cfgs=7,diffs=0
 | Search Pruning | `CONSTRAINT FiscalLedgerBound`, `ACTION_CONSTRAINT MonotonicLifecycleTransition` | `SapPricingBr2027.cfg` |
 | Safety & Liveness | `INVARIANT` (`12` rules), `PROPERTY` (`WF_vars`), `CHECK_DEADLOCK TRUE` | `SapPricingBr2027_Liveness.cfg` |
 
-## 4. `SapPricingBr2027.tla` Statutory Invariant Map (Brazil Tax Laws in Force)
+## 4. TLA+ Case Study Invariant Map (`SapPricingBr2027.tla` — TLA+ Model-Checking Workload)
 
-| Invariant Name | Legal Basis | Violation Trigger Profile |
+| TLA+ Invariant Name | Statutory Rule Modeled in TLA+ | Counterexample `.cfg` Profile |
 | :--- | :--- | :--- |
 | `Transition2026And2027RegimeCompliance` | `LC 214/2025` Arts. 343, 344, 348; `EC 132/2023` Art. 126; `STF Tema 69` | Dual `2026` `PIS/COFINS` uncompensated burden or `2027` residual `PIS/COFINS`/`IPI` |
 | `LegacyTaxesAndStExcludedFromVbc` | `LC 214/2025` Art. 12 §§1–2 | `SapPricingBr2027_Buggy.cfg` (`LegacyStBaseBug = TRUE`, `exit=12`) |
@@ -61,4 +61,4 @@ HOW_MUCH=sap_states=10800,sap_vars=37,sap_invariants=12,sap_cfgs=7,diffs=0
 1. Run `tlc-rs --tlcrs-sany --tlcrs-llm -config <Cfg> <Spec.tla>` after every `.tla` or `.cfg` edit.
 2. Include `-coverage 1` on safety runs and verify `dead_count=0` before claiming exhaustive coverage.
 3. Run `./examples/verify-oracle.sh` whenever modifying `examples/` or core evaluator/checker crates.
-4. Do not claim oracle equivalence unless exit code, state totals, and normalized stdout match `tla2tools.jar`.
+4. Do not claim Java TLC 2.19 equivalence unless exit code, state totals, and normalized stdout match `tla2tools.jar`.

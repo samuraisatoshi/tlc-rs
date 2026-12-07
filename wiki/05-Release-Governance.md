@@ -13,7 +13,7 @@ Incremental commits accumulate on `next` and stabilize on `rc/vX.Y.Z` before one
 | :--- | :--- | :--- | :--- |
 | **1. Topic** | `feat/<subsys>-<topic>`, `fix/<subsys>-<defect>` | Ephemeral per task | Scoped subsystem feature or defect fix. |
 | **2. Integration** | `next` | Continuous Merge Window | Validated features, refactors, performance work, and harness add-ons. |
-| **3. Stabilization** | `rc/vX.Y.Z` | Release Candidate Freeze | Regressions (`Fixes: <sha>`), security hardening, oracle parity, and docs. |
+| **3. Stabilization** | `rc/vX.Y.Z` | Release Candidate Freeze | Regressions (`Fixes: <sha>`), security hardening, Java TLC parity, and docs. |
 | **4. Mainline** | `main` | Sovereign Production Line | Single Release Promotion PR (`rc/vX.Y.Z -> main`) after full sign-off. |
 
 ---
@@ -40,7 +40,7 @@ Incremental commits accumulate on `next` and stabilize on `rc/vX.Y.Z` before one
 
 ## 4. Mainline Release Promotion (`rc/vX.Y.Z` -> `main`)
 
-1. Verify `Tier 1 CI` and all `12/12` `tla2tools.jar` differential oracle rulers on `rc/vX.Y.Z`.
+1. Verify `Tier 1 CI` and all `12/12` `tla2tools.jar` differential parity rulers on `rc/vX.Y.Z`.
 2. Validate standalone and add-on installation on target hardware (`macOS` and `Linux aarch64/x86_64`).
 3. Open one Release Promotion Pull Request from `rc/vX.Y.Z` into `main`.
 4. Merge into `main` only after explicit repository owner approval.

@@ -10,4 +10,17 @@
 - [03-Configuration-Global-And-Project-LLM](./03-Configuration-Global-And-Project-LLM.md): Global vs per-project configuration schemas and MCP security confinement.
 - [04-Quick-Guide-LLM](./04-Quick-Guide-LLM.md): Operational playbook for SANY, PlusCal, TLC `5W2H`, and Mermaid statecharts.
 - [05-Release-Governance-LLM](./05-Release-Governance-LLM.md): Linux-inspired `next` -> `rc/vX.Y.Z` -> `main` branch and release governance.
-- [06-Oracle-Parity-And-SAP-Benchmark-LLM](./06-Oracle-Parity-And-SAP-Benchmark-LLM.md): Differential `tla2tools.jar v1.7.4` parity matrix, `.cfg` directives, and Brazilian statutory SAP S/4HANA tax benchmark.
+- [06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM.md): Differential Java TLC 2.19 (`tla2tools.jar`) parity matrix, `.cfg` directives, and TLA+ model-checking benchmarks (`tlc-rs` vs `tla2tools.jar`).
+- [07-Guided-Samples-For-Developers-LLM](./07-Guided-Samples-For-Developers-LLM.md): Developer-friendly router across nine runnable TLA+ and PlusCal code decompositions.
+
+## Guided Sample Pages (LLM Editions)
+
+- [Sample-01-Two-Phase-Commit-LLM](./Sample-01-Two-Phase-Commit-LLM.md): Two-Phase Commit atomic distributed checkout (`VALID_EXHAUSTIVE`, `exit=0`).
+- [Sample-02-Payment-Escrow-Dead-Code-LLM](./Sample-02-Payment-Escrow-Dead-Code-LLM.md): Marketplace payment escrow unreachable refund branch (`-coverage 1`, `dead_count=1`).
+- [Sample-03-Broken-Mutex-Race-Condition-LLM](./Sample-03-Broken-Mutex-Race-Condition-LLM.md): Check-then-act race condition (`INVARIANT_VIOLATED`, `exit=12`).
+- [Sample-04-Dining-Philosophers-Deadlock-LLM](./Sample-04-Dining-Philosophers-Deadlock-LLM.md): Circular database row-lock deadlock (`DEADLOCK_REACHED`, `exit=11`).
+- [Sample-05-Unfair-Channel-Livelock-LLM](./Sample-05-Unfair-Channel-Livelock-LLM.md): Infinite retry storm livelock lasso (`TEMPORAL_VIOLATED`, `exit=13`).
+- [Sample-06-Unbounded-Queue-Resource-Limits-LLM](./Sample-06-Unbounded-Queue-Resource-Limits-LLM.md): Unbounded producer queue stopped safely by `--tlcrs-max-time` (`LIMIT_STOPPED`, `exit=4`).
+- [Sample-07-Tax-Reform-Pricing-Engine-LLM](./Sample-07-Tax-Reform-Pricing-Engine-LLM.md): Combinatorial business-rules state machine (`37` variables, `7` `.cfg` profiles).
+- [Sample-08-Engine-Self-Verification-LLM](./Sample-08-Engine-Self-Verification-LLM.md): `tlc-rs` cooperative worker pause and checkpoint self-verification.
+- [Sample-09-PlusCal-Token-Bucket-LLM](./Sample-09-PlusCal-Token-Bucket-LLM.md): Imperative PlusCal API Gateway token-bucket rate limiter (`--tlcrs-pcal`).

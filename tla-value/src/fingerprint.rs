@@ -120,7 +120,7 @@ impl Value {
 /// O que `StringValue` e os nomes de campo de `RecordValue` põem na impressão: o tipo cadeia, o
 /// comprimento em unidades UTF-16 e o texto.
 #[inline]
-fn extend_string_value(fp64: &Fp64, fp: u64, text: &str) -> u64 {
+pub(crate) fn extend_string_value(fp64: &Fp64, fp: u64, text: &str) -> u64 {
     if text.is_ascii() {
         return fp64.extend_ascii_str(fp, kind::STRINGVALUE, text.as_bytes());
     }

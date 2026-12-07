@@ -11,10 +11,12 @@ use crate::perm::MVPerm;
 use crate::set_enum::SetEnum;
 use crate::value::Value;
 
+const SMALL_CAP: usize = 16;
 const STACK_CAP: usize = 64;
 
 enum IndexOrder {
     Identity,
+    Small([u8; SMALL_CAP]),
     Stack([u8; STACK_CAP]),
     Heap(Vec<usize>),
 }
@@ -24,10 +26,28 @@ impl IndexOrder {
     fn at(&self, pos: usize) -> usize {
         match self {
             IndexOrder::Identity => pos,
+            IndexOrder::Small(buf) => usize::from(buf[pos]),
             IndexOrder::Stack(buf) => usize::from(buf[pos]),
             IndexOrder::Heap(vec) => vec[pos],
         }
     }
+}
+
+#[inline]
+fn consecutive_mv_base(items: &[Value]) -> Option<usize> {
+    let Value::Model(first) = items.first()? else {
+        return None;
+    };
+    let base = usize::from(first.index);
+    for (offset, item) in items.iter().enumerate().skip(1) {
+        let Value::Model(mv) = item else {
+            return None;
+        };
+        if usize::from(mv.index) != base + offset {
+            return None;
+        }
+    }
+    Some(base)
 }
 
 pub fn prepare_fast_symmetry(value: &Value) -> VResult<bool> {
@@ -110,6 +130,46 @@ fn definitely_fixed(value: &Value, perm: &MVPerm) -> bool {
     }
 }
 
+#[inline]
+fn sort_model_slice<const CAP: usize>(items: &[Value], p: &MVPerm) -> Option<[u8; CAP]> {
+    let len = items.len();
+    let Value::Model(first_mv) = items[0] else {
+        unreachable!()
+    };
+    let mut keys = [(p.map_model(first_mv), 0u8); CAP];
+    let mut sorted_already = true;
+    for (i, item) in items.iter().enumerate().skip(1) {
+        let Value::Model(mv) = item else {
+            unreachable!()
+        };
+        let mapped = p.map_model(*mv);
+        if keys[i - 1].0.val.compare(mapped.val) > 0 {
+            sorted_already = false;
+        }
+        keys[i] = (mapped, i as u8);
+    }
+    if sorted_already {
+        return None;
+    }
+    for i in 1..len {
+        let cur = keys[i];
+        if keys[i - 1].0.val.compare(cur.0.val) <= 0 {
+            continue;
+        }
+        let mut j = i;
+        while j > 0 && cur.0.val.compare(keys[j - 1].0.val) < 0 {
+            keys[j] = keys[j - 1];
+            j -= 1;
+        }
+        keys[j] = cur;
+    }
+    let mut out = [0u8; CAP];
+    for i in 0..len {
+        out[i] = keys[i].1;
+    }
+    Some(out)
+}
+
 fn sort_slice_indices(items: &[Value], perm: Option<&MVPerm>) -> VResult<IndexOrder> {
     let Some(p) = perm else {
         return Ok(IndexOrder::Identity);
@@ -118,42 +178,17 @@ fn sort_slice_indices(items: &[Value], perm: Option<&MVPerm>) -> VResult<IndexOr
     if len <= 1 || items.iter().all(|v| definitely_fixed(v, p)) {
         return Ok(IndexOrder::Identity);
     }
+    if len <= SMALL_CAP && items.iter().all(|v| matches!(v, Value::Model(_))) {
+        return Ok(match sort_model_slice::<SMALL_CAP>(items, p) {
+            Some(out) => IndexOrder::Small(out),
+            None => IndexOrder::Identity,
+        });
+    }
     if len <= STACK_CAP && items.iter().all(|v| matches!(v, Value::Model(_))) {
-        let Value::Model(first_mv) = items[0] else {
-            unreachable!()
-        };
-        let mut keys = [(p.map_model(first_mv), 0u8); STACK_CAP];
-        let mut sorted_already = true;
-        for (i, item) in items.iter().enumerate().skip(1) {
-            let Value::Model(mv) = item else {
-                unreachable!()
-            };
-            let mapped = p.map_model(*mv);
-            if keys[i - 1].0.val.compare(mapped.val) > 0 {
-                sorted_already = false;
-            }
-            keys[i] = (mapped, i as u8);
-        }
-        if sorted_already {
-            return Ok(IndexOrder::Identity);
-        }
-        for i in 1..len {
-            let cur = keys[i];
-            if keys[i - 1].0.val.compare(cur.0.val) <= 0 {
-                continue;
-            }
-            let mut j = i;
-            while j > 0 && cur.0.val.compare(keys[j - 1].0.val) < 0 {
-                keys[j] = keys[j - 1];
-                j -= 1;
-            }
-            keys[j] = cur;
-        }
-        let mut out = [0u8; STACK_CAP];
-        for i in 0..len {
-            out[i] = keys[i].1;
-        }
-        return Ok(IndexOrder::Stack(out));
+        return Ok(match sort_model_slice::<STACK_CAP>(items, p) {
+            Some(out) => IndexOrder::Stack(out),
+            None => IndexOrder::Identity,
+        });
     }
     if len <= STACK_CAP {
         let mut out = [0u8; STACK_CAP];
@@ -311,6 +346,28 @@ fn compare_fcns_under_perms(
         let right = permute_if(&Value::Fcn(Arc::clone(fb)), pb)?;
         return left.compare_to(&right);
     };
+    let len = va.len();
+    if len == 0 {
+        return Ok(0);
+    }
+    if let Some(base) = consecutive_mv_base(da) {
+        let same_dom =
+            std::ptr::eq(da.as_ptr(), db.as_ptr()) || consecutive_mv_base(db) == Some(base);
+        if same_dom
+            && pa.is_none_or(|p| p.stabilizes_range(base, len))
+            && pb.is_none_or(|p| p.stabilizes_range(base, len))
+        {
+            for i in 0..len {
+                let ia = pa.map_or(i, |p| p.inv_index(base + i) - base);
+                let ib = pb.map_or(i, |p| p.inv_index(base + i) - base);
+                let cmp = compare_under_perms(&va[ia], pa, &vb[ib], pb)?;
+                if cmp != 0 {
+                    return Ok(cmp);
+                }
+            }
+            return Ok(0);
+        }
+    }
     let ord_a = sort_slice_indices(da, pa)?;
     let ord_b = sort_slice_indices(db, pb)?;
     for i in 0..va.len() {
@@ -389,6 +446,18 @@ pub fn fingerprint_under_perm(value: &Value, fp64: &Fp64, fp: u64, perm: &MVPerm
             let Some(dom) = dom_opt else {
                 return value.permute(perm)?.fingerprint(fp64, fp);
             };
+            let len = values.len();
+            if let Some(base) = consecutive_mv_base(dom) {
+                if perm.stabilizes_range(base, len) {
+                    let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, len as i32);
+                    for (i, key) in dom.iter().enumerate() {
+                        let idx = perm.inv_index(base + i) - base;
+                        fp = key.fingerprint(fp64, fp)?;
+                        fp = fingerprint_under_perm(&values[idx], fp64, fp, perm)?;
+                    }
+                    return Ok(fp);
+                }
+            }
             let ord = sort_slice_indices(dom, Some(perm))?;
             let mut fp = fp64.extend_byte_int(fp, kind::FCNRCDVALUE, values.len() as i32);
             for i in 0..values.len() {
@@ -426,44 +495,36 @@ mod tests {
     fn compare_and_fingerprint_under_perms_match_materialized_permute() {
         let _gate = fresh();
         let fp64 = Fp64::from_index(0).expect("fp64");
-        let s1 = Value::model("s1");
-        let s2 = Value::model("s2");
-        let s3 = Value::model("s3");
+        let (s1, s2, s3) = (Value::model("s1"), Value::model("s2"), Value::model("s3"));
         crate::model::set_values();
         let (Value::Model(m1), Value::Model(m2), Value::Model(m3)) =
             (s1.clone(), s2.clone(), s3.clone())
         else {
             unreachable!()
         };
-
         let mut swap12 = MVPerm::new();
         swap12.put(&m1, &m2).unwrap();
         swap12.put(&m2, &m1).unwrap();
-        assert!(swap12.is_bijection());
-
+        assert!(swap12.is_bijection() && swap12.stabilizes_range(0, 3));
         let mut cyc = MVPerm::new();
         cyc.put(&m1, &m2).unwrap();
         cyc.put(&m2, &m3).unwrap();
         cyc.put(&m3, &m1).unwrap();
-        assert!(cyc.is_bijection());
-
+        assert!(cyc.is_bijection() && cyc.stabilizes_range(0, 3));
         let mut non_bij = MVPerm::new();
         non_bij.put(&m1, &m2).unwrap();
         assert!(!non_bij.is_bijection());
-
-        let k_src = tla_intern::intern("src");
-        let k_bal = tla_intern::intern("bal");
+        let (k_src, k_bal) = (tla_intern::intern("src"), tla_intern::intern("bal"));
         let msg_a = Value::record(vec![k_src, k_bal], vec![s2.clone(), Value::Int(1)], false);
         let msg_b = Value::record(vec![k_src, k_bal], vec![s1.clone(), Value::Int(2)], false);
         let msgs = Value::set(vec![msg_a, msg_b], false);
         let node = Value::fcn(
-            vec![s1.clone(), s2.clone(), s3.clone()],
+            vec![s1, s2, s3],
             vec![Value::Int(10), Value::Int(20), Value::Int(30)],
             false,
         );
         let state = Value::tuple(vec![msgs, node]);
         assert!(prepare_fast_symmetry(&state).unwrap());
-
         for pa in [None, Some(&swap12), Some(&cyc)] {
             let mat_a = permute_if(&state, pa).unwrap();
             for pb in [None, Some(&swap12), Some(&cyc)] {

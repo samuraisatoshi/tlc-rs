@@ -5,20 +5,114 @@
 // aninhados, e cada um guarda `fp & 0x7FFF...` (`MultiFPSet.java:109`). Duas impressões que só
 // diferem nesse bit são, portanto, dois estados, e a distância mínima de `checkFPs` é medida
 // dentro de cada conjunto (CD-TLARS-109).
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
-
 const INITIAL_CAPACITY: usize = 16;
+const SHARD_SWITCH_CAPACITY: usize = 65_536;
 const HASH_MULTIPLIER: u64 = 0x9E37_79B1_85EB_CA87;
-/// Quantos fragmentos ordenados por faixa (`fp >> 58`) a busca paralela usa.
 pub const PARALLEL_FP_SHARDS: usize = 64;
-const SHARD_LEVEL0_CAP: usize = 32_768;
+
+#[derive(Debug, Default)]
+struct FpBucket {
+    slots: Vec<u64>,
+    used: Vec<u64>,
+    len: usize,
+}
+
+impl FpBucket {
+    fn with_capacity(cap: usize) -> FpBucket {
+        let cap = cap.max(INITIAL_CAPACITY).next_power_of_two();
+        FpBucket {
+            slots: vec![0; cap],
+            used: vec![0; cap.div_ceil(64)],
+            len: 0,
+        }
+    }
+
+    #[inline]
+    fn used_at(&self, slot: usize) -> bool {
+        self.used[slot >> 6] & (1u64 << (slot & 63)) != 0
+    }
+
+    #[inline]
+    fn mark_used(&mut self, slot: usize) {
+        self.used[slot >> 6] |= 1u64 << (slot & 63);
+    }
+
+    #[inline]
+    fn find_slot(&self, fingerprint: u64) -> usize {
+        let mask = self.slots.len() - 1;
+        let mut slot = (fingerprint.wrapping_mul(HASH_MULTIPLIER) >> 32) as usize & mask;
+        while self.used_at(slot) {
+            if self.slots[slot] == fingerprint {
+                break;
+            }
+            slot = (slot + 1) & mask;
+        }
+        slot
+    }
+
+    fn put(&mut self, fingerprint: u64) -> bool {
+        if self.slots.is_empty() {
+            *self = FpBucket::with_capacity(1024);
+        }
+        let mut slot = self.find_slot(fingerprint);
+        if self.used_at(slot) {
+            return true;
+        }
+        if self.len * 10 >= self.slots.len() * 7 {
+            self.grow();
+            slot = self.find_slot(fingerprint);
+        }
+        self.slots[slot] = fingerprint;
+        self.mark_used(slot);
+        self.len += 1;
+        false
+    }
+
+    fn contains(&self, fingerprint: u64) -> bool {
+        if self.len == 0 {
+            return false;
+        }
+        let slot = self.find_slot(fingerprint);
+        self.used_at(slot)
+    }
+
+    fn grow(&mut self) {
+        let capacity = self.slots.len() * 2;
+        let old_slots = std::mem::replace(&mut self.slots, vec![0; capacity]);
+        let old_used = std::mem::replace(&mut self.used, vec![0; capacity.div_ceil(64)]);
+        for (word_idx, mut mask) in old_used.into_iter().enumerate() {
+            while mask != 0 {
+                let bit = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                let fp = old_slots[(word_idx << 6) | bit];
+                let new_slot = self.find_slot(fp);
+                self.slots[new_slot] = fp;
+                self.mark_used(new_slot);
+            }
+        }
+    }
+
+    fn sorted_vec(&self) -> Vec<u64> {
+        let mut out = Vec::with_capacity(self.len);
+        for (word_idx, &word) in self.used.iter().enumerate() {
+            let mut mask = word;
+            while mask != 0 {
+                let bit = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                out.push(self.slots[(word_idx << 6) | bit]);
+            }
+        }
+        out.sort_unstable();
+        out
+    }
+}
 
 #[derive(Debug)]
 pub struct FingerprintSet {
     slots: Vec<u64>,
     used: Vec<u64>,
     len: usize,
+    buckets: Option<Vec<FpBucket>>,
     sorted_shards: Option<Vec<Vec<u64>>>,
     cached_min_distance: Option<i64>,
 }
@@ -29,6 +123,7 @@ impl Default for FingerprintSet {
             slots: vec![0; INITIAL_CAPACITY],
             used: vec![0; INITIAL_CAPACITY.div_ceil(64)],
             len: 0,
+            buckets: None,
             sorted_shards: None,
             cached_min_distance: None,
         }
@@ -51,6 +146,7 @@ impl FingerprintSet {
             slots: Vec::new(),
             used: Vec::new(),
             len,
+            buckets: None,
             sorted_shards: Some(shards),
             cached_min_distance: Some(min_distance),
         }
@@ -61,6 +157,22 @@ impl FingerprintSet {
             return;
         };
         self.cached_min_distance = None;
+        if self.len * 10 >= SHARD_SWITCH_CAPACITY * 7 {
+            let mut buckets: Vec<FpBucket> = (0..PARALLEL_FP_SHARDS)
+                .map(|_| FpBucket::default())
+                .collect();
+            for (idx, shard) in shards.into_iter().enumerate() {
+                if !shard.is_empty() {
+                    let mut b = FpBucket::with_capacity(shard.len().saturating_mul(10) / 7);
+                    for fp in shard {
+                        let _ = b.put(fp);
+                    }
+                    buckets[idx] = b;
+                }
+            }
+            self.buckets = Some(buckets);
+            return;
+        }
         let needed = (self.len.saturating_mul(10) / 7)
             .max(INITIAL_CAPACITY)
             .next_power_of_two();
@@ -75,17 +187,47 @@ impl FingerprintSet {
         }
     }
 
-    /// `FPSet.put`: devolve `true` se a impressão já estava no conjunto (estado visto); senão a
-    /// insere e devolve `false`.
+    fn promote_to_buckets(&mut self) {
+        let per_bucket = (self.len / PARALLEL_FP_SHARDS).saturating_mul(2).max(1024);
+        let mut buckets: Vec<FpBucket> = (0..PARALLEL_FP_SHARDS)
+            .map(|_| FpBucket::with_capacity(per_bucket))
+            .collect();
+        let old_slots = std::mem::take(&mut self.slots);
+        let old_used = std::mem::take(&mut self.used);
+        for (word_idx, mut mask) in old_used.into_iter().enumerate() {
+            while mask != 0 {
+                let bit = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                let fp = old_slots[(word_idx << 6) | bit];
+                let _ = buckets[(fp >> 58) as usize].put(fp);
+            }
+        }
+        self.buckets = Some(buckets);
+    }
+
     pub fn put(&mut self, fingerprint: u64) -> bool {
         if self.sorted_shards.is_some() {
             self.materialize_shards();
+        }
+        if let Some(buckets) = &mut self.buckets {
+            let seen = buckets[(fingerprint >> 58) as usize].put(fingerprint);
+            if !seen {
+                self.len += 1;
+            }
+            return seen;
         }
         let mut slot = self.find_slot(fingerprint);
         if self.used_at(slot) {
             return true;
         }
         if self.len * 10 >= self.slots.len() * 7 {
+            if self.slots.len() >= SHARD_SWITCH_CAPACITY {
+                self.promote_to_buckets();
+                let buckets = self.buckets.as_mut().expect("promoted");
+                let _ = buckets[(fingerprint >> 58) as usize].put(fingerprint);
+                self.len += 1;
+                return false;
+            }
             self.grow();
             slot = self.find_slot(fingerprint);
         }
@@ -95,13 +237,15 @@ impl FingerprintSet {
         false
     }
 
-    /// `FPSet.contains`.
     pub fn contains(&self, fingerprint: u64) -> bool {
         if let Some(shards) = &self.sorted_shards {
             let idx = (fingerprint >> 58) as usize;
             return shards
                 .get(idx)
                 .is_some_and(|s| s.binary_search(&fingerprint).is_ok());
+        }
+        if let Some(buckets) = &self.buckets {
+            return buckets[(fingerprint >> 58) as usize].contains(fingerprint);
         }
         let slot = self.find_slot(fingerprint);
         self.used_at(slot)
@@ -112,13 +256,20 @@ impl FingerprintSet {
         self.len
     }
 
-    /// Todas as impressões guardadas, em ordem: o que um ponto de checagem grava para o conjunto
-    /// voltar idêntico (`recover`).
     pub fn fingerprints(&self) -> Vec<u64> {
         if let Some(shards) = &self.sorted_shards {
             let mut all = Vec::with_capacity(self.len);
             for shard in shards {
                 all.extend_from_slice(shard);
+            }
+            return all;
+        }
+        if let Some(buckets) = &self.buckets {
+            let mut all = Vec::with_capacity(self.len);
+            for bucket in buckets {
+                if bucket.len > 0 {
+                    all.extend(bucket.sorted_vec());
+                }
             }
             return all;
         }
@@ -136,13 +287,38 @@ impl FingerprintSet {
         self.len == 0
     }
 
-    /// `MultiFPSet.checkFPs`: o mínimo, entre os conjuntos aninhados, da menor distância entre duas
-    /// impressões vizinhas do conjunto (`MultiFPSet.java:156-166`). O conjunto de uma impressão é o
-    /// seu bit mais alto; a distância é medida só dentro do grupo. Um conjunto com menos de duas
-    /// impressões devolve `Long.MAX_VALUE`, e o mínimo também.
     pub fn min_distance(&self) -> i64 {
         if let Some(dist) = self.cached_min_distance {
             return dist;
+        }
+        if let Some(buckets) = &self.buckets {
+            let mut min_dist = i64::MAX;
+            let mut prev_high: Option<(u64, u64)> = None;
+            for bucket in buckets {
+                if bucket.len == 0 {
+                    continue;
+                }
+                let sorted = bucket.sorted_vec();
+                for pair in sorted.windows(2) {
+                    let gap = (pair[1] - pair[0]) as i64;
+                    if gap < min_dist {
+                        min_dist = gap;
+                    }
+                }
+                if let (Some(&first), Some(&last)) = (sorted.first(), sorted.last()) {
+                    let half = first >> 63;
+                    if let Some((prev_half, prev_last)) = prev_high {
+                        if prev_half == half {
+                            let cross = (first - prev_last) as i64;
+                            if cross < min_dist {
+                                min_dist = cross;
+                            }
+                        }
+                    }
+                    prev_high = Some((half, last));
+                }
+            }
+            return min_dist;
         }
         let sorted = self.fingerprints();
         sorted
@@ -187,126 +363,6 @@ impl FingerprintSet {
                 self.mark_used(new_slot);
             }
         }
-    }
-}
-
-/// Um fragmento lock-free (`AtomicU64`) para a faixa `(fp >> 58) == shard_idx` da busca paralela.
-pub struct AtomicFpShard {
-    has_zero: AtomicBool,
-    level0: Box<[AtomicU64]>,
-    used_chunks: [AtomicU64; 8],
-    overflow: Mutex<FingerprintSet>,
-    finalized: Mutex<(Vec<u64>, i64)>,
-}
-
-impl Default for AtomicFpShard {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl AtomicFpShard {
-    pub fn new() -> AtomicFpShard {
-        let level0 = (0..SHARD_LEVEL0_CAP)
-            .map(|_| AtomicU64::new(0))
-            .collect::<Vec<_>>()
-            .into_boxed_slice();
-        AtomicFpShard {
-            has_zero: AtomicBool::new(false),
-            level0,
-            used_chunks: [const { AtomicU64::new(0) }; 8],
-            overflow: Mutex::new(FingerprintSet::new()),
-            finalized: Mutex::new((Vec::new(), i64::MAX)),
-        }
-    }
-
-    #[inline]
-    pub fn shard_index(fingerprint: u64) -> usize {
-        (fingerprint >> 58) as usize
-    }
-
-    /// Insere `fingerprint` sem trava na tabela aberta `level0` (até 64 sondagens lineares);
-    /// devolve `true` se já estava presente.
-    #[inline]
-    pub fn put(&self, fingerprint: u64) -> bool {
-        if fingerprint == 0 {
-            return self.has_zero.swap(true, Ordering::Relaxed);
-        }
-        let mask = SHARD_LEVEL0_CAP - 1;
-        let mut slot = ((fingerprint.wrapping_mul(HASH_MULTIPLIER)) >> 16) as usize & mask;
-        for _ in 0..64 {
-            let cur = self.level0[slot].load(Ordering::Relaxed);
-            if cur == fingerprint {
-                return true;
-            }
-            if cur == 0 {
-                loop {
-                    match self.level0[slot].compare_exchange_weak(
-                        0,
-                        fingerprint,
-                        Ordering::Relaxed,
-                        Ordering::Relaxed,
-                    ) {
-                        Ok(_) => {
-                            let block = slot >> 6;
-                            self.used_chunks[block >> 6]
-                                .fetch_or(1u64 << (block & 63), Ordering::Relaxed);
-                            return false;
-                        }
-                        Err(actual) if actual == fingerprint => return true,
-                        Err(0) => continue,
-                        Err(_) => break,
-                    }
-                }
-            }
-            slot = (slot + 1) & mask;
-        }
-        self.overflow
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .put(fingerprint)
-    }
-
-    /// Extrai, ordena e calcula a menor distância interna deste fragmento (executado em paralelo
-    /// pelos workers no fim da busca).
-    pub fn finalize(&self) {
-        let mut all = Vec::new();
-        if self.has_zero.load(Ordering::Relaxed) {
-            all.push(0);
-        }
-        for (chunk_idx, chunk_atom) in self.used_chunks.iter().enumerate() {
-            let mut mask = chunk_atom.load(Ordering::Relaxed);
-            while mask != 0 {
-                let bit = mask.trailing_zeros() as usize;
-                mask &= mask - 1;
-                let base = ((chunk_idx << 6) | bit) << 6;
-                for slot in &self.level0[base..base + 64] {
-                    let fp = slot.load(Ordering::Relaxed);
-                    if fp != 0 {
-                        all.push(fp);
-                    }
-                }
-            }
-        }
-        let overflow =
-            std::mem::take(&mut *self.overflow.lock().unwrap_or_else(|e| e.into_inner()));
-        if !overflow.is_empty() {
-            all.extend(overflow.fingerprints());
-        }
-        all.sort_unstable();
-        let min_dist = all
-            .windows(2)
-            .map(|pair| (pair[1] - pair[0]) as i64)
-            .min()
-            .unwrap_or(i64::MAX);
-        *self.finalized.lock().unwrap_or_else(|e| e.into_inner()) = (all, min_dist);
-    }
-
-    pub fn take_finalized(&self) -> (Vec<u64>, i64) {
-        std::mem::replace(
-            &mut *self.finalized.lock().unwrap_or_else(|e| e.into_inner()),
-            (Vec::new(), i64::MAX),
-        )
     }
 }
 

@@ -44,7 +44,7 @@ impl Checkpoint {
         }
         let _ = writeln!(text, "records {}", self.records.len());
         for record in &self.records {
-            let parent = match record.predecessor {
+            let parent = match record.predecessor() {
                 Some(parent) => parent.to_string(),
                 None => "-".to_string(),
             };
@@ -78,11 +78,10 @@ impl Checkpoint {
                 parent => Some(parent.parse::<usize>().ok()?),
             };
             let level = columns.next()?.parse::<u32>().ok()?;
-            columns.next().is_none().then_some(TraceRecord {
-                fingerprint,
-                predecessor,
-                level,
-            })
+            columns
+                .next()
+                .is_none()
+                .then(|| TraceRecord::new(fingerprint, predecessor, level))
         })?;
         let queue = parse_block(&mut lines, "queue", |line| line.parse::<usize>().ok())?;
         Some(Checkpoint {
@@ -312,16 +311,8 @@ mod tests {
         Checkpoint {
             fingerprints: vec![0xdead_beef, 7],
             records: vec![
-                TraceRecord {
-                    fingerprint: 0xdead_beef,
-                    predecessor: None,
-                    level: 1,
-                },
-                TraceRecord {
-                    fingerprint: 7,
-                    predecessor: Some(0),
-                    level: 2,
-                },
+                TraceRecord::new(0xdead_beef, None, 1),
+                TraceRecord::new(7, Some(0), 2),
             ],
             queue: vec![1],
         }

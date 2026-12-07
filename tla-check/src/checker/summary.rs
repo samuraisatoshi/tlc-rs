@@ -55,39 +55,89 @@ impl Checker {
             .saturating_sub(self.workers.saturating_sub(1))
     }
 
-    /// `ModelChecker.printProgresStats(startTime, true)`: só no modo `-tool`, antes dos totais.
-    /// A linha é `Progress(<nível>) at <hora>: N states generated (<x> s/min), ...` e o
-    /// normalizador da régua a descarta (a taxa depende do relógio).
     fn print_progress_stats(&self) {
         let generated = self.total_generated();
-        let distinct = self.fps.len();
-        let queue = self.reporting_queue();
+        let distinct = self.fps.len() as u64;
+        let queue = self.reporting_queue() as u64;
         let elapsed_ms = self.search_started.elapsed().as_millis().max(1) as f64;
         let factor = elapsed_ms / 60_000.0;
         let states_per_minute = (generated as f64 / factor) as u64;
         let distinct_per_minute = (distinct as f64 / factor) as u64;
-        let text = format!(
-            "Progress({}) at {}: {} states generated ({} s/min), {} distinct states found ({} ds/min), {} states left on queue.",
+        emit_progress_stats(
             self.depth_for_reporting(),
-            tla_msg::clock::now(),
+            generated,
+            states_per_minute,
+            distinct,
+            distinct_per_minute,
+            queue,
+        );
+    }
+}
+
+pub(super) fn emit_progress_stats(
+    depth: u32,
+    generated: u64,
+    states_per_minute: u64,
+    distinct: u64,
+    distinct_per_minute: u64,
+    queue: u64,
+) {
+    let text = format!(
+        "Progress({}) at {}: {} states generated ({} s/min), {} distinct states found ({} ds/min), {} states left on queue.",
+        depth,
+        tla_msg::clock::now(),
+        grouped(generated),
+        grouped(states_per_minute),
+        grouped(distinct),
+        grouped(distinct_per_minute),
+        grouped(queue)
+    );
+    tla_msg::sink::print_message_text_with(
+        ec::TLC_PROGRESS_STATS,
+        &text,
+        &[
+            depth.to_string(),
             grouped(generated),
             grouped(states_per_minute),
-            grouped(distinct as u64),
+            grouped(distinct),
             grouped(distinct_per_minute),
-            grouped(queue as u64)
-        );
-        tla_msg::sink::print_message_text_with(
-            ec::TLC_PROGRESS_STATS,
-            &text,
-            &[
-                self.depth_for_reporting().to_string(),
-                grouped(generated),
-                grouped(states_per_minute),
-                grouped(distinct as u64),
-                grouped(distinct_per_minute),
-                grouped(queue as u64),
-            ],
-        );
+            grouped(queue),
+        ],
+    );
+}
+
+pub(super) struct ProgressTracker {
+    prev_at: std::time::Instant,
+    next_due: std::time::Instant,
+    prev_generated: u64,
+    prev_distinct: u64,
+}
+
+impl ProgressTracker {
+    pub(super) fn new(initial_generated: u64, initial_distinct: u64) -> ProgressTracker {
+        let now = std::time::Instant::now();
+        ProgressTracker {
+            prev_at: now,
+            next_due: now + std::time::Duration::from_secs(3),
+            prev_generated: initial_generated,
+            prev_distinct: initial_distinct,
+        }
+    }
+
+    pub(super) fn maybe_report(&mut self, depth: u32, generated: u64, distinct: u64, queue: u64) {
+        let now = std::time::Instant::now();
+        if now < self.next_due {
+            return;
+        }
+        let dt_ms = now.duration_since(self.prev_at).as_millis().max(1) as f64;
+        let factor = dt_ms / 60_000.0;
+        let s_min = (generated.saturating_sub(self.prev_generated) as f64 / factor) as u64;
+        let ds_min = (distinct.saturating_sub(self.prev_distinct) as f64 / factor) as u64;
+        emit_progress_stats(depth, generated, s_min, distinct, ds_min, queue);
+        self.prev_at = now;
+        self.next_due = now + std::time::Duration::from_secs(60);
+        self.prev_generated = generated;
+        self.prev_distinct = distinct;
     }
 }
 

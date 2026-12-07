@@ -12,6 +12,7 @@ use crate::opcode::eval_control;
 
 /// `TLC.Print(v1, v2)`: escreve `v1  v2` na saída e devolve `v2`.
 pub fn print(args: &[Value]) -> VResult<Value> {
+    super::mark_impure();
     let (v1, v2) = (&args[0], &args[1]);
     let v1c = v1.deep_copy()?;
     let v2c = v2.deep_copy()?;
@@ -28,6 +29,7 @@ pub fn print(args: &[Value]) -> VResult<Value> {
 
 /// `TLC.PrintT(v)`: escreve `v` na saída e devolve `TRUE`.
 pub fn print_t(args: &[Value]) -> VResult<Value> {
+    super::mark_impure();
     let v1c = args[0].deep_copy()?;
     v1c.deep_normalize()?;
     sink::user_println(&tla_value::ppr(&v1c.to_string_unchecked()?));
@@ -49,6 +51,7 @@ pub fn assert(args: &[Value]) -> VResult<Value> {
 
 /// `TLC.JavaTime()`: o relógio, sem o bit de sinal.
 pub fn java_time(_args: &[Value]) -> VResult<Value> {
+    super::mark_impure();
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| elapsed.as_millis() as i64)
@@ -80,6 +83,7 @@ fn to_int_exact(total: i64) -> VResult<Value> {
 /// sem ele o jar não tem de onde ler: um índice lê o simulador, que não existe
 /// (`NullPointerException`), e só `duration` tem valor.
 pub fn tlc_get(args: &[Value]) -> VResult<Value> {
+    super::mark_impure();
     let vidx = &args[0];
     let counts = super::counts();
     match vidx {
@@ -119,6 +123,7 @@ pub fn tlc_get(args: &[Value]) -> VResult<Value> {
 /// `exit` pede a parada da busca; sem ele o jar cai no simulador ou no verificador, que não
 /// existem (`NullPointerException`).
 pub fn tlc_set(args: &[Value]) -> VResult<Value> {
+    super::mark_impure();
     let (vidx, val) = (&args[0], &args[1]);
     let installed = super::checker_installed();
     match vidx {

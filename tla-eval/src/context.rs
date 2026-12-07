@@ -139,6 +139,15 @@ impl Context {
     pub fn lookup_cutoff(&self, var: Nid, cutoff: bool) -> Option<Obj> {
         self.lookup_cutoff_ref(var, cutoff).cloned()
     }
+
+    #[inline]
+    pub fn same_chain(&self, other: &Context) -> bool {
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(left), Some(right)) => Arc::ptr_eq(left, right),
+            _ => false,
+        }
+    }
 }
 
 #[cfg(test)]

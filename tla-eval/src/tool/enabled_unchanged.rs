@@ -1,26 +1,107 @@
-//! `ENABLED` de `UNCHANGED`: o `UNCHANGED` de uma variável ou de uma tupla de variáveis, dentro do cálculo de `ENABLED`.
-//!
-//! Derivado de `tlc2/tool/impl/Tool.java (enabledUnchanged)` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
-//! NOTICE.
-
 use tla_msg::ec;
 use tla_sema::graph::{Data, Nid};
-use tla_value::error::VResult;
+use tla_value::error::{fail, VResult};
 
-use crate::action::{item_kind, ActionItemList};
+use crate::action::item_kind;
 use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::*;
 use crate::state::{State, StateFun};
+use crate::tool::enabled::EnabledActs;
 use crate::tool::ToolInner;
 use crate::values::LazyValue;
 
 impl ToolInner {
-    /// `enabledUnchanged(expr, acts, c, s0, s1)`.
+    pub(super) fn enabled_eq(
+        &self,
+        pred: Nid,
+        args: &[Nid],
+        acts: EnabledActs<'_>,
+        c: &Context,
+        s0: &State,
+        s1: &StateFun,
+    ) -> VResult<Option<StateFun>> {
+        let s1_state = State::Fun(s1.clone());
+        match self.get_primed_var(args[0], c, true) {
+            None => {
+                let bval = self.eval(pred, c, s0, Some(&s1_state), eval_control::ENABLED)?;
+                if !Self::bool_cast(&bval) {
+                    return Ok(None);
+                }
+            }
+            Some(var) => {
+                let var_name = self.name_tok(var);
+                let lval = s1.lookup(var_name);
+                let rval = self.eval(args[1], c, s0, Some(&s1_state), eval_control::ENABLED)?;
+                match lval {
+                    None => {
+                        let s2 = s1.bind(var, var_name, rval);
+                        return self.enabled_acts(acts, s0, &s2);
+                    }
+                    Some(lval) => {
+                        if !lval.equals(&rval)? {
+                            return Ok(None);
+                        }
+                    }
+                }
+            }
+        }
+        self.enabled_acts(acts, s0, s1)
+    }
+
+    pub(super) fn enabled_in(
+        &self,
+        pred: Nid,
+        args: &[Nid],
+        acts: EnabledActs<'_>,
+        c: &Context,
+        s0: &State,
+        s1: &StateFun,
+    ) -> VResult<Option<StateFun>> {
+        let s1_state = State::Fun(s1.clone());
+        match self.get_primed_var(args[0], c, true) {
+            None => {
+                let bval = self.eval(pred, c, s0, Some(&s1_state), eval_control::ENABLED)?;
+                if !Self::bool_cast(&bval) {
+                    return Ok(None);
+                }
+            }
+            Some(var) => {
+                let var_name = self.name_tok(var);
+                let lval = s1.lookup(var_name);
+                let rval = self.eval(args[1], c, s0, Some(&s1_state), eval_control::ENABLED)?;
+                match lval {
+                    None => {
+                        if !rval.is_enumerable() {
+                            return fail(format!(
+                                "The right side of \\IN is not enumerable.\n{}",
+                                self.node_text(pred)
+                            ));
+                        }
+                        let mut elements = rval.elements()?.expect("enumerável");
+                        while let Some(val) = elements.next_element()? {
+                            let s2 = s1.bind(var, var_name, val);
+                            if let Some(found) = self.enabled_acts(acts, s0, &s2)? {
+                                return Ok(Some(found));
+                            }
+                        }
+                        return Ok(None);
+                    }
+                    Some(lval) => {
+                        if !rval.member(&lval)? {
+                            return Ok(None);
+                        }
+                    }
+                }
+            }
+        }
+        self.enabled_acts(acts, s0, s1)
+    }
+
     pub(super) fn enabled_unchanged(
         &self,
         expr: Nid,
-        acts: &ActionItemList,
+        acts: EnabledActs<'_>,
         c: &Context,
         s0: &State,
         s1: &StateFun,
@@ -37,14 +118,14 @@ impl ToolInner {
     fn enabled_unchanged_impl(
         &self,
         expr: Nid,
-        acts: &ActionItemList,
+        acts: EnabledActs<'_>,
         c: &Context,
         s0: &State,
         s1: &StateFun,
     ) -> VResult<Option<StateFun>> {
-        let s1_state = State::Fun(s1.clone());
         if let Some(var) = self.get_var(expr, c, true) {
             let var_name = self.name_tok(var);
+            let s1_state = State::Fun(s1.clone());
             let v0 = self.eval(expr, c, s0, Some(&s1_state), eval_control::ENABLED)?;
             return match s1.lookup(var_name) {
                 None => {
@@ -70,14 +151,19 @@ impl ToolInner {
             let op_node = appl.operator;
             let opcode = self.op_code_of(op_node);
             if opcode == OPCODE_TUP {
-                if alen != 0 {
-                    let mut acts1 = acts.clone();
-                    for arg in args.iter().skip(1) {
-                        acts1 = acts1.cons(*arg, c.clone(), item_kind::UNCHANGED);
-                    }
-                    return self.enabled_unchanged(args[0], &acts1, c, s0, s1);
+                if alen == 0 {
+                    return self.enabled_acts(acts, s0, s1);
                 }
-                return self.enabled_acts(acts, s0, s1);
+                if alen == 1 {
+                    return self.enabled_unchanged(args[0], acts, c, s0, s1);
+                }
+                let acts1 = EnabledActs::Slice {
+                    preds: &args[1..],
+                    con: c,
+                    kind: item_kind::UNCHANGED,
+                    next: &acts,
+                };
+                return self.enabled_unchanged(args[0], acts1, c, s0, s1);
             }
             if opcode == 0 && alen == 0 {
                 let val = self.lookup(op_node, c, false);
@@ -97,6 +183,7 @@ impl ToolInner {
             }
         }
         let empty = self.empty_state();
+        let s1_state = State::Fun(s1.clone());
         let v0 = self.eval(expr, c, s0, Some(&empty), eval_control::ENABLED)?;
         let v1 = self.eval(expr, c, &s1_state, Some(&empty), eval_control::PRIMED)?;
         if !v0.equals(&v1)? {
@@ -106,7 +193,6 @@ impl ToolInner {
     }
 }
 
-/// O nome de uma variável para as mensagens.
 fn var_name_text(tool: &ToolInner, var: Nid) -> String {
     tool.sema.name(var).to_string()
 }

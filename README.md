@@ -6,40 +6,43 @@ Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](READ
 The codebase derives from [**TLA+ Tools 2.19** (`v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus).
 **Leslie Lamport**, **Yuan Yu**, and the TLA+ Tools team created the upstream Java implementation.
 
-`tlc-rs` guarantees **byte-for-byte result parity** with the pinned `tla2tools.jar` oracle across `12` automated `xtask` rulers.
+`tlc-rs` guarantees **byte-for-byte result parity** with the pinned `tla2tools.jar` oracle across `12` automated `xtask` rulers and `139 / 139` comparable `tlaplus/Examples` specifications.
 On `MCLamportMutex`, `tlc-rs` runs **`1.24x` faster** at `1` worker and **`1.87x` faster** at `8` workers (`98.8%` cycle efficiency).
+On temporal liveness (`MCFlashWithMutexLive`), `tlc-rs` runs **`12.81x` faster** (`0.470 s` vs `6.020 s`) using **`9.76x` less RAM**.
 On interactive debugging models (`DieHard`, `252` states), `tlc-rs` finishes **`10.8x` faster** (`0.065 s` vs `0.702 s`).
 
 ---
 
-## Why This Project Exists: Deterministic AI Software Engineering (`Agent-C` + `ACVC`)
+## Why `tlc-rs`: Standalone Native Formal Verification
 
-**Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))** created this repository to benchmark [**`MCP Agent-C`**](https://github.com/samuraisatoshi/agent-c) and [**`ACVC`**](https://github.com/samuraisatoshi/acvc).
-Unconstrained LLM coding fails when porting a `173,674`-line Java formal verification engine into `119,851` lines of Rust: agents hallucinate semantics, lose session context, and introduce regressions.
-To build `tlc-rs`, the engineering workflow governed every LLM coding turn through `3` deterministic controls:
+`tlc-rs` is a standalone, production-grade formal verification engine for **TLA+** and **PlusCal** specifications.
+Engineers, CI/CD pipelines, cloud workloads, and AI coding agents run `tlc-rs` as a single native executable without installing Java.
 
-1. **Contract-First Governance ([`samuraisatoshi/agent-c`](https://github.com/samuraisatoshi/agent-c))**:
-   - `Agent-C` decomposes work into `Epic -> Sprint -> Card -> Cardtask` contracts with testable acceptance criteria before code edits.
-   - Agents query a static and semantic **domain map** (`domainmap.query`, `rag.search`, `impact`) before reading or editing files.
-   - Persistent sprint sessions store structured root-cause notes (`Problem / Cause / Effect / Solution / Result` with `file:line` and metrics).
-2. **Executable Oracle Gates (`cargo xtask` vs `.refs/tla2tools.jar`)**:
-   - The pinned `.refs/tla2tools.jar` (`v1.7.4`, SHA-256 `936a2620...`) serves as the sole behavioral oracle.
-   - Prediction-first falsification governs external reviews: conventional LLM prose reviews on liveness produced `15 / 16` false positives.
-   - The review workflow discards any claim that lacks an executed command and pasted output.
-3. **Content-Addressed Variant Control ([`samuraisatoshi/acvc`](https://github.com/samuraisatoshi/acvc))**:
-   - `ACVC` records each architectural and performance hypothesis as a BLAKE3 Merkle tree (`seed`, `record`).
-   - Hardware counter trials (`score`), falsified dead ends (`reject`), and multi-metric selection (`frontier`) preserve the Pareto frontier.
+1. **Zero JVM and Zero External Dependencies**:
+   - Ship one self-contained native binary (`0` third-party Rust crates, `0` JVM runtime) across macOS and Linux (`aarch64`, `x86_64`).
+   - Eliminate JVM classloading latency, GC pause spikes, and `-Xmx` heap tuning in local loops and CI containers.
+2. **Drop-In `TLC 2.19` Compatibility and Byte-for-Byte Equivalence**:
+   - Accept standard `tlc2.TLC` flags (`-config`, `-workers`, `-dfid`, `-deadlock`, `-continue`, `-coverage`, `-recover`, `-dump`, `-fp`, `-seed`).
+   - Support full `.cfg` directives (`INIT`/`NEXT`, `SPECIFICATION`, `CONSTANT =`, `CONSTANT <-`, Model Values, `SYMMETRY`, `VIEW`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `INVARIANT`, `PROPERTY`, `CHECK_DEADLOCK`, `ASSUME`).
+   - Match `tla2tools.jar v1.7.4` outputs, state counts, fingerprints, exit codes, and counterexamples across `12` differential oracle suites.
+3. **High-Throughput Multi-Core BFS, Temporal Liveness, and Low RAM Footprint**:
+   - Scale lock-free across `8` cores at `98.8%` cycle efficiency (`64` `AtomicFpShard` shards and `128 B` work-stealing queues).
+   - Verify temporal `WF`/`SF` fairness properties `7.2x` to `23.2x` faster than Java TLC (`SapPricingBr2027_Liveness`, `MCFlashWithMutexLive`).
+   - Cut memory footprint per reachable state by `4.6x` to `29x`, fitting multi-million-state checks on compact compute VMs.
+4. **Built-In PlusCal, SANY Preflight, Structured Traces, and Optional MCP Server**:
+   - Translate PlusCal (`--tlcrs-pcal`) and check TLA+ / `.cfg` semantics (`--tlcrs-sany`) in `< 5 ms`.
+   - Keep `100%` classic `TLC 2.19` stdout by default while offering opt-in JSON counterexamples (`--tlcrs-trace-json`), `5W2H` summaries (`--tlcrs-llm`), HTML timelines (`--tlcrs-report-html`), and STDIO MCP tools (`--tlcrs-mcp`).
 
-### Software Engineering Approach Comparison
+### Standalone Capabilities at a Glance
 
-| Dimension | Ad-Hoc LLM Coding | Deterministic (`Agent-C` + `ACVC`) | Measured Impact in `tlc-rs` |
+| Capability | Java `tla2tools.jar` (`TLC 2.19`) | Standalone `tlc-rs` | Measured Verification Impact |
 |---|---|---|---|
-| **Scope Control** | Free-form chat prompts and unrequested refactors | `Agent-C` enforces `Epic -> Sprint -> Card -> Cardtask` contracts | `129` cards delivered with `0` orphan branches |
-| **Discovery** | Blind `grep` loops and duplicate helpers | Mandatory domain-map lookup (`symbol -> file:line`) per release | `0` duplicate subsystems across `11` crates |
-| **Oracle** | Ad-hoc unit tests mirroring agent assumptions | `12` `xtask` rulers comparing outputs byte-for-byte against `tla2tools.jar` | `267/267` safety, `297/297` eval, `295/295` CLI, `27/27` liveness, `699` robustness (`0` diffs) |
-| **QA & Review** | Unverified LLM prose treated as a merge gate | Prediction-first falsification requiring `command + expected output` | Rejected `15/16` false positives; caught `2` real edge cases |
-| **Optimization** | Trial-and-error commits polluting Git history | `ACVC` Merkle variants scored on `inst`, `cycles`, `CPU`, `wall`, and `RSS` | `13` variants tested; **`-65.1%` 8W wall** and **`-73.7%` 8W cycles** |
-| **Memory** | Context truncation repeating failed ideas | `Agent-C` checkpoints + `ACVC` `context`/`why`/`recall` + [`obsidian-vault/`](obsidian-vault/README.md) | `0` repeated dead-end experiments across sessions |
+| **Runtime & Supply Chain** | Requires OpenJDK (`150+ MiB` JRE) | Single native binary (`0` external crates, `0` JVM) | Instant install in CI, containers, laptops, and air-gapped hosts |
+| **Interactive Preflight & Small Models** | `0.702 s` (`DieHard`, JVM cold start) | **`0.065 s`** (`DieHard`); `< 5 ms` `--tlcrs-sany` | **`10.8x` faster** edit-verify feedback loop |
+| **Multi-Core Safety BFS** | `3.84 s` (`MCLamportMutex`, `12`W) | **`2.05 s`** (`MCLamportMutex`, `8`W) | **`1.87x` faster** wall time (`98.8%` `8`-core cycle efficiency) |
+| **Temporal Liveness (`WF` / `SF`)** | `6.020 s` (`MCFlashWithMutexLive`); `8.936 s` (`SapPricingBr2027`) | **`0.470 s`** (`MCFlash`); **`0.385 s`** (`SapPricingBr2027`) | **`12.81x` to `23.20x` faster** tableau + Tarjan SCC search |
+| **Memory Density (`Peak RSS`)** | `622 – 1,408 B / state` (`712 – 2,221 MiB` on `MCFlash`) | **`135 – 168 B / state`** (`227.6 MiB` on `MCFlash`) | **`4.6x` to `29x` less RAM** (`4x–8x` smaller cloud VMs) |
+| **Behavioral Oracle Parity** | Upstream reference (`v1.7.4`, `5a47802`) | Verified head-to-head across `12` `xtask` rulers | `267/267` safety, `297/297` eval, `392/392` CLI, `27/27` liveness, `139/139` `Examples` (`0` diffs) |
 
 ---
 
@@ -48,12 +51,13 @@ To build `tlc-rs`, the engineering workflow governed every LLM coding turn throu
 All technical documentation follows the **ASD-STE100** standard and reflects the `v0.1.0` codebase:
 
 - **Official Wiki (Human + LLM Editions per chapter)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
+- **Oracle parity & Brazilian statutory SAP tax benchmark (`10,800` states)**: [`wiki/06-Oracle-Parity-And-SAP-Benchmark.md`](wiki/06-Oracle-Parity-And-SAP-Benchmark.md)
 - **Vault index and reading order**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **System architecture and `11` workspace crates**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **CLI flags, exit codes, `--tlcrs-*` extensions, and `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
 - **Operating premises, normalization, and equivalence proofs**: [`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md)
 - **Declared platform and oracle limits**: [`obsidian-vault/02-Verification/DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md)
-- **ACVC `cpu-scaling` campaign (`Seed` to `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
+- **Multi-core CPU scaling ledger (`Seed` to `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
 - **Performance design space census and rejected dead ends**: [`obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md`](obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md)
 - **Complex systems verification and cloud infrastructure impact**: [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md)
 - **Measured project status and CI runbooks**: [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
@@ -73,22 +77,22 @@ All technical documentation follows the **ASD-STE100** standard and reflects the
 
 ---
 
-## Hypothesis-Driven Optimization with ACVC (`samuraisatoshi/acvc`)
+## Multi-Core CPU Scaling Progression (`Seed` to `H9`)
 
-[**ACVC**](https://github.com/samuraisatoshi/acvc) tracks `4` lower-is-better metrics across `MCLamportMutex` (`724,274` distinct states, `2,729,079` generated): `inst_b`, `cycles_8w_b`, `cpu_8w_s`, and `wall_8w_s`.
+Hardware-counter benchmarks evaluate `4` lower-is-better metrics across `MCLamportMutex` (`724,274` distinct states, `2,729,079` generated): `1W Inst`, `8W Cycles`, `8W CPU`, and `8W Wall`.
 
-| Stage | ACVC Status | 1W Inst (`B`) | 1W Cycles (`B`) | 8W Cycles (`B`) | 8W CPU (`s`) | 8W Wall (`s`) | Premise Tested |
+| Stage | Disposition | 1W Inst (`B`) | 1W Cycles (`B`) | 8W Cycles (`B`) | 8W CPU (`s`) | 8W Wall (`s`) | Architectural Change |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Seed (`Seed`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Baseline (`+114%` multi-core cycle inflation) |
-| **H1** | `superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Borrow `Tuple.elems` and `SetEnum::with_elem` |
-| **H2** | **`rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | Delayed `32`-state `enqueue_all` starved workers (`+0.27 s` wall) |
-| **H3** | `superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Stack 1/2-var quantifiers, `lookup_ref`, `FastOp::DotDot`, reuse `s1` |
-| **H4** | `superseded` | `183.11` | `40.66` | `87.39` | `26.99` | `3.52` | Stack `NextActs` (`40 B` `Copy`), `eval_borrowed`, `select_ref` |
-| **H5** | `superseded` | `184.20` | `40.24` | `66.37` | `27.63` | `3.59` | `8 B` `Copy` `ModelValue`, `Tool::worker_copy`, `SharedList` split (`>256`) |
-| **H6** | `superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | `extend_ascii_str` `8 B` step, `NodeInfo` slots, 1/2-level `EXCEPT` |
-| **H7** | `superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` lock-free `AtomicFpShard` shards (`fp >> 58`) + parallel sort |
-| **H8** | `superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `128 B` `WorkerQueue` with level stealing + batch trace commits |
-| **H9 (`v0.1.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Unshare `StateMut` on steal + unshare `Action.con` + batch counters (**`98.8%` cycle efficiency**) |
+| **Seed** | `Superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Initial port baseline (`+114%` multi-core cycle inflation) |
+| **H1** | `Superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Borrow `Tuple.elems` and `SetEnum::with_elem` |
+| **H2** | **`Rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | Delayed `32`-state `enqueue_all` starved workers (`+0.27 s` wall) |
+| **H3** | `Superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Stack 1/2-var quantifiers, `lookup_ref`, `FastOp::DotDot`, reuse `s1` |
+| **H4** | `Superseded` | `183.11` | `40.66` | `87.39` | `26.99` | `3.52` | Stack `NextActs` (`40 B` `Copy`), `eval_borrowed`, `select_ref` |
+| **H5** | `Superseded` | `184.20` | `40.24` | `66.37` | `27.63` | `3.59` | `8 B` `Copy` `ModelValue`, `Tool::worker_copy`, `SharedList` split (`>256`) |
+| **H6** | `Superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | `extend_ascii_str` `8 B` step, `NodeInfo` slots, 1/2-level `EXCEPT` |
+| **H7** | `Superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` lock-free `AtomicFpShard` shards (`fp >> 58`) + parallel sort |
+| **H8** | `Superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `128 B` `WorkerQueue` with level stealing + batch trace commits |
+| **H9 (`v0.1.0`)** | **`Adopted`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Unshare `StateMut` on steal + unshare `Action.con` + batch counters (**`98.8%` cycle efficiency**) |
 
 ---
 
@@ -273,9 +277,9 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 `tlc-rs` uses the **MIT License** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
-- **Rust Implementation & Redesign (`tlc-rs`)**: Copyright (c) 2026 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))**, built with [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) and [**ACVC**](https://github.com/samuraisatoshi/acvc).
+- **Rust Implementation & Redesign (`tlc-rs`)**: Copyright (c) 2026 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))**.
 - **Upstream TLA+ Tools (`v1.7.4`, `5a47802`)**: Copyright (c) 2003 **Compaq**; 2003, 2017 **Microsoft**; 2019 **Microsoft Research**.
 - **Upstream Authors**: **Leslie Lamport**, **Yuan Yu**, **Markus Alexander Kuppe**, and the [**TLA+ Tools**](https://github.com/tlaplus/tlaplus) contributors.
 
 Derivative works must retain copyright and attribution notices for both **Júlio Fábio Chagas (`samuraisatoshi`)** and **TLA+ Tools**.
-`xtask fetch-oracle` downloads `tla2tools.jar` only as an external oracle; this repository never redistributes it.
+`xtask fetch-oracle` downloads `tla2tools.jar` only as an external oracle; this repository does not redistribute it.

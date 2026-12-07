@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -241,6 +241,53 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
                     idx + 1
                 );
             }
+        }
+    }
+}
+
+fn collect_markdown_recursive(dir: &Path, out: &mut Vec<PathBuf>) {
+    let entries = fs::read_dir(dir).expect("read dir");
+    for entry in entries {
+        let path = entry.expect("dir entry").path();
+        if path.is_dir() {
+            collect_markdown_recursive(&path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn repository_docs_stay_decoupled_from_external_projects() {
+    let root = repo_root();
+    assert!(
+        !root.join(".acvcignore").exists(),
+        ".acvcignore must not exist in tlc-rs repository root"
+    );
+    let mut docs = vec![
+        root.join("README.md"),
+        root.join("README.pt-BR.md"),
+        root.join("README.es.md"),
+        root.join("README.fr.md"),
+        root.join("NOTICE"),
+        root.join("CONTRIBUTING.md"),
+        root.join("SECURITY.md"),
+        root.join(".gitignore"),
+    ];
+    collect_markdown_recursive(&root.join("wiki"), &mut docs);
+    collect_markdown_recursive(&root.join("obsidian-vault"), &mut docs);
+    collect_markdown_recursive(&root.join("examples"), &mut docs);
+    collect_markdown_recursive(&root.join("addons"), &mut docs);
+    for doc in docs {
+        let lower = fs::read_to_string(&doc)
+            .expect("read doc")
+            .to_ascii_lowercase();
+        for external in ["agent-c", "acvc"] {
+            assert!(
+                !lower.contains(external),
+                "{} must not mention external project '{external}'",
+                doc.display()
+            );
         }
     }
 }

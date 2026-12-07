@@ -6,40 +6,43 @@ Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr
 El código base deriva de [**TLA+ Tools 2.19** (`v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus).
 **Leslie Lamport**, **Yuan Yu** y el equipo de TLA+ Tools crearon la implementación original en Java.
 
-`tlc-rs` garantiza **paridad de resultados byte por byte** frente al oráculo fijado `tla2tools.jar` a lo largo de `12` verificadores automatizados (`rulers`) en `xtask`.
+`tlc-rs` garantiza **paridad de resultados byte por byte** frente al oráculo fijado `tla2tools.jar` a lo largo de `12` verificadores automatizados (`rulers`) en `xtask` y `139 / 139` especificaciones comparables de `tlaplus/Examples`.
 En `MCLamportMutex`, `tlc-rs` se ejecuta **`1.24x` más rápido** con `1` worker y **`1.87x` más rápido** con `8` workers (`98.8%` de eficiencia de ciclos).
+En vivacidad temporal (`MCFlashWithMutexLive`), `tlc-rs` se ejecuta **`12.81x` más rápido** (`0.470 s` frente a `6.020 s`) usando **`9.76x` menos RAM**.
 En modelos de depuración interactiva (`DieHard`, `252` estados), `tlc-rs` termina **`10.8x` más rápido** (`0.065 s` frente a `0.702 s`).
 
 ---
 
-## Por qué existe este proyecto: Ingeniería de software determinista con IA (`Agent-C` + `ACVC`)
+## Por qué usar `tlc-rs`: Verificación formal nativa y autónoma
 
-**Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))** creó este repositorio para evaluar en condiciones reales [**`MCP Agent-C`**](https://github.com/samuraisatoshi/agent-c) y [**`ACVC`**](https://github.com/samuraisatoshi/acvc).
-La programación con LLMs sin restricciones fracasa al portar un motor de verificación formal en Java de `173,674` líneas a `119,851` líneas de Rust: los agentes alucinan la semántica, pierden el contexto entre sesiones e introducen regresiones.
-Para construir `tlc-rs`, el flujo de ingeniería gobernó cada turno de codificación del LLM mediante `3` controles deterministas:
+`tlc-rs` es un motor autónomo de verificación formal de nivel de producción para especificaciones **TLA+** y **PlusCal**.
+Ingenieros, flujos de CI/CD, cargas en la nube y agentes de programación ejecutan `tlc-rs` como un único binario nativo sin instalar Java.
 
-1. **Gobernanza guiada por contratos ([`samuraisatoshi/agent-c`](https://github.com/samuraisatoshi/agent-c))**:
-   - `Agent-C` descompone el trabajo en contratos `Epic -> Sprint -> Card -> Cardtask` con criterios de aceptación verificables antes de editar una sola línea de código.
-   - Los agentes consultan un **mapa de dominio** estático y semántico (`domainmap.query`, `rag.search`, `impact`) antes de leer o modificar archivos.
-   - Las sesiones persistentes de sprint almacenan notas estructuradas de causa raíz (`Problem / Cause / Effect / Solution / Result` con `file:line` y métricas).
-2. **Compuertas de oráculo ejecutables (`cargo xtask` vs `.refs/tla2tools.jar`)**:
-   - El binario fijado `.refs/tla2tools.jar` (`v1.7.4`, SHA-256 `936a2620...`) actúa como único oráculo de comportamiento.
-   - La falsación mediante predicción previa gobierna las revisiones externas: las revisiones convencionales en prosa generadas por LLMs sobre *liveness* produjeron `15 / 16` falsos positivos.
-   - El flujo de revisión descarta cualquier afirmación que no incluya el comando ejecutado y su salida literal.
-3. **Control de variantes direccionado por contenido ([`samuraisatoshi/acvc`](https://github.com/samuraisatoshi/acvc))**:
-   - `ACVC` registra cada hipótesis arquitectónica y de rendimiento como un árbol de Merkle BLAKE3 (`seed`, `record`).
-   - Los ensayos con contadores de hardware (`score`), los callejones sin salida refutados (`reject`) y la selección multimétrica (`frontier`) preservan la frontera de Pareto.
+1. **Cero JVM y cero dependencias externas**:
+   - Distribuya un único ejecutable nativo autocontenido (`0` crates de terceros, `0` runtime JVM) en macOS y Linux (`aarch64`, `x86_64`).
+   - Elimine la latencia de carga de clases, las pausas de GC y el ajuste manual de heap `-Xmx` en ciclos locales y contenedores de CI.
+2. **Compatibilidad directa con `TLC 2.19` y equivalencia byte por byte**:
+   - Acepte las opciones clásicas de `tlc2.TLC` (`-config`, `-workers`, `-dfid`, `-deadlock`, `-continue`, `-coverage`, `-recover`, `-dump`, `-fp`, `-seed`).
+   - Soporte todas las directivas `.cfg` (`INIT`/`NEXT`, `SPECIFICATION`, `CONSTANT =`, `CONSTANT <-`, Model Values, `SYMMETRY`, `VIEW`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `INVARIANT`, `PROPERTY`, `CHECK_DEADLOCK`, `ASSUME`).
+   - Iguale salidas, conteos de estados, *fingerprints*, códigos de salida y contraejemplos de `tla2tools.jar v1.7.4` en las `12` suites de oráculo.
+3. **Alto rendimiento multinúcleo, vivacidad temporal rápida y bajo uso de RAM**:
+   - Escale sin bloqueos en `8` núcleos con `98.8%` de eficiencia de ciclos (`64` shards `AtomicFpShard` y colas `WorkerQueue` de `128 B`).
+   - Verifique propiedades temporales `WF`/`SF` entre `7.2x` y `23.2x` más rápido que TLC en Java (`SapPricingBr2027_Liveness`, `MCFlashWithMutexLive`).
+   - Reduzca la memoria por estado alcanzable entre `4.6x` y `29x`, habilitando modelos de millones de estados en VMs compactas.
+4. **PlusCal, validación SANY, trazas estructuradas y servidor MCP integrados**:
+   - Traduzca PlusCal (`--tlcrs-pcal`) y valide la semántica TLA+ / `.cfg` (`--tlcrs-sany`) en `< 5 ms`.
+   - Conserve el `100%` de la salida estándar `TLC 2.19` mientras ofrece contraejemplos JSON (`--tlcrs-trace-json`), resúmenes `5W2H` (`--tlcrs-llm`), cronologías HTML (`--tlcrs-report-html`) y servidor MCP STDIO (`--tlcrs-mcp`).
 
-### Comparación de enfoques de ingeniería de software
+### Capacidades autónomas de un vistazo
 
-| Dimensión | Programación LLM *ad hoc* | Determinista (`Agent-C` + `ACVC`) | Impacto medido en `tlc-rs` |
+| Capacidad | Java `tla2tools.jar` (`TLC 2.19`) | `tlc-rs` autónomo | Impacto medido en verificación |
 |---|---|---|---|
-| **Control de alcance** | Prompts libres en chat y refactorizaciones no solicitadas | `Agent-C` impone contratos `Epic -> Sprint -> Card -> Cardtask` | `129` cards entregadas con `0` ramas huérfanas |
-| **Descubrimiento** | Bucles ciegos de `grep` y funciones auxiliares duplicadas | Consulta obligatoria al mapa de dominio (`symbol -> file:line`) por versión | `0` subsistemas duplicados en `11` crates |
-| **Oráculo** | Pruebas unitarias *ad hoc* que reflejan suposiciones del agente | `12` *rulers* en `xtask` comparando salidas byte por byte contra `tla2tools.jar` | `267/267` safety, `297/297` eval, `295/295` CLI, `27/27` liveness, `699` robustez (`0` diffs) |
-| **QA y revisión** | Prosa de LLM sin verificar tratada como criterio de *merge* | Falsación con predicción previa exigiendo `comando + salida esperada` | `15/16` falsos positivos rechazados; `2` casos borde reales detectados |
-| **Optimización** | Commits de prueba y error contaminando el historial de Git | Variantes Merkle en `ACVC` evaluadas en `inst`, `cycles`, `CPU`, `wall` y `RSS` | `13` variantes probadas; **`-65.1%` wall 8W** y **`-73.7%` ciclos 8W** |
-| **Memoria** | Truncamiento de contexto que repite ideas fallidas | Checkpoints de `Agent-C` + `ACVC` `context`/`why`/`recall` + [`obsidian-vault/`](obsidian-vault/README.md) | `0` experimentos fallidos repetidos entre sesiones |
+| **Runtime y cadena de suministro** | Requiere OpenJDK (`150+ MiB` de JRE) | Binario nativo único (`0` crates externos, `0` JVM) | Instalación inmediata en CI, contenedores, estaciones locales y entornos aislados |
+| **Validación interactiva y modelos pequeños** | `0.702 s` (`DieHard`, arranque en frío de JVM) | **`0.065 s`** (`DieHard`); `< 5 ms` en `--tlcrs-sany` | Ciclo editar-verificar **`10.8x` más rápido** |
+| **Búsqueda BFS multinúcleo de seguridad** | `3.84 s` (`MCLamportMutex`, `12`W) | **`2.05 s`** (`MCLamportMutex`, `8`W) | Tiempo total **`1.87x` más rápido** (`98.8%` de eficiencia en `8` núcleos) |
+| **Vivacidad temporal (`WF` / `SF`)** | `6.020 s` (`MCFlashWithMutexLive`); `8.936 s` (`SapPricingBr2027`) | **`0.470 s`** (`MCFlash`); **`0.385 s`** (`SapPricingBr2027`) | Búsqueda de tableau + SCC de Tarjan **`12.81x` a `23.20x` más rápida** |
+| **Densidad de memoria (`Peak RSS`)** | `622 – 1,408 B / estado` (`712 – 2,221 MiB` en `MCFlash`) | **`135 – 168 B / estado`** (`227.6 MiB` en `MCFlash`) | **`4.6x` a `29x` menos RAM** (VMs cloud `4x–8x` más pequeñas) |
+| **Paridad con el oráculo de comportamiento** | Referencia oficial (`v1.7.4`, `5a47802`) | Verificado frente al oráculo en `12` *rulers* `xtask` | `267/267` safety, `297/297` eval, `392/392` CLI, `27/27` liveness, `139/139` `Examples` (`0` diffs) |
 
 ---
 
@@ -48,12 +51,13 @@ Para construir `tlc-rs`, el flujo de ingeniería gobernó cada turno de codifica
 Toda la documentación técnica sigue el estándar **ASD-STE100** y refleja el código base de la versión `v0.1.0`:
 
 - **Wiki Oficial (Edición Humana + Edición LLM por capítulo)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
+- **Paridad de oráculo y benchmark tributario brasileño SAP (`10,800` estados)**: [`wiki/06-Oracle-Parity-And-SAP-Benchmark.md`](wiki/06-Oracle-Parity-And-SAP-Benchmark.md)
 - **Índice del vault y orden de lectura**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **Arquitectura del sistema y los `11` crates del workspace**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **Flags de CLI, códigos de salida, extensiones `--tlcrs-*` y `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
 - **Premisas operativas, normalización y pruebas de equivalencia**: [`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md)
 - **Límites declarados de plataforma y del oráculo**: [`obsidian-vault/02-Verification/DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md)
-- **Campaña `cpu-scaling` en ACVC (`Seed` a `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
+- **Progresión de escalabilidad multinúcleo (`Seed` a `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
 - **Censo del espacio de diseño de rendimiento y callejones sin salida rechazados**: [`obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md`](obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md)
 - **Verificación de sistemas complejos e impacto en infraestructura cloud**: [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md)
 - **Estado medido del proyecto y manuales operativos de CI**: [`obsidian-vault/04-Operations/PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md)
@@ -73,22 +77,22 @@ Toda la documentación técnica sigue el estándar **ASD-STE100** y refleja el c
 
 ---
 
-## Optimización guiada por hipótesis con ACVC (`samuraisatoshi/acvc`)
+## Progresión de escalabilidad multinúcleo (`Seed` a `H9`)
 
-[**ACVC**](https://github.com/samuraisatoshi/acvc) rastrea `4` métricas donde menor es mejor sobre `MCLamportMutex` (`724,274` estados distintos, `2,729,079` generados): `inst_b`, `cycles_8w_b`, `cpu_8w_s` y `wall_8w_s`.
+Las pruebas con contadores de hardware evalúan `4` métricas donde menor es mejor sobre `MCLamportMutex` (`724,274` estados distintos, `2,729,079` generados): `Inst 1W`, `Ciclos 8W`, `CPU 8W` y `Wall 8W`.
 
-| Etapa | Estado ACVC | Inst 1W (`B`) | Ciclos 1W (`B`) | Ciclos 8W (`B`) | CPU 8W (`s`) | Wall 8W (`s`) | Premisa evaluada |
+| Etapa | Disposición | Inst 1W (`B`) | Ciclos 1W (`B`) | Ciclos 8W (`B`) | CPU 8W (`s`) | Wall 8W (`s`) | Cambio arquitectónico |
 |---|---|---:|---:|---:|---:|---:|---|
-| **Seed (`Seed`)** | `superseded` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Línea base (`+114%` de inflación de ciclos en multinúcleo) |
-| **H1** | `superseded` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Préstamo de `Tuple.elems` y `SetEnum::with_elem` |
-| **H2** | **`rejected`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | `enqueue_all` diferido de `32` estados dejó sin trabajo a los workers (`+0.27 s` wall) |
-| **H3** | `superseded` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Cuantificadores de 1/2 vars en pila, `lookup_ref`, `FastOp::DotDot`, reúso de `s1` |
-| **H4** | `superseded` | `183.11` | `40.66` | `87.39` | `26.99` | `3.52` | `NextActs` en pila (`40 B` `Copy`), `eval_borrowed`, `select_ref` |
-| **H5** | `superseded` | `184.20` | `40.24` | `66.37` | `27.63` | `3.59` | `ModelValue` `Copy` de `8 B`, `Tool::worker_copy`, división de `SharedList` (`>256`) |
-| **H6** | `superseded` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | Paso de `8 B` en `extend_ascii_str`, slots `NodeInfo`, `EXCEPT` de 1/2 niveles |
-| **H7** | `superseded` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` shards sin bloqueo `AtomicFpShard` (`fp >> 58`) + ordenamiento paralelo |
-| **H8** | `superseded` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `WorkerQueue` de `128 B` con robo por nivel + confirmación de trazas por lotes |
-| **H9 (`v0.1.0`)** | **`on_frontier`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Descompartir `StateMut` al robar + descompartir `Action.con` + contadores por lotes (**`98.8%` de eficiencia de ciclos**) |
+| **Seed** | `Sustituido` | `276.57` | `69.31` | `148.07` | `45.84` | `5.88` | Línea base inicial (`+114%` de inflación de ciclos en multinúcleo) |
+| **H1** | `Sustituido` | `262.34` | `64.74` | `141.66` | `44.21` | `5.72` | Préstamo de `Tuple.elems` y `SetEnum::with_elem` |
+| **H2** | **`Rechazado`** | `261.96` | `64.70` | `140.48` | `44.62` | `5.80` | `enqueue_all` diferido de `32` estados dejó sin trabajo a los workers (`+0.27 s` wall) |
+| **H3** | `Sustituido` | `216.67` | `51.04` | `97.49` | `30.80` | `4.10` | Cuantificadores de 1/2 vars en pila, `lookup_ref`, `FastOp::DotDot`, reúso de `s1` |
+| **H4** | `Sustituido` | `183.11` | `40.66` | `87.39` | `26.99` | `3.52` | `NextActs` en pila (`40 B` `Copy`), `eval_borrowed`, `select_ref` |
+| **H5** | `Sustituido` | `184.20` | `40.24` | `66.37` | `27.63` | `3.59` | `ModelValue` `Copy` de `8 B`, `Tool::worker_copy`, división de `SharedList` (`>256`) |
+| **H6** | `Sustituido` | `172.31` | `38.51` | `66.38` | `27.64` | `3.60` | Paso de `8 B` en `extend_ascii_str`, slots `NodeInfo`, `EXCEPT` de 1/2 niveles |
+| **H7** | `Sustituido` | `172.31` | `38.51` | `65.73` | `27.38` | `3.47` | `64` shards sin bloqueo `AtomicFpShard` (`fp >> 58`) + ordenamiento paralelo |
+| **H8** | `Sustituido` | `172.06` | `38.51` | `54.25` | `22.59` | `2.86` | `WorkerQueue` de `128 B` con robo por nivel + confirmación de trazas por lotes |
+| **H9 (`v0.1.0`)** | **`Adoptado`** | **`171.62`** | **`38.51`** | **`38.96`** | **`16.22`** | **`2.05`** | Descompartir `StateMut` al robar + descompartir `Action.con` + contadores por lotes (**`98.8%` de eficiencia de ciclos**) |
 
 ---
 
@@ -273,9 +277,9 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 `tlc-rs` se distribuye bajo la **Licencia MIT** — consulte [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE).
 
-- **Implementación y rediseño en Rust (`tlc-rs`)**: Copyright (c) 2026 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))**, construido con [**MCP Agent-C**](https://github.com/samuraisatoshi/agent-c) y [**ACVC**](https://github.com/samuraisatoshi/acvc).
+- **Implementación y rediseño en Rust (`tlc-rs`)**: Copyright (c) 2026 **Júlio Fábio Chagas ([`samuraisatoshi`](https://github.com/samuraisatoshi))**.
 - **TLA+ Tools original (`v1.7.4`, `5a47802`)**: Copyright (c) 2003 **Compaq**; 2003, 2017 **Microsoft**; 2019 **Microsoft Research**.
 - **Autores originales**: **Leslie Lamport**, **Yuan Yu**, **Markus Alexander Kuppe** y los colaboradores de [**TLA+ Tools**](https://github.com/tlaplus/tlaplus).
 
 Las obras derivadas deben conservar los avisos de copyright y atribución tanto de **Júlio Fábio Chagas (`samuraisatoshi`)** como de **TLA+ Tools**.
-`xtask fetch-oracle` descarga `tla2tools.jar` únicamente como oráculo externo; este repositorio jamás lo redistribuye.
+`xtask fetch-oracle` descarga `tla2tools.jar` únicamente como oráculo externo; este repositorio no lo redistribuye.

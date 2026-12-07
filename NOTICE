@@ -88,9 +88,5 @@ sealed in golden/help-seals.tsv), and the 12 automated xtask parity rulers — a
 original work Copyright (c) 2026 Júlio Fábio Chagas (samuraisatoshi), released under
 the MIT License.
 
-This project was engineered as a benchmark case study using:
-  - MCP Agent-C: https://github.com/samuraisatoshi/agent-c
-  - ACVC (Content-Addressed Variant Control): https://github.com/samuraisatoshi/acvc
-
 The pinned tla2tools.jar is fetched on demand as an external verification oracle
 only and is not redistributed in this repository.

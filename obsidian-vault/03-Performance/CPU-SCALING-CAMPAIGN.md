@@ -1,14 +1,14 @@
 ---
-title: ACVC CPU Scaling Campaign
+title: Multi-Core CPU Scaling Ledger
 project: tlc-rs
 version: v0.1.0
 updated: 2026-12-04
 ---
 
-# ACVC Campaign: `cpu-scaling`
+# Multi-Core CPU Scaling Ledger (`Seed` to `H9`)
 
-[**ACVC** (`samuraisatoshi/acvc`)](https://github.com/samuraisatoshi/acvc) tracks every `cpu-scaling` variant as a BLAKE3 Merkle tree.
-Four lower-is-better metrics govern selection: `inst_b`, `cycles_8w_b`, `cpu_8w_s`, and `wall_8w_s`.
+Hardware-counter benchmarks measure every multi-core `tlc-rs` optimization trial against the initial sequential/parallel port baseline.
+Four lower-is-better metrics govern selection: `1W Inst`, `8W Cycles`, `8W CPU`, and `8W Wall`.
 The benchmark runs `MCLamportMutex` (`724,274` distinct states, `2,729,079` generated) with `-fp 0 -seed 1` at `1` and `8` workers.
 
 ## 1. Seed Baseline (`Seed`)

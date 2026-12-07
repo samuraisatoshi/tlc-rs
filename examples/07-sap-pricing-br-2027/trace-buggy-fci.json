@@ -1,0 +1,26 @@
+{
+  "schema": "tlcrs.trace.v1",
+  "verdict": "INVARIANT_VIOLATED",
+  "exit": 12,
+  "proof": false,
+  "summary": "Model checking found a safety violation.",
+  "why": "Invariant SenateResolutionsAndMvaAjustadaCompliance is violated.",
+  "spec": "SapPricingBr2027.tla",
+  "span": "SapPricingBr2027.tla:252:5",
+  "cfg": "SapPricingBr2027_BuggyFciSimples.cfg",
+  "stage": "done",
+  "run_id": null,
+  "violated_property": "SenateResolutionsAndMvaAjustadaCompliance",
+  "lasso_start_step": null,
+  "changed_vars": ["destCityCode", "jicmsSt", "vbc", "jibsCity", "destStateCode", "docStatus", "invoiceTotal", "jcbs", "jibsState", "jicmsOwn"],
+  "dead_actions": [],
+  "metrics": {"generated": 469, "distinct": 469, "queue": 359, "depth": 2, "elapsed_ms": 29, "ram_mib": 0, "workers": 1, "fp_collision": "-"},
+  "how": "Inspect SapPricingBr2027.tla:252:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_BuggyFciSimples.cfg SapPricingBr2027",
+  "replay_command": "tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_BuggyFciSimples.cfg SapPricingBr2027",
+  "total_steps": 2,
+  "steps": [
+    {"step": 1, "action": "<Init>", "span": "-", "before": {}, "changes": {"jsel": "0", "excessSplitHeld": "0", "destCityCode": "\"UNSET\"", "jissRet": "0", "jdifal": "0", "jicmsSt": "0", "jfcp": "0", "vbc": "0", "jibsCity": "0", "destStateCode": "\"UNSET\"", "route": "\"SP_CAP_TO_BH_MG\"", "discount": "0", "regime": "\"B2B_STANDARD_ST_MVA\"", "docStatus": "\"draft\"", "jcofGross": "0", "supplierNetCash": "0", "destStateIbsSplit": "0", "invoiceTotal": "0", "destCityIbsSplit": "0", "b2cCashback": "0", "federalCbsSplit": "0", "supplierRegime": "\"REGULAR_LUCRO_REAL\"", "jcbs": "0", "buyerIssWithheld": "0", "jcof": "0", "buyerIvaCredit": "0", "originCityIbs": "0", "taxYear": "2027", "originContent": "\"IMPORTED_FCI_GT_40\"", "pr00": "100000", "freight": "0", "jibsState": "0", "jipi": "0", "jpis": "0", "worker": "\"W1\"", "jicmsOwn": "0", "jpisGross": "0"}},
+    {"step": 2, "action": "RunSapPricingProcedure", "span": "SapPricingBr2027.tla:252:5", "before": {"destCityCode": "\"UNSET\"", "jicmsSt": "0", "vbc": "0", "jibsCity": "0", "destStateCode": "\"UNSET\"", "docStatus": "\"draft\"", "invoiceTotal": "0", "jcbs": "0", "jibsState": "0", "jicmsOwn": "0"}, "changes": {"destCityCode": "\"BELO_HORIZONTE\"", "jicmsSt": "15043", "vbc": "88000", "jibsCity": "44", "destStateCode": "\"MG\"", "docStatus": "\"priced\"", "invoiceTotal": "122787", "jcbs": "7656", "jibsState": "44", "jicmsOwn": "12000"}}
+  ],
+  "spec_data": []
+}

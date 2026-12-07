@@ -1,0 +1,54 @@
+=== tlc-rs Developer Coach [NEEDS ADJUSTMENT | INVARIANT_VIOLATED | exit=12] ===
+
+1. WHAT HAPPENED
+   Safety Rule Broken: 'CreditConditionedOnEffectiveTaxPayment' became FALSE at Step 4
+   Think of an INVARIANT as a global assert!() checked after every state transition. In Step 4, action 'RecordContingencyPaymentWithoutSplit' (SapPricingBr2027.tla:527:5) updated [destCityCode, jicmsSt, vbc, jibsCity, destStateCode, docStatus, invoiceTotal, jcbs, jibsState, jicmsOwn, supplierNetCash, buyerIvaCredit], producing a state that violates 'CreditConditionedOnEffectiveTaxPayment'.
+
+2. WHAT TO ADJUST
+   1. Compare action 'RecordContingencyPaymentWithoutSplit' (SapPricingBr2027.tla:527:5) against rule 'CreditConditionedOnEffectiveTaxPayment': check how [destCityCode, jicmsSt, vbc, jibsCity, destStateCode, docStatus, invoiceTotal, jcbs, jibsState, jicmsOwn, supplierNetCash, buyerIvaCredit] was calculated in Step 4.
+   2. Look at the 'Before -> After' values below to spot which variable took an unexpected value.
+   3. If two workers collided (check-then-act race), merge the guard check and state update into one atomic action (like CAS or SELECT FOR UPDATE).
+
+3. STATE CHANGES IN FAILING STEP (Step 4 — RecordContingencyPaymentWithoutSplit)
+   - docStatus: "billed"  -->  "pending_manual_darf"
+   - supplierNetCash: 0  -->  114416
+   - buyerIvaCredit: 0  -->  7216
+
+4. EXACT .tla CODE TO INSPECT
+   [Action 'RecordContingencyPaymentWithoutSplit' — SapPricingBr2027.tla:527]
+      526 | RecordContingencyPaymentWithoutSplit ==
+   >  527 |     /\ docStatus \in {"billed", "adjusted_50"}
+      528 |     /\ LET ivaSplit == jcbs + jibsState + jibsCity
+      529 |        IN /\ docStatus' = "pending_manual_darf"
+      530 |           /\ buyerIssWithheld' = jissRet
+      531 |           /\ supplierNetCash' = invoiceTotal - jissRet
+      532 |           /\ federalCbsSplit' = 0
+      533 |           /\ destStateIbsSplit' = 0
+      534 |           /\ destCityIbsSplit' = 0
+      535 |           /\ excessSplitHeld' = 0
+      536 |           /\ buyerIvaCredit' = IF PrematureCreditBug /\ regime # "B2C_NON_CONTRIB_DIFAL"
+      537 |                                THEN ivaSplit
+      538 |                                ELSE 0
+      539 |           /\ b2cCashback' = 0
+      540 |           /\ UNCHANGED <<
+      541 |               worker, taxYear, route, originContent, regime, supplierRegime,
+      542 |               pr00, discount, freight,
+      543 |               jicmsOwn, jicmsSt, jdifal, jfcp, jissRet, jipi, jsel,
+      544 |               jpisGross, jcofGross, jpis, jcof,
+      545 |               vbc, jcbs, jibsState, jibsCity,
+      546 |               destStateCode, destCityCode, originCityIbs, invoiceTotal
+      547 |              >>
+   [Violated Invariant 'CreditConditionedOnEffectiveTaxPayment' — SapPricingBr2027.tla:673]
+   >  673 | CreditConditionedOnEffectiveTaxPayment ==
+      674 |     buyerIvaCredit > 0 =>
+      675 |         /\ docStatus \in ExtinguishedStates
+      676 |         /\ (federalCbsSplit + destStateIbsSplit + destCityIbsSplit) = (jcbs + jibsState + jibsCity)
+
+5. PLAY-BY-PLAY TIMELINE (4 steps)
+   Step 1 [<Init> @ -]: jsel = 0; excessSplitHeld = 0; destCityCode = "UNSET"; jissRet = 0; jdifal = 0; jicmsSt = 0; jfcp = 0; vbc = 0; jibsCity = 0; destStateCode = "UNSET"; route = "SP_CAP_TO_CAMPINAS_SP"; discount = 0; regime = "B2B_STANDARD_ST_MVA"; docStatus = "draft"; jcofGross = 0; supplierNetCash = 0; destStateIbsSplit = 0; invoiceTotal = 0; destCityIbsSplit = 0; b2cCashback = 0; federalCbsSplit = 0; supplierRegime = "REGULAR_LUCRO_REAL"; jcbs = 0; buyerIssWithheld = 0; jcof = 0; buyerIvaCredit = 0; originCityIbs = 0; taxYear = 2027; originContent = "DOMESTIC_CONTENT"; pr00 = 100000; freight = 0; jibsState = 0; jipi = 0; jpis = 0; worker = "W1"; jicmsOwn = 0; jpisGross = 0
+   Step 2 [RunSapPricingProcedure @ SapPricingBr2027.tla:252:5]: destCityCode = "CAMPINAS"; jicmsSt = 7200; vbc = 82000; jibsCity = 41; destStateCode = "SP"; docStatus = "priced"; invoiceTotal = 114416; jcbs = 7134; jibsState = 41; jicmsOwn = 18000
+   Step 3 [IssueElectronicInvoice2027 @ SapPricingBr2027.tla:348:5]: docStatus = "billed"
+   Step 4 [RecordContingencyPaymentWithoutSplit @ SapPricingBr2027.tla:527:5]: docStatus = "pending_manual_darf"; supplierNetCash = 114416; buyerIvaCredit = 7216
+
+6. REPRODUCE COMMAND
+   Inspect SapPricingBr2027.tla:527:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_BuggyCredit.cfg SapPricingBr2027

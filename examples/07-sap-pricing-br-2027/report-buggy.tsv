@@ -1,10 +1,10 @@
 WHAT	INVARIANT_VIOLATED	exit=12	proof=no	Model checking found a safety violation.
 WHY	Invariant LegacyTaxesAndStExcludedFromVbc is violated.
-WHERE	spec=SapPricingBr2027.tla:111:5	cfg=SapPricingBr2027_Buggy.cfg	stage=done
-WHEN	run=-	elapsed_ms=5	depth=2
-WHO	action=RunSapPricingProcedure	changed_vars=vbc,destStateCode,docStatus,jibsCity,destCityCode,jicmsOwn,invoiceTotal,jcbs,jibsState	dead_actions=-	workers=1
-HOW_MUCH	gen=33	dist=33	queue=31	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=2
-HOW	Inspect SapPricingBr2027.tla:111:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027
+WHERE	spec=SapPricingBr2027.tla:252:5	cfg=SapPricingBr2027_Buggy.cfg	stage=done
+WHEN	run=-	elapsed_ms=13	depth=2
+WHO	action=RunSapPricingProcedure	changed_vars=destCityCode,jicmsSt,vbc,jibsCity,destStateCode,docStatus,invoiceTotal,jcbs,jibsState,jicmsOwn	dead_actions=-	workers=1
+HOW_MUCH	gen=361	dist=361	queue=359	ram_mib=0	dead_count=0	fp_coll=-	trace_steps=2
+HOW	Inspect SapPricingBr2027.tla:252:5 and replay with: tlc-rs -workers 1 -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027
 # STEP_DELTA	step	action	span	changes
-STEP_DELTA	1	<Init>	-	buyerIvaCredit=0; discount=0; jicmsSt=0; regime="REGULAR_NO_ST"; vbc=0; destCityIbsSplit=0; federalCbsSplit=0; jpis=0; destStateIbsSplit=0; originCityIbs=0; destStateCode="UNSET"; buyerIssWithheld=0; docStatus="draft"; route="SP_CAP_TO_CAMPINAS_SP"; jibsCity=0; supplierNetCash=0; destCityCode="UNSET"; pr00=100000; jicmsOwn=0; jsel=0; jissRet=0; invoiceTotal=0; jcbs=0; jcof=0; jibsState=0
-STEP_DELTA	2	RunSapPricingProcedure	SapPricingBr2027.tla:111:5	vbc=100000; destStateCode="SP"; docStatus="priced"; jibsCity=50; destCityCode="CAMPINAS"; jicmsOwn=18000; invoiceTotal=108800; jcbs=8700; jibsState=50
+STEP_DELTA	1	<Init>	-	jsel=0; excessSplitHeld=0; destCityCode="UNSET"; jissRet=0; jdifal=0; jicmsSt=0; jfcp=0; vbc=0; jibsCity=0; destStateCode="UNSET"; route="SP_CAP_TO_CAMPINAS_SP"; discount=0; regime="B2B_STANDARD_ST_MVA"; docStatus="draft"; jcofGross=0; supplierNetCash=0; destStateIbsSplit=0; invoiceTotal=0; destCityIbsSplit=0; b2cCashback=0; federalCbsSplit=0; supplierRegime="REGULAR_LUCRO_REAL"; jcbs=0; buyerIssWithheld=0; jcof=0; buyerIvaCredit=0; originCityIbs=0; taxYear=2027; originContent="DOMESTIC_CONTENT"; pr00=100000; freight=0; jibsState=0; jipi=0; jpis=0; worker="W1"; jicmsOwn=0; jpisGross=0
+STEP_DELTA	2	RunSapPricingProcedure	SapPricingBr2027.tla:252:5	destCityCode="CAMPINAS"; jicmsSt=7200; vbc=107200; jibsCity=54; destStateCode="SP"; docStatus="priced"; invoiceTotal=116633; jcbs=9326; jibsState=53; jicmsOwn=18000

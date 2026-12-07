@@ -1,0 +1,107 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 12198] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/07-sap-pricing-br-2027/SapPricingBr2027.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/FiniteSets.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/TLC.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module SapPricingBr2027
+Starting... (2026-12-07 09:40:19)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Computed 8 initial states...
+Computed 16 initial states...
+Computed 32 initial states...
+Computed 64 initial states...
+Computed 128 initial states...
+Computed 256 initial states...
+Finished computing initial states: 360 distinct states generated at 2026-12-07 09:40:19.
+Error: Invariant SenateResolutionsAndMvaAjustadaCompliance is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ jsel = 0
+/\ excessSplitHeld = 0
+/\ destCityCode = "UNSET"
+/\ jissRet = 0
+/\ jdifal = 0
+/\ jicmsSt = 0
+/\ jfcp = 0
+/\ vbc = 0
+/\ jibsCity = 0
+/\ destStateCode = "UNSET"
+/\ route = "SP_CAP_TO_BH_MG"
+/\ discount = 0
+/\ regime = "B2B_STANDARD_ST_MVA"
+/\ docStatus = "draft"
+/\ jcofGross = 0
+/\ supplierNetCash = 0
+/\ destStateIbsSplit = 0
+/\ invoiceTotal = 0
+/\ destCityIbsSplit = 0
+/\ b2cCashback = 0
+/\ federalCbsSplit = 0
+/\ supplierRegime = "REGULAR_LUCRO_REAL"
+/\ jcbs = 0
+/\ buyerIssWithheld = 0
+/\ jcof = 0
+/\ buyerIvaCredit = 0
+/\ originCityIbs = 0
+/\ taxYear = 2027
+/\ originContent = "IMPORTED_FCI_GT_40"
+/\ pr00 = 100000
+/\ freight = 0
+/\ jibsState = 0
+/\ jipi = 0
+/\ jpis = 0
+/\ worker = "W1"
+/\ jicmsOwn = 0
+/\ jpisGross = 0
+
+State 2: <RunSapPricingProcedure line 252, col 5 to line 345, col 15 of module SapPricingBr2027>
+/\ jsel = 0
+/\ excessSplitHeld = 0
+/\ destCityCode = "BELO_HORIZONTE"
+/\ jissRet = 0
+/\ jdifal = 0
+/\ jicmsSt = 15043
+/\ jfcp = 0
+/\ vbc = 88000
+/\ jibsCity = 44
+/\ destStateCode = "MG"
+/\ route = "SP_CAP_TO_BH_MG"
+/\ discount = 0
+/\ regime = "B2B_STANDARD_ST_MVA"
+/\ docStatus = "priced"
+/\ jcofGross = 0
+/\ supplierNetCash = 0
+/\ destStateIbsSplit = 0
+/\ invoiceTotal = 122787
+/\ destCityIbsSplit = 0
+/\ b2cCashback = 0
+/\ federalCbsSplit = 0
+/\ supplierRegime = "REGULAR_LUCRO_REAL"
+/\ jcbs = 7656
+/\ buyerIssWithheld = 0
+/\ jcof = 0
+/\ buyerIvaCredit = 0
+/\ originCityIbs = 0
+/\ taxYear = 2027
+/\ originContent = "IMPORTED_FCI_GT_40"
+/\ pr00 = 100000
+/\ freight = 0
+/\ jibsState = 44
+/\ jipi = 0
+/\ jpis = 0
+/\ worker = "W1"
+/\ jicmsOwn = 12000
+/\ jpisGross = 0
+
+469 states generated, 469 distinct states found, 359 states left on queue.
+The depth of the complete state graph search is 2.
+The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-12-07 09:40:19)

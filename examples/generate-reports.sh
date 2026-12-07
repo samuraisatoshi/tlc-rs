@@ -33,12 +33,21 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   set +e
   "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 -coverage 1 -config SapPricingBr2027.cfg SapPricingBr2027.tla > stdout.txt
   rc_ok=$?
+  "$BIN" --tlcrs-llm=report-liveness.tsv --tlcrs-explain=explain-liveness.txt --tlcrs-trace-json=trace-liveness.json -fp 0 -seed 1 -lncheck final -config SapPricingBr2027_Liveness.cfg SapPricingBr2027.tla > stdout-liveness.txt
+  rc_live=$?
   "$BIN" --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html --tlcrs-trace-json=trace-buggy.json -fp 0 -seed 1 -config SapPricingBr2027_Buggy.cfg SapPricingBr2027.tla > stdout-buggy.txt
   rc_bug=$?
+  "$BIN" --tlcrs-llm=report-buggy-credit.tsv --tlcrs-explain=explain-buggy-credit.txt --tlcrs-trace-json=trace-buggy-credit.json -fp 0 -seed 1 -config SapPricingBr2027_BuggyCredit.cfg SapPricingBr2027.tla > stdout-buggy-credit.txt
+  rc_cred=$?
+  "$BIN" --tlcrs-llm=report-buggy-fci.tsv --tlcrs-explain=explain-buggy-fci.txt --tlcrs-trace-json=trace-buggy-fci.json -fp 0 -seed 1 -config SapPricingBr2027_BuggyFciSimples.cfg SapPricingBr2027.tla > stdout-buggy-fci.txt
+  rc_fci=$?
   set -e
   rm -rf states
   echo "[07-sap-pricing-br-2027 compliant] exit=$rc_ok"
+  echo "[07-sap-pricing-br-2027 liveness] exit=$rc_live"
   echo "[07-sap-pricing-br-2027 buggy-vbc] exit=$rc_bug"
+  echo "[07-sap-pricing-br-2027 buggy-credit] exit=$rc_cred"
+  echo "[07-sap-pricing-br-2027 buggy-fci-simples] exit=$rc_fci"
 )
 
 (

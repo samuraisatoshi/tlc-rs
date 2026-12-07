@@ -1,72 +1,106 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 94442] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
+Running breadth-first search Model-Checking with fp 0 and seed 1 with 1 worker on 10 cores with 0MB heap and 0MB offheap memory [pid: 12193] (Mac OS X 27.2.1 aarch64, tlc-rs 0.1.0 aarch64, HashFPSet, FifoStateQueue).
 Parsing file /Users/jfoc/Development/rust/tlc-rs/examples/07-sap-pricing-br-2027/SapPricingBr2027.tla
 Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Naturals.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/FiniteSets.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/TLC.tla
+Parsing file jar:file:/Users/jfoc/Development/rust/tlc-rs/target/release/tlc-rs!/tla2sany/StandardModules/Sequences.tla
 Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
 Semantic processing of module SapPricingBr2027
-Starting... (2026-12-06 14:12:20)
+Starting... (2026-12-07 09:40:19)
 Computing initial states...
 Computed 2 initial states...
 Computed 4 initial states...
 Computed 8 initial states...
 Computed 16 initial states...
-Finished computing initial states: 32 distinct states generated at 2026-12-06 14:12:20.
+Computed 32 initial states...
+Computed 64 initial states...
+Computed 128 initial states...
+Computed 256 initial states...
+Finished computing initial states: 360 distinct states generated at 2026-12-07 09:40:19.
 Error: Invariant LegacyTaxesAndStExcludedFromVbc is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
-/\ buyerIvaCredit = 0
-/\ discount = 0
-/\ jicmsSt = 0
-/\ regime = "REGULAR_NO_ST"
-/\ vbc = 0
-/\ destCityIbsSplit = 0
-/\ federalCbsSplit = 0
-/\ jpis = 0
-/\ destStateIbsSplit = 0
-/\ originCityIbs = 0
-/\ destStateCode = "UNSET"
-/\ buyerIssWithheld = 0
-/\ docStatus = "draft"
-/\ route = "SP_CAP_TO_CAMPINAS_SP"
-/\ jibsCity = 0
-/\ supplierNetCash = 0
+/\ jsel = 0
+/\ excessSplitHeld = 0
 /\ destCityCode = "UNSET"
-/\ pr00 = 100000
-/\ jicmsOwn = 0
-/\ jsel = 0
 /\ jissRet = 0
-/\ invoiceTotal = 0
-/\ jcbs = 0
-/\ jcof = 0
-/\ jibsState = 0
-
-State 2: <RunSapPricingProcedure line 111, col 5 to line 158, col 15 of module SapPricingBr2027>
-/\ buyerIvaCredit = 0
-/\ discount = 0
+/\ jdifal = 0
 /\ jicmsSt = 0
-/\ regime = "REGULAR_NO_ST"
-/\ vbc = 100000
-/\ destCityIbsSplit = 0
-/\ federalCbsSplit = 0
-/\ jpis = 0
-/\ destStateIbsSplit = 0
-/\ originCityIbs = 0
-/\ destStateCode = "SP"
-/\ buyerIssWithheld = 0
-/\ docStatus = "priced"
+/\ jfcp = 0
+/\ vbc = 0
+/\ jibsCity = 0
+/\ destStateCode = "UNSET"
 /\ route = "SP_CAP_TO_CAMPINAS_SP"
-/\ jibsCity = 50
+/\ discount = 0
+/\ regime = "B2B_STANDARD_ST_MVA"
+/\ docStatus = "draft"
+/\ jcofGross = 0
 /\ supplierNetCash = 0
-/\ destCityCode = "CAMPINAS"
-/\ pr00 = 100000
-/\ jicmsOwn = 18000
-/\ jsel = 0
-/\ jissRet = 0
-/\ invoiceTotal = 108800
-/\ jcbs = 8700
+/\ destStateIbsSplit = 0
+/\ invoiceTotal = 0
+/\ destCityIbsSplit = 0
+/\ b2cCashback = 0
+/\ federalCbsSplit = 0
+/\ supplierRegime = "REGULAR_LUCRO_REAL"
+/\ jcbs = 0
+/\ buyerIssWithheld = 0
 /\ jcof = 0
-/\ jibsState = 50
+/\ buyerIvaCredit = 0
+/\ originCityIbs = 0
+/\ taxYear = 2027
+/\ originContent = "DOMESTIC_CONTENT"
+/\ pr00 = 100000
+/\ freight = 0
+/\ jibsState = 0
+/\ jipi = 0
+/\ jpis = 0
+/\ worker = "W1"
+/\ jicmsOwn = 0
+/\ jpisGross = 0
 
-33 states generated, 33 distinct states found, 31 states left on queue.
+State 2: <RunSapPricingProcedure line 252, col 5 to line 345, col 15 of module SapPricingBr2027>
+/\ jsel = 0
+/\ excessSplitHeld = 0
+/\ destCityCode = "CAMPINAS"
+/\ jissRet = 0
+/\ jdifal = 0
+/\ jicmsSt = 7200
+/\ jfcp = 0
+/\ vbc = 107200
+/\ jibsCity = 54
+/\ destStateCode = "SP"
+/\ route = "SP_CAP_TO_CAMPINAS_SP"
+/\ discount = 0
+/\ regime = "B2B_STANDARD_ST_MVA"
+/\ docStatus = "priced"
+/\ jcofGross = 0
+/\ supplierNetCash = 0
+/\ destStateIbsSplit = 0
+/\ invoiceTotal = 116633
+/\ destCityIbsSplit = 0
+/\ b2cCashback = 0
+/\ federalCbsSplit = 0
+/\ supplierRegime = "REGULAR_LUCRO_REAL"
+/\ jcbs = 9326
+/\ buyerIssWithheld = 0
+/\ jcof = 0
+/\ buyerIvaCredit = 0
+/\ originCityIbs = 0
+/\ taxYear = 2027
+/\ originContent = "DOMESTIC_CONTENT"
+/\ pr00 = 100000
+/\ freight = 0
+/\ jibsState = 53
+/\ jipi = 0
+/\ jpis = 0
+/\ worker = "W1"
+/\ jicmsOwn = 18000
+/\ jpisGross = 0
+
+361 states generated, 361 distinct states found, 359 states left on queue.
 The depth of the complete state graph search is 2.
-Finished in 00s at (2026-12-06 14:12:20)
+Finished in 00s at (2026-12-07 09:40:19)

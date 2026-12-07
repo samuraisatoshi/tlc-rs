@@ -9,7 +9,8 @@ use crate::llm::parse::{self, RunContext};
 use crate::llm::render::render_5w2h;
 use crate::llm::Captured;
 use crate::mcp::exec::{
-    exec_sync, poll_child_run_id, scrub_child_env, self_exe, snapshot_run_ids, AsyncSlot,
+    exec_sync, make_home_metadir, make_tmp_guard, poll_child_run_id, scrub_child_env, self_exe,
+    snapshot_run_ids, AsyncSlot,
 };
 use crate::mcp::jsonrpc::{parse_json, JVal};
 use crate::mcp::policy::{
@@ -242,9 +243,17 @@ fn run_check(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolErro
         cmd_args.push("-coverage".to_string());
         cmd_args.push("1".to_string());
     }
+    let tmp_meta = if rec_abs.is_none() {
+        Some(make_tmp_guard("meta")?)
+    } else {
+        None
+    };
     if let Some(rec) = &rec_abs {
         cmd_args.push("-recover".to_string());
         cmd_args.push(rec.display().to_string());
+    } else if let Some(guard) = &tmp_meta {
+        cmd_args.push("-metadir".to_string());
+        cmd_args.push(guard.0.display().to_string());
     }
     if let Some(cfg) = &cfg_abs {
         cmd_args.push("-config".to_string());
@@ -418,6 +427,9 @@ fn spawn_async_check(
     }
     if let Some(rec) = rec_abs {
         cmd.arg("-recover").arg(rec);
+    } else {
+        let async_meta = make_home_metadir(&home)?;
+        cmd.arg("-metadir").arg(async_meta);
     }
     if let Some(cfg) = cfg_abs {
         cmd.arg("-config").arg(cfg);

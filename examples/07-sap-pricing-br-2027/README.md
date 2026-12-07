@@ -1,50 +1,54 @@
-# Example 07 — The Cross-Border Soda Truck & Tax Substitution Trap (`SapPricingBr2027`)
+# Example 07 — Brazilian Statutory Tax Reform & SAP S/4HANA Pricing Engine (`SapPricingBr2027`)
 
 Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](README.fr.md)
 
 ---
 
-## 1. The Playful Story: One Factory, Two States, Three Mayors, and Two Hidden Markups!
+## 1. Purpose and Scope (`10,800` Distinct States, `37` Variables, `12` Statutory Invariants)
 
-Imagine a craft beverage & field-service company headquartered in **São Paulo Capital (`SP`)** on **January 2, 2027**.
-Every morning, two wholesale orders of **`BRL 1,000.00`** (`pr00 = 100000` centavos) leave the gate:
-- **Truck 1 (`SP_CAP_TO_CAMPINAS_SP`)**: drives `90 km` inland to **Campinas (`SP`)** — **same state (`SP`), different municipality (`Campinas`)**!
-- **Truck 2 (`SP_CAP_TO_BH_MG`)**: crosses the state border to **Belo Horizonte (`MG`)** — **different state (`MG`) AND different municipality (`Belo Horizonte`)**!
+`SapPricingBr2027.tla` models an industrial SAP S/4HANA pricing (`V/08`), Brazilian tax determination (`J1BTAX`), electronic billing (`DRC NF-e / NFS-e NT 2025.002`), and financial settlement (`Split Payment` + `CGIBS` refund) engine across **`1,440` initial order combinations** and **`10` lifecycle actions** (`15,840` generated transitions, `10,800` distinct states).
 
-Under **Constitutional Amendment `EC 132/2023`**, **Complementary Law `LC 214/2025`**, and **`Convênio ICMS 142/2018`**, old taxes and new taxes ride in the **same invoice** in `2027`:
+Every parameter and formula encodes Brazilian statutory rules in force:
 
-1. **`PIS` & `COFINS` Extinguished (`= 0`) -> `2027` `IVA Dual` (`8.80%` Combined Cap, `LC 214/2025` Arts. 343–344)**:
-   - **`8.70%` Federal `CBS` (`870 bps`)** goes to the Federal Union (`0.10%` deducted during `2027–2028` to offset the `IBS` test rate!).
-   - **`0.05%` State `IBS` + `0.05%` Municipal `IBS` (`10 bps` total)** go **`100%` to the Buyer's State (`SP` or `MG`) and Buyer's City Hall (`Campinas` or `Belo Horizonte`)** — São Paulo Capital gets `BRL 0.00` of `IBS`!
-2. **Stripping Legacy *Por Dentro* Taxes Out of `vBC` (`LC 214/2025` Art. 12 §2º V & Art. 417 §4º)**:
-   - Brazilian catalog prices (`PR00`) embed legacy `ICMS` (`18%` intrastate / `12%` interstate) or `ISS` (`5%`) *inside* the price (*por dentro*).
-   - By law, **highlighted `ICMS` (`jicmsOwn`), `ISS` (`jissRet`), AND `ICMS-ST` (`jicmsSt`) MUST be excluded from the `CBS`/`IBS` base (`vBC = grossPrice + jsel - jicmsOwn - jissRet`)**!
-3. **Interstate *Substituição Tributária* Requires `MVA Ajustada` (`Convênio ICMS 142/2018` Cláusula 11ª §1º)**:
-   - Inside `SP` (`SP -> Campinas`, `18% -> 18%`), the presumed retail margin is **`MVA = 40%`**.
-   - Crossing `SP -> MG` (`12%` interstate -> `18%` internal in `MG`), the factory must apply **`MVA Ajustada = ((1.40 * 0.88) / 0.82) - 1 = 50.24%`** (`BRL 150.43` of `ICMS-ST` vs `BRL 132.00` unadjusted!).
-4. **Bank Split Payment vs Buyer Municipal `ISS-ST` Withholding (`LC 214/2025` Arts. 31–35 vs `LC 116/2003` Art. 6º)**:
-   - The bank splits `CBS + IBS-State + IBS-City` at settlement (unlocking `buyerIvaCredit`), while Municipal `ISS-ST` (`5%`) is withheld separately by the buyer for their local City Hall!
+| Statutory Rule / Law | Legal Provision | Encoded Formula / Invariant |
+| :--- | :--- | :--- |
+| **`2026` Test Transition & `PIS`/`COFINS` Offset** | `LC 214/2025` Arts. 343 & 348; `STF Tema 69` | `CBS = 0.90%` (`90 bps`), `IBS = 0.10%` (`10 bps`), offset `1:1` against `PIS` (`1.65%`) + `COFINS` (`7.60%`) net of `ICMS`/`ISS`; `IS = 0`. |
+| **`2027` `PIS`/`COFINS` & `IPI` Extinction + `IS`** | `EC 132/2023` Art. 126; `LC 214/2025` Arts. 344 & 414 | `PIS = 0`, `COFINS = 0`; `CBS = 8.70%` (`870 bps`), `IBS = 0.10%` (`10 bps`); `Imposto Seletivo = 10%` on demerit goods; `IPI = 0` except `10%` `ZFM` protection. |
+| **Net `vBC` Tax Base Exclusion** | `LC 214/2025` Art. 12 §§1–2 | `vBC = (PR00 - UncondDiscount + Freight + IS) - ICMS_Own - ISS - GrossPIS_2026 - GrossCOFINS_2026`; excludes `ICMS-ST`, `DIFAL`, `FCP`, and `IPI`. |
+| **Interstate Rates & Imported `FCI > 40%`** | `Res. Senado 22/1989` & `13/2012` | `18%` intrastate (`SP`), `12%` (`SP->MG`), `7%` (`SP->PE`), and mandatory `4%` interstate rate when imported content exceeds `40%` (`FCI`). |
+| **`ICMS-ST` & `MVA Ajustada`** | `Convênio ICMS 142/2018` Cl. 11ª §1º | `MVA = 40%` intrastate; interstate `MVA Ajustada = ((1 + MVA) * (1 - AlqInter)) / (1 - AlqIntra) - 1` (`50.24%` `MG` domestic, `63.90%` `MG` `FCI`, `68.00%` `PE` `FCI`). |
+| **Non-Contributor `B2C` `DIFAL` & `FCP` + Cashback** | `EC 87/2015`; `LC 190/2022`; `EC 31/2000`; `LC 214/2025` Art. 113 | Interstate `B2C` pays `DIFAL = AlqIntra - AlqInter` + `2%` `FCP` (`PE`), `0` `ICMS-ST`, `0` `buyerIvaCredit`, and unlocks low-income `Cashback` (`50% CBS + 20% IBS`). |
+| **Sector Reductions & `Cesta Básica` Zero** | `EC 132/2023` Arts. 8–9; `LC 214/2025` Art. 127 & Anexo I | `Cesta Básica` pays `0%` `CBS`/`IBS`/`PIS`/`COFINS` (`7%` `ICMS`); Health/Education/Agro applies `60%` reduction (`40%` factor); Regulated Services apply `30%` reduction (`70%` factor). |
+| **Export Immunity & `Zona Franca de Manaus`** | `CF/88` Arts. 153/155/156-A; `EC 132/2023` Art. 92-B; `LC 214/2025` Arts. 79 & 439 | Exports carry `0` across all `10` taxes; incentivized `MANAUS_ZFM` merchandise shipments carry `0` `ICMS`, `IPI`, `CBS`, and `IBS`. |
+| **`Simples Nacional` Hybrid Credit Cap** | `LC 123/2006`; `LC 214/2025` Arts. 41 & 47 | `SIMPLES_DAS_INSIDE` transfers only the effective DAS `CBS+IBS` (`35%` factor); `SIMPLES_IVA_OUTSIDE` collects and transfers `100%` regular credit. |
+| **Split Payment, `CGIBS` Refund & Payment-Gated Credit** | `LC 214/2025` Arts. 27, 31–35, 47; `LC 227/2026`; `LC 116/2003` Art. 6º | Covers Standard Split, Simplified Split with overhold + `CGIBS` refund, `50%` Credit Memo, Full Cancellation, `ISS-ST` (`5%`), and blocks `buyerIvaCredit` until effective tax payment. |
 
 ---
 
-## 2. The Friday-Night SAP `V/08` + `J1BTAX` Bug (`LegacyStBaseBug = TRUE`)
-
-In `SapPricingBr2027_Buggy.cfg`, the consultant maps `BASB` (`vBC`) to `grossPrice + calcIs + calcIcmsSt` — forgetting to deduct *por dentro* `ICMS`/`ISS` (`Art. 12 §2º V`) AND letting `ICMS-ST` (`BX41`) cascade into `CBS`/`IBS`!
+## 2. Seven `.cfg` Stress Profiles (Exercising Every TLC Configuration Directive)
 
 ```mermaid
-flowchart TD
-    ORDER["Gross Line: BRL 1,000.00 from SP Capital<br/>to Campinas/SP or Belo Horizonte/MG"] --> J1B["SAP V/08 + J1BTAX Engine<br/>1. Deduct por-dentro ICMS (18%/12%) or ISS (5%)<br/>2. Apply Intra MVA (40%) vs Interstate MVA Ajustada (50.24%)<br/>3. vBC = Gross + Excise - ICMS_Own - ISS (NO ICMS-ST!)"]
-    J1B --> SPLIT["Settlement (settled_split)"]
-    SPLIT --> SUP["Supplier Net Cash"]
-    SPLIT --> IVA["Bank Split Payment: CBS (8.70%) + Dest State/City IBS (0.10%)"]
-    SPLIT --> MUN["Buyer Withholding: Dest City ISS-ST (5%)"]
+flowchart LR
+    DRAFT["draft (1,440 initial orders)"] --> PRICED["priced (V/08 + J1BTAX)"]
+    PRICED --> BILLED["billed (NF-e / NFS-e)"]
+    BILLED --> CANCEL["cancelled (100% zeroed)"]
+    BILLED --> ADJ["adjusted_50 (50% Credit Memo)"]
+    BILLED --> SPLIT["settled_split (Standard Split)"]
+    ADJ --> SPLIT
+    BILLED --> OVER["settled_overheld (Simplified Split)"]
+    ADJ --> OVER
+    OVER --> RECON["settled_reconciled (CGIBS Refund)"]
+    BILLED --> DARF["pending_manual_darf (Credit = 0)"]
+    ADJ --> DARF
+    DARF --> MAN["settled_manual (DARF Paid)"]
 ```
 
----
-
-## 3. Equivalence-Partitioned `.cfg` & Measured Oracle Results (`128` States)
-
-`2` routes × `4` regimes (`REGULAR_NO_ST`, `STATE_ICMS_ST_MVA`, `MUNICIPAL_ISS_ST_RET`, `EXCISE_AND_ICMS_ST`) × `2` prices × `2` discounts = **`32` initial invoices** × **`4` stages** = **`128` distinct states**:
-
-- **[`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) (`LegacyStBaseBug = TRUE`)**: Fails `LegacyTaxesAndStExcludedFromVbc` in **`2` steps (`exit=12`)** — see [`explain-buggy.txt`](explain-buggy.txt) and [`report-buggy.html`](report-buggy.html)!
-- **[`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) (`LegacyStBaseBug = FALSE`)**: Exhaustively proves **`TypeOK` + `7` statutory invariants** across all `160` transitions and `128` states (`exit=0`, `proof=yes`, `dead_count=0`), `BYTE-EXACT` with `tla2tools.jar`!
+| Profile (`.cfg`) | TLC Directives Exercised | Exit (`rs` / `jar`) | States (`gen` / `dist`) | Oracle Parity |
+| :--- | :--- | :---: | :---: | :---: |
+| [`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) | `INIT`, `NEXT`, `CONSTANT =`, `<-` Override, `CONSTRAINT`, `ACTION_CONSTRAINT`, `ASSUME`, `12` `INVARIANT`s | `0 / 0` | `15,840 / 10,800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Liveness.cfg`](SapPricingBr2027_Liveness.cfg) | `SPECIFICATION Spec` (`5` `WF_vars`), `PROPERTY` (`[] (billed => <> terminal)`), `12` `INVARIANT`s | `0 / 0` | `15,840 / 10,800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Symmetry.cfg`](SapPricingBr2027_Symmetry.cfg) | Model Values `{w1, w2}`, `SYMMETRY WorkerSymmetry`, `CONSTRAINT`, `12` `INVARIANT`s | `0 / 0` | `16,560 / 10,800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_View.cfg`](SapPricingBr2027_View.cfg) | `VIEW FiscalAuditView` state projection, `<-` Override, `4` `INVARIANT`s | `0 / 0` | `8,280 / 5,400` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) | `LegacyStBaseBug = TRUE` (`ICMS`/`ISS` left inside `vBC` + `ICMS-ST`/`IPI` cascade) | `12 / 12` | `361 / 361` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyCredit.cfg`](SapPricingBr2027_BuggyCredit.cfg) | `PrematureCreditBug = TRUE` (unlocks `buyerIvaCredit` before `DARF` extinguishment, violating Art. 47) | `12 / 12` | `1,085 / 1,085` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyFciSimples.cfg`](SapPricingBr2027_BuggyFciSimples.cfg) | `IgnoreFciAndSimplesCapBug = TRUE` (ignores `4%` `FCI` Senate Res. `13/2012` & `Simples` DAS credit cap) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |

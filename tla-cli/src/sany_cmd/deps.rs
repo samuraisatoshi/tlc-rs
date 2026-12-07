@@ -152,13 +152,7 @@ impl<'a> Analyzer<'a> {
             Data::LetIn(let_in) => self.walk(let_in.body, env, mode, acc),
             Data::Label(label) => self.walk(label.body, env, mode, acc),
             Data::OpArg(arg) => self.walk(arg.op, env, mode, acc),
-            Data::At {
-                except_ref,
-                except_component_ref,
-            } => {
-                self.walk(except_ref, env, mode, acc);
-                self.walk(except_component_ref, env, mode, acc);
-            }
+            Data::At { .. } => {}
             Data::SubstIn(subst_in) | Data::ApSubstIn(subst_in) => {
                 let mut map = BTreeMap::new();
                 for s in &subst_in.substs {

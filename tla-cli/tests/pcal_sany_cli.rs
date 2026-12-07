@@ -512,5 +512,29 @@ Spec == Init /\\ [][Next]_<<lockState, clock, auditCount>>
         "{json_frag}"
     );
 
+    let except_tla = dir.join("ExceptAtDeps.tla");
+    fs::write(
+        &except_tla,
+        "\
+---- MODULE ExceptAtDeps ----
+EXTENDS Naturals
+VARIABLE f
+Init == f = [i \\in 1..2 |-> 0]
+Bump == f' = [f EXCEPT ![1] = @ + 1]
+Next == Bump
+====
+",
+    )
+    .expect("write except-at tla");
+    let except_run = Command::new(bin())
+        .args(["--tlcrs-sany", "--tlcrs-llm"])
+        .arg(&except_tla)
+        .output()
+        .expect("sany except-at");
+    assert_eq!(except_run.status.code(), Some(0));
+    let except_tsv = String::from_utf8_lossy(&except_run.stdout);
+    assert!(except_tsv.contains("ACTION_READS\tBump=f"), "{except_tsv}");
+    assert!(except_tsv.contains("ACTION_WRITES\tBump=f"), "{except_tsv}");
+
     let _ = fs::remove_dir_all(&dir);
 }

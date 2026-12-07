@@ -13,6 +13,7 @@ use crate::value::Value;
 pub struct MVPerm {
     elems: Vec<Option<ModelValue>>,
     count: usize,
+    bijective: bool,
 }
 
 impl MVPerm {
@@ -21,7 +22,52 @@ impl MVPerm {
         MVPerm {
             elems: vec![None; model::values_by_index().len()],
             count: 0,
+            bijective: true,
         }
+    }
+
+    pub fn is_bijection(&self) -> bool {
+        self.bijective
+    }
+
+    #[inline]
+    pub fn map_model(&self, key: ModelValue) -> ModelValue {
+        self.elems
+            .get(key.index as usize)
+            .and_then(|slot| *slot)
+            .unwrap_or(key)
+    }
+
+    fn refresh_bijective(&mut self) {
+        let len = self.elems.len();
+        if len <= 64 {
+            let mut seen = 0u64;
+            for (idx, slot) in self.elems.iter().enumerate() {
+                let dst = slot.map_or(idx, |mv| mv.index as usize);
+                if dst >= len {
+                    self.bijective = false;
+                    return;
+                }
+                let bit = 1u64 << dst;
+                if (seen & bit) != 0 {
+                    self.bijective = false;
+                    return;
+                }
+                seen |= bit;
+            }
+            self.bijective = true;
+            return;
+        }
+        let mut seen = vec![false; len];
+        for (idx, slot) in self.elems.iter().enumerate() {
+            let dst = slot.map_or(idx, |mv| mv.index as usize);
+            if dst >= len || seen[dst] {
+                self.bijective = false;
+                return;
+            }
+            seen[dst] = true;
+        }
+        self.bijective = true;
     }
 
     /// `size()`: quantos valores se movem.
@@ -41,6 +87,7 @@ impl MVPerm {
         if !same && self.elems[key.index as usize].is_none() {
             self.elems[key.index as usize] = Some(*value);
             self.count += 1;
+            self.refresh_bijective();
         }
         Ok(())
     }
@@ -50,6 +97,7 @@ impl MVPerm {
             if let Some(value) = value {
                 self.elems[index] = Some(value);
                 self.count += 1;
+                self.refresh_bijective();
             }
         }
     }

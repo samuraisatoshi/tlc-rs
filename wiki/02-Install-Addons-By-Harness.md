@@ -93,7 +93,7 @@ Choose either Claude Code's native GitHub Marketplace command or `tlc-rs-plugin`
 2. Target paths updated: `~/.cursor/plugins/tlc-rs/`, `~/.cursor/skills/tlc-rs/`, and `tlc-rs` in `~/.cursor/mcp.json`.
 3. Alternatively, import `https://github.com/samuraisatoshi/tlc-rs` directly via `.cursor-plugin/plugin.json` in Cursor Settings.
 
-### 2.8 External or Custom Harnesses (`Agent-C`, Custom Orchestrators, CI Agents)
+### 2.8 Custom Orchestrators and CI Pipelines
 
 External harnesses require zero dedicated adapter binaries:
 

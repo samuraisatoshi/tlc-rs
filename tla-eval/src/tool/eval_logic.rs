@@ -186,6 +186,9 @@ impl ToolInner {
                 }
             }
             OPCODE_IN => {
+                if let Some(res) = self.try_eval_in_bitset(args[0], args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(res));
+                }
                 if let Some(res) = self.try_eval_in_set_of_fcns(args[0], args[1], c, s0, s1, control)? {
                     return Ok(Value::Bool(res));
                 }
@@ -204,6 +207,9 @@ impl ToolInner {
                 Ok(Value::Bool(arg2.member(&arg1)?))
             }
             OPCODE_NOTIN => {
+                if let Some(res) = self.try_eval_in_bitset(args[0], args[1], c, s0, s1, control)? {
+                    return Ok(Value::Bool(!res));
+                }
                 if let Some(res) = self.try_eval_in_set_of_fcns(args[0], args[1], c, s0, s1, control)? {
                     return Ok(Value::Bool(!res));
                 }
@@ -320,6 +326,52 @@ impl ToolInner {
         }
     }
 
+    fn try_eval_in_bitset(
+        &self,
+        lhs_nid: Nid,
+        rhs_nid: Nid,
+        c: &Context,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> VResult<Option<bool>> {
+        if crate::callstack::recording_threads() || crate::coverage::enabled() {
+            return Ok(None);
+        }
+        let Some(rhs_info) = self.info(rhs_nid) else {
+            return Ok(None);
+        };
+        let bs = if let Some(bs) = rhs_info.bit_set {
+            bs
+        } else if rhs_info.kind == tla_sema::ast::OP_APPL_KIND && rhs_info.opcode() == 0 {
+            let appl = self.sema.op_appl(rhs_nid);
+            if !appl.operands.is_empty() || c.may_bind(appl.operator) {
+                return Ok(None);
+            }
+            let Some(op_info) = self.info(appl.operator) else {
+                return Ok(None);
+            };
+            if op_info.kind == tla_sema::ast::VARIABLE_DECL_KIND {
+                return Ok(None);
+            }
+            let Some(bs) = op_info.bit_set else {
+                return Ok(None);
+            };
+            bs
+        } else {
+            return Ok(None);
+        };
+        let elem_owned;
+        let elem = match self.eval_borrowed(lhs_nid, c, s0, s1, control)? {
+            Some(v) => v,
+            None => {
+                elem_owned = self.eval(lhs_nid, c, s0, s1, control)?;
+                &elem_owned
+            }
+        };
+        Ok(bs.contains(elem))
+    }
+
     fn try_eval_in_set_of_fcns(
         &self,
         lhs_nid: Nid,
@@ -335,7 +387,7 @@ impl ToolInner {
         let Some(rhs_info) = self.info(rhs_nid) else {
             return Ok(None);
         };
-        if rhs_info.appl_opcode != OPCODE_SOF {
+        if rhs_info.opcode() != OPCODE_SOF {
             return Ok(None);
         }
         let rhs_args = &self.sema.op_appl(rhs_nid).operands;
@@ -403,7 +455,7 @@ impl ToolInner {
             return Ok(None);
         }
         let appl = self.sema.op_appl(expr);
-        if info.appl_opcode == OPCODE_TUP {
+        if info.opcode() == OPCODE_TUP {
             for &elem in &appl.operands {
                 match self.try_unchanged_fast(elem, c, s0, next, depth + 1)? {
                     Some(true) => {}
@@ -413,7 +465,7 @@ impl ToolInner {
             }
             return Ok(Some(true));
         }
-        if info.appl_opcode == 0 && appl.operands.is_empty() {
+        if info.opcode() == 0 && appl.operands.is_empty() {
             if let Some(op_info) = self.info(appl.operator) {
                 if op_info.kind == tla_sema::ast::USER_DEFINED_OP_KIND
                     && !c.may_bind(appl.operator)

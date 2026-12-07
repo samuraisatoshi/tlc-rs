@@ -7,6 +7,7 @@ use tla_value::Value;
 use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::*;
+use crate::tool::bitset::{fuse_bool_list, BitSet64};
 use crate::tool::state_ir::{sym_bit, BoolIr, CompiledPred, QuantIr, ValIr, MAX_REGS};
 use crate::tool::ToolInner;
 use crate::values::MethodValue;
@@ -74,7 +75,10 @@ impl<'a> Compiler<'a> {
                 return true;
             }
             if self.tool.sema.kind(appl.operator) == USER_DEFINED_OP_KIND
-                && self.tool.tool_object(appl.operator).is_none()
+                && matches!(
+                    self.tool.lookup(appl.operator, &Context::empty(), false),
+                    Obj::Node(n) if n == appl.operator
+                )
             {
                 let def = self.tool.sema.op_def(appl.operator);
                 if def.params.as_ref().is_none_or(Vec::is_empty) && !def.body.is_null() {
@@ -87,7 +91,7 @@ impl<'a> Compiler<'a> {
     }
 
     fn compile_bool(&mut self, node: Nid, primed: bool, depth: usize) -> Option<BoolIr> {
-        if node.is_null() || depth > 28 {
+        if node.is_null() || depth > 28 || self.tool.tool_object(node).is_some() {
             return None;
         }
         match &self.tool.sema.node(node).data {
@@ -102,14 +106,14 @@ impl<'a> Compiler<'a> {
                         for &a in args {
                             list.push(self.compile_bool(a, primed, depth + 1)?);
                         }
-                        Some(BoolIr::And(list.into_boxed_slice()))
+                        Some(fuse_bool_list(true, list))
                     }
                     OPCODE_DL | OPCODE_LOR => {
                         let mut list = Vec::with_capacity(args.len());
                         for &a in args {
                             list.push(self.compile_bool(a, primed, depth + 1)?);
                         }
-                        Some(BoolIr::Or(list.into_boxed_slice()))
+                        Some(fuse_bool_list(false, list))
                     }
                     OPCODE_IMPLIES if args.len() == 2 => Some(BoolIr::Implies(
                         Box::new(self.compile_bool(args[0], primed, depth + 1)?),
@@ -164,6 +168,15 @@ impl<'a> Compiler<'a> {
                         }
                         let lhs = Box::new(self.compile_val(args[0], primed, depth + 1)?);
                         let rhs = Box::new(self.compile_val(args[1], primed, depth + 1)?);
+                        if let ValIr::Const(ref cval) = *rhs {
+                            if let Some(bs) = BitSet64::from_value(cval) {
+                                return Some(BoolIr::InBitSet {
+                                    expr: lhs,
+                                    set: bs,
+                                    invert: !is_in,
+                                });
+                            }
+                        }
                         Some(if is_in {
                             BoolIr::In(lhs, rhs)
                         } else {
@@ -212,7 +225,10 @@ impl<'a> Compiler<'a> {
                             }
                             if !self.regs.contains(&op)
                                 && self.tool.sema.kind(op) == USER_DEFINED_OP_KIND
-                                && self.tool.tool_object(op).is_none()
+                                && matches!(
+                                    self.tool.lookup(op, &Context::empty(), false),
+                                    Obj::Node(n) if n == op
+                                )
                             {
                                 let def = self.tool.sema.op_def(op);
                                 if def.params.as_ref().is_none_or(Vec::is_empty)
@@ -342,6 +358,9 @@ impl<'a> Compiler<'a> {
                 _ => None,
             };
         }
+        if self.tool.tool_object(node).is_some() && self.tool.sema.kind(node) != NUMERAL_KIND {
+            return None;
+        }
         match &self.tool.sema.node(node).data {
             Data::Label(lbl) => self.compile_val(lbl.body, primed, depth + 1),
             Data::Numeral(num) => num
@@ -364,7 +383,7 @@ impl<'a> Compiler<'a> {
                             ValIr::StateVar(slot)
                         });
                     }
-                    if let Some(Obj::Value(val)) = self.tool.tool_object(op) {
+                    if let Obj::Value(val) = self.tool.lookup(op, &Context::empty(), false) {
                         if !matches!(val, Value::Ext(_) | Value::Undef | Value::Null) {
                             let _ = val.deep_normalize();
                             self.sym_mask |= sym_bit(op);
@@ -372,7 +391,10 @@ impl<'a> Compiler<'a> {
                         }
                     }
                     if self.tool.sema.kind(op) == USER_DEFINED_OP_KIND
-                        && self.tool.tool_object(op).is_none()
+                        && matches!(
+                            self.tool.lookup(op, &Context::empty(), false),
+                            Obj::Node(n) if n == op
+                        )
                     {
                         let def = self.tool.sema.op_def(op);
                         if def.params.as_ref().is_none_or(Vec::is_empty) && !def.body.is_null() {
@@ -410,6 +432,35 @@ impl<'a> Compiler<'a> {
                         primed,
                         depth + 1,
                     )?))),
+                    OPCODE_SE if args.len() <= 64 => {
+                        let mut vals = Vec::with_capacity(args.len());
+                        for &elem in args {
+                            let ValIr::Const(v) = self.compile_val(elem, primed, depth + 1)? else {
+                                return None;
+                            };
+                            vals.push(v);
+                        }
+                        let set = Value::set(vals, false);
+                        set.normalize().ok()?;
+                        Some(ValIr::Const(set))
+                    }
+                    OPCODE_CUP if args.len() == 2 => {
+                        let ValIr::Const(a) = self.compile_val(args[0], primed, depth + 1)? else {
+                            return None;
+                        };
+                        let ValIr::Const(b) = self.compile_val(args[1], primed, depth + 1)? else {
+                            return None;
+                        };
+                        let cup = if a.is_reducible() {
+                            a.reducible_cup(&b).ok()?
+                        } else if b.is_reducible() {
+                            b.reducible_cup(&a).ok()?
+                        } else {
+                            Value::cup(a, b).to_set_enum().ok()??
+                        };
+                        cup.normalize().ok()?;
+                        Some(ValIr::Const(cup))
+                    }
                     0 => self.compile_method_val(op, args, primed, depth + 1),
                     _ => None,
                 }
@@ -463,6 +514,14 @@ impl<'a> Compiler<'a> {
             ("Sequences", "Len", 1) => Some(ValIr::SeqLen(Box::new(
                 self.compile_val(args[0], primed, depth)?,
             ))),
+            ("Naturals" | "Integers", "DotDot", 2) => {
+                let lo = self.compile_val(args[0], primed, depth)?;
+                let hi = self.compile_val(args[1], primed, depth)?;
+                if let (ValIr::Const(Value::Int(a)), ValIr::Const(Value::Int(b))) = (&lo, &hi) {
+                    return Some(ValIr::Const(Value::interval(*a, *b)));
+                }
+                Some(ValIr::Interval(Box::new(lo), Box::new(hi)))
+            }
             _ => None,
         }
     }

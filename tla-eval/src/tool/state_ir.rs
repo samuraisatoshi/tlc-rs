@@ -4,6 +4,7 @@ use tla_value::lazy::SetOfFcns;
 use tla_value::Value;
 
 use crate::state::State;
+use crate::tool::bitset::BitSet64;
 
 pub(super) const MAX_REGS: usize = 8;
 
@@ -26,6 +27,8 @@ pub(super) enum BoolIr {
     Not(Box<BoolIr>),
     And(Box<[BoolIr]>),
     Or(Box<[BoolIr]>),
+    BitAnd(Box<[BoolIr]>),
+    BitOr(Box<[BoolIr]>),
     Implies(Box<BoolIr>, Box<BoolIr>),
     Equiv(Box<BoolIr>, Box<BoolIr>),
     If(Box<BoolIr>, Box<BoolIr>, Box<BoolIr>),
@@ -33,6 +36,11 @@ pub(super) enum BoolIr {
     Neq(Box<ValIr>, Box<ValIr>),
     In(Box<ValIr>, Box<ValIr>),
     NotIn(Box<ValIr>, Box<ValIr>),
+    InBitSet {
+        expr: Box<ValIr>,
+        set: BitSet64,
+        invert: bool,
+    },
     InSetOfFcns {
         elem: Box<ValIr>,
         dom: Box<ValIr>,
@@ -83,6 +91,7 @@ pub(super) enum ValIr {
     Neg(Box<ValIr>),
     Cardinality(Box<ValIr>),
     SeqLen(Box<ValIr>),
+    Interval(Box<ValIr>, Box<ValIr>),
 }
 
 struct EvalEnv<'a> {
@@ -138,6 +147,18 @@ impl CompiledPred {
 }
 
 impl BoolIr {
+    pub(super) fn is_direct_atom(&self) -> bool {
+        match self {
+            BoolIr::Const(_) => true,
+            BoolIr::Not(inner) => inner.is_direct_atom(),
+            BoolIr::InBitSet { expr, .. } => expr.is_direct(),
+            BoolIr::Lt(a, b) | BoolIr::Le(a, b) | BoolIr::Gt(a, b) | BoolIr::Geq(a, b) => {
+                a.is_direct() && b.is_direct()
+            }
+            _ => false,
+        }
+    }
+
     fn eval(&self, env: &mut EvalEnv<'_>) -> Option<bool> {
         match self {
             BoolIr::Const(b) => Some(*b),
@@ -161,6 +182,20 @@ impl BoolIr {
                     }
                 }
                 Some(false)
+            }
+            BoolIr::BitAnd(atoms) => {
+                let mut acc = 1u8;
+                for atom in atoms.iter() {
+                    acc &= u8::from(atom.eval(env)?);
+                }
+                Some(acc != 0)
+            }
+            BoolIr::BitOr(atoms) => {
+                let mut acc = 0u8;
+                for atom in atoms.iter() {
+                    acc |= u8::from(atom.eval(env)?);
+                }
+                Some(acc != 0)
             }
             BoolIr::Implies(lhs, rhs) => {
                 if !lhs.eval(env)? {
@@ -202,6 +237,10 @@ impl BoolIr {
                 let va = a.eval_ref(env)?;
                 let vb = b.eval_ref(env)?;
                 vb.member(&va).ok().map(|m| !m)
+            }
+            BoolIr::InBitSet { expr, set, invert } => {
+                let v = expr.eval_ref(env)?;
+                set.contains(&v).map(|hit| hit ^ *invert)
             }
             BoolIr::InSetOfFcns { elem, dom, rng } => {
                 let ve = elem.eval_ref(env)?;
@@ -337,6 +376,14 @@ fn slots_unchanged(env: &EvalEnv<'_>, slots: &[u16]) -> Option<bool> {
 
 impl ValIr {
     #[inline]
+    pub(super) fn is_direct(&self) -> bool {
+        matches!(
+            self,
+            ValIr::Const(_) | ValIr::Reg(_) | ValIr::StateVar(_) | ValIr::PrimedVar(_)
+        )
+    }
+
+    #[inline]
     fn eval_int(&self, env: &mut EvalEnv<'_>) -> Option<i32> {
         match self {
             ValIr::Const(Value::Int(v)) => Some(*v),
@@ -402,56 +449,19 @@ impl ValIr {
             }
             ValIr::FcnApply(f_ir, k_ir) => {
                 let k = k_ir.eval_ref(env)?.into_owned();
-                let f = f_ir.eval_ref(env)?;
-                match &*f {
-                    Value::Fcn(fcn) => {
-                        let sel = fcn.select_ref(&k).ok()???;
-                        if matches!(sel, Value::Null | Value::Ext(_)) {
-                            None
-                        } else {
-                            Some(RefOrOwned::Owned(sel.clone()))
-                        }
+                match f_ir.eval_ref(env)? {
+                    RefOrOwned::Ref(f_ref) => select_compound_ref(f_ref, &k).map(RefOrOwned::Ref),
+                    RefOrOwned::Owned(f_val) => {
+                        select_compound_ref(&f_val, &k).map(|v| RefOrOwned::Owned(v.clone()))
                     }
-                    Value::Tuple(tup) => {
-                        let Value::Int(idx) = k else {
-                            return None;
-                        };
-                        if idx < 1 || (idx as usize) > tup.elems.len() {
-                            return None;
-                        }
-                        let sel = &tup.elems[(idx - 1) as usize];
-                        if matches!(sel, Value::Null | Value::Ext(_)) {
-                            None
-                        } else {
-                            Some(RefOrOwned::Owned(sel.clone()))
-                        }
-                    }
-                    Value::Record(rcd) => {
-                        let Value::Str(tok) = k else {
-                            return None;
-                        };
-                        let sel = rcd.select_ref(tok)?;
-                        if matches!(sel, Value::Null | Value::Ext(_)) {
-                            None
-                        } else {
-                            Some(RefOrOwned::Owned(sel.clone()))
-                        }
-                    }
-                    _ => None,
                 }
             }
-            ValIr::RcdSelect(r_ir, tok) => {
-                let r = r_ir.eval_ref(env)?;
-                let Value::Record(rcd) = &*r else {
-                    return None;
-                };
-                let sel = rcd.select_ref(*tok)?;
-                if matches!(sel, Value::Null | Value::Ext(_)) {
-                    None
-                } else {
-                    Some(RefOrOwned::Owned(sel.clone()))
+            ValIr::RcdSelect(r_ir, tok) => match r_ir.eval_ref(env)? {
+                RefOrOwned::Ref(r_ref) => select_record_ref(r_ref, *tok).map(RefOrOwned::Ref),
+                RefOrOwned::Owned(r_val) => {
+                    select_record_ref(&r_val, *tok).map(|v| RefOrOwned::Owned(v.clone()))
                 }
-            }
+            },
             ValIr::Add(_, _)
             | ValIr::Sub(_, _)
             | ValIr::Mul(_, _)
@@ -481,6 +491,52 @@ impl ValIr {
                     rem
                 })))
             }
+            ValIr::Interval(lo_ir, hi_ir) => {
+                let lo = lo_ir.eval_int(env)?;
+                let hi = hi_ir.eval_int(env)?;
+                Some(RefOrOwned::Owned(Value::interval(lo, hi)))
+            }
         }
+    }
+}
+
+#[inline]
+fn select_compound_ref<'a>(f_val: &'a Value, k: &Value) -> Option<&'a Value> {
+    let sel = match f_val {
+        Value::Fcn(fcn) => fcn.select_ref(k).ok()???,
+        Value::Tuple(tup) => {
+            let Value::Int(idx) = k else {
+                return None;
+            };
+            if *idx < 1 || (*idx as usize) > tup.elems.len() {
+                return None;
+            }
+            &tup.elems[(*idx - 1) as usize]
+        }
+        Value::Record(rcd) => {
+            let Value::Str(tok) = k else {
+                return None;
+            };
+            rcd.select_ref(*tok)?
+        }
+        _ => return None,
+    };
+    if matches!(sel, Value::Null | Value::Ext(_)) {
+        None
+    } else {
+        Some(sel)
+    }
+}
+
+#[inline]
+fn select_record_ref(r_val: &Value, tok: Tok) -> Option<&Value> {
+    let Value::Record(rcd) = r_val else {
+        return None;
+    };
+    let sel = rcd.select_ref(tok)?;
+    if matches!(sel, Value::Null | Value::Ext(_)) {
+        None
+    } else {
+        Some(sel)
     }
 }

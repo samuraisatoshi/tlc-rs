@@ -293,7 +293,15 @@ impl ToolInner {
         let appl = self.sema.op_appl(expr);
         let args = &appl.operands;
         let op_node = appl.operator;
-        let opcode = info.appl_opcode;
+        let opcode = info.opcode();
+        if opcode == OPCODE_SE
+            && !crate::callstack::recording_threads()
+            && !crate::coverage::enabled()
+        {
+            if let Some(lit) = info.literal.as_ref() {
+                return Ok(Some(lit));
+            }
+        }
         if opcode == 0 && args.is_empty() {
             if let Some(op_info) = self.info(op_node) {
                 let cutoff = eval_control::is_primed(control) && op_info.kind == VARIABLE_DECL_KIND;

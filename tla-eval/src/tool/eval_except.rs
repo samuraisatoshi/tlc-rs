@@ -104,7 +104,9 @@ impl ToolInner {
             let pair_args = &self.sema.op_appl(args[1]).operands;
             let cmpts = &self.sema.op_appl(pair_args[0]).operands;
             let rhs_node = pair_args[1];
-            let has_at = self.info(rhs_node).is_none_or(|info| info.has_at);
+            let has_at = self
+                .info(rhs_node)
+                .is_none_or(super::resolved::NodeInfo::has_at);
             if cmpts.len() == 1 {
                 if let Some(borrowed) = self.eval_borrowed(args[0], c, s0, s1, control)? {
                     match borrowed {
@@ -249,7 +251,9 @@ impl ToolInner {
             let pair_args = &self.sema.op_appl(*pair_node).operands;
             let cmpts = &self.sema.op_appl(pair_args[0]).operands;
             let rhs_node = pair_args[1];
-            let has_at = self.info(rhs_node).is_none_or(|info| info.has_at);
+            let has_at = self
+                .info(rhs_node)
+                .is_none_or(super::resolved::NodeInfo::has_at);
             if cmpts.len() == 1 {
                 let k = self.eval_except_key(cmpts[0], c, s0, s1, control)?;
                 match &result {

@@ -63,7 +63,7 @@ impl ToolInner {
         let args = &appl.operands;
         let op_node = appl.operator;
         let mut opcode = match expr_info {
-            Some(info) => info.appl_opcode,
+            Some(info) => info.opcode(),
             None => self.op_code_of(op_node),
         };
         if opcode == 0 {

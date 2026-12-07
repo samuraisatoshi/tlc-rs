@@ -83,9 +83,9 @@ All rows below measure `tlc-rs` against Java TLC 2.19 (`tla2tools.jar v1.7.4`) c
 | `SapPricingBr2027_Buggy.cfg` (`vBC` cascade counterexample) | `361 / 361` | `12 / 12` | `BYTE-EXACT` | `0.012s` | `0.672s` | **`56.47x` faster** |
 | `SapPricingBr2027_BuggyCredit.cfg` (Art. 47 counterexample) | `1,085 / 1,085` | `12 / 12` | `BYTE-EXACT` | `0.040s` | `0.743s` | **`18.44x` faster** |
 | `SapPricingBr2027_BuggyFciSimples.cfg` (`FCI` counterexample) | `469 / 469` | `12 / 12` | `BYTE-EXACT` | `0.025s` | `0.709s` | **`28.92x` faster** |
-| `WideFrontierProf` (`10` invariants + `2` action props + `SYMMETRY`, `-workers 4`) | `62,180,033 / 8,476,800` | `0 / 0` | `BYTE-EXACT` | `69.50s` (`506 MiB` RAM; `305 MiB` spill) | `90.97s` (`3,234 MiB` RAM) | **`1.31x` faster** (`6.4x`–`10.6x` less RAM) |
-| `K2_MultiQuant3Vars_7` (`3`-var `\A` + `2`-level `Fcn` `EXCEPT`, `-workers 4`) | `4,751,276 / 726,206` | `0 / 0` | `BYTE-EXACT` | `8.85s` (`265 MiB` RAM) | `14.36s` (`2,949 MiB` RAM) | **`1.62x` faster** (`11.1x` less RAM) |
-| `K4_LetAndParamOps_Fixed` (`LET` + `3`-param ops + action prop, `-workers 4`) | `14,799,937 / 1,946,784` | `0 / 0` | `BYTE-EXACT` | `10.52s` (`272 MiB` RAM) | `11.87s` (`3,095 MiB` RAM) | **`1.13x` faster** (`11.4x` less RAM) |
+| `WideFrontierProf` (`10` invariants + `2` action props + `SYMMETRY`, `-workers 4`) | `62,180,033 / 8,476,800` | `0 / 0` | `BYTE-EXACT` | `30.22s` (`503 MiB` RAM; `305 MiB` spill) | `90.97s` (`3,234 MiB` RAM) | **`3.01x` faster** (`6.4x`–`10.6x` less RAM) |
+| `K2_MultiQuant3Vars_7` (`3`-var `\A` + `2`-level `Fcn` `EXCEPT`, `-workers 4`) | `4,751,276 / 726,206` | `0 / 0` | `BYTE-EXACT` | `3.94s` (`264 MiB` RAM) | `14.36s` (`2,949 MiB` RAM) | **`3.64x` faster** (`11.2x` less RAM) |
+| `K4_LetAndParamOps_Fixed` (`LET` + `3`-param ops + action prop, `-workers 4`) | `14,799,937 / 1,946,784` | `0 / 0` | `BYTE-EXACT` | `4.22s` (`273 MiB` RAM) | `11.87s` (`3,095 MiB` RAM) | **`2.81x` faster** (`11.3x` less RAM) |
 | `MultiPaxos_SMR` (`SYMMETRY`, M2 Max `-workers 8`) | `736,012 / 343,796` | `0 / 0` | `BYTE-EXACT` | `3.422s` | `5.270s` | **`1.54x` faster** (`23x` less RAM) |
 | `MCFlashWithMutexLive` (`12` temporal branches, M2 Max) | `30,196 / 8,096` | `0 / 0` | `BYTE-EXACT` | `0.470s` | `6.020s` | **`12.81x` faster** (`9.8x` less RAM) |
 | `MCFlashWithMutexLive` (`12` branches, Raspberry Pi 4) | `30,196 / 8,096` | `0 / 0` | `BYTE-EXACT` | `6.920s` | `49.798s` | **`7.20x` faster** (`10.8x` less CPU) |

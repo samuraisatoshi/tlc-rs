@@ -60,22 +60,28 @@ impl ToolInner {
         }
         let mut undo = [0usize; 32];
         let mut undo_len = 0usize;
-        {
-            let slots1 = s1.make_mut().slots_mut();
+        let mut undo_mask = 0u64;
+        let pre_abort = s1.make_mut().with_slots_mut(|slots1, mask| {
             for &(var, loc, elem_nid) in &resolved[..args.len()] {
                 let v0_opt = s0.value_ref_at(loc).expect("checked s0 slot");
                 match &slots1[loc] {
                     None => {
+                        let is_some = v0_opt.is_some();
                         slots1[loc] = v0_opt.cloned();
+                        if is_some && loc < 64 {
+                            let bit = 1u64 << loc;
+                            *mask |= bit;
+                            undo_mask |= bit;
+                        }
                         undo[undo_len] = loc;
                         undo_len += 1;
                     }
                     Some(v1) => {
                         let Some(v0) = v0_opt else {
-                            let undo_slots = &undo[..undo_len];
-                            for &u in undo_slots {
+                            for &u in &undo[..undo_len] {
                                 slots1[u] = None;
                             }
+                            *mask &= !undo_mask;
                             panic!("NullPointerException: o valor da variável no estado de origem é nulo");
                         };
                         let eq = if v0.same_object(v1) {
@@ -87,6 +93,7 @@ impl ToolInner {
                                     for &u in &undo[..undo_len] {
                                         slots1[u] = None;
                                     }
+                                    *mask &= !undo_mask;
                                     return Some(Err(err));
                                 }
                             }
@@ -99,18 +106,25 @@ impl ToolInner {
                             for &u in &undo[..undo_len] {
                                 slots1[u] = None;
                             }
+                            *mask &= !undo_mask;
                             return Some(Ok(()));
                         }
                     }
                 }
             }
+            None
+        });
+        if let Some(early) = pre_abort {
+            return Some(early);
         }
         let res = self.get_next_states_acts(action, acts, s0, s1, nss);
         if undo_len > 0 {
-            let slots1 = s1.make_mut().slots_mut();
-            for &u in &undo[..undo_len] {
-                slots1[u] = None;
-            }
+            s1.make_mut().with_slots_mut(|slots1, mask| {
+                for &u in &undo[..undo_len] {
+                    slots1[u] = None;
+                }
+                *mask &= !undo_mask;
+            });
         }
         Some(res)
     }

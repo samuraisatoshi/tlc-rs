@@ -16,37 +16,43 @@ use crate::action::Action;
 use crate::obj::Obj;
 use crate::tool::ToolInner;
 
-/// O que um nó vale sem consultar contexto nem estado.
+pub(crate) const NODE_FLAG_IS_OP_DEF: u8 = 1 << 0;
+pub(crate) const NODE_FLAG_HAS_AT: u8 = 1 << 1;
+
 pub(crate) struct NodeInfo {
-    /// `Sema.kind(node)`.
     pub kind: i32,
-    pub is_op_def: bool,
-    /// O corpo do operador definido pelo usuário; `Nid::NULL` nos outros.
     pub op_body: Nid,
-    /// O que `lookup` devolve depois do contexto: o objeto de ferramenta do nó ou o do corpo do
-    /// operador definido (entrando nas substituições).
     pub tail: Option<Obj>,
-    /// O corpo de um `ThmOrAssumpDefNode`; `Nid::NULL` nos outros.
     pub thm_body: Nid,
-    /// A posição da variável no estado (`TLCStateMut`), quando o nó é uma declaração de variável do
-    /// módulo raiz; `None` nos outros.
     pub var_slot: Option<u32>,
-    /// A variável lida por uma aplicação de arity 0 (`OpAppl` cujo operador é uma declaração de
-    /// variável), quando é o caso; usada só quando o contexto não a liga.
     pub appl_var: Option<Nid>,
-    /// `(var, slot)` pré-resolvido para leitura direta da variável em `s0`.
     pub appl_var_slot: Option<(Nid, u32)>,
-    /// `(var, slot)` pré-resolvido para atribuição de variável com linha (`x' = e` / `x' \in S`).
     pub primed_var_slot: Option<(Nid, u32)>,
-    /// `tool.op_code_of(appl.operator)` pré-resolvido para `OP_APPL_KIND`.
-    pub appl_opcode: i32,
-    /// `false` quando a subárvore não contém `@` (`AT_NODE_KIND`).
-    pub has_at: bool,
-    pub strict_params: Option<(u8, [Nid; 4], u8)>,
+    pub appl_opcode: u8,
+    pub flags: u8,
     pub let_strict_mask: u8,
+    pub bit_set: Option<crate::tool::bitset::BitSet64>,
+    pub strict_params: Option<(u8, [Nid; 4], u8)>,
     pub literal: Option<Value>,
     pub compiled: Option<crate::tool::compiled::Ir>,
     pub state_pred: Option<std::sync::Arc<crate::tool::state_ir::CompiledPred>>,
+}
+
+impl NodeInfo {
+    #[inline]
+    pub(crate) fn opcode(&self) -> i32 {
+        i32::from(self.appl_opcode)
+    }
+
+    #[inline]
+    pub(crate) fn is_op_def(&self) -> bool {
+        (self.flags & NODE_FLAG_IS_OP_DEF) != 0
+    }
+
+    #[inline]
+    pub(crate) fn has_at(&self) -> bool {
+        (self.flags & NODE_FLAG_HAS_AT) != 0
+    }
 }
 
 /// O que o `SpecData` guarda e a busca lê a cada estado, copiado uma vez. Sem isto a expansão de
@@ -141,8 +147,16 @@ impl Resolved {
                     Some(Obj::Value(value)) => Some(value.clone()),
                     _ => None,
                 },
+                OP_APPL_KIND => super::bitset::pure_syntactic_set_literal(tool, node),
                 _ => None,
             };
+            let bit_set = literal
+                .as_ref()
+                .and_then(super::bitset::BitSet64::from_value)
+                .or_else(|| match tail.as_ref() {
+                    Some(Obj::Value(val)) => super::bitset::BitSet64::from_value(val),
+                    _ => None,
+                });
             let var_slot = if kind == VARIABLE_DECL_KIND {
                 variables
                     .iter()
@@ -230,9 +244,15 @@ impl Resolved {
                     compiled.is_some() || state_pred.is_some(),
                 ));
             }
+            let mut flags = 0u8;
+            if tool.sema.is_op_def(node) {
+                flags |= NODE_FLAG_IS_OP_DEF;
+            }
+            if has_at {
+                flags |= NODE_FLAG_HAS_AT;
+            }
             info.push(NodeInfo {
                 kind,
-                is_op_def: tool.sema.is_op_def(node),
                 op_body,
                 tail,
                 thm_body,
@@ -240,10 +260,11 @@ impl Resolved {
                 appl_var,
                 appl_var_slot,
                 primed_var_slot,
-                appl_opcode,
-                has_at,
-                strict_params,
+                appl_opcode: u8::try_from(appl_opcode).unwrap_or(0),
+                flags,
                 let_strict_mask,
+                bit_set,
+                strict_params,
                 literal,
                 compiled,
                 state_pred,
@@ -278,7 +299,6 @@ impl Resolved {
             .iter()
             .map(|item| NodeInfo {
                 kind: item.kind,
-                is_op_def: item.is_op_def,
                 op_body: item.op_body,
                 tail: item.tail.as_ref().map(Obj::unshared_copy),
                 thm_body: item.thm_body,
@@ -287,9 +307,10 @@ impl Resolved {
                 appl_var_slot: item.appl_var_slot,
                 primed_var_slot: item.primed_var_slot,
                 appl_opcode: item.appl_opcode,
-                has_at: item.has_at,
-                strict_params: item.strict_params,
+                flags: item.flags,
                 let_strict_mask: item.let_strict_mask,
+                bit_set: item.bit_set,
+                strict_params: item.strict_params,
                 literal: item.literal.as_ref().map(Value::unshared_copy),
                 compiled: item.compiled.clone(),
                 state_pred: item
@@ -364,7 +385,7 @@ impl ToolInner {
     #[inline]
     pub(crate) fn is_op_def(&self, node: Nid) -> bool {
         match self.info(node) {
-            Some(info) => info.is_op_def,
+            Some(info) => info.is_op_def(),
             None => self.sema.is_op_def(node),
         }
     }

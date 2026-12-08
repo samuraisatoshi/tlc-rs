@@ -1,8 +1,10 @@
 {
   "name": "tlc-rs",
   "displayName": "tlc-rs Zero-JVM Formal Verification",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Millisecond TLA+ and PlusCal model checking, SANY static preflight, Mermaid statecharts, and tlcrs.trace.v1 counterexample synthesis without Java or mise.",
-  "skills": ["skills/tlc-rs"],
+  "skills": [
+    "skills/tlc-rs"
+  ],
   "mcp": ".cursor/mcp.json"
 }

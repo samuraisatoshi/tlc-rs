@@ -1,6 +1,13 @@
-//! O traço: para cada estado novo, a sua impressão digital e a posição do predecessor.
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 const NO_PREDECESSOR: u32 = u32::MAX;
+const PAGE_BITS: usize = 16;
+const PAGE_LEN: usize = 1 << PAGE_BITS;
+const PAGE_MASK: usize = PAGE_LEN - 1;
+const MAX_PAGES: usize = 65_536;
+const LEVEL_OVERFLOW: u16 = u16::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TraceRecord {
@@ -36,39 +43,163 @@ impl TraceRecord {
     }
 }
 
-#[derive(Debug, Default)]
+struct TracePage {
+    fps: Box<[AtomicU64]>,
+    preds: Box<[AtomicU32]>,
+    levels: Box<[AtomicU16]>,
+}
+
+impl std::fmt::Debug for TracePage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TracePage").finish()
+    }
+}
+
+impl TracePage {
+    fn new() -> TracePage {
+        let fps = (0..PAGE_LEN)
+            .map(|_| AtomicU64::new(0))
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        let preds = (0..PAGE_LEN)
+            .map(|_| AtomicU32::new(NO_PREDECESSOR))
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        let levels = (0..PAGE_LEN)
+            .map(|_| AtomicU16::new(0))
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        TracePage { fps, preds, levels }
+    }
+
+    #[inline]
+    fn write(&self, slot: usize, fp: u64, raw_pred: u32, lvl16: u16) {
+        self.fps[slot].store(fp, Ordering::Relaxed);
+        self.preds[slot].store(raw_pred, Ordering::Relaxed);
+        self.levels[slot].store(lvl16, Ordering::Release);
+    }
+
+    #[inline]
+    fn read(&self, slot: usize) -> (u64, u32, u16) {
+        let lvl16 = self.levels[slot].load(Ordering::Acquire);
+        let fp = self.fps[slot].load(Ordering::Relaxed);
+        let pred = self.preds[slot].load(Ordering::Relaxed);
+        (fp, pred, lvl16)
+    }
+}
+
+#[derive(Debug)]
 pub struct TraceLog {
-    records: Vec<TraceRecord>,
-    deepest: u32,
+    pages: Box<[OnceLock<TracePage>]>,
+    len: AtomicUsize,
+    deepest: AtomicU32,
+    high_levels: Mutex<HashMap<usize, u32>>,
+}
+
+impl Default for TraceLog {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TraceLog {
     pub fn new() -> TraceLog {
-        TraceLog::default()
+        let pages = (0..MAX_PAGES)
+            .map(|_| OnceLock::new())
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
+        TraceLog {
+            pages,
+            len: AtomicUsize::new(0),
+            deepest: AtomicU32::new(0),
+            high_levels: Mutex::new(HashMap::new()),
+        }
+    }
+
+    #[inline]
+    fn put_at(&self, idx: usize, fingerprint: u64, predecessor: Option<usize>, level: u32) {
+        let raw_pred = match predecessor {
+            None => NO_PREDECESSOR,
+            Some(p) => {
+                assert!(p < NO_PREDECESSOR as usize, "trace index overflow");
+                p as u32
+            }
+        };
+        let page_idx = idx >> PAGE_BITS;
+        assert!(page_idx < MAX_PAGES, "trace page limit exceeded");
+        let page = self.pages[page_idx].get_or_init(TracePage::new);
+        let lvl16 = if level < u32::from(LEVEL_OVERFLOW) {
+            level as u16
+        } else {
+            self.high_levels
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(idx, level);
+            LEVEL_OVERFLOW
+        };
+        page.write(idx & PAGE_MASK, fingerprint, raw_pred, lvl16);
     }
 
     pub fn write_initial(&mut self, fingerprint: u64) -> usize {
-        self.deepest = self.deepest.max(1);
-        self.records.push(TraceRecord::new(fingerprint, None, 1));
-        self.records.len() - 1
+        let idx = self.len.fetch_add(1, Ordering::Relaxed);
+        self.deepest.fetch_max(1, Ordering::Relaxed);
+        self.put_at(idx, fingerprint, None, 1);
+        idx
     }
 
     pub fn write_successor(&mut self, predecessor: usize, fingerprint: u64) -> usize {
-        let level = self.record(predecessor).level + 1;
-        self.deepest = self.deepest.max(level);
-        self.records
-            .push(TraceRecord::new(fingerprint, Some(predecessor), level));
-        self.records.len() - 1
+        let level = self.level(predecessor) + 1;
+        self.write_known_successor(predecessor, fingerprint, level)
     }
 
-    /// O registro da posição. Uma posição que nunca foi escrita é defeito de quem chama.
-    pub fn record(&self, location: usize) -> &TraceRecord {
-        match self.records.get(location) {
-            Some(record) => record,
-            None => panic!(
-                "posição {location} fora do traço, que tem {} registros",
-                self.records.len()
-            ),
+    #[inline]
+    pub fn write_known_successor(&self, predecessor: usize, fingerprint: u64, level: u32) -> usize {
+        let idx = self.len.fetch_add(1, Ordering::Relaxed);
+        self.deepest.fetch_max(level, Ordering::Relaxed);
+        self.put_at(idx, fingerprint, Some(predecessor), level);
+        idx
+    }
+
+    #[inline]
+    pub fn reserve_batch(&self, count: usize) -> usize {
+        self.len.fetch_add(count, Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub fn write_reserved(&self, idx: usize, predecessor: usize, fingerprint: u64, level: u32) {
+        self.put_at(idx, fingerprint, Some(predecessor), level);
+    }
+
+    #[inline]
+    pub fn note_max_level(&self, max_level: u32) {
+        if max_level > self.deepest.load(Ordering::Relaxed) {
+            self.deepest.fetch_max(max_level, Ordering::Relaxed);
+        }
+    }
+
+    pub fn record(&self, location: usize) -> TraceRecord {
+        let current_len = self.len.load(Ordering::Acquire);
+        if location >= current_len {
+            panic!("posição {location} fora do traço, que tem {current_len} registros");
+        }
+        let Some(page) = self.pages[location >> PAGE_BITS].get() else {
+            panic!("posição {location} fora do traço, que tem {current_len} registros");
+        };
+        let (fingerprint, raw_pred, lvl16) = page.read(location & PAGE_MASK);
+        let level = if lvl16 == LEVEL_OVERFLOW {
+            self.high_levels
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&location)
+                .copied()
+                .unwrap_or(u32::from(LEVEL_OVERFLOW))
+        } else {
+            u32::from(lvl16)
+        };
+        TraceRecord {
+            fingerprint,
+            raw_pred,
+            level,
         }
     }
 
@@ -76,14 +207,10 @@ impl TraceLog {
         self.record(location).level
     }
 
-    /// `ConcurrentTLCTrace.getLevel`: o maior nível entre os estados escritos; com um só estado
-    /// inicial, ou nenhum, o nível é 1 e não 0.
     pub fn max_level(&self) -> u32 {
-        self.deepest.max(1)
+        self.deepest.load(Ordering::Relaxed).max(1)
     }
 
-    /// As impressões digitais dos ancestrais do estado da posição (sem ele mesmo), do estado
-    /// inicial até o predecessor direto: o que `getTrace` junta antes de refazer os estados.
     pub fn ancestors(&self, location: usize) -> Vec<u64> {
         let mut chain = Vec::new();
         let mut current = self.record(location).predecessor();
@@ -97,23 +224,35 @@ impl TraceLog {
     }
 
     pub fn len(&self) -> usize {
-        self.records.len()
+        self.len.load(Ordering::Acquire)
     }
 
-    /// O traço lido de um ponto de checagem: os mesmos registros, na mesma ordem (as posições são
-    /// os índices, e a fila recuperada aponta para elas), com o maior nível recalculado.
     pub fn restore(records: Vec<TraceRecord>) -> TraceLog {
-        let deepest = records.iter().map(|record| record.level).max().unwrap_or(0);
-        TraceLog { records, deepest }
+        let log = TraceLog::new();
+        let count = records.len();
+        log.len.store(count, Ordering::Release);
+        let mut deepest = 0u32;
+        for (idx, record) in records.into_iter().enumerate() {
+            if record.level > deepest {
+                deepest = record.level;
+            }
+            log.put_at(idx, record.fingerprint, record.predecessor(), record.level);
+        }
+        log.deepest.store(deepest, Ordering::Release);
+        log
     }
 
-    /// Os registros, para um ponto de checagem os gravar.
-    pub fn records(&self) -> &[TraceRecord] {
-        &self.records
+    pub fn records_vec(&self) -> Vec<TraceRecord> {
+        let count = self.len();
+        let mut out = Vec::with_capacity(count);
+        for idx in 0..count {
+            out.push(self.record(idx));
+        }
+        out
     }
 
     pub fn is_empty(&self) -> bool {
-        self.records.is_empty()
+        self.len() == 0
     }
 }
 
@@ -121,7 +260,6 @@ impl TraceLog {
 mod tests {
     use super::*;
 
-    /// Dois estados iniciais (10 e 20); 11 e 12 saem de 10; 111 sai de 11.
     fn sample() -> (TraceLog, [usize; 5]) {
         let mut log = TraceLog::new();
         let a = log.write_initial(10);
@@ -136,11 +274,7 @@ mod tests {
     fn positions_follow_the_order_of_writing_and_levels_follow_the_predecessor() {
         let (log, [a, b, c, d, e]) = sample();
         assert_eq!([a, b, c, d, e], [0, 1, 2, 3, 4]);
-        assert_eq!(
-            [a, b, c, d, e].map(|at| log.level(at)),
-            [1, 1, 2, 2, 3],
-            "inicial vale 1; sucessor, o do predecessor mais 1"
-        );
+        assert_eq!([a, b, c, d, e].map(|at| log.level(at)), [1, 1, 2, 2, 3]);
         assert_eq!(std::mem::size_of::<TraceRecord>(), 16);
         assert_eq!(log.len(), 5);
         assert_eq!(log.record(c).predecessor(), Some(a));
@@ -150,7 +284,7 @@ mod tests {
     #[test]
     fn the_maximum_level_is_one_without_successors_and_the_deepest_otherwise() {
         let mut log = TraceLog::new();
-        assert_eq!(log.max_level(), 1, "nenhum estado: o nível é 1 e não 0");
+        assert_eq!(log.max_level(), 1);
         let first = log.write_initial(1);
         assert_eq!(log.max_level(), 1);
         let second = log.write_successor(first, 2);

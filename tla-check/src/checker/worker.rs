@@ -66,6 +66,7 @@ impl Checker {
         let mut progress =
             super::summary::ProgressTracker::new(self.total_generated(), self.fps.len() as u64);
         let mut step_ticks = 0u32;
+        let mut prev_state: Option<Arc<StateMut>> = None;
         loop {
             if tla_msg::limits::stopped() {
                 self.stopped_by_limit = true;
@@ -96,6 +97,7 @@ impl Checker {
                 self.done = true;
                 return;
             };
+            let _ = prev_state.replace(Arc::clone(&current.state));
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
             tla_eval::modules::set_current_state(Some((

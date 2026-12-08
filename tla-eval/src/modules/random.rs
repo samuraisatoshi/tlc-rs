@@ -311,7 +311,7 @@ fn random_subset_of(set: &Value, k: i32) -> VResult<Value> {
                 elems_so_far = elems_so_far.wrapping_mul(values.raw_len() as i32);
                 converted.insert(0, (0..values.raw_len()).map(|j| values.raw_at(j)).collect());
             }
-            let names = crate::lock::lock(&rcds.names).clone();
+            let names = rcds.names.to_vec();
             let mut indices = SubsetIndices::new(k, n);
             let mut picked = Vec::new();
             while let Some(idx) = indices.next() {
@@ -432,7 +432,7 @@ pub fn random_element_of(val: &Value) -> VResult<Value> {
             for component in &rcds.values {
                 vals.push(random_element_of(component)?);
             }
-            let names = crate::lock::lock(&rcds.names).clone();
+            let names = rcds.names.to_vec();
             Ok(Value::record(names, vals, true))
         }
         Value::SetOfTuples(tuples) => {

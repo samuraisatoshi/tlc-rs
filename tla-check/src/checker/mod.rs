@@ -11,6 +11,7 @@ mod fault;
 mod init;
 mod liveness;
 mod parallel;
+mod parallel_expand;
 mod pool;
 mod replay_expansion;
 mod summary;
@@ -28,7 +29,9 @@ use tla_msg::{ec, sink};
 
 use crate::checkpoint;
 use crate::report;
-use crate::store::{FingerprintSet, OutDegree, StateQueue, TraceLog};
+use crate::store::{
+    FingerprintSet, OutDegree, RamSlabBudget, RawQueueEntry, SideTable, SlabQueue, TraceLog,
+};
 
 use crate::liveness::Counterexample;
 use init::InitEnd;
@@ -41,6 +44,84 @@ pub(crate) struct Entry {
     pub loc: usize,
     pub fingerprint: u64,
     pub level: u32,
+}
+
+impl Entry {
+    #[inline]
+    pub(crate) fn into_raw(self) -> RawQueueEntry {
+        (self.loc, self.fingerprint, self.level, self.state)
+    }
+
+    #[inline]
+    pub(crate) fn from_raw(raw: RawQueueEntry) -> Entry {
+        Entry {
+            loc: raw.0,
+            fingerprint: raw.1,
+            level: raw.2,
+            state: raw.3,
+        }
+    }
+}
+
+pub(crate) struct EntryQueue {
+    inner: SlabQueue,
+}
+
+impl EntryQueue {
+    pub(crate) fn new() -> EntryQueue {
+        EntryQueue {
+            inner: SlabQueue::default(),
+        }
+    }
+
+    pub(crate) fn from_worker_queues(
+        queues: Vec<SlabQueue>,
+        budget: Arc<RamSlabBudget>,
+        side: Arc<SideTable>,
+    ) -> EntryQueue {
+        let mut combined = SlabQueue::new(budget, side);
+        for q in queues {
+            combined.absorb(q);
+        }
+        EntryQueue { inner: combined }
+    }
+
+    #[inline]
+    pub(crate) fn enqueue(&mut self, entry: Entry) {
+        self.inner.enqueue(entry.into_raw());
+    }
+
+    #[inline]
+    pub(crate) fn dequeue(&mut self) -> Option<Entry> {
+        self.inner.dequeue().map(Entry::from_raw)
+    }
+
+    #[inline]
+    pub(crate) fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    #[inline]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    #[inline]
+    pub(crate) fn front_level(&self) -> Option<u32> {
+        self.inner.front_level()
+    }
+
+    pub(crate) fn collect_locs(&self) -> Vec<usize> {
+        self.inner.collect_locs()
+    }
+
+    pub(crate) fn take_all(&mut self) -> std::collections::VecDeque<Entry> {
+        self.inner
+            .take_all_entries()
+            .into_iter()
+            .map(Entry::from_raw)
+            .collect()
+    }
 }
 
 /// A parada guardada por `setErrState`: o estado que estava sendo expandido (`predErrState`) e se
@@ -68,7 +149,7 @@ pub struct Checker {
     pub(crate) tool: Tool,
     pub(crate) check_deadlock: bool,
     pub(crate) fps: FingerprintSet,
-    pub(crate) queue: StateQueue<Entry>,
+    pub(crate) queue: EntryQueue,
     pub(crate) trace: TraceLog,
     /// `numberOfInitialStates`: cada estado inicial gerado, repetido ou não.
     pub(crate) initial_states: u64,
@@ -171,7 +252,7 @@ impl Checker {
             tool: Arc::clone(tool),
             check_deadlock,
             fps: FingerprintSet::new(),
-            queue: StateQueue::new(),
+            queue: EntryQueue::new(),
             trace: TraceLog::new(),
             initial_states: 0,
             generated: 0,
@@ -222,7 +303,7 @@ impl Checker {
     /// `TLCGet("distinct")` e `TLCGet("queue")`.
     pub(crate) fn publish(&self) {
         let max_level = self.trace.max_level();
-        let front_level = self.queue.iter().next().map_or(max_level, |e| e.level);
+        let front_level = self.queue.front_level().unwrap_or(max_level);
         tla_eval::modules::publish_counts(tla_eval::modules::Counts {
             diameter: i64::from(max_level),
             distinct: self.fps.len() as i64,

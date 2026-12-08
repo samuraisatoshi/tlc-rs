@@ -76,9 +76,9 @@ Siempre que crees un archivo `.cfg`, cuatro reglas sencillas te ahorrarán horas
 
 ---
 
-## 5. Paridad medida frente al oráculo original en Java (`tla2tools.jar v1.7.4`)
+## 5. Paridad medida frente a la referencia Java TLC 2.19 (`tla2tools.jar v1.7.4`)
 
-Cada ejemplo se ejecutó tanto en `tlc-rs` como en el oráculo original `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
+Cada ejemplo se ejecutó tanto en `tlc-rs` como en la referencia original `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
 
 | Escenario (`-workers 1 -fp 0 -seed 1`) | Salida (`rs` / `jar`) | Generados / Distintos | Stdout normalizado | `tlc-rs` | `tla2tools.jar` |
 |---|---|---|---:|---:|---:|

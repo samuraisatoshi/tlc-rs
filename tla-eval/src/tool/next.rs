@@ -225,10 +225,7 @@ impl ToolInner {
     ) -> VResult<()> {
         match self.sema.kind(pred) {
             OP_APPL_KIND => self.get_next_states_appl(action, pred, acts, c, s0, s1, nss),
-            LET_IN_KIND => {
-                let body = self.sema.let_in_body(pred);
-                self.get_next_states_node(action, body, acts, c, s0, s1, nss)
-            }
+            LET_IN_KIND => self.get_next_states_let(action, pred, acts, c, s0, s1, nss),
             SUBST_IN_KIND | AP_SUBST_IN_KIND => {
                 self.get_next_states_subst(action, pred, acts, c, s0, s1, nss)
             }
@@ -242,6 +239,48 @@ impl ToolInner {
 
     /// `SubstInNode`: as substituições do `INSTANCE` ligam os parâmetros antes do corpo. Fora da
     /// função do nó para não inchar o quadro dela, que cada nível da fórmula paga.
+    #[inline(never)]
+    fn get_next_states_let(
+        &self,
+        action: &Action,
+        pred: Nid,
+        acts: &NextActs<'_>,
+        c: &Context,
+        s0: &State,
+        s1: &mut State,
+        nss: Next,
+    ) -> VResult<()> {
+        let Data::LetIn(let_in) = &self.sema.node(pred).data else {
+            unreachable!("LetInNode")
+        };
+        if crate::callstack::recording_threads() || crate::coverage::enabled() {
+            return self.get_next_states_node(action, let_in.body, acts, c, s0, s1, nss);
+        }
+        let (pure_mask, strict_mask) = self
+            .info(pred)
+            .map_or((0, 0), |info| (info.let_pure_mask, info.let_strict_mask));
+        if pure_mask == 0 {
+            return self.get_next_states_node(action, let_in.body, acts, c, s0, s1, nss);
+        }
+        let mut c1 = c.clone();
+        for (idx, &op_def) in let_in.op_defs.iter().enumerate() {
+            if idx >= 64 || (pure_mask & (1u64 << idx)) == 0 {
+                continue;
+            }
+            let body = self.sema.op_def(op_def).body;
+            let rhs = if (strict_mask & (1u64 << idx)) != 0 {
+                self.eval(body, &c1, s0, Some(s1), eval_control::CLEAR)?
+            } else {
+                match self.get_val(body, &c1, true) {
+                    Obj::Value(val) => val,
+                    Obj::Node(_) => LazyValue::new(&self.handle(), body, c1.clone(), true),
+                }
+            };
+            c1 = c1.cons(op_def, Obj::Value(rhs));
+        }
+        self.get_next_states_node(action, let_in.body, acts, &c1, s0, s1, nss)
+    }
+
     #[inline(never)]
     fn get_next_states_subst(
         &self,
@@ -382,166 +421,5 @@ impl ToolInner {
             Value::Bool(flag) => *flag,
             _ => panic!("ClassCastException: o valor não é um booleano"),
         }
-    }
-
-    /// `processUnchanged(action, expr, acts, c, s0, s1, nss)`.
-    pub(super) fn process_unchanged(
-        &self,
-        action: &Action,
-        expr: Nid,
-        acts: &NextActs<'_>,
-        c: &Context,
-        s0: &State,
-        s1: &mut State,
-        nss: Next,
-    ) -> VResult<()> {
-        crate::callstack::guard()?;
-        if !crate::callstack::recording_threads() {
-            return self.process_unchanged_impl(action, expr, acts, c, s0, s1, nss);
-        }
-        let _frame = crate::callstack::enter(expr);
-        let result = self.process_unchanged_impl(action, expr, acts, c, s0, s1, nss);
-        if let Err(error) = &result {
-            crate::callstack::note_error(error.class);
-        }
-        result
-    }
-
-    fn process_unchanged_impl(
-        &self,
-        action: &Action,
-        expr: Nid,
-        acts: &NextActs<'_>,
-        c: &Context,
-        s0: &State,
-        s1: &mut State,
-        nss: Next,
-    ) -> VResult<()> {
-        if let Some((var, slot)) = self.info(expr).and_then(|info| info.appl_var_slot) {
-            if !c.may_bind(var) {
-                let loc = slot as usize;
-                if let Some(val0) = s0.value_at(loc) {
-                    match s1.as_mut_arc().value_at_owned(loc) {
-                        None => {
-                            s1.make_mut().bind_opt_at(loc, val0);
-                            self.get_next_states_acts(action, acts, s0, s1, nss)?;
-                            s1.make_mut().unbind_at(loc);
-                        }
-                        Some(val1) => {
-                            let Some(val0) = val0 else {
-                                panic!("NullPointerException: o valor da variável no estado de origem é nulo");
-                            };
-                            if val0.equals(&val1)? {
-                                self.get_next_states_acts(action, acts, s0, s1, nss)?;
-                            } else {
-                                tla_msg::sink::print_warning(
-                                    ec::TLC_UNCHANGED_VARIABLE_CHANGED,
-                                    &[self.sema.name(var).to_string(), self.node_text(expr)],
-                                );
-                            }
-                        }
-                    }
-                    return Ok(());
-                }
-            }
-        }
-        if let Some(var) = self.get_var(expr, c, false) {
-            let slot = self
-                .info(var)
-                .and_then(|info| info.var_slot)
-                .map(|slot| slot as usize);
-            let val0_at = slot.and_then(|loc| s0.value_at(loc));
-            let slot = if val0_at.is_some() { slot } else { None };
-            let var_name = self.name_tok(var);
-            let val0 = match val0_at {
-                Some(value) => value,
-                None => s0.lookup(var_name),
-            };
-            let val1 = match slot {
-                Some(loc) => s1.as_mut_arc().value_at_owned(loc),
-                None => s1.as_mut_arc().lookup_owned(var_name),
-            };
-            match val1 {
-                None => {
-                    match slot {
-                        Some(loc) => s1.make_mut().bind_opt_at(loc, val0),
-                        None => s1.make_mut().bind_opt(var_name, val0),
-                    }
-                    self.get_next_states_acts(action, acts, s0, s1, nss)?;
-                    match slot {
-                        Some(loc) => s1.make_mut().unbind_at(loc),
-                        None => s1.make_mut().unbind(var_name),
-                    }
-                }
-                Some(val1) => {
-                    let Some(val0) = val0 else {
-                        panic!(
-                            "NullPointerException: o valor da variável no estado de origem é nulo"
-                        );
-                    };
-                    if val0.equals(&val1)? {
-                        self.get_next_states_acts(action, acts, s0, s1, nss)?;
-                    } else {
-                        tla_msg::sink::print_warning(
-                            ec::TLC_UNCHANGED_VARIABLE_CHANGED,
-                            &[self.sema.name(var).to_string(), self.node_text(expr)],
-                        );
-                    }
-                }
-            }
-            return Ok(());
-        }
-        if matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
-            let appl = self.sema.op_appl(expr);
-            let args = &appl.operands;
-            let alen = args.len();
-            let op_node = appl.operator;
-            let opcode = self.op_code_of(op_node);
-            if opcode == OPCODE_TUP {
-                if alen != 0 {
-                    let acts1 = if alen > 1 {
-                        NextActs::Slice {
-                            preds: &args[1..],
-                            con: c,
-                            kind: item_kind::UNCHANGED,
-                            next: acts,
-                        }
-                    } else {
-                        *acts
-                    };
-                    return self.process_unchanged(action, args[0], &acts1, c, s0, s1, nss);
-                }
-                return self.get_next_states_acts(action, acts, s0, s1, nss);
-            }
-            if opcode == 0 && alen == 0 {
-                let val = self.lookup(op_node, c, false);
-                match &val {
-                    Obj::Node(node) if self.is_op_def(*node) => {
-                        let body = self.op_body(*node);
-                        return self.process_unchanged(action, body, acts, c, s0, s1, nss);
-                    }
-                    Obj::Value(value) => {
-                        if let Some(lazy) = LazyValue::of(value) {
-                            return self.process_unchanged(
-                                action, lazy.expr, acts, &lazy.con, s0, s1, nss,
-                            );
-                        }
-                    }
-                    Obj::Node(_) => {}
-                }
-                return fail(format!(
-                    "In computing next states, TLC found the identifier\n{} undefined in an UNCHANGED expression at\n{}",
-                    self.sema.name(op_node),
-                    self.node_text(expr)
-                ));
-            }
-        }
-        let empty = self.empty_state();
-        let v0 = self.eval(expr, c, s0, Some(&empty), eval_control::CLEAR)?;
-        let v1 = self.eval(expr, c, s1, None, eval_control::CLEAR)?;
-        if v0.equals(&v1)? {
-            return self.get_next_states_acts(action, acts, s0, s1, nss);
-        }
-        Ok(())
     }
 }

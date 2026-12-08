@@ -78,8 +78,48 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
         ("04-Quick-Guide.md", "04-Quick-Guide-LLM.md"),
         ("05-Release-Governance.md", "05-Release-Governance-LLM.md"),
         (
-            "06-Oracle-Parity-And-SAP-Benchmark.md",
-            "06-Oracle-Parity-And-SAP-Benchmark-LLM.md",
+            "06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md",
+            "06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM.md",
+        ),
+        (
+            "07-Guided-Samples-For-Developers.md",
+            "07-Guided-Samples-For-Developers-LLM.md",
+        ),
+        (
+            "Sample-01-Two-Phase-Commit.md",
+            "Sample-01-Two-Phase-Commit-LLM.md",
+        ),
+        (
+            "Sample-02-Payment-Escrow-Dead-Code.md",
+            "Sample-02-Payment-Escrow-Dead-Code-LLM.md",
+        ),
+        (
+            "Sample-03-Broken-Mutex-Race-Condition.md",
+            "Sample-03-Broken-Mutex-Race-Condition-LLM.md",
+        ),
+        (
+            "Sample-04-Dining-Philosophers-Deadlock.md",
+            "Sample-04-Dining-Philosophers-Deadlock-LLM.md",
+        ),
+        (
+            "Sample-05-Unfair-Channel-Livelock.md",
+            "Sample-05-Unfair-Channel-Livelock-LLM.md",
+        ),
+        (
+            "Sample-06-Unbounded-Queue-Resource-Limits.md",
+            "Sample-06-Unbounded-Queue-Resource-Limits-LLM.md",
+        ),
+        (
+            "Sample-07-Tax-Reform-Pricing-Engine.md",
+            "Sample-07-Tax-Reform-Pricing-Engine-LLM.md",
+        ),
+        (
+            "Sample-08-Engine-Self-Verification.md",
+            "Sample-08-Engine-Self-Verification-LLM.md",
+        ),
+        (
+            "Sample-09-PlusCal-Token-Bucket.md",
+            "Sample-09-PlusCal-Token-Bucket-LLM.md",
         ),
     ];
 
@@ -190,6 +230,17 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
             if trimmed.starts_with("```") {
                 in_fence = !in_fence;
                 continue;
+            }
+            if !in_fence {
+                let prose_only = strip_inline_markup(trimmed).to_ascii_lowercase();
+                assert!(
+                    !prose_only
+                        .split(|c: char| !c.is_ascii_alphabetic())
+                        .any(|w| w == "oracle"),
+                    "{}:{} uses ambiguous word 'oracle' outside code span: {trimmed}",
+                    md.display(),
+                    idx + 1
+                );
             }
             if in_fence
                 || trimmed.is_empty()

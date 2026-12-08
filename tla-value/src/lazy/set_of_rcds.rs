@@ -1,8 +1,3 @@
-//! O conjunto de registros, `[a : S, b : T]`.
-//!
-//! Derivado de `tlc2/value/impl/SetOfRcdsValue.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
-//! NOTICE.
-
 use std::sync::Arc;
 
 use tla_intern::Tok;
@@ -15,14 +10,11 @@ use crate::lazy::odometer::Odometer;
 use crate::lazy::{expand, shown, LazyCache, LazySet, ENUM_BOUND};
 use crate::record::Record;
 use crate::shared::SharedList;
-use crate::spin::{lock, Spin};
 use crate::value::Value;
 
-/// `SetOfRcdsValue`. Os nomes dos campos ficam em ordem e são compartilhados com cada registro
-/// que a enumeração devolve, como no original.
 #[derive(Debug)]
 pub struct SetOfRcds {
-    pub names: Arc<Spin<Vec<Tok>>>,
+    pub names: Arc<SharedList<Tok>>,
     pub values: Vec<Value>,
     cache: LazyCache,
 }
@@ -34,71 +26,25 @@ fn name_text(name: Tok) -> String {
 }
 
 impl SetOfRcds {
-    /// `new SetOfRcdsValue(names, values, isNorm)`: se não está normalizado, ordena os campos
-    /// pelo número de internação dos nomes; erro se um nome repete.
-    pub fn new(names: Vec<Tok>, values: Vec<Value>, is_norm: bool) -> VResult<SetOfRcds> {
-        let mut set = SetOfRcds {
-            names: Arc::new(Spin::new(names)),
+    pub fn new(mut names: Vec<Tok>, mut values: Vec<Value>, is_norm: bool) -> VResult<SetOfRcds> {
+        if !is_norm {
+            sort_by_names(&mut names, &mut values)?;
+        }
+        Ok(SetOfRcds {
+            names: Arc::new(SharedList::sealed(names)),
             values,
             cache: LazyCache::default(),
-        };
-        if !is_norm {
-            set.sort_by_names()?;
-        }
-        Ok(set)
+        })
     }
 
     pub fn unshared_copy(&self) -> SetOfRcds {
         SetOfRcds {
-            names: Arc::new(Spin::new(lock(&self.names).clone())),
+            names: Arc::new(SharedList::sealed(self.names.to_vec())),
             values: self.values.iter().map(Value::unshared_copy).collect(),
             cache: self.cache.unshared_copy(),
         }
     }
 
-    /// `sortByNames()`: a ordenação por inserção do original, no lugar.
-    fn sort_by_names(&mut self) -> VResult<()> {
-        let mut names = lock(&self.names);
-        let len = names.len();
-        for i in 1..len {
-            let cmp = names[0].compare(names[i]);
-            if cmp == 0 {
-                return fail(format!(
-                    "Field name {} occurs multiple times in set of records.",
-                    name_text(names[0])
-                ));
-            } else if cmp > 0 {
-                names.swap(0, i);
-                self.values.swap(0, i);
-            }
-        }
-        for i in 2..len {
-            let mut j = i;
-            let name = names[i];
-            let value = self.values[i].clone();
-            let mut cmp;
-            loop {
-                cmp = name.compare(names[j - 1]);
-                if cmp >= 0 {
-                    break;
-                }
-                names[j] = names[j - 1];
-                self.values[j] = self.values[j - 1].clone();
-                j -= 1;
-            }
-            if cmp == 0 {
-                return fail(format!(
-                    "Field name {} occurs multiple times in set of records.",
-                    name_text(names[i])
-                ));
-            }
-            names[j] = name;
-            self.values[j] = value;
-        }
-        Ok(())
-    }
-
-    /// O produto dos tamanhos dos campos, ou `None` se estoura um `int`.
     fn product(&self) -> VResult<Option<i64>> {
         let mut sz: i64 = 1;
         for value in &self.values {
@@ -109,6 +55,46 @@ impl SetOfRcds {
         }
         Ok(Some(sz))
     }
+}
+
+fn sort_by_names(names: &mut [Tok], values: &mut [Value]) -> VResult<()> {
+    let len = names.len();
+    for i in 1..len {
+        let cmp = names[0].compare(names[i]);
+        if cmp == 0 {
+            return fail(format!(
+                "Field name {} occurs multiple times in set of records.",
+                name_text(names[0])
+            ));
+        } else if cmp > 0 {
+            names.swap(0, i);
+            values.swap(0, i);
+        }
+    }
+    for i in 2..len {
+        let mut j = i;
+        let name = names[i];
+        let value = values[i].clone();
+        let mut cmp;
+        loop {
+            cmp = name.compare(names[j - 1]);
+            if cmp >= 0 {
+                break;
+            }
+            names[j] = names[j - 1];
+            values[j] = values[j - 1].clone();
+            j -= 1;
+        }
+        if cmp == 0 {
+            return fail(format!(
+                "Field name {} occurs multiple times in set of records.",
+                name_text(names[i])
+            ));
+        }
+        names[j] = name;
+        values[j] = value;
+    }
+    Ok(())
 }
 
 impl LazySet for SetOfRcds {
@@ -133,25 +119,33 @@ impl LazySet for SetOfRcds {
     }
 
     fn member(&self, me: &Value, elem: &Value) -> VResult<bool> {
-        let Some(Value::Record(rcd)) = elem.to_rcd()? else {
-            if let Value::Model(model) = elem {
-                return model.model_value_member(me);
-            }
-            return fail(format!(
-                "Attempted to check if non-record\n{}\nis in the set of records:\n{}",
-                elem.text()?,
-                shown(me)?
-            ));
+        let converted;
+        let rcd = match elem {
+            Value::Record(r) => r,
+            _ => match elem.to_rcd()? {
+                Some(Value::Record(r)) => {
+                    converted = r;
+                    &converted
+                }
+                _ => {
+                    if let Value::Model(model) = elem {
+                        return model.model_value_member(me);
+                    }
+                    return fail(format!(
+                        "Attempted to check if non-record\n{}\nis in the set of records:\n{}",
+                        elem.text()?,
+                        shown(me)?
+                    ));
+                }
+            },
         };
-        rcd.normalize()?;
-        // O registro da enumeração compartilha este mesmo vetor de nomes: os nomes se copiam antes,
-        // para não pedir a mesma trava duas vezes.
-        let names = lock(&self.names).clone();
-        if names.len() != rcd.len() {
+        let (rcd_names, rcd_values) = rcd.normalized_parts()?;
+        let names = self.names.frozen().expect("SetOfRcds names sealed");
+        if names.len() != rcd_names.len() {
             return Ok(false);
         }
-        for (i, name) in names.iter().enumerate() {
-            if *name != rcd.name_at(i) || !self.values[i].member(&rcd.value_at(i))? {
+        for i in 0..names.len() {
+            if names[i] != rcd_names[i] || !self.values[i].member(&rcd_values[i])? {
                 return Ok(false);
             }
         }
@@ -227,13 +221,8 @@ impl LazySet for SetOfRcds {
             if other.is_empty()? {
                 return Ok(empty);
             }
-            // os dois vetores de nomes podem ser o mesmo objeto (o conjunto comparado consigo
-            // mesmo): os nomes se copiam antes, para não pedir a mesma trava duas vezes
-            let names = lock(&self.names).clone();
-            let other_names = match Arc::as_ptr(&self.names) == Arc::as_ptr(&other_set.names) {
-                true => names.clone(),
-                false => lock(&other_set.names).clone(),
-            };
+            let names = self.names.frozen().expect("sealed");
+            let other_names = other_set.names.frozen().expect("sealed");
             if names.len() != other_names.len() {
                 return Ok(false);
             }
@@ -261,7 +250,7 @@ impl LazySet for SetOfRcds {
             return Value::Set(set).print(out, offset, swallow);
         }
         out.push('[');
-        let names = lock(&self.names).clone();
+        let names = self.names.frozen().expect("sealed");
         if !names.is_empty() {
             out.push_str(&format!("{}: ", name_text(names[0])));
             self.values[0].print(out, offset, swallow)?;
@@ -283,8 +272,6 @@ impl LazySet for SetOfRcds {
     }
 }
 
-/// `SetOfRcdsValue.Enumerator`: os registros do produto dos conjuntos dos campos, com o último
-/// campo variando mais depressa. Um conjunto de registros sem campos não termina nunca.
 #[derive(Debug)]
 struct RcdsElements {
     names: Arc<SharedList<Tok>>,
@@ -292,13 +279,14 @@ struct RcdsElements {
 }
 
 impl RcdsElements {
-    fn new(names: &Arc<Spin<Vec<Tok>>>, values: &[Value]) -> VResult<RcdsElements> {
+    fn new(names: &Arc<SharedList<Tok>>, values: &[Value]) -> VResult<RcdsElements> {
+        let name_slice = names.frozen().expect("sealed");
         let mut odometer = Odometer::new(values.len());
         for (i, value) in values.iter().enumerate() {
             if !value.is_enumerable() {
                 return fail(format!(
                     "Attempted to enumerate a set of the form [l1 : v1, ..., ln : vn],\nbut can't enumerate the value of the `{}' field:\n{}",
-                    name_text(lock(names)[i]),
+                    name_text(name_slice[i]),
                     shown(value)?
                 ));
             }
@@ -308,7 +296,7 @@ impl RcdsElements {
             }
         }
         Ok(RcdsElements {
-            names: Arc::new(SharedList::sealed(lock(names).clone())),
+            names: Arc::clone(names),
             odometer,
         })
     }

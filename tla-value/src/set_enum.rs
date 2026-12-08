@@ -69,6 +69,11 @@ impl SetEnum {
         self.read_elems(|elems| elems.len())
     }
 
+    #[inline]
+    pub fn with_raw_elems<R>(&self, read: impl FnOnce(&[Value]) -> R) -> R {
+        self.read_elems(read)
+    }
+
     /// O elemento da posição `index`, sem normalizar.
     pub fn raw_at(&self, index: usize) -> Value {
         self.read_elems(|elems| elems[index].clone())

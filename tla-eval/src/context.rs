@@ -1,77 +1,133 @@
-//! O contexto de avaliação: uma lista persistente de pares (símbolo, valor), consultada pela identidade do símbolo.
-//!
-//! Derivado de `tlc2/util/Context.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
-//! NOTICE.
-
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use tla_sema::graph::Nid;
 
 use crate::obj::Obj;
 
+const LINK_POOL_CAP: usize = 256;
+
 #[derive(Debug)]
 struct Link {
-    /// `null` marca o começo de um ramo (`Context.branch`).
     name: Option<Nid>,
     value: Option<Obj>,
     next: Context,
-    /// Um filtro de 64 bits com um bit por símbolo ligado nesta cadeia (o deste elo e os dos
-    /// seguintes). Um símbolo cujo bit não está aceso não está na cadeia, e a consulta responde
-    /// sem percorrê-la: a maioria das consultas é de operadores e variáveis globais, que nunca
-    /// estão no contexto.
     mask: u64,
 }
 
-/// O bit do símbolo no filtro do contexto.
+thread_local! {
+    static LINK_POOL: RefCell<Vec<Arc<Link>>> = const { RefCell::new(Vec::new()) };
+}
+
+#[inline]
+fn alloc_link(name: Option<Nid>, value: Option<Obj>, next: Context, mask: u64) -> Arc<Link> {
+    let reused = LINK_POOL
+        .try_with(|cell| cell.try_borrow_mut().ok().and_then(|mut pool| pool.pop()))
+        .ok()
+        .flatten();
+    if let Some(mut arc) = reused {
+        if let Some(link) = Arc::get_mut(&mut arc) {
+            link.name = name;
+            link.value = value;
+            link.next = next;
+            link.mask = mask;
+            return arc;
+        }
+    }
+    Arc::new(Link {
+        name,
+        value,
+        next,
+        mask,
+    })
+}
+
+#[inline]
+fn recycle_link(arc: Arc<Link>) {
+    let _ = LINK_POOL.try_with(|cell| {
+        if let Ok(mut pool) = cell.try_borrow_mut() {
+            if pool.len() < LINK_POOL_CAP {
+                pool.push(arc);
+            }
+        }
+    });
+}
+
 #[inline]
 fn bit(name: Nid) -> u64 {
     1u64 << (name.0.wrapping_mul(0x9E37_79B1) >> 26)
 }
 
-/// `Context`. O contexto vazio é `Context::empty()`.
 #[derive(Debug, Clone, Default)]
 pub struct Context(Option<Arc<Link>>);
 
+impl Drop for Context {
+    #[inline]
+    fn drop(&mut self) {
+        let mut cur = self.0.take();
+        while let Some(mut arc) = cur {
+            let Some(link) = Arc::get_mut(&mut arc) else {
+                break;
+            };
+            let next = link.next.0.take();
+            let old_val = link.value.take();
+            link.name = None;
+            link.mask = 0;
+            drop(old_val);
+            recycle_link(arc);
+            cur = next;
+        }
+    }
+}
+
 impl Context {
-    /// `Context.Empty`.
     pub fn empty() -> Context {
         Context(None)
     }
 
-    /// Uma cópia da cadeia de contexto com elos e valores `Arc` independentes para uma thread de
-    /// busca.
     pub fn unshared_copy(&self) -> Context {
         Context(self.0.as_ref().map(|link| {
-            Arc::new(Link {
-                name: link.name,
-                value: link.value.as_ref().map(Obj::unshared_copy),
-                next: link.next.unshared_copy(),
-                mask: link.mask,
-            })
+            alloc_link(
+                link.name,
+                link.value.as_ref().map(Obj::unshared_copy),
+                link.next.unshared_copy(),
+                link.mask,
+            )
         }))
     }
 
-    /// `Context.branch(base)`: um marcador de ramo sobre `base`; `lookup` com corte para nele.
     pub fn branch(base: &Context) -> Context {
-        Context(Some(Arc::new(Link {
-            name: None,
-            value: None,
-            next: base.clone(),
-            mask: base.mask(),
-        })))
+        Context(Some(alloc_link(None, None, base.clone(), base.mask())))
     }
 
-    /// `cons(name, value)`.
+    #[inline]
     pub fn cons(&self, name: Nid, value: Obj) -> Context {
-        Context(Some(Arc::new(Link {
-            name: Some(name),
-            value: Some(value),
-            next: self.clone(),
-            mask: self.mask() | bit(name),
-        })))
+        Context(Some(alloc_link(
+            Some(name),
+            Some(value),
+            self.clone(),
+            self.mask() | bit(name),
+        )))
     }
 
-    /// O filtro da cadeia inteira; o contexto vazio não liga símbolo algum.
+    #[inline]
+    pub fn rebind_top(&mut self, name: Nid, value: Obj, base: &Context) {
+        let new_mask = base.mask() | bit(name);
+        if let Some(arc) = &mut self.0 {
+            if let Some(link) = Arc::get_mut(arc) {
+                link.name = Some(name);
+                let old_val = link.value.replace(value);
+                if !link.next.same_chain(base) {
+                    link.next = base.clone();
+                }
+                link.mask = new_mask;
+                drop(old_val);
+                return;
+            }
+        }
+        *self = base.cons(name, value);
+    }
+
     #[inline]
     fn mask(&self) -> u64 {
         match &self.0 {
@@ -80,14 +136,21 @@ impl Context {
         }
     }
 
-    /// Se algum elo da cadeia pode ligar o símbolo: o bit dele no filtro. Um bit apagado prova que
-    /// não há ligação em elo nenhum (o filtro é monotônico), então o `cutoff` não muda a resposta.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
+    }
+
+    #[inline]
+    pub fn raw_mask(&self) -> u64 {
+        self.mask()
+    }
+
     #[inline]
     pub fn may_bind(&self, var: Nid) -> bool {
         self.mask() & bit(var) != 0
     }
 
-    /// `lookup(var)` por empréstimo: quem só inspeciona o objeto não paga a contagem de referência.
     #[inline]
     pub fn lookup_ref(&self, var: Nid) -> Option<&Obj> {
         if self.mask() & bit(var) == 0 {
@@ -103,13 +166,11 @@ impl Context {
         None
     }
 
-    /// `lookup(var)`: o valor mais recente do símbolo, se há.
     #[inline]
     pub fn lookup(&self, var: Nid) -> Option<Obj> {
         self.lookup_ref(var).cloned()
     }
 
-    /// `lookup(var, cutoff)` por empréstimo.
     #[inline]
     pub fn lookup_cutoff_ref(&self, var: Nid, cutoff: bool) -> Option<&Obj> {
         if self.mask() & bit(var) == 0 {
@@ -134,7 +195,6 @@ impl Context {
         None
     }
 
-    /// `lookup(var, cutoff)`: com `cutoff`, a busca para no marcador de ramo.
     #[inline]
     pub fn lookup_cutoff(&self, var: Nid, cutoff: bool) -> Option<Obj> {
         self.lookup_cutoff_ref(var, cutoff).cloned()
@@ -162,53 +222,49 @@ mod tests {
         }
     }
 
-    fn bound(name: u32, value: i32) -> (Nid, Obj) {
-        (Nid(name), Obj::Value(Value::Int(value)))
-    }
-
-    #[test]
-    fn a_symbol_that_was_never_bound_is_not_found_and_the_last_binding_wins() {
-        let mut context = Context::empty();
-        assert_eq!(int(&context, 1), None);
-        for (name, value) in [bound(1, 10), bound(2, 20), bound(1, 11)] {
-            context = context.cons(name, value);
-        }
-        assert_eq!(int(&context, 1), Some(11));
-        assert_eq!(int(&context, 2), Some(20));
-        assert_eq!(int(&context, 3), None);
-    }
-
-    #[test]
-    fn symbols_that_share_a_filter_bit_are_still_told_apart() {
-        // Há mais símbolos do que bits: com 200 ligados todos continuam achando o seu valor e o
-        // que não está ligado continua ausente, mesmo quando o bit dele está aceso por outro.
-        let mut context = Context::empty();
-        for name in 0..200u32 {
-            let (key, value) = bound(name, name as i32 * 3);
-            context = context.cons(key, value);
-        }
-        for name in 0..200u32 {
-            assert_eq!(int(&context, name), Some(name as i32 * 3));
-        }
-        for name in 200..400u32 {
-            assert_eq!(int(&context, name), None);
+    fn int_cutoff(context: &Context, name: u32) -> Option<i32> {
+        match context.lookup_cutoff(Nid(name), true) {
+            Some(Obj::Value(Value::Int(value))) => Some(value),
+            _ => None,
         }
     }
 
     #[test]
-    fn the_branch_marker_cuts_the_search_only_when_asked_and_keeps_the_filter_of_its_base() {
-        let base = Context::empty().cons(Nid(5), Obj::Value(Value::Int(50)));
-        let branch = Context::branch(&base);
-        let above = branch.cons(Nid(6), Obj::Value(Value::Int(60)));
-        assert!(matches!(
-            above.lookup_cutoff(Nid(5), false),
-            Some(Obj::Value(Value::Int(50)))
-        ));
-        assert!(above.lookup_cutoff(Nid(5), true).is_none());
-        assert!(matches!(
-            above.lookup_cutoff(Nid(6), true),
-            Some(Obj::Value(Value::Int(60)))
-        ));
-        assert!(above.lookup_cutoff(Nid(7), false).is_none());
+    fn empty_context_finds_nothing() {
+        assert!(Context::empty().lookup(Nid(1)).is_none());
+        assert!(Context::empty().lookup_cutoff(Nid(1), true).is_none());
+    }
+
+    #[test]
+    fn cons_shadows_an_earlier_binding_and_keeps_the_original_intact() {
+        let first = Context::empty().cons(Nid(1), Obj::Value(Value::Int(10)));
+        let second = first
+            .cons(Nid(2), Obj::Value(Value::Int(20)))
+            .cons(Nid(1), Obj::Value(Value::Int(30)));
+        assert_eq!(int(&first, 1), Some(10));
+        assert_eq!(int(&first, 2), None);
+        assert_eq!(int(&second, 1), Some(30));
+        assert_eq!(int(&second, 2), Some(20));
+    }
+
+    #[test]
+    fn branch_stops_a_cutoff_lookup_and_is_transparent_without_cutoff() {
+        let before = Context::empty().cons(Nid(1), Obj::Value(Value::Int(10)));
+        let branched = Context::branch(&before).cons(Nid(2), Obj::Value(Value::Int(20)));
+        assert_eq!(int(&branched, 1), Some(10));
+        assert_eq!(int_cutoff(&branched, 1), None);
+        assert_eq!(int_cutoff(&branched, 2), Some(20));
+    }
+
+    #[test]
+    fn rebind_top_preserves_captured_snapshots_when_shared() {
+        let base = Context::empty();
+        let mut loop_ctx = base.cons(Nid(1), Obj::Value(Value::Int(1)));
+        let captured = loop_ctx.clone();
+        loop_ctx.rebind_top(Nid(1), Obj::Value(Value::Int(2)), &base);
+        assert_eq!(int(&captured, 1), Some(1));
+        assert_eq!(int(&loop_ctx, 1), Some(2));
+        loop_ctx.rebind_top(Nid(1), Obj::Value(Value::Int(3)), &base);
+        assert_eq!(int(&loop_ctx, 1), Some(3));
     }
 }

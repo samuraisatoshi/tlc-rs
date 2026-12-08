@@ -6,7 +6,7 @@ O `tlc-rs` porta o verificador de modelos (**model checker**) **TLC**, o analisa
 A base de código deriva do [**TLA+ Tools 2.19** (`v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus).
 **Leslie Lamport**, **Yuan Yu** e a equipe do TLA+ Tools criaram a implementação original em Java.
 
-O `tlc-rs` garante **paridade de resultados byte a byte** com o oráculo fixado `tla2tools.jar` ao longo de `12` réguas automatizadas no `xtask` e `139 / 139` especificações comparáveis de `tlaplus/Examples`.
+O `tlc-rs` garante **paridade de resultados byte a byte** com a referência Java TLC 2.19 fixada (`tla2tools.jar`) ao longo de `12` réguas automatizadas no `xtask` e `139 / 139` especificações comparáveis de `tlaplus/Examples`.
 No `MCLamportMutex`, o `tlc-rs` roda **`1.24x` mais rápido** com `1` worker e **`1.87x` mais rápido** com `8` workers (`98.8%` de eficiência de ciclos).
 Em vivacidade temporal (`MCFlashWithMutexLive`), o `tlc-rs` roda **`12.81x` mais rápido** (`0.470 s` vs `6.020 s`) consumindo **`9.76x` menos RAM**.
 Em modelos de depuração interativa (`DieHard`, `252` estados), o `tlc-rs` termina **`10.8x` mais rápido** (`0.065 s` vs `0.702 s`).
@@ -24,7 +24,7 @@ Engenheiros, pipelines de CI/CD, cargas em nuvem e agentes de codificação exec
 2. **Compatibilidade Direta com `TLC 2.19` e Equivalência Byte a Byte**:
    - Aceite as flags clássicas de `tlc2.TLC` (`-config`, `-workers`, `-dfid`, `-deadlock`, `-continue`, `-coverage`, `-recover`, `-dump`, `-fp`, `-seed`).
    - Suporte todas as diretivas `.cfg` (`INIT`/`NEXT`, `SPECIFICATION`, `CONSTANT =`, `CONSTANT <-`, Model Values, `SYMMETRY`, `VIEW`, `CONSTRAINT`, `ACTION_CONSTRAINT`, `INVARIANT`, `PROPERTY`, `CHECK_DEADLOCK`, `ASSUME`).
-   - Iguale saídas, contagens de estados, fingerprints, códigos de saída e contraexemplos do `tla2tools.jar v1.7.4` nas `12` suítes de oráculo.
+   - Iguale saídas, contagens de estados, fingerprints, códigos de saída e contraexemplos do `tla2tools.jar v1.7.4` nas `12` suítes diferenciais de paridade com o Java TLC.
 3. **Alta Vazão Multi-Core, Vivacidade Temporal Rápida e Baixo Consumo de RAM**:
    - Escale sem travas em `8` núcleos com `98.8%` de eficiência de ciclos (`64` shards `AtomicFpShard` e filas `WorkerQueue` de `128 B`).
    - Verifique propriedades temporais `WF`/`SF` de `7.2x` a `23.2x` mais rápido que o TLC em Java (`SapPricingBr2027_Liveness`, `MCFlashWithMutexLive`).
@@ -42,7 +42,7 @@ Engenheiros, pipelines de CI/CD, cargas em nuvem e agentes de codificação exec
 | **Busca BFS Multi-Core de Segurança** | `3.84 s` (`MCLamportMutex`, `12`W) | **`2.05 s`** (`MCLamportMutex`, `8`W) | Tempo total **`1.87x` mais rápido** (`98.8%` de eficiência em `8` núcleos) |
 | **Vivacidade Temporal (`WF` / `SF`)** | `6.020 s` (`MCFlashWithMutexLive`); `8.936 s` (`SapPricingBr2027`) | **`0.470 s`** (`MCFlash`); **`0.385 s`** (`SapPricingBr2027`) | Busca de tableau + SCC de Tarjan **`12.81x` a `23.20x` mais rápida** |
 | **Densidade de Memória (`Peak RSS`)** | `622 – 1,408 B / estado` (`712 – 2,221 MiB` no `MCFlash`) | **`135 – 168 B / estado`** (`227.6 MiB` no `MCFlash`) | **`4.6x` a `29x` menos RAM** (VMs em nuvem `4x–8x` menores) |
-| **Paridade com o Oráculo Comportamental** | Referência oficial (`v1.7.4`, `5a47802`) | Validado lado a lado em `12` réguas `xtask` | `267/267` safety, `297/297` eval, `392/392` CLI, `27/27` liveness, `139/139` `Examples` (`0` diffs) |
+| **Paridade com a Referência Java TLC 2.19** | Referência Java TLC (`v1.7.4`, `5a47802`) | Validado lado a lado em `12` réguas `xtask` | `267/267` safety, `297/297` eval, `392/392` CLI, `27/27` liveness, `139/139` `Examples` (`0` diffs) |
 
 ---
 
@@ -51,12 +51,13 @@ Engenheiros, pipelines de CI/CD, cargas em nuvem e agentes de codificação exec
 Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base de código `v0.1.0`:
 
 - **Wiki Oficial (Edição Humana + Edição LLM por capítulo)**: [`wiki/Home.md`](wiki/Home.md) · [`wiki/Home-LLM.md`](wiki/Home-LLM.md)
-- **Paridade de oráculo e benchmark tributário brasileiro SAP (`10.800` estados)**: [`wiki/06-Oracle-Parity-And-SAP-Benchmark.md`](wiki/06-Oracle-Parity-And-SAP-Benchmark.md)
+- **Paridade com o Java TLC 2.19 e benchmarks de verificação TLA+ (`tlc-rs` vs `tla2tools.jar`)**: [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md)
+- **Exemplos guiados para desenvolvedores (`9` páginas dedicadas com decoupagem passo a passo)**: [`wiki/07-Guided-Samples-For-Developers.md`](wiki/07-Guided-Samples-For-Developers.md)
 - **Índice do vault e ordem de leitura**: [`obsidian-vault/README.md`](obsidian-vault/README.md)
 - **Arquitetura do sistema e os `11` crates do workspace**: [`obsidian-vault/01-Architecture/ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md)
 - **Flags de CLI, códigos de saída, extensões `--tlcrs-*` e `tla-seal`**: [`obsidian-vault/01-Architecture/CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md)
 - **Premissas operacionais, normalização e provas de equivalência**: [`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md)
-- **Limites declarados de plataforma e oráculo**: [`obsidian-vault/02-Verification/DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md)
+- **Limites declarados de plataforma e paridade com o Java TLC**: [`obsidian-vault/02-Verification/DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md)
 - **Progressão de escalabilidade multi-core (`Seed` até `H9`)**: [`obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md)
 - **Censo do espaço de design de performance e becos sem saída rejeitados**: [`obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md`](obsidian-vault/03-Performance/PERFORMANCE-CENSUS.md)
 - **Verificação de sistemas complexos e impacto em infraestrutura de nuvem**: [`obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md`](obsidian-vault/03-Performance/INFRASTRUCTURE-IMPACT.md)
@@ -67,13 +68,13 @@ Toda a documentação técnica segue o padrão **ASD-STE100** e reflete a base d
 
 | Dimensão | Java `tla2tools.jar` (`v1.7.4`) | `tlc-rs` (`v0.1.0`) | Referência |
 |---|---|---|---|
-| **Premissa do Port** | Implementação Java de referência (`5a47802`) | `.refs/tla2tools.jar` é o único oráculo; combinações não suportadas saem com código `2`; falhas de avaliação mapeiam para `EC` | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
+| **Premissa do Port** | Implementação Java de referência (`5a47802`) | `.refs/tla2tools.jar` é a única referência Java TLC; combinações não suportadas saem com código `2`; falhas de avaliação mapeiam para `EC` | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 | **Inicialização** | Classloading da JVM + JIT (`0.702 s` no `DieHard`) | Binário nativo AOT (`0.065 s` no `DieHard` — **`10.8x` mais rápido**) | [`PROJECT-STATUS.md`](obsidian-vault/04-Operations/PROJECT-STATUS.md) |
 | **Valores** | Objetos Java `Value` polimórficos alocados na heap | **`enum Value` de `16 B`** (`Option<Value>` de `16 B` com niche); `Bool`, `Int`, `Str`, `Interval` e `ModelValue` (`8 B`) usam `0 B` de heap | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) |
 | **Avaliador** | Nós `ActionItemList`, `ContextEnumerator` e `ValueExcept` na heap | `NextActs<'a>` na stack (`40 B` `Copy`), quantificadores de 1/2 variáveis na stack, `eval_borrowed` + `select_ref`, slots `NodeInfo`, `EXCEPT` de 1/2 níveis | [`CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md) |
 | **Hashing** | Iteração de strings UTF-16 em dois passos e arrays temporários de estado | Passo ASCII de `8 B` (`Fp64::extend_ascii_str`) e `StateMut::fingerprint_plain` sem alocação | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) |
 | **Multi-Core** | `FPSet` e filas compartilhadas sob locks da JVM e GC | Cópias `Tool` & `Action` por worker, `unshared_copy` ao roubar trabalho, `64` shards `AtomicFpShard`, `WorkerQueue` de `128 B` (**`98.8%` de eficiência**) | [`CPU-SCALING-CAMPAIGN.md`](obsidian-vault/03-Performance/CPU-SCALING-CAMPAIGN.md) |
-| **Equivalência** | Oráculo de linha de base | Polinômios `Fp64` e ordem `Tok` idênticos, `fault::replay` na thread principal, gate MD5 em `-workers 1`, `tests/pool.rs` (`1..8`W), `12` réguas | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
+| **Equivalência** | Referência Java TLC 2.19 | Polinômios `Fp64` e ordem `Tok` idênticos, `fault::replay` na thread principal, gate MD5 em `-workers 1`, `tests/pool.rs` (`1..8`W), `12` réguas | [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---
 
@@ -257,7 +258,7 @@ O `tlc-rs` preserva `100%` da saída padrão `stdout` do `TLC 2.19`, adicionando
 | `tla-check` | Executa BFS sequencial, BFS com `8` workers, DFID e liveness temporal |
 | `tla-seal` | Verifica selos de integridade SHA-256 nos textos embutidos de ajuda para LLMs |
 | `tla-cli` | Expõe a CLI `tlc-rs`, alocador slab, limites `--tlcrs-*` e histórico |
-| `xtask` | Executa dumps do oráculo, verificações de corpus e as `12` réguas de paridade |
+| `xtask` | Executa capturas da referência Java TLC, verificações de corpus e as `12` réguas de paridade |
 
 ---
 
@@ -266,7 +267,7 @@ O `tlc-rs` preserva `100%` da saída padrão `stdout` do `TLC 2.19`, adicionando
 **Júlio Fábio Chagas (`samuraisatoshi`)** governa o `tlc-rs` sob regras open-source com branch `main` protegida:
 
 - **Branch `main` Protegida**: Pushes diretos, force-pushes e exclusões de branch na `main` falham para todos os usuários, inclusive administradores.
-- **Fluxo via Fork e Pull Request**: Contribuidores fazem fork do repositório, passam em todos os gates de CI e do oráculo e seguem o [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Fluxo via Fork e Pull Request**: Contribuidores fazem fork do repositório, passam em todos os gates de CI e de paridade com o Java TLC e seguem o [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Aprovação de Code Owner**: Todo pull request exige aprovação de [`CODEOWNERS`](.github/CODEOWNERS) (`@samuraisatoshi`) e é integrado via Squash Merge.
 - **Divulgação Responsável de Segurança**: Relate defeitos de segurança de memória ou de corretude de verificação de forma privada conforme o [`SECURITY.md`](SECURITY.md).
 - **Forks e Trabalhos Derivados**: Qualquer cópia, fork ou trabalho derivado deve manter todas as atribuições de licença listadas abaixo.
@@ -282,4 +283,4 @@ O `tlc-rs` utiliza a **Licença MIT** — consulte [`LICENSE`](LICENSE) e [`NOTI
 - **Autores Upstream**: **Leslie Lamport**, **Yuan Yu**, **Markus Alexander Kuppe** e os contribuidores do [**TLA+ Tools**](https://github.com/tlaplus/tlaplus).
 
 Trabalhos derivados devem preservar os avisos de copyright e atribuição tanto de **Júlio Fábio Chagas (`samuraisatoshi`)** quanto do **TLA+ Tools**.
-O comando `xtask fetch-oracle` baixa o `tla2tools.jar` apenas como oráculo externo; este repositório não o redistribui.
+O comando `xtask fetch-oracle` baixa o `tla2tools.jar` apenas como binário externo de referência do Java TLC; este repositório não o redistribui.

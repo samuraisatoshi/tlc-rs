@@ -44,6 +44,11 @@ pub fn set_expand(expand: bool) {
     EXPAND.store(expand, Ordering::Relaxed);
 }
 
+#[inline]
+pub fn is_expand_enabled() -> bool {
+    EXPAND.load(Ordering::Relaxed)
+}
+
 /// O valor de `TLCGlobals.expand` neste momento.
 pub(crate) fn expand() -> bool {
     EXPAND.load(Ordering::Relaxed)
@@ -188,6 +193,11 @@ impl Value {
     /// elementos são conjuntos enumerados; senão a união preguiçosa.
     pub fn union_of(val: Value) -> VResult<Value> {
         union::union(val)
+    }
+
+    #[inline]
+    pub fn cached_set_enum(&self) -> Option<Arc<SetEnum>> {
+        self.lazy()?.cache().ready()
     }
 }
 

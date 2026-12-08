@@ -8,7 +8,8 @@
 const INITIAL_CAPACITY: usize = 16;
 const SHARD_SWITCH_CAPACITY: usize = 65_536;
 const HASH_MULTIPLIER: u64 = 0x9E37_79B1_85EB_CA87;
-pub const PARALLEL_FP_SHARDS: usize = 64;
+pub const PARALLEL_FP_SHARDS: usize = 1024;
+pub const PARALLEL_FP_SHIFT: u32 = 54;
 
 #[derive(Debug, Default)]
 struct FpBucket {
@@ -199,7 +200,7 @@ impl FingerprintSet {
                 let bit = mask.trailing_zeros() as usize;
                 mask &= mask - 1;
                 let fp = old_slots[(word_idx << 6) | bit];
-                let _ = buckets[(fp >> 58) as usize].put(fp);
+                let _ = buckets[(fp >> PARALLEL_FP_SHIFT) as usize].put(fp);
             }
         }
         self.buckets = Some(buckets);
@@ -210,7 +211,7 @@ impl FingerprintSet {
             self.materialize_shards();
         }
         if let Some(buckets) = &mut self.buckets {
-            let seen = buckets[(fingerprint >> 58) as usize].put(fingerprint);
+            let seen = buckets[(fingerprint >> PARALLEL_FP_SHIFT) as usize].put(fingerprint);
             if !seen {
                 self.len += 1;
             }
@@ -224,7 +225,7 @@ impl FingerprintSet {
             if self.slots.len() >= SHARD_SWITCH_CAPACITY {
                 self.promote_to_buckets();
                 let buckets = self.buckets.as_mut().expect("promoted");
-                let _ = buckets[(fingerprint >> 58) as usize].put(fingerprint);
+                let _ = buckets[(fingerprint >> PARALLEL_FP_SHIFT) as usize].put(fingerprint);
                 self.len += 1;
                 return false;
             }
@@ -239,13 +240,13 @@ impl FingerprintSet {
 
     pub fn contains(&self, fingerprint: u64) -> bool {
         if let Some(shards) = &self.sorted_shards {
-            let idx = (fingerprint >> 58) as usize;
+            let idx = (fingerprint >> PARALLEL_FP_SHIFT) as usize;
             return shards
                 .get(idx)
                 .is_some_and(|s| s.binary_search(&fingerprint).is_ok());
         }
         if let Some(buckets) = &self.buckets {
-            return buckets[(fingerprint >> 58) as usize].contains(fingerprint);
+            return buckets[(fingerprint >> PARALLEL_FP_SHIFT) as usize].contains(fingerprint);
         }
         let slot = self.find_slot(fingerprint);
         self.used_at(slot)

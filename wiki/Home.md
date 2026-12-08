@@ -29,7 +29,8 @@ Every chapter provides a **Human Edition** and a deterministic **LLM Edition** (
 | **Chapter 3** | [`03-Configuration-Global-And-Project`](./03-Configuration-Global-And-Project) | [`03-Configuration-Global-And-Project-LLM`](./03-Configuration-Global-And-Project-LLM) | Configure global user defaults, per-project workspaces, and `--tlcrs-mcp-root` security confinement. |
 | **Chapter 4** | [`04-Quick-Guide`](./04-Quick-Guide) | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | Run SANY, PlusCal, exhaustive TLC, `5W2H` telemetry, counterexample tests, and Mermaid statecharts. |
 | **Chapter 5** | [`05-Release-Governance`](./05-Release-Governance) | [`05-Release-Governance-LLM`](./05-Release-Governance-LLM) | Follow the Linux-inspired `next` -> `rc/vX.Y.Z` -> `main` branch and release train. |
-| **Chapter 6** | [`06-Oracle-Parity-And-SAP-Benchmark`](./06-Oracle-Parity-And-SAP-Benchmark) | [`06-Oracle-Parity-And-SAP-Benchmark-LLM`](./06-Oracle-Parity-And-SAP-Benchmark-LLM) | Inspect differential `tla2tools.jar` parity, `.cfg` stress directives, and the Brazilian statutory SAP tax benchmark. |
+| **Chapter 6** | [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks) | [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM) | Inspect Java TLC 2.19 (`tla2tools.jar`) reference parity, `.cfg` directives, and TLA+ model-checking benchmarks (`tlc-rs` vs Java TLC). |
+| **Chapter 7** | [`07-Guided-Samples-For-Developers`](./07-Guided-Samples-For-Developers) | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | Learn TLA+ and PlusCal without math background across nine dedicated per-sample code decompositions (`Sample-01` to `Sample-09`). |
 
 ---
 
@@ -40,4 +41,5 @@ Every chapter provides a **Human Edition** and a deterministic **LLM Edition** (
 3. Open [`03-Configuration-Global-And-Project`](./03-Configuration-Global-And-Project) to isolate project specifications with `--tlcrs-mcp-root`.
 4. Open [`04-Quick-Guide`](./04-Quick-Guide) to verify your first TLA+ or PlusCal specification in five minutes.
 5. Open [`05-Release-Governance`](./05-Release-Governance) before creating branches, Pull Requests, or release candidates.
-6. Open [`06-Oracle-Parity-And-SAP-Benchmark`](./06-Oracle-Parity-And-SAP-Benchmark) to audit `tla2tools.jar` parity and Brazilian SAP tax rules.
+6. Open [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks) to audit Java TLC 2.19 parity and TLA+ model-checking benchmarks.
+7. Open [`07-Guided-Samples-For-Developers`](./07-Guided-Samples-For-Developers) if you are a developer learning TLA+ through step-by-step code samples.

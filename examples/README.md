@@ -76,7 +76,7 @@ Whenever you create a `.cfg` file, four simple rules save hours of confusion:
 
 ---
 
-## 5. Measured Parity Against the Original Java Oracle (`tla2tools.jar v1.7.4`)
+## 5. Measured Parity Against Reference Java TLC 2.19 (`tla2tools.jar v1.7.4`)
 
 Every example was executed on both `tlc-rs` and upstream `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
 

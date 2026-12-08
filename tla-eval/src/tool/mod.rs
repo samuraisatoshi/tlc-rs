@@ -3,13 +3,16 @@
 //! Derivado de `tlc2/tool/impl/Tool.java, Spec.java e FastTool.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
+mod bitset;
 mod checks;
 mod compiled;
+mod compiled_build;
 mod contexts;
 mod enabled;
 mod enabled_unchanged;
 mod eval;
 mod eval_appl;
+mod eval_except;
 mod eval_funcs;
 mod eval_logic;
 mod eval_sets;
@@ -19,9 +22,14 @@ mod lookup;
 mod next;
 mod next_appl;
 mod next_arms;
+mod next_unchanged;
 mod range_quant;
 mod resolved;
 mod state_fp;
+mod state_ir;
+mod state_ir_compile;
+mod state_ir_inline;
+mod strict_analysis;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicI32, Ordering};

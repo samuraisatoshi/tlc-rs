@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use tla_eval::state::StateMut;
@@ -8,9 +7,10 @@ use tla_value::interval::Interval;
 use tla_value::model::ModelValue;
 use tla_value::record::Record;
 use tla_value::set_enum::SetEnum;
-use tla_value::shared::SharedList;
 use tla_value::tuple::Tuple;
 use tla_value::Value;
+
+use super::schema_cache::{fallback_dom_schema, fallback_rcd_schema, take_slab_buf, SchemaBook};
 
 const TAG_NONE: u8 = 0;
 const TAG_FALSE: u8 = 1;
@@ -27,10 +27,13 @@ const TAG_RECORD: u8 = 11;
 const TAG_FCN_INTV: u8 = 12;
 const TAG_FCN_DOM: u8 = 13;
 const TAG_SIDE: u8 = 14;
+const TAG_RECORD_SCHEMA: u8 = 15;
+const TAG_FCN_SCHEMA: u8 = 16;
 
 #[derive(Debug, Default)]
 pub struct SideTable {
     inner: Mutex<(Vec<Option<Value>>, Vec<u32>)>,
+    schemas: SchemaBook,
 }
 
 impl SideTable {
@@ -64,90 +67,6 @@ impl SideTable {
     }
 }
 
-struct RecordSchemaCache {
-    entries: Vec<(Vec<Tok>, Arc<SharedList<Tok>>)>,
-}
-
-impl RecordSchemaCache {
-    const fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
-    }
-
-    fn get_or_insert(&mut self, names: Vec<Tok>) -> Arc<SharedList<Tok>> {
-        for (key, shared) in &self.entries {
-            if key.as_slice() == names.as_slice() && Arc::strong_count(shared) <= 4096 {
-                return Arc::clone(shared);
-            }
-        }
-        let shared = Arc::new(SharedList::sealed(names.clone()));
-        if self.entries.len() >= 32 {
-            self.entries.remove(0);
-        }
-        self.entries.push((names, Arc::clone(&shared)));
-        shared
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum AtomKey {
-    Bool(bool),
-    Int(i32),
-    Str(u32),
-    Model(u32, u16, u16),
-}
-
-impl AtomKey {
-    fn from_value(v: &Value) -> Option<AtomKey> {
-        match v {
-            Value::Bool(b) => Some(AtomKey::Bool(*b)),
-            Value::Int(i) => Some(AtomKey::Int(*i)),
-            Value::Str(t) => Some(AtomKey::Str(t.get())),
-            Value::Model(m) => Some(AtomKey::Model(m.val.get(), m.index, m.ty)),
-            _ => None,
-        }
-    }
-}
-
-struct DomainSchemaCache {
-    entries: Vec<(Vec<AtomKey>, Arc<SharedList<Value>>)>,
-}
-
-impl DomainSchemaCache {
-    const fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
-    }
-
-    fn try_get_or_insert(&mut self, domain: &[Value]) -> Option<Arc<SharedList<Value>>> {
-        if domain.len() > 64 {
-            return None;
-        }
-        let mut key = Vec::with_capacity(domain.len());
-        for v in domain {
-            key.push(AtomKey::from_value(v)?);
-        }
-        for (k, shared) in &self.entries {
-            if k.as_slice() == key.as_slice() && Arc::strong_count(shared) <= 4096 {
-                return Some(Arc::clone(shared));
-            }
-        }
-        let shared = Arc::new(SharedList::sealed(domain.to_vec()));
-        if self.entries.len() >= 32 {
-            self.entries.remove(0);
-        }
-        self.entries.push((key, Arc::clone(&shared)));
-        Some(shared)
-    }
-}
-
-thread_local! {
-    static RCD_SCHEMAS: RefCell<RecordSchemaCache> = const { RefCell::new(RecordSchemaCache::new()) };
-    static DOM_SCHEMAS: RefCell<DomainSchemaCache> = const { RefCell::new(DomainSchemaCache::new()) };
-}
-
 #[inline]
 fn put_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
@@ -166,6 +85,17 @@ fn put_i32(buf: &mut Vec<u8>, v: i32) {
 #[inline]
 fn put_u64(buf: &mut Vec<u8>, v: u64) {
     buf.extend_from_slice(&v.to_le_bytes());
+}
+
+pub fn encode_raw_batch_buf(
+    items: &[(usize, u64, u32, Arc<StateMut>)],
+    side: &SideTable,
+) -> Vec<u8> {
+    let mut buf = take_slab_buf(items.len().saturating_mul(96).max(4096));
+    for (loc, fp, lvl, state) in items {
+        encode_state_record(&mut buf, *loc, *fp, *lvl, state, side);
+    }
+    buf
 }
 
 pub fn encode_state_record(
@@ -230,9 +160,21 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
             }
         }
         Value::Record(rcd) => {
-            buf.push(TAG_RECORD);
-            buf.push(u8::from(rcd.is_normalized()));
+            let is_norm = rcd.is_normalized();
             rcd.with_raw_parts(|names, values| {
+                if is_norm {
+                    if let Some(schema_id) = side.schemas.intern_rcd(rcd.shared_names_arc(), names)
+                    {
+                        buf.push(TAG_RECORD_SCHEMA);
+                        put_u32(buf, schema_id);
+                        for val in values {
+                            encode_value(buf, val, side);
+                        }
+                        return;
+                    }
+                }
+                buf.push(TAG_RECORD);
+                buf.push(u8::from(is_norm));
                 put_u32(buf, names.len() as u32);
                 for &tok in names {
                     put_u32(buf, tok.get());
@@ -254,10 +196,23 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
                     }
                 });
             } else {
-                buf.push(TAG_FCN_DOM);
-                buf.push(u8::from(fcn.is_normalized()));
+                let is_norm = fcn.is_normalized();
                 fcn.with_raw_parts(|domain, values| {
                     let dom = domain.unwrap_or(&[]);
+                    if is_norm {
+                        if let Some(dom_arc) = fcn.shared_domain_arc() {
+                            if let Some(schema_id) = side.schemas.intern_fcn(dom_arc, dom) {
+                                buf.push(TAG_FCN_SCHEMA);
+                                put_u32(buf, schema_id);
+                                for v in values {
+                                    encode_value(buf, v, side);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                    buf.push(TAG_FCN_DOM);
+                    buf.push(u8::from(is_norm));
                     put_u32(buf, dom.len() as u32);
                     for d in dom {
                         encode_value(buf, d, side);
@@ -270,6 +225,12 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
         }
         other => {
             if tla_value::lazy::is_expand_enabled() {
+                if let Value::Ext(ext) = other {
+                    if let Some(fcn_val) = ext.cached_fcn_rcd() {
+                        encode_value(buf, &fcn_val, side);
+                        return;
+                    }
+                }
                 if let Some(set) = other.cached_set_enum() {
                     encode_set_enum(buf, &set, side);
                     return;
@@ -421,6 +382,20 @@ fn decode_value_with_tag(reader: &mut Reader<'_>, tag: u8, side: &SideTable) -> 
                 Value::Tuple(Arc::new(Tuple { elems }))
             }
         }
+        TAG_RECORD_SCHEMA => {
+            let schema_id = reader.read_u32();
+            let shared_names = side.schemas.resolve_rcd(schema_id);
+            let len = shared_names.len();
+            let mut values = Vec::with_capacity(len);
+            for _ in 0..len {
+                values.push(decode_value(reader, side));
+            }
+            Value::Record(Arc::new(Record::with_shared_names(
+                shared_names,
+                values,
+                true,
+            )))
+        }
         TAG_RECORD => {
             let is_norm = reader.read_u8() != 0;
             let len = reader.read_u32() as usize;
@@ -433,8 +408,7 @@ fn decode_value_with_tag(reader: &mut Reader<'_>, tag: u8, side: &SideTable) -> 
                 values.push(decode_value(reader, side));
             }
             if is_norm {
-                let shared_names =
-                    RCD_SCHEMAS.with(|cache| cache.borrow_mut().get_or_insert(names));
+                let shared_names = fallback_rcd_schema(names);
                 Value::Record(Arc::new(Record::with_shared_names(
                     shared_names,
                     values,
@@ -457,6 +431,18 @@ fn decode_value_with_tag(reader: &mut Reader<'_>, tag: u8, side: &SideTable) -> 
                 values,
             )))
         }
+        TAG_FCN_SCHEMA => {
+            let schema_id = reader.read_u32();
+            let shared_dom = side.schemas.resolve_fcn(schema_id);
+            let len = shared_dom.len();
+            let mut values = Vec::with_capacity(len);
+            for _ in 0..len {
+                values.push(decode_value(reader, side));
+            }
+            Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
+                shared_dom, values, true,
+            )))
+        }
         TAG_FCN_DOM => {
             let is_norm = reader.read_u8() != 0;
             let len = reader.read_u32() as usize;
@@ -469,9 +455,7 @@ fn decode_value_with_tag(reader: &mut Reader<'_>, tag: u8, side: &SideTable) -> 
                 values.push(decode_value(reader, side));
             }
             if is_norm {
-                if let Some(shared_dom) =
-                    DOM_SCHEMAS.with(|cache| cache.borrow_mut().try_get_or_insert(&domain))
-                {
+                if let Some(shared_dom) = fallback_dom_schema(&domain) {
                     return Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
                         shared_dom, values, true,
                     )));

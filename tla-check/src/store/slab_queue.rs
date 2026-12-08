@@ -3,7 +3,10 @@ use std::sync::Arc;
 
 use tla_eval::state::StateMut;
 
-use super::slab_spill::{DiskSlabMeta, EncodedSlab, RamSlabBudget, SpillFile, SLAB_TARGET_BYTES};
+use super::schema_cache::{recycle_slab_buf, take_slab_buf};
+use super::slab_spill::{
+    DiskSlabMeta, EncodedSlab, RamSlabBudget, SpillFile, DISK_STD_SLOT_BYTES, SLAB_TARGET_BYTES,
+};
 use super::state_codec::{decode_slab_records, encode_state_record, scan_slab_locs, SideTable};
 
 const HOT_DIRECT_CAP: usize = 64;
@@ -89,6 +92,15 @@ impl SlabQueue {
         self.disk_fifo.len()
     }
 
+    #[inline]
+    pub fn prefers_encoded(&self) -> bool {
+        self.total_len >= HOT_DIRECT_CAP
+            || !self.ram_head.is_empty()
+            || !self.disk_fifo.is_empty()
+            || !self.ram_tail.is_empty()
+            || self.open_tail.is_some()
+    }
+
     pub fn front_level(&self) -> Option<u32> {
         if let Some(item) = self.front_hot.front() {
             return Some(item.2);
@@ -147,6 +159,58 @@ impl SlabQueue {
         self.flush_open_if_head_starved();
     }
 
+    pub fn enqueue_pre_encoded(&mut self, level: u32, count: usize, bytes: Vec<u8>) {
+        if count == 0 {
+            recycle_slab_buf(bytes);
+            return;
+        }
+        if let Some(cur_front) = self.front_level() {
+            if level < cur_front {
+                if self.front_hot.is_empty() {
+                    self.budget.force_acquire();
+                    self.ram_head.push_front(EncodedSlab {
+                        bytes,
+                        count,
+                        level,
+                    });
+                    self.total_len += count;
+                } else {
+                    let decoded = decode_slab_records(&bytes, count, &self.side);
+                    recycle_slab_buf(bytes);
+                    self.push_front_batch(decoded);
+                }
+                return;
+            }
+        }
+        self.total_len += count;
+        if let Some(open) = self.open_tail.as_mut() {
+            if open.level == level && open.bytes.len() + bytes.len() <= DISK_STD_SLOT_BYTES {
+                open.bytes.extend_from_slice(&bytes);
+                open.count += count;
+                recycle_slab_buf(bytes);
+                if open.bytes.len() >= SLAB_TARGET_BYTES {
+                    self.seal_open_tail();
+                }
+                self.flush_open_if_head_starved();
+                return;
+            }
+        }
+        self.seal_open_tail();
+        self.open_tail = Some(EncodedSlab {
+            bytes,
+            count,
+            level,
+        });
+        if self
+            .open_tail
+            .as_ref()
+            .is_some_and(|open| open.bytes.len() >= SLAB_TARGET_BYTES)
+        {
+            self.seal_open_tail();
+        }
+        self.flush_open_if_head_starved();
+    }
+
     pub fn push_front_batch(&mut self, items: Vec<RawQueueEntry>) {
         let count = items.len();
         for item in items.into_iter().rev() {
@@ -165,7 +229,7 @@ impl SlabQueue {
             self.seal_open_tail();
         }
         let open = self.open_tail.get_or_insert_with(|| EncodedSlab {
-            bytes: Vec::with_capacity(SLAB_TARGET_BYTES + 512),
+            bytes: take_slab_buf(SLAB_TARGET_BYTES + 1024),
             count: 0,
             level,
         });

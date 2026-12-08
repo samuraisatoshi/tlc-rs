@@ -5,8 +5,8 @@ use tla_eval::action::Action;
 use tla_eval::tool::Tool;
 
 use crate::store::{
-    AtomicFpShard, FingerprintSet, OutDegree, PoppedWork, RamSlabBudget, SideTable, SlabQueue,
-    TraceLog,
+    encode_raw_batch_buf, AtomicFpShard, FingerprintSet, OutDegree, PoppedWork, RamSlabBudget,
+    SideTable, SlabQueue, TraceLog,
 };
 
 use super::fault::Fault;
@@ -40,6 +40,7 @@ impl<T> std::ops::Deref for CachePadded<T> {
 pub(super) struct WorkerQueue {
     pub(super) queue: Mutex<SlabQueue>,
     pub(super) front_level: AtomicU32,
+    pub(super) prefer_encoded: AtomicBool,
 }
 
 impl WorkerQueue {
@@ -47,13 +48,16 @@ impl WorkerQueue {
         WorkerQueue {
             queue: Mutex::new(SlabQueue::new(budget, side)),
             front_level: AtomicU32::new(u32::MAX),
+            prefer_encoded: AtomicBool::new(false),
         }
     }
 
     #[inline]
-    fn refresh_front(q: &SlabQueue, front_level: &AtomicU32) {
+    pub(super) fn refresh_state(&self, q: &SlabQueue) {
         let lvl = q.front_level().unwrap_or(u32::MAX);
-        front_level.store(lvl, Ordering::Release);
+        self.prefer_encoded
+            .store(q.prefers_encoded(), Ordering::Relaxed);
+        self.front_level.store(lvl, Ordering::Release);
     }
 }
 
@@ -133,7 +137,7 @@ impl Shared {
             self.inflight.fetch_add(count, Ordering::SeqCst);
             self.queue_len.fetch_sub(count, Ordering::Relaxed);
         }
-        WorkerQueue::refresh_front(&q, &wq.front_level);
+        wq.refresh_state(&q);
         drop(q);
         work
     }
@@ -252,10 +256,24 @@ impl Shared {
         if count > 0 {
             let raw_items: Vec<_> = entries.into_iter().map(Entry::into_raw).collect();
             let wq = &self.queues[worker_id];
-            let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
-            q.enqueue_batch(raw_items);
-            WorkerQueue::refresh_front(&q, &wq.front_level);
-            drop(q);
+            let first_lvl = raw_items[0].2;
+            let cur_front = wq.front_level.load(Ordering::Acquire);
+            let can_pre_encode = wq.prefer_encoded.load(Ordering::Relaxed)
+                && (cur_front == u32::MAX || first_lvl >= cur_front)
+                && raw_items.iter().all(|it| it.2 == first_lvl);
+            if can_pre_encode {
+                let encoded = encode_raw_batch_buf(&raw_items, &self.slab_side);
+                drop(raw_items);
+                let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+                q.enqueue_pre_encoded(first_lvl, count, encoded);
+                wq.refresh_state(&q);
+                drop(q);
+            } else {
+                let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
+                q.enqueue_batch(raw_items);
+                wq.refresh_state(&q);
+                drop(q);
+            }
             self.queue_len.fetch_add(count, Ordering::Relaxed);
         }
         let prev_inflight = if done > 0 {
@@ -279,7 +297,7 @@ impl Shared {
         let wq = &self.queues[worker_id];
         let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.push_front_batch(raw_items);
-        WorkerQueue::refresh_front(&q, &wq.front_level);
+        wq.refresh_state(&q);
         drop(q);
         self.queue_len.fetch_add(count, Ordering::Relaxed);
         let prev = self.inflight.fetch_sub(count, Ordering::SeqCst);
@@ -289,12 +307,13 @@ impl Shared {
         }
     }
 
-    pub(super) fn publish(&self) {
-        tla_eval::modules::publish_counts(tla_eval::modules::Counts {
+    #[inline]
+    pub(super) fn snapshot_counts(&self) -> tla_eval::modules::Counts {
+        tla_eval::modules::Counts {
             diameter: i64::from(self.max_level.load(Ordering::Relaxed)),
             distinct: self.distinct.load(Ordering::Relaxed) as i64,
             queue: self.queue_len.load(Ordering::Relaxed) as i64,
-        });
+        }
     }
 
     pub(super) fn is_pause_stop(pause_req: bool) -> bool {

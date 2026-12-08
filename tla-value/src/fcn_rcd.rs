@@ -100,6 +100,11 @@ impl FcnRcd {
         self.norm.load(Ordering::Acquire)
     }
 
+    #[inline]
+    pub fn shared_domain_arc(&self) -> Option<&Arc<SharedList<Value>>> {
+        self.domain.as_ref()
+    }
+
     /// Os valores, com a leitura que o estado da função permite: sem trava quando ela está
     /// normalizada (design D3), com a trava quando ainda pode mudar.
     #[inline]

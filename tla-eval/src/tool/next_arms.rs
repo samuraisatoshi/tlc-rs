@@ -277,22 +277,19 @@ impl ToolInner {
         nss: Next,
     ) -> VResult<()> {
         let args = &self.sema.op_appl(pred).operands;
-        if !crate::callstack::recording_threads() && !crate::coverage::enabled() {
-            if let Some((v, slot)) = self.info(args[0]).and_then(|i| i.appl_var_slot) {
-                if !c.may_bind(v) {
-                    if let Some(Some(v0)) = s0.value_ref_at(slot as usize) {
-                        if !matches!(v0, Value::Ext(_)) {
-                            if let Some(lit) = self.info(args[1]).and_then(|i| i.literal.as_ref()) {
-                                return if v0.equals(lit)? {
-                                    self.get_next_states_acts(action, acts, s0, s1, nss)
-                                } else {
-                                    Ok(())
-                                };
-                            }
-                        }
-                    }
+        if let Some(lhs_ref) = self.eval_borrowed(args[0], c, s0, Some(s1), eval_control::CLEAR)? {
+            let eq = match self.eval_borrowed(args[1], c, s0, Some(s1), eval_control::CLEAR)? {
+                Some(rhs_ref) => lhs_ref.equals(rhs_ref)?,
+                None => {
+                    let rval = self.eval(args[1], c, s0, Some(s1), eval_control::CLEAR)?;
+                    lhs_ref.equals(&rval)?
                 }
-            }
+            };
+            return if eq {
+                self.get_next_states_acts(action, acts, s0, s1, nss)
+            } else {
+                Ok(())
+            };
         }
         let fast_var = self
             .info(args[0])
@@ -359,24 +356,28 @@ impl ToolInner {
         nss: Next,
     ) -> VResult<()> {
         let args = &self.sema.op_appl(pred).operands;
-        if !crate::callstack::recording_threads() && !crate::coverage::enabled() {
-            if let Some((v, slot)) = self.info(args[0]).and_then(|i| i.appl_var_slot) {
-                if !c.may_bind(v) {
-                    if let Some(Some(v0)) = s0.value_ref_at(slot as usize) {
-                        if !matches!(v0, Value::Ext(_)) {
-                            if let Some(bs) = self.rhs_bit_set(args[1], c) {
-                                if let Some(hit) = bs.contains(v0) {
-                                    return if hit {
-                                        self.get_next_states_acts(action, acts, s0, s1, nss)
-                                    } else {
-                                        Ok(())
-                                    };
-                                }
-                            }
-                        }
-                    }
+        if let Some(lhs_ref) = self.eval_borrowed(args[0], c, s0, Some(s1), eval_control::CLEAR)? {
+            if let Some(bs) = self.rhs_bit_set(args[1], c) {
+                if let Some(hit) = bs.contains(lhs_ref) {
+                    return if hit {
+                        self.get_next_states_acts(action, acts, s0, s1, nss)
+                    } else {
+                        Ok(())
+                    };
                 }
             }
+            let member = match self.eval_borrowed(args[1], c, s0, Some(s1), eval_control::CLEAR)? {
+                Some(rhs_ref) => rhs_ref.member(lhs_ref)?,
+                None => {
+                    let rval = self.eval(args[1], c, s0, Some(s1), eval_control::CLEAR)?;
+                    rval.member(lhs_ref)?
+                }
+            };
+            return if member {
+                self.get_next_states_acts(action, acts, s0, s1, nss)
+            } else {
+                Ok(())
+            };
         }
         let fast_var = self
             .info(args[0])
@@ -486,6 +487,40 @@ impl ToolInner {
         s1: &mut State,
         nss: Next,
     ) -> VResult<()> {
+        if let Some(info) = self.info(pred) {
+            let op = info.opcode();
+            if op == OPCODE_NOTEQ {
+                let args = &self.sema.op_appl(pred).operands;
+                if let Some(l) =
+                    self.eval_borrowed(args[0], c, s0, Some(s1), eval_control::CLEAR)?
+                {
+                    if let Some(r) =
+                        self.eval_borrowed(args[1], c, s0, Some(s1), eval_control::CLEAR)?
+                    {
+                        return if !l.equals(r)? {
+                            self.get_next_states_acts(action, acts, s0, s1, nss)
+                        } else {
+                            Ok(())
+                        };
+                    }
+                }
+            } else if op == OPCODE_NOTIN {
+                let args = &self.sema.op_appl(pred).operands;
+                if let Some(l) =
+                    self.eval_borrowed(args[0], c, s0, Some(s1), eval_control::CLEAR)?
+                {
+                    if let Some(bs) = self.rhs_bit_set(args[1], c) {
+                        if let Some(hit) = bs.contains(l) {
+                            return if !hit {
+                                self.get_next_states_acts(action, acts, s0, s1, nss)
+                            } else {
+                                Ok(())
+                            };
+                        }
+                    }
+                }
+            }
+        }
         let bval = self.eval(pred, c, s0, Some(s1), eval_control::CLEAR)?;
         let Value::Bool(flag) = bval else {
             return fail_params(

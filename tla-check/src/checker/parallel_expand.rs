@@ -27,7 +27,6 @@ pub(super) fn expand(
         entry.fingerprint,
         entry.level,
     )));
-    shared.publish();
     let state = State::Mut(Arc::clone(&entry.state));
     let mut adapter = Adapter {
         shared,

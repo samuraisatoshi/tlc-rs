@@ -169,6 +169,9 @@ impl ToolInner {
             }
             let mut best_idx: Option<usize> = None;
             'next_perm: for (p_idx, perm) in perms.iter().enumerate() {
+                if perm.is_identity() {
+                    continue;
+                }
                 let best_perm = best_idx.map(|i| &perms[i]);
                 for slot in slots {
                     let orig = slot.as_ref().expect("verified slot");

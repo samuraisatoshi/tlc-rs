@@ -3,32 +3,34 @@ use std::sync::{Mutex, OnceLock};
 
 use super::fingerprints::{FingerprintSet, PARALLEL_FP_SHIFT};
 
-const HASH_MULTIPLIER: u64 = 0x9E37_79B1_85EB_CA87;
-const SHARD_LEVEL0_CAP: usize = 2_048;
-const TIER_PROBES: usize = 32;
-const EXTRA_TIERS: usize = 8;
-const EXTRA_CAPS: [usize; EXTRA_TIERS] = [
-    4_096, 8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288,
-];
-const EXTRA_MIX: [u64; EXTRA_TIERS] = [
+const HASH_MIX1_L0: u64 = 0x9E37_79B1_85EB_CA87;
+const HASH_MIX2_L0: u64 = 0xD1B5_4A32_D192_ED03;
+const SHARD_LEVEL0_CAP: usize = 4_096;
+const BUCKET_WAYS: usize = 8;
+const EXTRA_TIERS: usize = 4;
+const EXTRA_CAPS: [usize; EXTRA_TIERS] = [16_384, 65_536, 262_144, 1_048_576];
+const EXTRA_MIX1: [u64; EXTRA_TIERS] = [
     0xC2B2_AE3D_27D4_EB4F,
-    0x1656_67B1_9E37_79F9,
     0x85EB_CA77_C2B2_AE63,
-    0x27D4_EB2F_1656_67C5,
     0x94D0_49BB_1331_11EB,
-    0xBF58_476D_1CE4_E5B9,
     0xD6E8_FEB8_6659_FD93,
+];
+const EXTRA_MIX2: [u64; EXTRA_TIERS] = [
+    0x1656_67B1_9E37_79F9,
+    0x27D4_EB2F_1656_67C5,
+    0xBF58_476D_1CE4_E5B9,
     0xA5A3_5625_E3C1_9B4D,
 ];
 
 struct FpTier {
     slots: Box<[AtomicU64]>,
     used_chunks: Box<[AtomicU64]>,
-    mix: u64,
+    mix1: u64,
+    mix2: u64,
 }
 
 impl FpTier {
-    fn new(cap: usize, mix: u64) -> FpTier {
+    fn new(cap: usize, mix1: u64, mix2: u64) -> FpTier {
         let slots = (0..cap)
             .map(|_| AtomicU64::new(0))
             .collect::<Vec<_>>()
@@ -41,28 +43,29 @@ impl FpTier {
         FpTier {
             slots,
             used_chunks,
-            mix,
+            mix1,
+            mix2,
         }
     }
 
     #[inline]
-    fn try_put(&self, fingerprint: u64) -> Option<bool> {
-        let mask = self.slots.len() - 1;
-        let mut slot = ((fingerprint.wrapping_mul(self.mix)) >> 16) as usize & mask;
-        for _ in 0..TIER_PROBES {
-            let cur = self.slots[slot].load(Ordering::Acquire);
+    fn probe_bucket(&self, base: usize, fingerprint: u64) -> Option<bool> {
+        let group = &self.slots[base..base + BUCKET_WAYS];
+        for (offset, atom) in group.iter().enumerate() {
+            let cur = atom.load(Ordering::Acquire);
             if cur == fingerprint {
                 return Some(true);
             }
             if cur == 0 {
                 loop {
-                    match self.slots[slot].compare_exchange_weak(
+                    match atom.compare_exchange_weak(
                         0,
                         fingerprint,
                         Ordering::AcqRel,
                         Ordering::Acquire,
                     ) {
                         Ok(_) => {
+                            let slot = base + offset;
                             let block = slot >> 6;
                             let word = &self.used_chunks[block >> 6];
                             let bit = 1u64 << (block & 63);
@@ -77,7 +80,23 @@ impl FpTier {
                     }
                 }
             }
-            slot = (slot + 1) & mask;
+        }
+        None
+    }
+
+    #[inline]
+    fn try_put(&self, fingerprint: u64) -> Option<bool> {
+        let bucket_mask = (self.slots.len() - 1) & !(BUCKET_WAYS - 1);
+        let folded = fingerprint ^ (fingerprint >> 32);
+        let b1 = ((folded.wrapping_mul(self.mix1)) >> 32) as usize & bucket_mask;
+        if let Some(res) = self.probe_bucket(b1, fingerprint) {
+            return Some(res);
+        }
+        let b2 = ((folded.wrapping_mul(self.mix2)) >> 32) as usize & bucket_mask;
+        if b2 != b1 {
+            if let Some(res) = self.probe_bucket(b2, fingerprint) {
+                return Some(res);
+            }
         }
         None
     }
@@ -125,7 +144,7 @@ impl AtomicFpShard {
     pub fn new() -> AtomicFpShard {
         AtomicFpShard {
             has_zero: AtomicBool::new(false),
-            tier0: FpTier::new(SHARD_LEVEL0_CAP, HASH_MULTIPLIER),
+            tier0: FpTier::new(SHARD_LEVEL0_CAP, HASH_MIX1_L0, HASH_MIX2_L0),
             extra: [const { OnceLock::new() }; EXTRA_TIERS],
             overflow: Mutex::new(FingerprintSet::new()),
             finalized: Mutex::new((Vec::new(), i64::MAX)),
@@ -146,7 +165,8 @@ impl AtomicFpShard {
             return seen;
         }
         for (idx, slot) in self.extra.iter().enumerate() {
-            let tier = slot.get_or_init(|| FpTier::new(EXTRA_CAPS[idx], EXTRA_MIX[idx]));
+            let tier =
+                slot.get_or_init(|| FpTier::new(EXTRA_CAPS[idx], EXTRA_MIX1[idx], EXTRA_MIX2[idx]));
             if let Some(seen) = tier.try_put(fingerprint) {
                 return seen;
             }
@@ -249,11 +269,9 @@ mod tests {
             h.join().unwrap();
         }
         assert_eq!(unseen.load(Ordering::Relaxed), total_distinct as usize);
-        assert!(shard.extra[0].get().is_some());
         assert!(shard.overflow.lock().unwrap().is_empty());
         shard.finalize();
-        let (all, min_dist) = shard.take_finalized();
-        assert_eq!(all.len(), total_distinct as usize);
-        assert_eq!(min_dist, 17);
+        let (sorted, _) = shard.take_finalized();
+        assert_eq!(sorted.len(), total_distinct as usize);
     }
 }

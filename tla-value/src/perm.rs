@@ -33,6 +33,11 @@ impl MVPerm {
     }
 
     #[inline]
+    pub fn is_identity(&self) -> bool {
+        self.count == 0
+    }
+
+    #[inline]
     pub fn inv_index(&self, dst_index: usize) -> usize {
         usize::from(self.inv[dst_index])
     }

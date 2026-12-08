@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use tla_eval::action::Action;
 
@@ -34,12 +34,8 @@ impl Checker {
             item.state = Arc::new(item.state.unshared_copy());
             let wq = &queues[i % threads];
             let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
-            let empty_before = q.is_empty();
-            let item_lvl = item.level;
             q.enqueue(item.into_raw());
-            if empty_before {
-                wq.front_level.store(item_lvl, Ordering::Release);
-            }
+            wq.refresh_state(&q);
         }
         let shared = Arc::new(Shared {
             tool: Arc::clone(&self.tool),
@@ -75,12 +71,13 @@ impl Checker {
         let (sender, receiver) = std::sync::mpsc::channel();
         let mut handles = Vec::with_capacity(threads);
         for index in 0..threads {
-            let shared = Arc::clone(&shared);
+            let shared_ref = Arc::clone(&shared);
+            let weak_shared = Arc::downgrade(&shared);
             let sender = sender.clone();
             let handle = std::thread::Builder::new()
                 .name(format!("tla-worker-{index}"))
                 .stack_size(WORKER_STACK_BYTES)
-                .spawn(move || worker(index, &shared, &sender))
+                .spawn(move || worker(index, &shared_ref, weak_shared, &sender))
                 .expect("criar a thread da busca");
             handles.push(handle);
         }
@@ -135,6 +132,7 @@ impl Checker {
 fn worker(
     worker_id: usize,
     shared: &Shared,
+    weak_shared: Weak<Shared>,
     sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
 ) {
     tla_eval::vars::install(shared.variables.clone());
@@ -154,10 +152,15 @@ fn worker(
     tla_eval::modules::set_fp64(Arc::clone(&tool.fp64));
     tla_msg::sink::set_warnings(shared.warnings);
     tla_eval::modules::install_checker();
+    tla_eval::modules::install_counts_provider(Arc::new(move || {
+        weak_shared
+            .upgrade()
+            .map(|s| s.snapshot_counts())
+            .unwrap_or_default()
+    }));
     tla_eval::modules::set_random_seed(shared.seed);
     tla_eval::modules::set_random_worker(true);
     let mut local = OutDegree::new();
-    let mut prev_state: Option<Arc<tla_eval::state::StateMut>> = None;
     'search: loop {
         if shared.stop.load(Ordering::Acquire) {
             break;
@@ -178,7 +181,6 @@ fn worker(
         let mut done_since_commit = 0usize;
         let mut generated_since_commit = 0u64;
         while let Some(entry) = rest.next() {
-            let _ = prev_state.replace(Arc::clone(&entry.state));
             let (pending, added, drop_last_pending, aborted) = expand(
                 shared,
                 &tool,

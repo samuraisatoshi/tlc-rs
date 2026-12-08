@@ -252,8 +252,16 @@ impl ToolInner {
     ) -> VResult<Value> {
         match args {
             [only] => {
+                let maybe_method = MethodValue::of(value);
+                if let Some(method) = maybe_method {
+                    if let Some(arg_ref) = self.eval_borrowed(*only, c, s0, s1, control)? {
+                        if let Some(result) = method.fast_unary(arg_ref) {
+                            return Ok(result);
+                        }
+                    }
+                }
                 let arg = self.eval(*only, c, s0, s1, control)?;
-                if let Some(method) = MethodValue::of(value) {
+                if let Some(method) = maybe_method {
                     if let Some(result) = method.fast_unary(&arg) {
                         return Ok(result);
                     }
@@ -261,9 +269,24 @@ impl ToolInner {
                 value.apply_args_with(std::slice::from_ref(&arg), control)
             }
             [first, second] => {
+                let maybe_method = MethodValue::of(value);
+                if let Some(method) = maybe_method {
+                    if let Some(l_ref) = self.eval_borrowed(*first, c, s0, s1, control)? {
+                        if let Some(r_ref) = self.eval_borrowed(*second, c, s0, s1, control)? {
+                            if let Some(result) = method.fast_binary(l_ref, r_ref) {
+                                return Ok(result);
+                            }
+                        }
+                        let right = self.eval(*second, c, s0, s1, control)?;
+                        if let Some(result) = method.fast_binary(l_ref, &right) {
+                            return Ok(result);
+                        }
+                        return value.apply_args_with(&[l_ref.clone(), right], control);
+                    }
+                }
                 let left = self.eval(*first, c, s0, s1, control)?;
                 let right = self.eval(*second, c, s0, s1, control)?;
-                if let Some(method) = MethodValue::of(value) {
+                if let Some(method) = maybe_method {
                     if let Some(result) = method.fast_binary(&left, &right) {
                         return Ok(result);
                     }

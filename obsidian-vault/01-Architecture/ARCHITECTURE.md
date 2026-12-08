@@ -1,8 +1,8 @@
 ---
 title: System Architecture and Crate Reference
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # System Architecture
@@ -58,19 +58,19 @@ updated: 2026-12-04
 ## 5. Zero-Allocation Hot-Path Evaluator (`tla-eval`)
 
 - **Pre-resolved `NodeInfo` & IR**: `Resolved` (`tla-eval/src/tool/resolved.rs`) caches built-in opcodes, state variable slots, `BitSet64` membership masks, `StateIr`, and `compiled::Ir` with operator/`LET`/`CASE` inlining (`tool/compiled.rs`, `tool/state_ir.rs`).
-- **Positional `u64` bitmasks**: `StateMut.assigned_mask: u64` tracks assigned primed slots in `1` CPU word (`<= 64` variables), paired with a two-mask `u64` `LET` dependency DAG cache (`let_pure_mask` and `let_strict_mask`).
+- **Positional `u64` bitmasks**: `StateMut.assigned_mask: u64` tracks assigned primed slots in `1` word, paired with dual `u64` `LET` DAG masks (`let_pure_mask`, `let_strict_mask`).
 - **Stack action continuations**: `NextActs<'a>` (`tla-eval/src/tool/next.rs`, `Copy`, `40 B`) chains `/\` and `UNCHANGED` slices on the call stack without heap nodes.
 - **Direct quantifier loops**: `tla-eval/src/tool/range_quant.rs` iterates 1-variable and 2-variable quantifiers directly on the stack without `ContextEnumerator` heap allocations.
 - **Borrowed lookups**: `eval_borrowed`, `Context::lookup_ref`, and `FcnRcd::select_ref` borrow `&Value` from states, contexts, and `Resolved` constants without `Arc` clones.
-- **Direct `EXCEPT`**: `tla-eval` executes 1-level and 2-level `EXCEPT` updates on `FcnRcd` without allocating path vectors or `ValueExcept` wrappers.
+- **Direct copy-on-write `EXCEPT`**: `tla-eval` executes 1-level and 2-level multi-clause `EXCEPT` updates in place via `Arc::get_mut` and `Spin::get_mut` without allocating path vectors or `ValueExcept` wrappers.
 - **Allocation-free state hashing**: `StateMut::fingerprint_plain` (`tla-eval/src/state.rs`) hashes `&self.values` in place without temporary `Vec<Value>` buffers.
 
 ## 6. Sequential, Parallel, and Temporal Search (`tla-check`)
 
 - **Worker pool & parallel coverage**: `pool.rs` configures worker threads (`-workers N|auto`, `TLARS_WORKERS`) with `512 MiB` worker stacks and lock-free per-worker `-coverage` action counters.
 - **Per-worker unsharing**: Each worker clones independent `Tool` (`Tool::worker_copy`) and `Action` contexts (`Action::unshared_copy`).
-- **Bounded `SlabQueue` & disk spill**: `SlabQueue` (`tla-check/src/store/slab_queue.rs`) bounds in-RAM BFS frontier slabs to `256 MiB` (`4 MiB` slabs) and spills cold slabs to recycled disk files while `PagedTraceLog` records parent links in `14 B` per state.
+- **Bounded `SlabQueue` & `SchemaBook`**: `SlabQueue` (`slab_queue.rs`) pre-encodes batches via `SchemaBook` (`state_codec.rs`), caps RAM (`384 MiB`), spills via `pread`/`pwrite`, and logs `14 B` `PagedTraceLog` links.
 - **State unsharing on steal**: Workers call `StateMut::unshared_copy` when stealing entries across threads to prevent cross-core `Arc` refcount contention.
-- **Lock-free fingerprint shards**: `AtomicFpShard` (`tla-check/src/store/fingerprints.rs`) partitions fingerprints across `1,024` shards by `fp >> 54` using `Relaxed` reads and `CAS` inserts.
+- **Lock-free `2`-choice fingerprint shards**: `AtomicFpShard` (`tla-check/src/store/fp_shard.rs`) partitions fingerprints across `1,024` shards by `fp >> 54` using `64 B` cache-line-aligned `2`-choice `8`-way buckets and `4x` tier growth.
 - **Deterministic fault replay**: On any invariant, action-property, or deadlock violation, `fault::replay` (`tla-check/src/checker/fault.rs`) replays the trace sequentially on the main thread.
 - **Temporal liveness**: `tla-check/src/liveness/` constructs the temporal tableau product graph and checks `WF`/`SF` fairness over strongly connected components (`SCC`).

@@ -277,6 +277,23 @@ impl ToolInner {
         nss: Next,
     ) -> VResult<()> {
         let args = &self.sema.op_appl(pred).operands;
+        if !crate::callstack::recording_threads() && !crate::coverage::enabled() {
+            if let Some((v, slot)) = self.info(args[0]).and_then(|i| i.appl_var_slot) {
+                if !c.may_bind(v) {
+                    if let Some(Some(v0)) = s0.value_ref_at(slot as usize) {
+                        if !matches!(v0, Value::Ext(_)) {
+                            if let Some(lit) = self.info(args[1]).and_then(|i| i.literal.as_ref()) {
+                                return if v0.equals(lit)? {
+                                    self.get_next_states_acts(action, acts, s0, s1, nss)
+                                } else {
+                                    Ok(())
+                                };
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let fast_var = self
             .info(args[0])
             .and_then(|info| info.primed_var_slot)
@@ -342,6 +359,25 @@ impl ToolInner {
         nss: Next,
     ) -> VResult<()> {
         let args = &self.sema.op_appl(pred).operands;
+        if !crate::callstack::recording_threads() && !crate::coverage::enabled() {
+            if let Some((v, slot)) = self.info(args[0]).and_then(|i| i.appl_var_slot) {
+                if !c.may_bind(v) {
+                    if let Some(Some(v0)) = s0.value_ref_at(slot as usize) {
+                        if !matches!(v0, Value::Ext(_)) {
+                            if let Some(bs) = self.rhs_bit_set(args[1], c) {
+                                if let Some(hit) = bs.contains(v0) {
+                                    return if hit {
+                                        self.get_next_states_acts(action, acts, s0, s1, nss)
+                                    } else {
+                                        Ok(())
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let fast_var = self
             .info(args[0])
             .and_then(|info| info.primed_var_slot)

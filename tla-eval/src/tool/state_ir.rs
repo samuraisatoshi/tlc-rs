@@ -5,8 +5,11 @@ use tla_value::Value;
 
 use crate::state::State;
 use crate::tool::bitset::BitSet64;
+use crate::tool::state_ir_inline::{
+    eval_quant, select_compound_ref, select_record_ref, slots_unchanged,
+};
 
-pub(super) const MAX_REGS: usize = 8;
+pub(super) const MAX_REGS: usize = 24;
 
 #[inline]
 pub(super) fn sym_bit(nid: Nid) -> u64 {
@@ -32,6 +35,15 @@ pub(super) enum BoolIr {
     Implies(Box<BoolIr>, Box<BoolIr>),
     Equiv(Box<BoolIr>, Box<BoolIr>),
     If(Box<BoolIr>, Box<BoolIr>, Box<BoolIr>),
+    Case {
+        arms: Box<[(BoolIr, BoolIr)]>,
+        other: Option<Box<BoolIr>>,
+    },
+    Let {
+        reg: u8,
+        val: Box<ValIr>,
+        body: Box<BoolIr>,
+    },
     Eq(Box<ValIr>, Box<ValIr>),
     Neq(Box<ValIr>, Box<ValIr>),
     In(Box<ValIr>, Box<ValIr>),
@@ -80,7 +92,17 @@ pub(super) enum ValIr {
     Reg(u8),
     StateVar(u16),
     PrimedVar(u16),
+    FromBool(Box<BoolIr>),
     If(Box<BoolIr>, Box<ValIr>, Box<ValIr>),
+    Case {
+        arms: Box<[(BoolIr, ValIr)]>,
+        other: Option<Box<ValIr>>,
+    },
+    Let {
+        reg: u8,
+        val: Box<ValIr>,
+        body: Box<ValIr>,
+    },
     FcnApply(Box<ValIr>, Box<ValIr>),
     RcdSelect(Box<ValIr>, Tok),
     Add(Box<ValIr>, Box<ValIr>),
@@ -94,13 +116,13 @@ pub(super) enum ValIr {
     Interval(Box<ValIr>, Box<ValIr>),
 }
 
-struct EvalEnv<'a> {
-    s0: &'a State,
-    s1: Option<&'a State>,
-    regs: [Value; MAX_REGS],
+pub(super) struct EvalEnv<'a> {
+    pub(super) s0: &'a State,
+    pub(super) s1: Option<&'a State>,
+    pub(super) regs: [Value; MAX_REGS],
 }
 
-enum RefOrOwned<'a> {
+pub(super) enum RefOrOwned<'a> {
     Ref(&'a Value),
     Owned(Value),
 }
@@ -119,7 +141,7 @@ impl<'a> std::ops::Deref for RefOrOwned<'a> {
 
 impl<'a> RefOrOwned<'a> {
     #[inline]
-    fn into_owned(self) -> Value {
+    pub(super) fn into_owned(self) -> Value {
         match self {
             RefOrOwned::Ref(r) => r.clone(),
             RefOrOwned::Owned(v) => v,
@@ -159,7 +181,7 @@ impl BoolIr {
         }
     }
 
-    fn eval(&self, env: &mut EvalEnv<'_>) -> Option<bool> {
+    pub(super) fn eval(&self, env: &mut EvalEnv<'_>) -> Option<bool> {
         match self {
             BoolIr::Const(b) => Some(*b),
             BoolIr::FromVal(v) => match &*v.eval_ref(env)? {
@@ -211,6 +233,21 @@ impl BoolIr {
                 } else {
                     e_br.eval(env)
                 }
+            }
+            BoolIr::Case { arms, other } => {
+                for (guard, arm_body) in arms.iter() {
+                    if guard.eval(env)? {
+                        return arm_body.eval(env);
+                    }
+                }
+                other.as_ref()?.eval(env)
+            }
+            BoolIr::Let { reg, val, body } => {
+                let bound = val.eval_ref(env)?.into_owned();
+                env.regs[*reg as usize] = bound;
+                let res = body.eval(env);
+                env.regs[*reg as usize] = Value::Null;
+                res
             }
             BoolIr::Eq(a, b) => {
                 let va = a.eval_ref(env)?;
@@ -279,99 +316,16 @@ impl BoolIr {
     }
 }
 
-fn eval_quant(
-    forall: bool,
-    r: usize,
-    bound: &QuantIr,
-    body: &BoolIr,
-    env: &mut EvalEnv<'_>,
-) -> Option<bool> {
-    match bound {
-        QuantIr::Range(lo_ir, hi_ir) => {
-            let lo = lo_ir.eval_int(env)?;
-            let hi = hi_ir.eval_int(env)?;
-            if lo > hi {
-                return Some(forall);
-            }
-            let mut cur = lo;
-            loop {
-                env.regs[r] = Value::Int(cur);
-                let res = body.eval(env)?;
-                if forall && !res {
-                    return Some(false);
-                }
-                if !forall && res {
-                    return Some(true);
-                }
-                if cur == hi {
-                    break;
-                }
-                cur = cur.checked_add(1)?;
-            }
-            Some(forall)
-        }
-        QuantIr::Set(set_ir) => {
-            let bound_val = set_ir.eval_ref(env)?.into_owned();
-            match &bound_val {
-                Value::Interval(intv) => {
-                    if intv.low > intv.high {
-                        return Some(forall);
-                    }
-                    let mut cur = intv.low;
-                    loop {
-                        env.regs[r] = Value::Int(cur);
-                        let res = body.eval(env)?;
-                        if forall && !res {
-                            return Some(false);
-                        }
-                        if !forall && res {
-                            return Some(true);
-                        }
-                        if cur == intv.high {
-                            break;
-                        }
-                        cur = cur.checked_add(1)?;
-                    }
-                    Some(forall)
-                }
-                Value::Set(set) => {
-                    let elems = set.normalized_elems().ok()?;
-                    for elem in elems {
-                        if matches!(elem, Value::Null) {
-                            return None;
-                        }
-                        env.regs[r] = elem.clone();
-                        let res = body.eval(env)?;
-                        if forall && !res {
-                            return Some(false);
-                        }
-                        if !forall && res {
-                            return Some(true);
-                        }
-                    }
-                    Some(forall)
-                }
-                _ => None,
-            }
-        }
-    }
-}
-
 #[inline]
-fn slots_unchanged(env: &EvalEnv<'_>, slots: &[u16]) -> Option<bool> {
-    let next = env.s1?;
-    for &slot in slots {
-        let loc = slot as usize;
-        let v0 = env.s0.value_ref_at(loc)??;
-        let v1 = next.value_ref_at(loc)??;
-        if matches!(v0, Value::Ext(_)) || matches!(v1, Value::Ext(_)) {
-            return None;
-        }
-        if !v0.same_object(v1) && !v0.equals(v1).ok()? {
-            return Some(false);
-        }
+fn floor_div_i32(x: i32, y: i32) -> Option<i32> {
+    if y == 0 || (x == i32::MIN && y == -1) {
+        return None;
     }
-    Some(true)
+    let mut q = x.wrapping_div(y);
+    if q < 0 && q.wrapping_mul(y) != x {
+        q -= 1;
+    }
+    Some(q)
 }
 
 impl ValIr {
@@ -384,16 +338,47 @@ impl ValIr {
     }
 
     #[inline]
-    fn eval_int(&self, env: &mut EvalEnv<'_>) -> Option<i32> {
+    pub(super) fn eval_int(&self, env: &mut EvalEnv<'_>) -> Option<i32> {
         match self {
             ValIr::Const(Value::Int(v)) => Some(*v),
             ValIr::Reg(r) => match &env.regs[*r as usize] {
                 Value::Int(v) => Some(*v),
                 _ => None,
             },
+            ValIr::StateVar(slot) => match env.s0.value_ref_at(*slot as usize)?? {
+                Value::Int(v) => Some(*v),
+                _ => None,
+            },
+            ValIr::PrimedVar(slot) => match env.s1?.value_ref_at(*slot as usize)?? {
+                Value::Int(v) => Some(*v),
+                _ => None,
+            },
+            ValIr::If(cond, t_br, e_br) => {
+                if cond.eval(env)? {
+                    t_br.eval_int(env)
+                } else {
+                    e_br.eval_int(env)
+                }
+            }
+            ValIr::Case { arms, other } => {
+                for (guard, arm_body) in arms.iter() {
+                    if guard.eval(env)? {
+                        return arm_body.eval_int(env);
+                    }
+                }
+                other.as_ref()?.eval_int(env)
+            }
+            ValIr::Let { reg, val, body } => {
+                let bound = val.eval_ref(env)?.into_owned();
+                env.regs[*reg as usize] = bound;
+                let res = body.eval_int(env);
+                env.regs[*reg as usize] = Value::Null;
+                res
+            }
             ValIr::Add(a, b) => a.eval_int(env)?.checked_add(b.eval_int(env)?),
             ValIr::Sub(a, b) => a.eval_int(env)?.checked_sub(b.eval_int(env)?),
             ValIr::Mul(a, b) => a.eval_int(env)?.checked_mul(b.eval_int(env)?),
+            ValIr::Div(a, b) => floor_div_i32(a.eval_int(env)?, b.eval_int(env)?),
             ValIr::Neg(a) => a.eval_int(env)?.checked_neg(),
             ValIr::Cardinality(a) => match &*a.eval_ref(env)? {
                 Value::Set(s) => i32::try_from(s.size().ok()?).ok(),
@@ -411,7 +396,7 @@ impl ValIr {
         }
     }
 
-    fn eval_ref<'a, 's: 'a>(&'a self, env: &mut EvalEnv<'s>) -> Option<RefOrOwned<'a>> {
+    pub(super) fn eval_ref<'a, 's: 'a>(&'a self, env: &mut EvalEnv<'s>) -> Option<RefOrOwned<'a>> {
         let s0 = env.s0;
         let s1 = env.s1;
         match self {
@@ -440,12 +425,28 @@ impl ValIr {
                     Some(RefOrOwned::Ref(v))
                 }
             }
+            ValIr::FromBool(b) => Some(RefOrOwned::Owned(Value::Bool(b.eval(env)?))),
             ValIr::If(cond, t_br, e_br) => {
                 if cond.eval(env)? {
                     t_br.eval_ref(env)
                 } else {
                     e_br.eval_ref(env)
                 }
+            }
+            ValIr::Case { arms, other } => {
+                for (guard, arm_body) in arms.iter() {
+                    if guard.eval(env)? {
+                        return arm_body.eval_ref(env);
+                    }
+                }
+                other.as_ref()?.eval_ref(env)
+            }
+            ValIr::Let { reg, val, body } => {
+                let bound = val.eval_ref(env)?.into_owned();
+                env.regs[*reg as usize] = bound;
+                let res = body.eval_ref(env).map(RefOrOwned::into_owned);
+                env.regs[*reg as usize] = Value::Null;
+                res.map(RefOrOwned::Owned)
             }
             ValIr::FcnApply(f_ir, k_ir) => {
                 let k = k_ir.eval_ref(env)?.into_owned();
@@ -465,20 +466,10 @@ impl ValIr {
             ValIr::Add(_, _)
             | ValIr::Sub(_, _)
             | ValIr::Mul(_, _)
+            | ValIr::Div(_, _)
             | ValIr::Neg(_)
             | ValIr::Cardinality(_)
             | ValIr::SeqLen(_) => Some(RefOrOwned::Owned(Value::Int(self.eval_int(env)?))),
-            ValIr::Div(a, b) => {
-                let (x, y) = (a.eval_int(env)?, b.eval_int(env)?);
-                if y == 0 {
-                    return None;
-                }
-                let mut q = x.wrapping_div(y);
-                if q < 0 && q.wrapping_mul(y) != x {
-                    q -= 1;
-                }
-                Some(RefOrOwned::Owned(Value::Int(q)))
-            }
             ValIr::Mod(a, b) => {
                 let (x, y) = (a.eval_int(env)?, b.eval_int(env)?);
                 if y <= 0 {
@@ -497,46 +488,5 @@ impl ValIr {
                 Some(RefOrOwned::Owned(Value::interval(lo, hi)))
             }
         }
-    }
-}
-
-#[inline]
-fn select_compound_ref<'a>(f_val: &'a Value, k: &Value) -> Option<&'a Value> {
-    let sel = match f_val {
-        Value::Fcn(fcn) => fcn.select_ref(k).ok()???,
-        Value::Tuple(tup) => {
-            let Value::Int(idx) = k else {
-                return None;
-            };
-            if *idx < 1 || (*idx as usize) > tup.elems.len() {
-                return None;
-            }
-            &tup.elems[(*idx - 1) as usize]
-        }
-        Value::Record(rcd) => {
-            let Value::Str(tok) = k else {
-                return None;
-            };
-            rcd.select_ref(*tok)?
-        }
-        _ => return None,
-    };
-    if matches!(sel, Value::Null | Value::Ext(_)) {
-        None
-    } else {
-        Some(sel)
-    }
-}
-
-#[inline]
-fn select_record_ref(r_val: &Value, tok: Tok) -> Option<&Value> {
-    let Value::Record(rcd) = r_val else {
-        return None;
-    };
-    let sel = rcd.select_ref(tok)?;
-    if matches!(sel, Value::Null | Value::Ext(_)) {
-        None
-    } else {
-        Some(sel)
     }
 }

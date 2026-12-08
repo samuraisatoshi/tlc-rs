@@ -63,6 +63,11 @@ impl LazyValue {
         matches!(&*lock(&self.val), Cell::Uncachable)
     }
 
+    #[inline]
+    pub fn has_cached_value(&self) -> bool {
+        matches!(&*lock(&self.val), Cell::Value(_))
+    }
+
     /// `setValue(aValue)`.
     pub fn set_value(&self, value: Value) {
         assert!(

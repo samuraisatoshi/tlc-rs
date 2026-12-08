@@ -14,9 +14,11 @@ use tla_value::Value;
 
 use crate::action::{item_kind, Action};
 use crate::context::Context;
+use crate::obj::Obj;
 use crate::opcode::*;
 use crate::state::{State, StateMut};
 use crate::tool::{NextStateFunctor, ToolInner};
+use crate::values::LazyValue;
 
 type Next<'a> = &'a mut dyn NextStateFunctor;
 
@@ -223,10 +225,7 @@ impl ToolInner {
     ) -> VResult<()> {
         match self.sema.kind(pred) {
             OP_APPL_KIND => self.get_next_states_appl(action, pred, acts, c, s0, s1, nss),
-            LET_IN_KIND => {
-                let body = self.sema.let_in_body(pred);
-                self.get_next_states_node(action, body, acts, c, s0, s1, nss)
-            }
+            LET_IN_KIND => self.get_next_states_let(action, pred, acts, c, s0, s1, nss),
             SUBST_IN_KIND | AP_SUBST_IN_KIND => {
                 self.get_next_states_subst(action, pred, acts, c, s0, s1, nss)
             }
@@ -240,6 +239,48 @@ impl ToolInner {
 
     /// `SubstInNode`: as substituições do `INSTANCE` ligam os parâmetros antes do corpo. Fora da
     /// função do nó para não inchar o quadro dela, que cada nível da fórmula paga.
+    #[inline(never)]
+    fn get_next_states_let(
+        &self,
+        action: &Action,
+        pred: Nid,
+        acts: &NextActs<'_>,
+        c: &Context,
+        s0: &State,
+        s1: &mut State,
+        nss: Next,
+    ) -> VResult<()> {
+        let Data::LetIn(let_in) = &self.sema.node(pred).data else {
+            unreachable!("LetInNode")
+        };
+        if crate::callstack::recording_threads() || crate::coverage::enabled() {
+            return self.get_next_states_node(action, let_in.body, acts, c, s0, s1, nss);
+        }
+        let (pure_mask, strict_mask) = self
+            .info(pred)
+            .map_or((0, 0), |info| (info.let_pure_mask, info.let_strict_mask));
+        if pure_mask == 0 {
+            return self.get_next_states_node(action, let_in.body, acts, c, s0, s1, nss);
+        }
+        let mut c1 = c.clone();
+        for (idx, &op_def) in let_in.op_defs.iter().enumerate() {
+            if idx >= 64 || (pure_mask & (1u64 << idx)) == 0 {
+                continue;
+            }
+            let body = self.sema.op_def(op_def).body;
+            let rhs = if (strict_mask & (1u64 << idx)) != 0 {
+                self.eval(body, &c1, s0, Some(s1), eval_control::CLEAR)?
+            } else {
+                match self.get_val(body, &c1, true) {
+                    Obj::Value(val) => val,
+                    Obj::Node(_) => LazyValue::new(&self.handle(), body, c1.clone(), true),
+                }
+            };
+            c1 = c1.cons(op_def, Obj::Value(rhs));
+        }
+        self.get_next_states_node(action, let_in.body, acts, &c1, s0, s1, nss)
+    }
+
     #[inline(never)]
     fn get_next_states_subst(
         &self,

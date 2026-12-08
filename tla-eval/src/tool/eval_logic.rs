@@ -372,6 +372,30 @@ impl ToolInner {
         Ok(bs.contains(elem))
     }
 
+    #[inline]
+    pub(super) fn rhs_bit_set(
+        &self,
+        rhs_nid: Nid,
+        c: &Context,
+    ) -> Option<crate::tool::bitset::BitSet64> {
+        let rhs_info = self.info(rhs_nid)?;
+        if let Some(bs) = rhs_info.bit_set {
+            return Some(bs);
+        }
+        if rhs_info.kind == tla_sema::ast::OP_APPL_KIND && rhs_info.opcode() == 0 {
+            let appl = self.sema.op_appl(rhs_nid);
+            if !appl.operands.is_empty() || c.may_bind(appl.operator) {
+                return None;
+            }
+            let op_info = self.info(appl.operator)?;
+            if op_info.kind == tla_sema::ast::VARIABLE_DECL_KIND {
+                return None;
+            }
+            return op_info.bit_set;
+        }
+        None
+    }
+
     fn try_eval_in_set_of_fcns(
         &self,
         lhs_nid: Nid,

@@ -12,12 +12,12 @@ use crate::tool::state_ir::{sym_bit, BoolIr, CompiledPred, QuantIr, ValIr, MAX_R
 use crate::tool::ToolInner;
 use crate::values::MethodValue;
 
-struct Compiler<'a> {
-    tool: &'a ToolInner,
-    variables: &'a [Nid],
-    regs: Vec<Nid>,
-    sym_mask: u64,
-    uses_prime: bool,
+pub(super) struct Compiler<'a> {
+    pub(super) tool: &'a ToolInner,
+    pub(super) variables: &'a [Nid],
+    pub(super) regs: Vec<Nid>,
+    pub(super) sym_mask: u64,
+    pub(super) uses_prime: bool,
 }
 
 pub(crate) fn compile_nullary_pred(
@@ -44,7 +44,7 @@ pub(crate) fn compile_nullary_pred(
 }
 
 impl<'a> Compiler<'a> {
-    fn var_slot(&mut self, op: Nid) -> Option<u16> {
+    pub(super) fn var_slot(&mut self, op: Nid) -> Option<u16> {
         let pos = self.variables.iter().position(|&v| v == op)?;
         self.sym_mask |= sym_bit(op);
         u16::try_from(pos).ok()
@@ -90,12 +90,15 @@ impl<'a> Compiler<'a> {
         false
     }
 
-    fn compile_bool(&mut self, node: Nid, primed: bool, depth: usize) -> Option<BoolIr> {
-        if node.is_null() || depth > 28 || self.tool.tool_object(node).is_some() {
+    pub(super) fn compile_bool(&mut self, node: Nid, primed: bool, depth: usize) -> Option<BoolIr> {
+        if node.is_null() || depth > 32 || self.tool.tool_object(node).is_some() {
             return None;
         }
         match &self.tool.sema.node(node).data {
             Data::Label(lbl) => self.compile_bool(lbl.body, primed, depth + 1),
+            Data::LetIn(let_in) => {
+                self.compile_let_bool(&let_in.op_defs, let_in.body, primed, depth + 1)
+            }
             Data::OpAppl(appl) => {
                 let op = appl.operator;
                 let args = &appl.operands;
@@ -131,6 +134,7 @@ impl<'a> Compiler<'a> {
                         Box::new(self.compile_bool(args[1], primed, depth + 1)?),
                         Box::new(self.compile_bool(args[2], primed, depth + 1)?),
                     )),
+                    OPCODE_CASE => self.compile_case_bool(args, primed, depth + 1),
                     OPCODE_EQ if args.len() == 2 => Some(BoolIr::Eq(
                         Box::new(self.compile_val(args[0], primed, depth + 1)?),
                         Box::new(self.compile_val(args[1], primed, depth + 1)?),
@@ -238,6 +242,10 @@ impl<'a> Compiler<'a> {
                                     return self.compile_bool(def.body, primed, depth + 1);
                                 }
                             }
+                        } else if let Some(b_ir) =
+                            self.compile_user_op_bool(op, args, primed, depth + 1)
+                        {
+                            return Some(b_ir);
                         }
                         if let Some(b_ir) = self.compile_method_bool(op, args, primed, depth + 1) {
                             return Some(b_ir);
@@ -348,8 +356,8 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn compile_val(&mut self, node: Nid, primed: bool, depth: usize) -> Option<ValIr> {
-        if node.is_null() || depth > 28 {
+    pub(super) fn compile_val(&mut self, node: Nid, primed: bool, depth: usize) -> Option<ValIr> {
+        if node.is_null() || depth > 32 {
             return None;
         }
         if self.tool.sema.kind(node) == STRING_KIND {
@@ -363,6 +371,9 @@ impl<'a> Compiler<'a> {
         }
         match &self.tool.sema.node(node).data {
             Data::Label(lbl) => self.compile_val(lbl.body, primed, depth + 1),
+            Data::LetIn(let_in) => {
+                self.compile_let_val(&let_in.op_defs, let_in.body, primed, depth + 1)
+            }
             Data::Numeral(num) => num
                 .image
                 .parse::<i32>()
@@ -427,6 +438,7 @@ impl<'a> Compiler<'a> {
                         Box::new(self.compile_val(args[1], primed, depth + 1)?),
                         Box::new(self.compile_val(args[2], primed, depth + 1)?),
                     )),
+                    OPCODE_CASE => self.compile_case_val(args, primed, depth + 1),
                     OPCODE_NEG if args.len() == 1 => Some(ValIr::Neg(Box::new(self.compile_val(
                         args[0],
                         primed,
@@ -461,7 +473,12 @@ impl<'a> Compiler<'a> {
                         cup.normalize().ok()?;
                         Some(ValIr::Const(cup))
                     }
-                    0 => self.compile_method_val(op, args, primed, depth + 1),
+                    0 => {
+                        if let Some(v_ir) = self.compile_user_op_val(op, args, primed, depth + 1) {
+                            return Some(v_ir);
+                        }
+                        self.compile_method_val(op, args, primed, depth + 1)
+                    }
                     _ => None,
                 }
             }

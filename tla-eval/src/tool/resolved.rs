@@ -30,11 +30,12 @@ pub(crate) struct NodeInfo {
     pub primed_var_slot: Option<(Nid, u32)>,
     pub appl_opcode: u8,
     pub flags: u8,
-    pub let_strict_mask: u8,
+    pub let_pure_mask: u64,
+    pub let_strict_mask: u64,
     pub bit_set: Option<crate::tool::bitset::BitSet64>,
-    pub strict_params: Option<(u8, [Nid; 4], u8)>,
+    pub strict_params: Option<(u8, [Nid; 8], u8)>,
     pub literal: Option<Value>,
-    pub compiled: Option<crate::tool::compiled::Ir>,
+    pub compiled: Option<crate::tool::compiled::CompiledOp>,
     pub state_pred: Option<std::sync::Arc<crate::tool::state_ir::CompiledPred>>,
 }
 
@@ -212,15 +213,19 @@ impl Resolved {
             } else {
                 None
             };
-            let let_strict_mask = if kind == LET_IN_KIND {
-                super::strict_analysis::detect_let_strict_mask(tool, node)
+            let (let_pure_mask, let_strict_mask) = if kind == LET_IN_KIND {
+                super::strict_analysis::detect_let_masks(tool, node)
             } else {
-                0
+                (0, 0)
             };
-            let compiled = if kind == USER_DEFINED_OP_KIND {
+            let compiled = if kind == USER_DEFINED_OP_KIND && tail.is_none() {
                 let definition = tool.sema.op_def(node);
                 definition.params.as_deref().and_then(|params| {
-                    crate::tool::compiled::compile(tool, definition.body, params)
+                    if params.is_empty() {
+                        None
+                    } else {
+                        crate::tool::compiled::compile(tool, definition.body, params)
+                    }
                 })
             } else {
                 None
@@ -262,6 +267,7 @@ impl Resolved {
                 primed_var_slot,
                 appl_opcode: u8::try_from(appl_opcode).unwrap_or(0),
                 flags,
+                let_pure_mask,
                 let_strict_mask,
                 bit_set,
                 strict_params,
@@ -308,6 +314,7 @@ impl Resolved {
                 primed_var_slot: item.primed_var_slot,
                 appl_opcode: item.appl_opcode,
                 flags: item.flags,
+                let_pure_mask: item.let_pure_mask,
                 let_strict_mask: item.let_strict_mask,
                 bit_set: item.bit_set,
                 strict_params: item.strict_params,

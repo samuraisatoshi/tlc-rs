@@ -6,6 +6,7 @@
 mod bitset;
 mod checks;
 mod compiled;
+mod compiled_build;
 mod contexts;
 mod enabled;
 mod enabled_unchanged;
@@ -27,6 +28,7 @@ mod resolved;
 mod state_fp;
 mod state_ir;
 mod state_ir_compile;
+mod state_ir_inline;
 mod strict_analysis;
 
 use std::collections::{HashMap, HashSet};

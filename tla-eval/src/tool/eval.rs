@@ -104,7 +104,7 @@ impl ToolInner {
         for (idx, op_def) in let_in.op_defs.iter().enumerate() {
             if self.sema.arity(*op_def) == 0 {
                 let body = self.sema.op_def(*op_def).body;
-                let rhs = if idx < 8 && (strict_mask & (1u8 << idx)) != 0 {
+                let rhs = if idx < 64 && (strict_mask & (1u64 << idx)) != 0 {
                     self.eval(body, &c1, s0, s1, control)?
                 } else {
                     match self.get_val(body, &c1, true) {

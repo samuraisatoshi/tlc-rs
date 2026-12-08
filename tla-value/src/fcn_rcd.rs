@@ -226,16 +226,20 @@ impl FcnRcd {
     fn search_frozen_items(items: &[Value], arg: &Value) -> VResult<Option<usize>> {
         match arg {
             Value::Int(target) => {
-                if let (Some(Value::Int(lo)), Some(Value::Int(hi))) = (items.first(), items.last())
-                {
-                    if i64::from(*hi) - i64::from(*lo) == items.len() as i64 - 1 {
-                        if *target >= *lo && *target <= *hi {
+                if items.len() >= 2 {
+                    if let (Some(Value::Int(lo)), Some(Value::Int(hi))) =
+                        (items.first(), items.last())
+                    {
+                        if i64::from(*hi) - i64::from(*lo) == items.len() as i64 - 1
+                            && *target >= *lo
+                            && *target <= *hi
+                        {
                             let idx = (i64::from(*target) - i64::from(*lo)) as usize;
-                            if matches!(items[idx], Value::Int(v) if v == *target) {
+                            if matches!(items[idx], Value::Int(v) if v == *target)
+                                && items[..idx].iter().all(|e| matches!(e, Value::Int(_)))
+                            {
                                 return Ok(Some(idx));
                             }
-                        } else {
-                            return Ok(None);
                         }
                     }
                 }
@@ -258,7 +262,7 @@ impl FcnRcd {
             Value::Model(target) if target.ty == 0 => {
                 for (i, element) in items.iter().enumerate() {
                     match element {
-                        Value::Model(m) => {
+                        Value::Model(m) if m.ty == 0 => {
                             if m.index == target.index {
                                 return Ok(Some(i));
                             }
@@ -323,10 +327,22 @@ impl FcnRcd {
             return Ok(None);
         };
         if let Some(items) = domain.frozen() {
-            match arg {
-                Value::Int(_) | Value::Str(_) => return Self::search_frozen_items(items, arg),
-                Value::Model(m) if m.ty == 0 => return Self::search_frozen_items(items, arg),
-                _ => {}
+            if let Value::Int(target) = arg {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Int(val) => {
+                            if val == target {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if arg.equals(element)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
+                }
+                return Ok(None);
             }
             for (i, element) in items.iter().enumerate() {
                 if arg.equals(element)? {

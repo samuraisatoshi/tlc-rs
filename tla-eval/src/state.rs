@@ -264,8 +264,8 @@ mod tests {
     fn o_estado_nao_tem_palavra_de_trava() {
         assert_eq!(
             std::mem::size_of::<StateMut>(),
-            std::mem::size_of::<Arc<[Option<Value>]>>(),
-            "o estado guarda a fotografia atrás de um só `Arc`, sem trava"
+            std::mem::size_of::<Arc<[Option<Value>]>>() + 2 * std::mem::size_of::<u64>(),
+            "o estado guarda a fotografia atrás de um só `Arc` e as duas máscaras `u64`, sem trava"
         );
     }
 

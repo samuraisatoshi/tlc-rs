@@ -21,19 +21,19 @@ HOW_MUCH=harnesses=7+external,core_binary_overwrites=0
 | `command -v tlc-rs-plugin` | Run `brew tap samuraisatoshi/tap && brew trust samuraisatoshi/tap && brew install tlc-rs-addons` or verify `SHA256SUMS.txt` and extract `tlc-rs-addons-<TAG>.tar.gz` to `$HOME/.local`. |
 | `command -v tlc-rs` | Run [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) first, or pass `TLCRS_BIN=/abs/path/to/tlc-rs`. |
 
-## 3. Per-Harness Deterministic Dispatch Matrix
+## 3. Per-Harness Deterministic Dispatch and Workflow Matrix
 
-| Harness ID | Install Command (Add-on Only) | Installed Artifacts | Uninstall Command |
-| :--- | :--- | :--- | :--- |
-| `antigravity` | `tlc-rs-plugin install antigravity` | `~/.gemini/config/plugins/tlc-rs/{plugin.json,mcp_config.json,skills/tlc-rs/}` | `tlc-rs-plugin uninstall antigravity` |
-| `claude` (Native) | `/plugin marketplace add samuraisatoshi/tlc-rs` then `/plugin install tlc-rs` | Managed by Claude Code `.claude-plugin/` | `/plugin uninstall tlc-rs` |
-| `claude` (CLI) | `tlc-rs-plugin install claude` | `~/.claude/skills/tlc-rs/` (+ `tlc-rs --tlcrs-mcp-config claude`) | `tlc-rs-plugin uninstall claude` |
-| `opencode` | `tlc-rs-plugin install opencode` | `~/.config/opencode/skills/tlc-rs/` (+ `tlc-rs --tlcrs-mcp-config opencode`) | `tlc-rs-plugin uninstall opencode` |
-| `codex` | `tlc-rs-plugin install codex` | `~/.codex/plugins/tlc-rs/{plugin.json,mcp.json,config.toml.example,skills/tlc-rs/}` | `tlc-rs-plugin uninstall codex` |
-| `grok` | `tlc-rs-plugin install grok` | `~/.grok/plugins/tlc-rs/{plugin.json,.mcp.json,skills/tlc-rs/}` | `tlc-rs-plugin uninstall grok` |
-| `hermes` | `tlc-rs-plugin install hermes` | `~/.hermes/plugins/tlc-rs/{plugin.yaml,skills/tlc-rs/}` | `tlc-rs-plugin uninstall hermes` |
-| `cursor` | `tlc-rs-plugin install cursor` | `~/.cursor/plugins/tlc-rs/` + `~/.cursor/skills/tlc-rs/` + `~/.cursor/mcp.json` (`tlc-rs`) | `tlc-rs-plugin uninstall cursor` |
-| `external` | None (`0` files needed) | Invoke `tlc-rs --tlcrs-llm` or `tlc-rs --tlcrs-mcp --tlcrs-mcp-root <DIR> --tlcrs-mcp-mode readonly` | N/A |
+| Harness ID | Install Command (Add-on Only) | Installed Artifacts | Primary Agent Loop & Benefit | Uninstall Command |
+| :--- | :--- | :--- | :--- | :--- |
+| `claude` (Native) | `/plugin marketplace add samuraisatoshi/tlc-rs` then `/plugin install tlc-rs` | Managed by Claude Code `.claude-plugin/` | `tlcrs_sany_check` -> `tlcrs_check_run` (`5W2H` `STEP_DELTA`, `~90%` fewer tokens) | `/plugin uninstall tlc-rs` |
+| `claude` (CLI) | `tlc-rs-plugin install claude` | `~/.claude/skills/tlc-rs/` (+ `tlc-rs --tlcrs-mcp-config claude`) | Lazy `SKILL.md` + STDIO MCP pre-edit safety proof | `tlc-rs-plugin uninstall claude` |
+| `antigravity` | `tlc-rs-plugin install antigravity` | `~/.gemini/config/plugins/tlc-rs/{plugin.json,mcp_config.json,rules/,skills/}` | Mandatory `VALID_EXHAUSTIVE` gate before parallel subagents | `tlc-rs-plugin uninstall antigravity` |
+| `opencode` | `tlc-rs-plugin install opencode` | `~/.config/opencode/skills/tlc-rs/` (+ `tlc-rs --tlcrs-mcp-config opencode`) | `< 5 ms` terminal SANY + `tlcrs.trace.v1` JSON to unit test | `tlc-rs-plugin uninstall opencode` |
+| `hermes` | `tlc-rs-plugin install hermes` | `~/.hermes/plugins/tlc-rs/{plugin.yaml,skills/tlc-rs/}` | Confined `--tlcrs-mcp-root` + async `tlcrs_runs_query` (`KEEP\|PAUSE\|STOP`) | `tlc-rs-plugin uninstall hermes` |
+| `cursor` | `tlc-rs-plugin install cursor` | `~/.cursor/plugins/tlc-rs/` + `~/.cursor/skills/tlc-rs/` + `~/.cursor/mcp.json` | IDE MCP + native `--tlcrs-mermaid` `stateDiagram-v2` PR charts | `tlc-rs-plugin uninstall cursor` |
+| `codex` | `tlc-rs-plugin install codex` | `~/.codex/plugins/tlc-rs/{plugin.json,mcp.json,config.toml.example,skills/}` | Sandboxed CLI preflight + exhaustive BFS gate | `tlc-rs-plugin uninstall codex` |
+| `grok` | `tlc-rs-plugin install grok` | `~/.grok/plugins/tlc-rs/{plugin.json,.mcp.json,skills/tlc-rs/}` | Autonomous MCP `exit=0` + `proof=yes` patch gate | `tlc-rs-plugin uninstall grok` |
+| `external` | None (`0` files needed) | Invoke `tlc-rs -workers auto -coverage 1 --tlcrs-llm` or `--tlcrs-mcp-mode readonly` | Zero-JVM CI/CD regression gate (`0` OpenJDK overhead) | N/A |
 
 ## 4. Mandatory Agent Rules
 

@@ -1,7 +1,9 @@
 mod atoms;
 mod order;
 mod plan;
+mod scratch;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,13 +19,19 @@ use crate::liveness::solution::process_liveness;
 use crate::liveness::{Counterexample, LiveExpr, LiveWorker};
 use crate::report;
 
-use self::order::{graph_grew, successor_order};
-use self::plan::EvalPlan;
+use self::order::graph_grew;
+pub(crate) use self::plan::EvalPlan;
+pub(crate) use self::scratch::{EvalScratch, PreparedLiveStep};
+
+const PERIODIC_FIRST: Duration = Duration::from_secs(3);
+const PERIODIC_PERIOD: Duration = Duration::from_secs(60);
+const PERIODIC_RATIO: f64 = 0.2;
 
 pub(crate) struct Liveness {
     graphs: Vec<BEGraph>,
     worker: LiveWorker,
     plan: EvalPlan,
+    scratch: EvalScratch,
     nodes_at_last_check: Vec<usize>,
     next_periodic: Option<Instant>,
     spent: Duration,
@@ -55,6 +63,7 @@ impl Liveness {
             graphs,
             worker: LiveWorker::new(solutions),
             plan,
+            scratch: EvalScratch::default(),
             nodes_at_last_check: vec![0; solutions_len],
             next_periodic: None,
             spent: Duration::ZERO,
@@ -74,6 +83,10 @@ impl Liveness {
         self.worker.solutions().len()
     }
 
+    pub(crate) fn plan_unshared_copy(&self) -> EvalPlan {
+        self.plan.unshared_copy()
+    }
+
     pub(crate) fn add_init_state(
         &mut self,
         tool: &ToolInner,
@@ -83,7 +96,7 @@ impl Liveness {
         let bits = self.plan.eval_init_bits(tool, state)?;
         for (graph, checks) in self.graphs.iter_mut().zip(bits) {
             let node = graph.find_or_add(fingerprint, -1);
-            graph.node_mut(node).set_checks(&checks);
+            graph.node_mut(node).set_checks_bits(&checks);
             graph.add_init_node(node);
         }
         Ok(())
@@ -96,46 +109,105 @@ impl Liveness {
         current_fp: u64,
         successors: &[(Arc<StateMut>, u64)],
     ) -> VResult<()> {
-        let (ordered, generation) = successor_order(successors, &mut self.multiplier)?;
-        let (state_bits, per_solution) = self
-            .plan
-            .eval_transition_step(tool, current, &ordered, successors)?;
-        for ((graph, bits), links) in self.graphs.iter_mut().zip(state_bits).zip(per_solution) {
-            let from = graph.find_or_add(current_fp, -1);
-            graph.node_mut(from).set_checks(&bits);
-            for (fingerprint, checks, consistent) in links {
-                graph.find_or_add(fingerprint, -1);
-                graph
-                    .node_mut(from)
-                    .add_instance(fingerprint, -1, checks, consistent);
-            }
-            graph
-                .node_mut(from)
-                .set_generation_order(generation.clone());
-            graph.node_mut(from).set_done();
-        }
+        let step = self.plan.prepare_step(
+            tool,
+            current,
+            current_fp,
+            successors,
+            &mut self.multiplier,
+            &mut self.scratch,
+        )?;
+        self.record_prepared_step(step);
         Ok(())
     }
 
-    pub(crate) fn verdict(&self) -> Option<Counterexample> {
-        (0..self.graphs.len())
-            .find_map(|index| self.worker.check_solution(index, &self.graphs[index], true))
+    pub(crate) fn record_prepared_step(&mut self, step: PreparedLiveStep) {
+        let last_idx = self.graphs.len().saturating_sub(1);
+        let mut generation = Some(step.generation);
+        for (idx, ((graph, bits), links)) in self
+            .graphs
+            .iter_mut()
+            .zip(step.state_bits)
+            .zip(step.per_solution)
+            .enumerate()
+        {
+            let gen = if idx == last_idx {
+                generation.take().unwrap_or_default()
+            } else {
+                generation.as_ref().expect("generation present").clone()
+            };
+            graph.record_transitions(step.current_fp, &bits, links, gen);
+        }
+    }
+
+    pub(crate) fn record_prepared_batch(&mut self, steps: Vec<PreparedLiveStep>) {
+        for step in steps {
+            self.record_prepared_step(step);
+        }
+    }
+
+    pub(crate) fn verdict(&self, threads: usize) -> Option<Counterexample> {
+        self.check_all_solutions(threads, true)
+    }
+
+    fn check_all_solutions(&self, threads: usize, final_check: bool) -> Option<Counterexample> {
+        let count = self.graphs.len();
+        let par = threads.min(count);
+        if par <= 1 {
+            return (0..count).find_map(|index| {
+                self.worker
+                    .check_solution(index, &self.graphs[index], final_check)
+            });
+        }
+        let next_idx = AtomicUsize::new(0);
+        let best_found = AtomicUsize::new(count);
+        let mut results: Vec<Option<Counterexample>> = (0..count).map(|_| None).collect();
+        let slots: Vec<std::sync::Mutex<Option<Counterexample>>> =
+            (0..count).map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|scope| {
+            for _ in 0..par {
+                scope.spawn(|| loop {
+                    let index = next_idx.fetch_add(1, Ordering::Relaxed);
+                    if index >= count || index >= best_found.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let res = self
+                        .worker
+                        .check_solution(index, &self.graphs[index], final_check);
+                    if res.is_some() {
+                        best_found.fetch_min(index, Ordering::Relaxed);
+                        *slots[index].lock().unwrap_or_else(|e| e.into_inner()) = res;
+                    }
+                });
+            }
+        });
+        for (idx, slot) in slots.into_iter().enumerate() {
+            results[idx] = slot.into_inner().unwrap_or_else(|e| e.into_inner());
+        }
+        results.into_iter().flatten().next()
+    }
+
+    pub(crate) fn is_periodic_due(&self, periodic_started: Instant) -> bool {
+        let due = self
+            .next_periodic
+            .unwrap_or(periodic_started + PERIODIC_FIRST);
+        Instant::now() >= due
     }
 
     pub(crate) fn maybe_check(
         &mut self,
         started: Instant,
         periodic_started: Instant,
+        threads: usize,
     ) -> Option<(Counterexample, u64)> {
-        const FIRST: Duration = Duration::from_secs(3);
-        const PERIOD: Duration = Duration::from_secs(60);
-        const RATIO: f64 = 0.2;
         let now = Instant::now();
-        let due = *self.next_periodic.get_or_insert(periodic_started + FIRST);
+        let due = *self
+            .next_periodic
+            .get_or_insert(periodic_started + PERIODIC_FIRST);
         if now < due {
             return None;
         }
-        self.next_periodic = Some(now + PERIOD);
+        self.next_periodic = Some(now + PERIODIC_PERIOD);
         let total = now.duration_since(started);
         let grew = self
             .graphs
@@ -145,7 +217,7 @@ impl Liveness {
         if !grew {
             return None;
         }
-        if !total.is_zero() && self.spent.as_secs_f64() / total.as_secs_f64() > RATIO {
+        if !total.is_zero() && self.spent.as_secs_f64() / total.as_secs_f64() > PERIODIC_RATIO {
             return None;
         }
         self.nodes_at_last_check = self
@@ -155,10 +227,7 @@ impl Liveness {
             .collect();
         report::checking_temporal_props(false, self.node_count(), self.solutions_len());
         let check_started = Instant::now();
-        let found = (0..self.graphs.len()).find_map(|index| {
-            self.worker
-                .check_solution(index, &self.graphs[index], false)
-        });
+        let found = self.check_all_solutions(threads, false);
         let elapsed = check_started.elapsed();
         self.spent += elapsed;
         match found {

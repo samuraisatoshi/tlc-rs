@@ -103,6 +103,10 @@ pub trait ExtValue: std::fmt::Debug + Send + Sync {
         Ok(None)
     }
 
+    fn cached_fcn_rcd(&self) -> Option<Value> {
+        None
+    }
+
     /// Se o valor é `Applicable` (função, operador): `apply(arg, control)`. `None` se não é.
     fn apply(&self, _me: &Value, _arg: &Value, _control: i32) -> Option<VResult<Value>> {
         None

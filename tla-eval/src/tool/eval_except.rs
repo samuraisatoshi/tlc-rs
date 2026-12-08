@@ -57,6 +57,28 @@ fn rcd_copy_with(rcd: &Record, index: usize, rhs: Value) -> Value {
     )))
 }
 
+#[inline]
+fn fcn_write_cow(slot: &mut Value, index: usize, rhs: Value) {
+    if let Value::Fcn(arc) = slot {
+        if let Some(unique) = Arc::get_mut(arc) {
+            unique.values.get_mut()[index] = rhs;
+            return;
+        }
+        *slot = fcn_copy_with(arc, index, rhs);
+    }
+}
+
+#[inline]
+fn rcd_write_cow(slot: &mut Value, index: usize, rhs: Value) {
+    if let Value::Record(arc) = slot {
+        if let Some(unique) = Arc::get_mut(arc) {
+            unique.values.get_mut()[index] = rhs;
+            return;
+        }
+        *slot = rcd_copy_with(arc, index, rhs);
+    }
+}
+
 impl ToolInner {
     fn eval_except_key(
         &self,
@@ -245,7 +267,10 @@ impl ToolInner {
                 }
             }
         }
-        let mut result = self.eval(args[0], c, s0, s1, control)?;
+        let mut result = match self.eval_borrowed(args[0], c, s0, s1, control)? {
+            Some(borrowed) => borrowed.clone(),
+            None => self.eval(args[0], c, s0, s1, control)?,
+        };
         let mut at_ctx = Context::empty();
         for pair_node in &args[1..] {
             let pair_args = &self.sema.op_appl(*pair_node).operands;
@@ -256,46 +281,17 @@ impl ToolInner {
                 .is_none_or(super::resolved::NodeInfo::has_at);
             if cmpts.len() == 1 {
                 let k = self.eval_except_key(cmpts[0], c, s0, s1, control)?;
-                match &result {
-                    Value::Record(rcd) => {
-                        if let Value::Str(tok) = k {
-                            match rcd.find_field_index(tok) {
-                                Some(i)
-                                    if !rcd.with_value(i, |v| Ok(matches!(v, Value::Null)))? =>
-                                {
-                                    let rhs = if has_at {
-                                        at_ctx.rebind_top(
-                                            EXCEPT_AT,
-                                            Obj::Value(rcd.value_at(i)),
-                                            c,
-                                        );
-                                        self.eval(rhs_node, &at_ctx, s0, s1, control)?
-                                    } else {
-                                        self.eval(rhs_node, c, s0, s1, control)?
-                                    };
-                                    result = rcd_copy_with(rcd, i, rhs);
-                                    continue;
-                                }
-                                _ => {
-                                    tla_msg::sink::print_warning(
-                                        ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                                        &[self.node_text(args[0])],
-                                    );
-                                    continue;
-                                }
-                            }
-                        }
-                    }
-                    Value::Fcn(fcn) if fcn.intv.is_none() || matches!(k, Value::Int(_)) => {
-                        match fcn_find_index(fcn, &k)? {
-                            Some(i) if !fcn.with_value(i, |v| Ok(matches!(v, Value::Null)))? => {
+                if let Value::Record(rcd) = &result {
+                    if let Value::Str(tok) = k {
+                        match rcd.find_field_index(tok) {
+                            Some(i) if !rcd.with_value(i, |v| Ok(matches!(v, Value::Null)))? => {
                                 let rhs = if has_at {
-                                    at_ctx.rebind_top(EXCEPT_AT, Obj::Value(fcn.value_at(i)), c);
+                                    at_ctx.rebind_top(EXCEPT_AT, Obj::Value(rcd.value_at(i)), c);
                                     self.eval(rhs_node, &at_ctx, s0, s1, control)?
                                 } else {
                                     self.eval(rhs_node, c, s0, s1, control)?
                                 };
-                                result = fcn_copy_with(fcn, i, rhs);
+                                rcd_write_cow(&mut result, i, rhs);
                                 continue;
                             }
                             _ => {
@@ -307,7 +303,28 @@ impl ToolInner {
                             }
                         }
                     }
-                    _ => {}
+                } else if let Value::Fcn(fcn) = &result {
+                    if fcn.intv.is_none() || matches!(k, Value::Int(_)) {
+                        match fcn_find_index(fcn, &k)? {
+                            Some(i) if !fcn.with_value(i, |v| Ok(matches!(v, Value::Null)))? => {
+                                let rhs = if has_at {
+                                    at_ctx.rebind_top(EXCEPT_AT, Obj::Value(fcn.value_at(i)), c);
+                                    self.eval(rhs_node, &at_ctx, s0, s1, control)?
+                                } else {
+                                    self.eval(rhs_node, c, s0, s1, control)?
+                                };
+                                fcn_write_cow(&mut result, i, rhs);
+                                continue;
+                            }
+                            _ => {
+                                tla_msg::sink::print_warning(
+                                    ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
+                                    &[self.node_text(args[0])],
+                                );
+                                continue;
+                            }
+                        }
+                    }
                 }
                 let lhs = vec![k];
                 match result.select(&lhs)? {
@@ -327,6 +344,122 @@ impl ToolInner {
                     }
                 }
                 continue;
+            }
+            if cmpts.len() == 2 {
+                if let Value::Fcn(fcn) = &result {
+                    let k1 = match self.eval_borrowed(cmpts[0], c, s0, s1, control)? {
+                        Some(v) => v.clone(),
+                        None => self.eval_except_key(cmpts[0], c, s0, s1, control)?,
+                    };
+                    if fcn.intv.is_none() || matches!(k1, Value::Int(_)) {
+                        let k2 = self.eval_except_key(cmpts[1], c, s0, s1, control)?;
+                        let Some(i) = fcn_find_index(fcn, &k1)? else {
+                            tla_msg::sink::print_warning(
+                                ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
+                                &[self.node_text(args[0])],
+                            );
+                            continue;
+                        };
+                        enum Plan2 {
+                            Rcd(usize, Option<Value>),
+                            Fcn(usize, Option<Value>),
+                            Unknown,
+                            Fallback,
+                        }
+                        let plan = fcn.with_value(i, |inner_val| match inner_val {
+                            Value::Record(inner_rcd) => {
+                                let Value::Str(tok) = k2 else {
+                                    return Ok(Plan2::Fallback);
+                                };
+                                let Some(j) = inner_rcd.find_field_index(tok) else {
+                                    return Ok(Plan2::Unknown);
+                                };
+                                if inner_rcd.with_value(j, |v| Ok(matches!(v, Value::Null)))? {
+                                    return Ok(Plan2::Unknown);
+                                }
+                                Ok(Plan2::Rcd(j, has_at.then(|| inner_rcd.value_at(j))))
+                            }
+                            Value::Fcn(inner_fcn)
+                                if inner_fcn.intv.is_none() || matches!(k2, Value::Int(_)) =>
+                            {
+                                let Some(j) = fcn_find_index(inner_fcn, &k2)? else {
+                                    return Ok(Plan2::Unknown);
+                                };
+                                if inner_fcn.with_value(j, |v| Ok(matches!(v, Value::Null)))? {
+                                    return Ok(Plan2::Unknown);
+                                }
+                                Ok(Plan2::Fcn(j, has_at.then(|| inner_fcn.value_at(j))))
+                            }
+                            _ => Ok(Plan2::Fallback),
+                        })?;
+                        match plan {
+                            Plan2::Unknown => {
+                                tla_msg::sink::print_warning(
+                                    ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
+                                    &[self.node_text(args[0])],
+                                );
+                                continue;
+                            }
+                            Plan2::Rcd(j, at_opt) => {
+                                let rhs = if has_at {
+                                    at_ctx.rebind_top(
+                                        EXCEPT_AT,
+                                        Obj::Value(at_opt.unwrap_or(Value::Null)),
+                                        c,
+                                    );
+                                    self.eval(rhs_node, &at_ctx, s0, s1, control)?
+                                } else {
+                                    self.eval(rhs_node, c, s0, s1, control)?
+                                };
+                                if let Value::Fcn(outer_arc) = &mut result {
+                                    if let Some(unique_outer) = Arc::get_mut(outer_arc) {
+                                        rcd_write_cow(
+                                            &mut unique_outer.values.get_mut()[i],
+                                            j,
+                                            rhs,
+                                        );
+                                        continue;
+                                    }
+                                    let new_inner = outer_arc.with_value(i, |iv| match iv {
+                                        Value::Record(ir) => Ok(rcd_copy_with(ir, j, rhs)),
+                                        _ => unreachable!(),
+                                    })?;
+                                    result = fcn_copy_with(outer_arc, i, new_inner);
+                                    continue;
+                                }
+                            }
+                            Plan2::Fcn(j, at_opt) => {
+                                let rhs = if has_at {
+                                    at_ctx.rebind_top(
+                                        EXCEPT_AT,
+                                        Obj::Value(at_opt.unwrap_or(Value::Null)),
+                                        c,
+                                    );
+                                    self.eval(rhs_node, &at_ctx, s0, s1, control)?
+                                } else {
+                                    self.eval(rhs_node, c, s0, s1, control)?
+                                };
+                                if let Value::Fcn(outer_arc) = &mut result {
+                                    if let Some(unique_outer) = Arc::get_mut(outer_arc) {
+                                        fcn_write_cow(
+                                            &mut unique_outer.values.get_mut()[i],
+                                            j,
+                                            rhs,
+                                        );
+                                        continue;
+                                    }
+                                    let new_inner = outer_arc.with_value(i, |iv| match iv {
+                                        Value::Fcn(ifcn) => Ok(fcn_copy_with(ifcn, j, rhs)),
+                                        _ => unreachable!(),
+                                    })?;
+                                    result = fcn_copy_with(outer_arc, i, new_inner);
+                                    continue;
+                                }
+                            }
+                            Plan2::Fallback => {}
+                        }
+                    }
+                }
             }
             let mut lhs = Vec::with_capacity(cmpts.len());
             for cmpt in cmpts {

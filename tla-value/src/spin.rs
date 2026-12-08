@@ -66,6 +66,11 @@ impl<T> Spin<T> {
         }
     }
 
+    #[inline]
+    pub fn get_mut(&mut self) -> &mut T {
+        self.data.get_mut()
+    }
+
     /// Pega a trava: gira enquanto a bandeira estiver acesa por outra thread.
     #[inline]
     pub fn lock(&self) -> SpinGuard<'_, T> {

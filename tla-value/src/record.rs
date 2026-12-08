@@ -57,6 +57,11 @@ impl Record {
         self.norm.load(Ordering::Acquire)
     }
 
+    #[inline]
+    pub fn shared_names_arc(&self) -> &Arc<SharedList<Tok>> {
+        &self.names
+    }
+
     pub fn len(&self) -> usize {
         self.names.len()
     }

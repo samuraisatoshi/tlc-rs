@@ -1,12 +1,17 @@
 use std::fs::{File, OpenOptions};
+#[cfg(not(unix))]
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(not(unix))]
+use std::sync::Mutex;
+
+use super::schema_cache::{recycle_slab_buf, take_slab_buf};
 
 pub const SLAB_TARGET_BYTES: usize = 16 * 1024;
-const DISK_STD_SLOT_BYTES: usize = 24 * 1024;
-const DEFAULT_RAM_BUDGET_MB: usize = 256;
+pub const DISK_STD_SLOT_BYTES: usize = 24 * 1024;
+const DEFAULT_RAM_BUDGET_MB: usize = 384;
 
 static SPILL_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -45,6 +50,11 @@ impl RamSlabBudget {
 
     pub fn shared_from_env() -> Arc<RamSlabBudget> {
         Arc::new(Self::from_env())
+    }
+
+    #[inline]
+    pub fn limit_slabs(&self) -> usize {
+        self.limit_slabs
     }
 
     #[inline]
@@ -89,6 +99,13 @@ pub struct EncodedSlab {
     pub level: u32,
 }
 
+impl Drop for EncodedSlab {
+    fn drop(&mut self) {
+        let buf = std::mem::take(&mut self.bytes);
+        recycle_slab_buf(buf);
+    }
+}
+
 impl std::fmt::Debug for EncodedSlab {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EncodedSlab")
@@ -109,6 +126,9 @@ pub(super) struct DiskSlabMeta {
 }
 
 pub(super) struct SpillFile {
+    #[cfg(unix)]
+    file: File,
+    #[cfg(not(unix))]
     file: Mutex<File>,
     path: PathBuf,
     eof: u64,
@@ -130,6 +150,40 @@ impl Drop for SpillFile {
     }
 }
 
+#[cfg(unix)]
+fn pwrite_all(file: &File, mut offset: u64, mut buf: &[u8]) -> std::io::Result<()> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        let written = file.write_at(buf, offset)?;
+        if written == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::WriteZero,
+                "short pwrite on slab spill",
+            ));
+        }
+        offset += written as u64;
+        buf = &buf[written..];
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn pread_all(file: &File, mut offset: u64, mut buf: &mut [u8]) -> std::io::Result<()> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        let n = file.read_at(buf, offset)?;
+        if n == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "short pread on slab spill",
+            ));
+        }
+        offset += n as u64;
+        buf = &mut buf[n..];
+    }
+    Ok(())
+}
+
 impl SpillFile {
     pub(super) fn create() -> SpillFile {
         let pid = std::process::id();
@@ -149,6 +203,9 @@ impl SpillFile {
                         let _ = std::fs::remove_file(&path);
                     }
                     return SpillFile {
+                        #[cfg(unix)]
+                        file,
+                        #[cfg(not(unix))]
                         file: Mutex::new(file),
                         path,
                         eof: 0,
@@ -176,10 +233,18 @@ impl SpillFile {
             self.eof += byte_len as u64;
             (off, false)
         };
-        let mut f = self.file.lock().unwrap_or_else(|e| e.into_inner());
-        f.seek(SeekFrom::Start(offset))
-            .and_then(|_| f.write_all(&slab.bytes))
-            .expect("failed writing frontier slab to disk");
+        #[cfg(unix)]
+        {
+            pwrite_all(&self.file, offset, &slab.bytes)
+                .expect("failed writing frontier slab to disk");
+        }
+        #[cfg(not(unix))]
+        {
+            let mut f = self.file.lock().unwrap_or_else(|e| e.into_inner());
+            f.seek(SeekFrom::Start(offset))
+                .and_then(|_| f.write_all(&slab.bytes))
+                .expect("failed writing frontier slab to disk");
+        }
         DiskSlabMeta {
             offset,
             byte_len: byte_len as u32,
@@ -198,11 +263,21 @@ impl SpillFile {
     }
 
     pub(super) fn peek_slab(&self, meta: DiskSlabMeta) -> EncodedSlab {
-        let mut bytes = vec![0u8; meta.byte_len as usize];
-        let mut f = self.file.lock().unwrap_or_else(|e| e.into_inner());
-        f.seek(SeekFrom::Start(meta.offset))
-            .and_then(|_| f.read_exact(&mut bytes))
-            .expect("failed reading frontier slab from disk");
+        let len = meta.byte_len as usize;
+        let mut bytes = take_slab_buf(len);
+        bytes.resize(len, 0);
+        #[cfg(unix)]
+        {
+            pread_all(&self.file, meta.offset, &mut bytes)
+                .expect("failed reading frontier slab from disk");
+        }
+        #[cfg(not(unix))]
+        {
+            let mut f = self.file.lock().unwrap_or_else(|e| e.into_inner());
+            f.seek(SeekFrom::Start(meta.offset))
+                .and_then(|_| f.read_exact(&mut bytes))
+                .expect("failed reading frontier slab from disk");
+        }
         EncodedSlab {
             bytes,
             count: meta.count,

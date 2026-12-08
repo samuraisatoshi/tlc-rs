@@ -4,6 +4,7 @@
 //! NOTICE.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use tla_value::Value;
 
@@ -17,6 +18,7 @@ pub struct Counts {
 
 struct View {
     counts: Counts,
+    counts_fn: Option<Arc<dyn Fn() -> Counts + Send + Sync>>,
     /// `IdThread.localValues`: um valor por índice de `TLCGet(i)` e `TLCSet(i, v)`. Com um worker
     /// o do worker 0 e o que a thread principal lê e escreve (`setAllValues`) são o mesmo vetor.
     locals: Vec<Option<Value>>,
@@ -33,9 +35,18 @@ pub fn install_checker() {
     VIEW.with(|view| {
         *view.borrow_mut() = Some(View {
             counts: Counts::default(),
+            counts_fn: None,
             locals: Vec::new(),
             stop: false,
         })
+    });
+}
+
+pub fn install_counts_provider(provider: Arc<dyn Fn() -> Counts + Send + Sync>) {
+    VIEW.with(|view| {
+        if let Some(view) = view.borrow_mut().as_mut() {
+            view.counts_fn = Some(provider);
+        }
     });
 }
 
@@ -60,7 +71,12 @@ pub fn publish_counts(counts: Counts) {
 
 /// Os totais, se o verificador existe.
 pub fn counts() -> Option<Counts> {
-    VIEW.with(|view| view.borrow().as_ref().map(|view| view.counts))
+    VIEW.with(|view| {
+        view.borrow().as_ref().map(|view| match &view.counts_fn {
+            Some(provider) => provider(),
+            None => view.counts,
+        })
+    })
 }
 
 /// `getLocalValue(idx)`: `None` para um índice nunca escrito.

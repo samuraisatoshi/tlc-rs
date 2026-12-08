@@ -330,6 +330,10 @@ impl ExtValue for FcnLambdaValue {
         Ok(Some(self.to_fcn_rcd_value()?))
     }
 
+    fn cached_fcn_rcd(&self) -> Option<Value> {
+        self.cached_rcd()
+    }
+
     fn applicable(&self) -> bool {
         true
     }

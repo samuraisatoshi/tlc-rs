@@ -320,6 +320,18 @@ impl ToolInner {
             if let Some(Value::Fcn(fcn)) =
                 self.eval_borrowed(args[0], c, s0, s1, eval_control::set_keep_lazy(control))?
             {
+                if let Some(arg_ref) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    if let Some(selected) = fcn.select_ref(arg_ref)? {
+                        return match selected {
+                            Some(val) if !matches!(val, Value::Null) => Ok(Some(val)),
+                            _ => fail(format!(
+                                "Attempted to apply function:\n{}\nto argument {}, which is not in the domain of the function.",
+                                Value::Fcn(std::sync::Arc::clone(fcn)).ppr()?,
+                                arg_ref.ppr()?
+                            )),
+                        };
+                    }
+                }
                 let arg_val = self.eval(args[1], c, s0, s1, control)?;
                 if let Some(selected) = fcn.select_ref(&arg_val)? {
                     return match selected {

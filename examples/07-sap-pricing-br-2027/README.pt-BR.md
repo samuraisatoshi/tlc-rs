@@ -52,3 +52,17 @@ flowchart LR
 | [`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) | `LegacyStBaseBug = TRUE` (`ICMS`/`ISS` mantidos na `vBC` + cascata de `ICMS-ST`/`IPI`) | `12 / 12` | `361 / 361` | `BYTE-EXACT` |
 | [`SapPricingBr2027_BuggyCredit.cfg`](SapPricingBr2027_BuggyCredit.cfg) | `PrematureCreditBug = TRUE` (libera `buyerIvaCredit` antes do pagamento do `DARF`, violando o Art. 47) | `12 / 12` | `1.085 / 1.085` | `BYTE-EXACT` |
 | [`SapPricingBr2027_BuggyFciSimples.cfg`](SapPricingBr2027_BuggyFciSimples.cfg) | `IgnoreFciAndSimplesCapBug = TRUE` (ignora alíquota `4%` `FCI` Res. `13/2012` e teto do `Simples` DAS) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |
+
+---
+
+## 3. Expansão Nacional `27` UFs e `3` Grupos de CNAE com `ICMS-ST` (`SapPricingBr27UfStCnae.tla`)
+
+[`SapPricingBr27UfStCnae.tla`](SapPricingBr27UfStCnae.tla) expande o modelo para todas as **`27` Unidades Federativas (`729` pares origem/destino)**, **`3` grupos econômicos de CNAE** (`CNAE_NACIONAL`, `CNAE_SEMI_IMPORTADO` e `CNAE_IMPORTADO` em `6` faixas `FCI`/`CAMEX`) e o regime completo de **`ICMS-ST`** (`MVA Ajustada`, trava de `MVA Original` no `Simples`, `Carga Líquida por CNAE` em `CE`/`MT`, `Pauta PMPF`, protocolo na origem vs antecipação na fronteira, restituição `STF Tema 201`, ressarcimento em revenda interestadual e `DIFAL` Base Dupla nas `11` UFs aplicáveis).
+
+| Perfil (`.cfg`) | Escopo (`44` Variáveis, `13` Ações, `14` Invariantes, `1` `PROPERTY` de Ação) | Exit (`rs` / `jar`) | Estados (`gen` / `dist`) | `-workers 4` (`tlc-rs` vs `tla2tools.jar`) |
+| :--- | :--- | :---: | :---: | :--- |
+| [`SapPricingBr27UfStCnae.cfg`](SapPricingBr27UfStCnae.cfg) | Matriz completa `27 x 27` UFs (`729` rotas) x `3` CNAEs (`314.928` combinações iniciais) | `0 / 0` | `8.964.432 / 6.186.240` | **`22,00s` (`848 MiB`) vs `48,79s` (`3.721 MiB`) — `2,22x` mais rápido e `4,39x` menos RAM** |
+| [`SapPricingBr27UfStCnae_Smoke.cfg`](SapPricingBr27UfStCnae_Smoke.cfg) | Matriz multirregional de `15` rotas (`dead_count = 0`) | `0 / 0` | `92.016 / 63.504` | `BYTE-EXACT` |
+| [`SapPricingBr27UfStCnae_BuggyVbc.cfg`](SapPricingBr27UfStCnae_BuggyVbc.cfg) | `LegacyStInVbcBug = TRUE` (`ICMS-ST` e `IPI` indevidos na `vBC`) | `12 / 12` | `433 / 433` | `BYTE-EXACT` |
+| [`SapPricingBr27UfStCnae_BuggyFci.cfg`](SapPricingBr27UfStCnae_BuggyFci.cfg) | `IgnoreCnaeFci4PctBug = TRUE` (omite `4%` Res. Senado `13/2012` em `FCI > 40%`) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |
+| [`SapPricingBr27UfStCnae_BuggySimples.cfg`](SapPricingBr27UfStCnae_BuggySimples.cfg) | `IgnoreSimplesMvaLockBug = TRUE` (viola `MVA Original` do `Simples` no Convênio `142/2018`) | `12 / 12` | `218 / 218` | `BYTE-EXACT` |

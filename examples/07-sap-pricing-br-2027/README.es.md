@@ -19,3 +19,7 @@ Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr
 | [`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) | `LegacyStBaseBug = TRUE` (viola `LegacyTaxesAndStExcludedFromVbc`) | `12 / 12` | `361 / 361` | `BYTE-EXACT` |
 | [`SapPricingBr2027_BuggyCredit.cfg`](SapPricingBr2027_BuggyCredit.cfg) | `PrematureCreditBug = TRUE` (viola `CreditConditionedOnEffectiveTaxPayment`) | `12 / 12` | `1.085 / 1.085` | `BYTE-EXACT` |
 | [`SapPricingBr2027_BuggyFciSimples.cfg`](SapPricingBr2027_BuggyFciSimples.cfg) | `IgnoreFciAndSimplesCapBug = TRUE` (viola `SenateResolutionsAndMvaAjustadaCompliance`) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |
+
+## 3. Expansión Nacional `27` UFs y `3` Grupos CNAE con `ICMS-ST` (`SapPricingBr27UfStCnae.tla`)
+
+[`SapPricingBr27UfStCnae.tla`](SapPricingBr27UfStCnae.tla) cubre los `27 x 27` estados brasileños (`729` rutas), `3` grupos CNAE (`CNAE_NACIONAL`, `CNAE_SEMI_IMPORTADO`, `CNAE_IMPORTADO`) y `ICMS-ST` completo (`8.964.432` estados generados / `6.186.240` distintos: **`22,00s` y `848 MiB` en `tlc-rs` vs `48,79s` y `3.721 MiB` en `tla2tools.jar`, `2,22x` más rápido y `4,39x` menos RAM**).

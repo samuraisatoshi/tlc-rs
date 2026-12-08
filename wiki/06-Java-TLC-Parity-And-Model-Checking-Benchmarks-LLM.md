@@ -26,7 +26,7 @@ HOW_MUCH=tla_case_states=10800,tla_case_vars=37,tla_case_invariants=12,tla_case_
 | `xtask liveness-check --jar .refs/tla2tools.jar` | `27` temporal `WF`/`SF` tableau specs | `27/27` identical |
 | `xtask pcal-port` / `pcal-labels` / `pcal-ast-raw` / `pcal-gen` / `pcal-crc` | `93` PlusCal specs | `0` regressions |
 | `xtask bench-check --jar .refs/tla2tools.jar --classes same` | `139` `tlaplus-examples` industrial specs | `139/139` identical |
-| `./examples/verify-oracle.sh` | `18` showcase TLA+ specs (`tlc-rs` vs `tla2tools.jar`) | `18/18` `BYTE-EXACT` |
+| `./examples/verify-oracle.sh` | `22` showcase TLA+ specs (`tlc-rs` vs `tla2tools.jar`) | `22/22` `BYTE-EXACT` |
 
 ## 3. Verified `.cfg` Directives (`ModelConfig v1.7.4`)
 

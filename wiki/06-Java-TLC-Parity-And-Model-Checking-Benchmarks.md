@@ -26,7 +26,7 @@ Every benchmark in this chapter compares TLA+ model-checking speed and RAM usage
 | `liveness-check` | `tla-check` temporal tableau & Tarjan SCC | `27` temporal `WF`/`SF` specifications | `27 / 27` identical |
 | `pcal-*` (`5` rulers) | `tla-pcal` PlusCal AST, labels, TLA+, CRC | `93` PlusCal algorithms | `100%` match (`0` regressions) |
 | `bench-check` | Community industrial TLA+ specifications | `tlaplus-examples` (`Paxos`, `Raft`, `Flash`, `EWD998`) | `139 / 139` comparable match |
-| `examples/verify-oracle.sh` | End-to-end TLA+ showcase specifications | `18` TLA+ scenarios (`examples/01..09`) | `18 / 18` `BYTE-EXACT` |
+| `examples/verify-oracle.sh` | End-to-end TLA+ showcase specifications | `22` TLA+ scenarios (`examples/01..09`) | `22 / 22` `BYTE-EXACT` |
 
 ---
 
@@ -83,6 +83,7 @@ All rows below measure `tlc-rs` against Java TLC 2.19 (`tla2tools.jar v1.7.4`) c
 | `SapPricingBr2027_Buggy.cfg` (`vBC` cascade counterexample) | `361 / 361` | `12 / 12` | `BYTE-EXACT` | `0.012s` | `0.672s` | **`56.47x` faster** |
 | `SapPricingBr2027_BuggyCredit.cfg` (Art. 47 counterexample) | `1,085 / 1,085` | `12 / 12` | `BYTE-EXACT` | `0.040s` | `0.743s` | **`18.44x` faster** |
 | `SapPricingBr2027_BuggyFciSimples.cfg` (`FCI` counterexample) | `469 / 469` | `12 / 12` | `BYTE-EXACT` | `0.025s` | `0.709s` | **`28.92x` faster** |
+| `SapPricingBr27UfStCnae.cfg` (`27x27` UFs, `3` CNAEs, `ICMS-ST`, `14` inv, `-workers 4`) | `8,964,432 / 6,186,240` | `0 / 0` | `BYTE-EXACT` | `22.00s` (`848 MiB` RAM) | `48.79s` (`3,721 MiB` RAM) | **`2.22x` faster** (`4.4x` less RAM) |
 | `WideFrontierProf` (`10` invariants + `2` action props + `SYMMETRY`, `-workers 4`) | `62,180,033 / 8,476,800` | `0 / 0` | `BYTE-EXACT` | `30.22s` (`503 MiB` RAM; `305 MiB` spill) | `90.97s` (`3,234 MiB` RAM) | **`3.01x` faster** (`6.4x`–`10.6x` less RAM) |
 | `K2_MultiQuant3Vars_7` (`3`-var `\A` + `2`-level `Fcn` `EXCEPT`, `-workers 4`) | `4,751,276 / 726,206` | `0 / 0` | `BYTE-EXACT` | `3.94s` (`264 MiB` RAM) | `14.36s` (`2,949 MiB` RAM) | **`3.64x` faster** (`11.2x` less RAM) |
 | `K4_LetAndParamOps_Fixed` (`LET` + `3`-param ops + action prop, `-workers 4`) | `14,799,937 / 1,946,784` | `0 / 0` | `BYTE-EXACT` | `4.22s` (`273 MiB` RAM) | `11.87s` (`3,095 MiB` RAM) | **`2.81x` faster** (`11.3x` less RAM) |
@@ -96,7 +97,7 @@ All rows below measure `tlc-rs` against Java TLC 2.19 (`tla2tools.jar v1.7.4`) c
 
 1. Download the pinned upstream Java TLC 2.19 reference (`tla2tools.jar v1.7.4`) and external TLA+ corpora.
 2. Build the optimized `tlc-rs` release binary with `cargo build --release`.
-3. Run `./examples/verify-oracle.sh` to compare `tlc-rs` against `tla2tools.jar` across all `18` showcase TLA+ profiles.
+3. Run `./examples/verify-oracle.sh` to compare `tlc-rs` against `tla2tools.jar` across all `22` showcase TLA+ profiles.
 4. Run `xtask` parity rulers (`eval-check`, `check-check`, `cli-check`, `liveness-check`, and `bench-check`) before release promotion.
 
 ```sh

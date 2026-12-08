@@ -25,6 +25,8 @@ HOW_MUCH=compliant_exit=0,buggy_exit=12,generated=15840,distinct=10800
 | `SapPricingBr2027_Buggy.cfg` | `LegacyStBaseBug = TRUE` | `12` | `361` |
 | `SapPricingBr2027_BuggyCredit.cfg` | `PrematureCreditBug = TRUE` | `12` | `1,085` |
 | `SapPricingBr2027_BuggyFciSimples.cfg` | `IgnoreFciAndSimplesCapBug = TRUE` | `12` | `469` |
+| `SapPricingBr27UfStCnae.cfg` | `27 x 27` UFs, `3` CNAEs, `ICMS-ST`, `14` `INVARIANT`s, `PROPERTY` | `0` | `6,186,240` |
+| `SapPricingBr27UfStCnae_Smoke.cfg` | `15`-route multi-region smoke matrix (`dead_count=0`) | `0` | `63,504` |
 
 ## 3. Agent Rules
 

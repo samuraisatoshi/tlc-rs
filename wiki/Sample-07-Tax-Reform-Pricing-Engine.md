@@ -36,6 +36,7 @@ Those combinations span `2026` and `2027` tax rules, interstate rates, imported 
 | `SapPricingBr2027_Symmetry.cfg` | `SYMMETRY WorkerSymmetry` collapses identical worker permutations `{w1, w2}`. | `exit=0` (`10,800` states) |
 | `SapPricingBr2027_View.cfg` | `VIEW FiscalAuditView` deduplicates states by a selected subset of columns (`10,800 -> 5,400` states). | `exit=0` (`5,400` states) |
 | `SapPricingBr2027_Buggy*.cfg` (`3` files) | Injects tax-base cascade, unpaid credit unlock, and imported-rate bugs. | `exit=12` (counterexample trace) |
+| `SapPricingBr27UfStCnae.cfg` | Scales rules to all `27 x 27` Brazilian states, `3` CNAE groups, and `ICMS-ST` (`22.0s` vs `48.8s` in Java). | `exit=0` (`6,186,240` states) |
 
 ---
 

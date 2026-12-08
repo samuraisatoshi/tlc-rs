@@ -50,11 +50,11 @@ impl Checker {
         // do jar com um worker, byte a byte, e os casos dirigidos da linha de comando contam com
         // isso. O conjunto resolvido (CD-TLARS-092) diz quantas threads esse pedido custa.
         self.pool > 1
-            && self.workers > 1
+            && (self.workers > 1 || self.pool_explicit)
             && self.liveness.is_none()
             && self.dump.is_none()
+            && self.mermaid_dump.is_none()
             && self.checkpoint.is_none()
-            && !self.coverage
             && self.recover.is_none()
             && self.dfid.is_none()
             && !self.continuation
@@ -277,6 +277,22 @@ impl NextAdapter<'_> {
                     .unwrap_or_default()
                     .to_string();
                 writer.successor(current_fp, fingerprint, &text, !seen, level, Some(&name));
+            }
+            if let Some(mmd) = self.checker.mermaid_dump.as_ref() {
+                let current_fp = self.checker.trace.record(entry.loc).fingerprint;
+                let text = if !seen && mmd.needs_state_text(fingerprint) {
+                    tool.state_text_using(successor, self.checker.use_view)?
+                } else {
+                    String::new()
+                };
+                let name = tla_intern::text_of(action.name);
+                mmd.record_transition(
+                    current_fp,
+                    fingerprint,
+                    !seen,
+                    &text,
+                    name.as_deref().unwrap_or("Action"),
+                );
             }
             // `isSeenState`: o sucessor entra no conjunto do liveness, visto ou não.
             if self.checker.liveness.is_some() {

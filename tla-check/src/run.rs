@@ -85,6 +85,7 @@ pub struct ProcessOptions {
     /// O tamanho do conjunto de threads da busca (CD-TLARS-092): resolvido da opção, de
     /// `TLARS_WORKERS` ou de uma fração dos núcleos, preso entre o piso e o teto.
     pub pool: usize,
+    pub pool_explicit: bool,
     /// `-maxSetSize N`: o máximo de elementos de um conjunto construído; sem a opção vale o do jar.
     pub max_set_size: Option<usize>,
     /// `false` com `-nowarning`: nenhum aviso sai.
@@ -103,6 +104,7 @@ pub struct ProcessOptions {
     pub coverage: Option<i32>,
     /// `-dump ... arquivo`: o arquivo dos estados, se pedido.
     pub dump: Option<DumpOptions>,
+    pub mermaid_dump: Option<crate::mermaid_dump::MermaidCollector>,
     /// `-tool`: o protocolo do Toolbox (`TLCGlobals.tool`).
     pub tool: bool,
     /// `-debug`: o rastro de cada chamada de `MP` e do model checker (`TLCGlobals.debug`).
@@ -133,6 +135,7 @@ impl Default for ProcessOptions {
             check_deadlock: true,
             workers: 1,
             pool: 1,
+            pool_explicit: false,
             max_set_size: None,
             warnings: true,
             lncheck: LnCheck::Final,
@@ -142,6 +145,7 @@ impl Default for ProcessOptions {
             difftrace: false,
             coverage: None,
             dump: None,
+            mermaid_dump: None,
             tool: false,
             debug: false,
             generate_spec_te: false,
@@ -332,6 +336,16 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                             .to_string(),
                     );
                 }
+            }
+
+            if request.options.mermaid_dump.is_some()
+                && (request.options.dfid.is_some()
+                    || matches!(request.options.mode, Mode::Simulate { .. }))
+            {
+                return Outcome::Refused(
+                    "Error: --tlcrs-dump-mermaid requires breadth-first model checking (do not combine with -simulate or -dfid)."
+                        .to_string(),
+                );
             }
 
             if request.options.coverage.is_some() {

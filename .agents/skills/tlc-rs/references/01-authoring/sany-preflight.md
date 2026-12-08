@@ -4,23 +4,25 @@
 
 1. Run `tlc-rs --tlcrs-sany --tlcrs-llm <Spec>.tla` after every edit to `.tla` or `.cfg`.
 2. Treat `WHAT=SANY_VALID` (`proof=no`) as static syntax, semantic, and `.cfg` validation only.
-3. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
-4. Do not write weak invariants that only repeat action guards.
-5. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
-6. Divide large integers before multiplying to prevent `32`-bit TLA+ integer overflow (`exit=75`).
+3. Inspect `ACTION_READS`, `ACTION_WRITES`, and `INDEPENDENT_PAIRS` to check variable isolation across actions.
+4. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
+5. Do not write weak invariants that only repeat action guards.
+6. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
+7. Divide large integers before multiplying to prevent `32`-bit TLA+ integer overflow (`exit=75`).
 
 ## Commands
 
 | Goal | Command |
 | :--- | :--- |
-| Validate `.tla` (and `<Spec>.cfg` if present) | `tlc-rs --tlcrs-sany --tlcrs-llm <Spec>.tla` |
+| Validate `.tla`, `.cfg`, and action dependencies | `tlc-rs --tlcrs-sany --tlcrs-llm <Spec>.tla` |
 | Validate against a custom `.cfg` | `tlc-rs --tlcrs-sany --tlcrs-llm -config <Cfg>.cfg <Spec>.tla` |
+| Query structured dependency JSON via MCP | Call `tlcrs_sany_check` (`action_reads`, `action_writes`, `independent_pairs`) |
 | Show human coach excerpt on syntax error | `tlc-rs --tlcrs-sany --tlcrs-explain=human <Spec>.tla` |
 
 ## Exit Codes
 
 | Exit | Verdict | Required Action |
 | :--- | :--- | :--- |
-| `0` | `SANY_VALID` | Inspect `WHO` (`variables`, `actions`, `invariants`), then run BFS. |
+| `0` | `SANY_VALID` | Inspect `WHO` and `INDEPENDENT_PAIRS`, then run bounded BFS. |
 | `150` | `SYNTAX_OR_SEMA_ERROR` | Fix the `.tla` line in `WHERE`, then re-run `--tlcrs-sany`. |
 | `151` | `CONFIG_ERROR` | Fix undefined identifiers or syntax in `.cfg`, then re-run. |

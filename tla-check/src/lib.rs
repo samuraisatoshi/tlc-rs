@@ -6,6 +6,7 @@ mod checker;
 pub mod checkpoint;
 pub mod exit_status;
 pub mod liveness;
+pub mod mermaid_dump;
 pub mod probability;
 mod replay;
 mod report;
@@ -15,6 +16,7 @@ pub mod store;
 mod writer;
 
 pub use checker::{CheckOutcome, Checker};
+pub use mermaid_dump::{MermaidCollector, MermaidGraph};
 pub use run::{
     check_spec, probe_recover, process, CheckRequest, CheckRun, Defect, DumpOptions, LnCheck, Mode,
     Outcome, ProcessOptions, ProcessRequest, RecoverProbe,

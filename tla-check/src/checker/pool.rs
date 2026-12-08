@@ -12,6 +12,14 @@ use crate::store::{
 use super::fault::Fault;
 use super::{Checker, Entry, EntryQueue};
 
+pub(super) fn flush_worker_lines(
+    sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
+) {
+    for (stream, text) in tla_msg::sink::take_records() {
+        let _ = sender.send((stream, text));
+    }
+}
+
 pub(super) const WORKER_STACK_BYTES: usize = 512 * 1024 * 1024;
 pub(super) const BATCH: usize = 128;
 pub(super) const MAX_USEFUL_THREADS: usize = 8;
@@ -71,6 +79,8 @@ pub(super) struct Shared {
     pub(super) queue_len: CachePadded<AtomicUsize>,
     pub(super) max_level: CachePadded<AtomicU32>,
     pub(super) outdegree: Mutex<OutDegree>,
+    pub(super) coverage_fork: Option<tla_eval::coverage::Fork>,
+    pub(super) coverage_merged: Mutex<Vec<tla_eval::coverage::Counts>>,
     pub(super) fault: Mutex<Option<Fault>>,
     pub(super) stop: AtomicBool,
     pub(super) warnings: bool,
@@ -85,6 +95,26 @@ impl Shared {
         }
         self.stop.store(true, Ordering::SeqCst);
         self.available.notify_all();
+    }
+
+    pub(super) fn finish_worker(
+        &self,
+        local: &OutDegree,
+        sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>,
+    ) {
+        self.outdegree
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .merge(local);
+        if let Some(counts) = tla_eval::coverage::take_counts() {
+            self.coverage_merged
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(counts);
+        }
+        tla_eval::modules::set_current_state(None);
+        flush_worker_lines(sender);
+        tla_eval::modules::remove_checker();
     }
 
     fn try_pop_work_from(&self, idx: usize, n: usize, max_lvl: u32) -> PoppedWork {
@@ -378,6 +408,11 @@ impl Shared {
             .outdegree
             .into_inner()
             .unwrap_or_else(|e| e.into_inner());
+        let cov_batches = owned
+            .coverage_merged
+            .into_inner()
+            .unwrap_or_else(|e| e.into_inner());
+        tla_eval::coverage::merge_counts(&cov_batches);
         owned
             .fault
             .get_mut()

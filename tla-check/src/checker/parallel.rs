@@ -8,7 +8,8 @@ use crate::store::{AtomicFpShard, OutDegree, RamSlabBudget, SideTable, PARALLEL_
 use super::fault::{self, Fault};
 use super::parallel_expand::expand;
 use super::pool::{
-    CachePadded, Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS, WORKER_STACK_BYTES,
+    flush_worker_lines, CachePadded, Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS,
+    WORKER_STACK_BYTES,
 };
 use super::{Checker, Entry};
 
@@ -62,6 +63,8 @@ impl Checker {
             queue_len: CachePadded(AtomicUsize::new(queue_len)),
             max_level: CachePadded(AtomicU32::new(0)),
             outdegree: Mutex::new(OutDegree::new()),
+            coverage_fork: tla_eval::coverage::fork_zeroed(),
+            coverage_merged: Mutex::new(Vec::new()),
             fault: Mutex::new(None),
             stop: AtomicBool::new(false),
             warnings: self.warnings,
@@ -136,6 +139,7 @@ fn worker(
 ) {
     tla_eval::vars::install(shared.variables.clone());
     tla_value::model::install(shared.model.clone());
+    tla_eval::coverage::install_fork(shared.coverage_fork.clone());
     let tool = shared.tool.worker_copy();
     let invariants: Vec<(Action, String)> = shared
         .invariants
@@ -186,7 +190,7 @@ fn worker(
             done_since_commit += 1;
             generated_since_commit += added as u64;
             local_pending.extend(pending);
-            flush_lines(sender);
+            flush_worker_lines(sender);
             let pause_req = tla_msg::telemetry::state().pause_requested();
             if shared.stop.load(Ordering::Acquire) || pause_req {
                 if pause_req {
@@ -249,18 +253,5 @@ fn worker(
             }
         }
     }
-    shared
-        .outdegree
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .merge(&local);
-    tla_eval::modules::set_current_state(None);
-    flush_lines(sender);
-    tla_eval::modules::remove_checker();
-}
-
-fn flush_lines(sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>) {
-    for (stream, text) in tla_msg::sink::take_records() {
-        let _ = sender.send((stream, text));
-    }
+    shared.finish_worker(&local, sender);
 }

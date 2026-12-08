@@ -41,7 +41,7 @@ pub fn tools_list_json() -> &'static str {
         "\"spec\":{\"type\":\"string\",\"description\":\"Path to <Spec>.tla\"},",
         "\"config\":{\"type\":\"string\",\"description\":\"Optional path to <Cfg>.cfg\"},",
         "\"translate_pcal\":{\"type\":\"boolean\",\"description\":\"Translate PlusCal before checking\"},",
-        "\"workers\":{\"type\":\"integer\",\"description\":\"Worker count (1..64, default 1)\"},",
+        "\"workers\":{\"type\":\"integer\",\"description\":\"Worker count (1..64; omit for automatic multi-core CPU parallelism)\"},",
         "\"max_time\":{\"type\":\"string\",\"description\":\"Wall-clock limit (default 60s, max 300s sync / 24h async)\"},",
         "\"max_memory\":{\"type\":\"string\",\"description\":\"Memory limit (e.g. 2GiB)\"},",
         "\"coverage\":{\"type\":\"boolean\",\"description\":\"Enable dead-action vacuity detection (default true)\"},",
@@ -120,8 +120,9 @@ fn run_sany(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolError
     }
     cmd_args.push(spec_abs.display().to_string());
     let (code, stdout, stderr) = exec_sync(&cmd_args, policy.root.as_deref(), FAST_SUBCMD_TIMEOUT)?;
+    let deps_json = crate::sany_cmd::render::extract_deps_json(&stdout);
     let body = format!(
-        "{{\"tool\":\"tlcrs_sany_check\",\"exit\":{code},\"ok\":{},\"report_5w2h\":\"{}\",\"stderr\":\"{}\"}}",
+        "{{\"tool\":\"tlcrs_sany_check\",\"exit\":{code},\"ok\":{},{deps_json},\"report_5w2h\":\"{}\",\"stderr\":\"{}\"}}",
         if code == 0 { "true" } else { "false" },
         json_escape(stdout.trim_end()),
         json_escape(stderr.trim_end())

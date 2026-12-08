@@ -11,7 +11,7 @@ WHEN=authoring-auditing-or-debugging-tla-pluscal
 WHERE=confined-workspace
 WHY=prove-bounded-invariants-or-extract-minimal-counterexample
 HOW=pcal-then-sany-then-tlc-5w2h-trace-json-mermaid
-HOW_MUCH=steps=4,outputs=6,mcp_tools=5,deps=0
+HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
 ```
 
 ## 2. Deterministic 4-Step Verification Sequence
@@ -27,14 +27,15 @@ HOW_MUCH=steps=4,outputs=6,mcp_tools=5,deps=0
    - Async control (`full` mode): `tlc-rs --tlcrs-runs query|pause|stop [<run_id>]` | MCP: `tlcrs_runs_query`, `tlcrs_runs_control`
    - Sealed CLI lookup: `tlc-rs --help-llm <option_or_topic>`
 
-## 3. Six Output Formats & Schemas
+## 3. Seven Output Formats & Schemas
 
 | Output | CLI Flag (`=on\|off\|stdout\|<file>`) | Env Var | Machine Contract |
 | :--- | :--- | :--- | :--- |
 | Classic TLC | *(default)* | — | Upstream `TLC 2.19` stdout (`Model checking completed. No error has been found.`). |
 | `5W2H` TSV | `--tlcrs-llm` | `TLCRS_LLM` | Rows: `WHAT`, `WHY`, `WHERE`, `WHEN`, `WHO`, `HOW_MUCH`, `HOW`, `LASSO_START_STEP`, `STEP_DELTA`, `SPEC_DATA`. |
 | Trace JSON | `--tlcrs-trace-json` | `TLCRS_TRACE_JSON` | RFC 8259 `{"schema":"tlcrs.trace.v1","verdict":...,"exit":...,"proof":bool,"violated_property":...,"lasso_start_step":...,"dead_actions":[...],"metrics":{...},"replay_command":...,"steps":[{"step":1,"action":...,"span":...,"before":{...},"changes":{...}}],"spec_data":[...]}`. |
-| Mermaid | `--tlcrs-mermaid` | `TLCRS_MERMAID` | Native sanitized `stateDiagram-v2` graph (including lasso back-edges on `exit=13`). |
+| Mermaid | `--tlcrs-mermaid` | `TLCRS_MERMAID` | Native sanitized `stateDiagram-v2` trace graph (including lasso back-edges on `exit=13`). |
+| Full Mermaid | `--tlcrs-dump-mermaid` | `TLCRS_DUMP_MERMAID` | Reachable BFS `stateDiagram-v2` graph capped at `--tlcrs-dump-mermaid-max=<N>` (`TLCRS_DUMP_MERMAID_MAX`, default `200`). |
 | Coach | `--tlcrs-explain` (`human\|llm\|auto\|<file>`) | `TLCRS_EXPLAIN` | Root-cause explanation with source `file:line:col` excerpt and deterministic replay command. |
 | HTML | `--tlcrs-report-html=<file>` | `TLCRS_REPORT_HTML` | Standalone interactive HTML report for human review. |
 
@@ -42,7 +43,7 @@ HOW_MUCH=steps=4,outputs=6,mcp_tools=5,deps=0
 
 | Category | Flags & Syntax | Key Notes |
 | :--- | :--- | :--- |
-| **Preflight** | `--tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>` / `--tlcrs-pcal [--check\|--stdout\|--report-labels] <Spec>` / `--tlcrs-translate` (`TLCRS_TRANSLATE=1`) | Zero-JVM PlusCal + SANY (`< 2 ms`). |
+| **Preflight** | `--tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>` / `--tlcrs-pcal [--check\|--stdout\|--report-labels] <Spec>` / `--tlcrs-translate` (`TLCRS_TRANSLATE=1`) | Zero-JVM PlusCal + SANY (`< 2 ms`); emits `ACTION_READS`, `ACTION_WRITES`, and `INDEPENDENT_PAIRS`. |
 | **Resource Caps** | `--tlcrs-max-time <60s\|10m\|2h>` (`TLCRS_MAX_TIME`), `--tlcrs-max-memory <2GiB>` (`TLCRS_MAX_MEMORY`), `--tlcrs-max-output <10MiB>` (`TLCRS_MAX_OUTPUT`), `--tlcrs-max-disk <1GiB\|10%>` (`TLCRS_MAX_DISK`) | Halts cleanly with partial totals (`exit=4`, `WHAT=LIMIT_STOPPED`, `proof=no`). |
 | **History & Live** | `--tlcrs-history` (`TLCRS_HISTORY=1`), `--tlcrs-home <abs_dir>` (`TLCRS_HOME`), `--tlcrs-runs list\|show\|summary\|query\|pause\|stop\|watch\|clean`, `--tlcrs-priority normal\|low\|background` | `query` emits `DECISION=KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`; `pause` writes checkpoint (`-recover <dir>`). |
 | **Classic TLC** | `-config <Cfg>`, `-workers <N\|auto>`, `-coverage <min>`, `-deadlock`, `-dfid <depth>`, `-simulate [num=N] -depth <D> -seed <S>`, `-checkpoint <min>`, `-recover <dir>`, `-dump [dot] <file>`, `-difftrace`, `-terse`, `-view` | `-deadlock` disables deadlock errors; `-coverage 1` populates `dead_actions` and `dead_count`. |
@@ -51,9 +52,9 @@ HOW_MUCH=steps=4,outputs=6,mcp_tools=5,deps=0
 
 | Tool | Input JSON Schema (`*` required) | Output JSON Keys |
 | :--- | :--- | :--- |
-| `tlcrs_sany_check` | `{spec*, config?}` | `{tool, exit, ok, report_5w2h, stderr}` |
+| `tlcrs_sany_check` | `{spec*, config?}` | `{tool, exit, ok, action_reads, action_writes, independent_pairs, report_5w2h, stderr}` |
 | `tlcrs_pcal_translate` | `{spec*, check_only?: bool}` (`check_only:true` required in `readonly`) | `{tool, exit, ok, report_5w2h, stderr}` |
-| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, workers?: 1..64, max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
+| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, workers?: 1..64 (auto default), max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
 | `tlcrs_runs_query` | `{run_id?, home?}` (`full` mode only) | `{tool, exit, ok, report_5w2h}` |
 | `tlcrs_runs_control` | `{action*: "pause"\|"stop"\|"list", run_id?, home?}` (`full` mode only) | `{tool, action, exit, ok, stdout, stderr}` |
 

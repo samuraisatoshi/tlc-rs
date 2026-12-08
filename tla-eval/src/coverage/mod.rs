@@ -28,6 +28,8 @@ use crate::tool::ToolInner;
 
 mod report;
 
+pub use report::{fork_zeroed, install_fork, merge_counts, take_counts, Counts, Fork};
+
 /// A relação da raiz, como o `ActionWrapper.Relation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Relation {
@@ -36,25 +38,22 @@ pub enum Relation {
     Prop,
 }
 
-/// Uma raiz da tabela: a ação (ou invariante) e o que o relatório imprime no cabeçalho.
+#[derive(Clone)]
 pub struct RootSpec {
-    /// `ActionWrapper.printLocation()`: `<Nome declaração>` ou a forma 1:N.
     pub label: String,
     pub pred: Nid,
     pub relation: Relation,
 }
 
-/// `OpApplNodeWrapper`: um nó da árvore, com os contadores e o `snapshot` do relatório.
+#[derive(Clone)]
 struct Node {
     location: Location,
-    /// Os filhos na ordem em que a visita os insere (`LinkedHashMap` do jar).
     children: Vec<usize>,
     index: BTreeMap<Nid, usize>,
     eval: u64,
     secondary: u64,
     snapshot: u64,
     child_counts: BTreeSet<u64>,
-    /// `setPrimed()`: o nó é uma atribuição a variável com linha (`x' = e`, `x' \in e`).
     primed: bool,
 }
 
@@ -73,21 +72,21 @@ impl Node {
     }
 }
 
+#[derive(Clone)]
 struct Root {
     spec: RootSpec,
     nodes: Vec<Node>,
 }
 
-/// Uma avaliação em curso: a raiz e o caminho de nós (`cm` do jar, que é um parâmetro e não um
-/// estado global — o `Init` avalia invariantes no meio, com o `cm` do invariante).
+#[derive(Clone)]
 struct Opened {
     root: usize,
     stack: Vec<usize>,
 }
 
+#[derive(Clone)]
 struct Table {
     roots: Vec<Root>,
-    /// As avaliações abertas, da mais antiga à mais recente.
     opened: Vec<Opened>,
 }
 
@@ -489,7 +488,6 @@ pub fn secondary(pred: Nid) {
     });
 }
 
-/// `CostModelCreator.report`: a tabela no fim da execução.
 pub fn report() {
     report::emit();
 }

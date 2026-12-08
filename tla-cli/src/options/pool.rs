@@ -21,12 +21,18 @@ impl Reader<'_> {
         }
     }
 
-    /// O tamanho do conjunto; um piso acima do teto é erro de uso, nunca um pânico.
     pub(super) fn resolve_pool(
         &self,
         lookup: &dyn Fn(&str) -> Option<String>,
-    ) -> Result<usize, String> {
-        workers::resolve(&self.workers_request(lookup))
+    ) -> Result<(usize, bool), String> {
+        let req = self.workers_request(lookup);
+        let explicit = req.explicit.is_some()
+            || req.env_workers.is_some()
+            || req.env_percent.is_some()
+            || req.flag_min.is_some()
+            || req.env_min.is_some();
+        let pool = workers::resolve(&req)?;
+        Ok((pool, explicit))
     }
 
     /// `-workers-min` (`floor`) e `-workers-max`: um inteiro de pelo menos 1.

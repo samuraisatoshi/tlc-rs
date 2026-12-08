@@ -207,7 +207,10 @@ fn execute(
         Some(Err(message)) => return usage_error(&options.notes, message),
         None => None,
     };
-    let collector = options.llm_ux.active().then(llm::Collector::new);
+    let collector = options
+        .llm_ux
+        .active()
+        .then(|| llm::Collector::for_ux(&options.llm_ux));
     let watchdog = start_limits(limits, started, recorder.clone(), options);
     match (&recorder, &collector) {
         (Some(rec), Some(col)) => sink::set_tee(Some(llm::ChainedTee::boxed(rec.tee(), col.tee()))),
@@ -318,7 +321,8 @@ fn execute(
     } else {
         banner::print_mode(options.workers, fp_index, seed);
     }
-    let request = request_of(options, fp_index, seed, metadir);
+    let mermaid_dump = collector.as_ref().and_then(llm::Collector::mermaid);
+    let request = request_of(options, fp_index, seed, metadir, mermaid_dump);
     let result = catch_unwind(AssertUnwindSafe(|| tla_check::process(&request)));
     if let Some(watchdog) = watchdog {
         watchdog.finish();
@@ -431,6 +435,7 @@ mod tests {
             check_deadlock: true,
             workers: 1,
             pool: 1,
+            pool_explicit: false,
             max_set_size: None,
             warnings: true,
             lncheck: tla_check::LnCheck::Default,
@@ -464,25 +469,25 @@ mod tests {
 
     #[test]
     fn a_relative_module_and_config_are_read_from_the_current_folder() {
-        let request = request_of(&options("Ok", None), 0, 1, None);
+        let request = request_of(&options("Ok", None), 0, 1, None, None);
         assert_eq!(request.tla, PathBuf::from("Ok.tla"));
         assert_eq!(request.cfg, PathBuf::from("Ok.cfg"));
         assert_eq!(request.cfg_display, "Ok.cfg");
-        let request = request_of(&options("sub/Ok", Some("other/Cfg")), 0, 1, None);
+        let request = request_of(&options("sub/Ok", Some("other/Cfg")), 0, 1, None, None);
         assert_eq!(request.tla, PathBuf::from("sub/Ok.tla"));
         assert_eq!(request.cfg, PathBuf::from("other/Cfg.cfg"));
     }
 
     #[test]
     fn an_absolute_module_makes_its_folder_the_base_of_a_relative_config() {
-        let request = request_of(&options("/w/Ok", None), 0, 1, None);
+        let request = request_of(&options("/w/Ok", None), 0, 1, None, None);
         assert_eq!(request.tla, PathBuf::from("/w/Ok.tla"));
         assert_eq!(request.cfg, PathBuf::from("/w/Ok.cfg"));
         assert_eq!(request.cfg_display, "Ok.cfg");
-        let request = request_of(&options("/w/Ok", Some("/c/Own")), 0, 1, None);
+        let request = request_of(&options("/w/Ok", Some("/c/Own")), 0, 1, None, None);
         assert_eq!(request.cfg, PathBuf::from("/c/Own.cfg"));
         assert_eq!(request.cfg_display, "/c/Own.cfg");
-        let request = request_of(&options("/w/Ok", Some("Own")), 0, 1, None);
+        let request = request_of(&options("/w/Ok", Some("Own")), 0, 1, None, None);
         assert_eq!(request.cfg, PathBuf::from("/w/Own.cfg"));
     }
 
@@ -498,7 +503,7 @@ mod tests {
 
     #[test]
     fn the_program_always_refuses_what_it_does_not_verify() {
-        let request = request_of(&options("Ok", None), 3, 9, None);
+        let request = request_of(&options("Ok", None), 3, 9, None, None);
         assert_eq!((request.options.fp_index, request.options.seed), (3, 9));
     }
 }

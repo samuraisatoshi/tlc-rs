@@ -19,7 +19,9 @@ use tla_value::error::{catch_throwable, VResult, ValueError};
 use crate::store::{AtomicFpShard, OutDegree, StateQueue, PARALLEL_FP_SHARDS};
 
 use super::fault::{self, Fault};
-use super::pool::{Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS, WORKER_STACK_BYTES};
+use super::pool::{
+    flush_worker_lines, Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS, WORKER_STACK_BYTES,
+};
 use super::thrown;
 use super::{Checker, Entry};
 
@@ -70,6 +72,8 @@ impl Checker {
             queue_len: AtomicUsize::new(queue_len),
             max_level: AtomicU32::new(0),
             outdegree: Mutex::new(OutDegree::new()),
+            coverage_fork: tla_eval::coverage::fork_zeroed(),
+            coverage_merged: Mutex::new(Vec::new()),
             fault: Mutex::new(None),
             stop: AtomicBool::new(false),
             warnings: self.warnings,
@@ -141,6 +145,13 @@ impl Checker {
         self.run_max_level = shared.max_level.load(Ordering::Acquire);
         self.outdegree =
             std::mem::take(&mut *shared.outdegree.lock().unwrap_or_else(|e| e.into_inner()));
+        let cov_batches = std::mem::take(
+            &mut *shared
+                .coverage_merged
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+        );
+        tla_eval::coverage::merge_counts(&cov_batches);
         let fault = shared
             .fault
             .lock()
@@ -164,6 +175,7 @@ fn worker(
     // função de impressão digital; a thread nova parte das mesmas.
     tla_eval::vars::install(shared.variables.clone());
     tla_value::model::install(shared.model.clone());
+    tla_eval::coverage::install_fork(shared.coverage_fork.clone());
     let tool = shared.tool.worker_copy();
     let invariants: Vec<(Action, String)> = shared
         .invariants
@@ -212,7 +224,7 @@ fn worker(
             done_since_commit += 1;
             generated_since_commit += added as u64;
             local_pending.extend(pending);
-            flush_lines(sender);
+            flush_worker_lines(sender);
             let pause_req = tla_msg::telemetry::state().pause_requested();
             if shared.stop.load(Ordering::Acquire) || pause_req {
                 if pause_req {
@@ -275,28 +287,7 @@ fn worker(
             }
         }
     }
-    shared
-        .outdegree
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .merge(&local);
-    loop {
-        let idx = shared.finalize_next.fetch_add(1, Ordering::Relaxed);
-        if idx >= shared.fps.len() {
-            break;
-        }
-        shared.fps[idx].finalize();
-    }
-    tla_eval::modules::set_current_state(None);
-    flush_lines(sender);
-    tla_eval::modules::remove_checker();
-}
-
-/// Manda à thread principal o que esta thread escreveu desde a última vez.
-fn flush_lines(sender: &std::sync::mpsc::Sender<(tla_msg::sink::Stream, String)>) {
-    for (stream, text) in tla_msg::sink::take_records() {
-        let _ = sender.send((stream, text));
-    }
+    shared.finish_worker(&local, sender);
 }
 
 fn expand(
@@ -422,6 +413,7 @@ impl Adapter<'_> {
             let fingerprint = tool.state_fingerprint(successor)?;
             let seen = self.shared.put(fingerprint);
             if !seen {
+                tla_eval::coverage::secondary(action.pred);
                 let next_level = self.current.level.saturating_add(1);
                 if self.unseen == 0 && next_level > self.shared.max_level.load(Ordering::Relaxed) {
                     self.shared

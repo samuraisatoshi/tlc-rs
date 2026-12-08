@@ -180,3 +180,94 @@ fn mcp_check_run_includes_mermaid_in_readonly_and_cursor_plugin_manages_global_f
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn dump_mermaid_exports_full_state_graph_caps_max_nodes_and_sanitizes_labels() {
+    let root = repo_root();
+    let dir = temp_dir("dump-mermaid");
+
+    let full_file = dir.join("tpc_full.mmd");
+    let full = Command::new(bin())
+        .current_dir(root.join("examples/01-valid-exhaustive"))
+        .arg("--tlcrs-llm")
+        .arg(format!("--tlcrs-dump-mermaid={}", full_file.display()))
+        .arg("TwoPhaseCommit")
+        .output()
+        .expect("full dump mermaid");
+    assert_eq!(full.status.code(), Some(0));
+    let full_tsv = String::from_utf8_lossy(&full.stdout);
+    assert!(
+        full_tsv.contains("WHAT\tVALID_EXHAUSTIVE\texit=0\tproof=yes"),
+        "{full_tsv}"
+    );
+    let full_mmd = fs::read_to_string(&full_file).expect("read tpc_full.mmd");
+    assert!(full_mmd.starts_with("stateDiagram-v2\n"), "{full_mmd}");
+    assert!(full_mmd.contains("    [*] --> S1\n"), "{full_mmd}");
+    assert!(full_mmd.contains(" as S29\n"), "{full_mmd}");
+    assert!(!full_mmd.contains(" as S30\n"), "{full_mmd}");
+    assert!(full_mmd.contains(" : RMPrepare\n"), "{full_mmd}");
+    assert!(!full_mmd.contains("Truncated at "), "{full_mmd}");
+
+    let capped = Command::new(bin())
+        .current_dir(root.join("examples/01-valid-exhaustive"))
+        .env("TLCRS_DUMP_MERMAID", "stdout")
+        .env("TLCRS_DUMP_MERMAID_MAX", "6")
+        .arg("TwoPhaseCommit")
+        .output()
+        .expect("capped dump mermaid");
+    assert_eq!(capped.status.code(), Some(0));
+    let capped_mmd = String::from_utf8_lossy(&capped.stdout);
+    assert!(capped_mmd.starts_with("stateDiagram-v2\n"), "{capped_mmd}");
+    assert!(capped_mmd.contains(" as S6\n"), "{capped_mmd}");
+    assert!(!capped_mmd.contains(" as S7\n"), "{capped_mmd}");
+    assert!(
+        capped_mmd.contains("note right of S6 : Truncated at 6 of 29 states - 23 states and "),
+        "{capped_mmd}"
+    );
+
+    let bad_max = Command::new(bin())
+        .current_dir(root.join("examples/01-valid-exhaustive"))
+        .args([
+            "--tlcrs-dump-mermaid",
+            "--tlcrs-dump-mermaid-max=0",
+            "TwoPhaseCommit",
+        ])
+        .output()
+        .expect("bad max");
+    assert_eq!(bad_max.status.code(), Some(1));
+
+    let refused_sim = Command::new(bin())
+        .current_dir(root.join("examples/01-valid-exhaustive"))
+        .args([
+            "-simulate",
+            "num=2",
+            "--tlcrs-dump-mermaid",
+            "TwoPhaseCommit",
+        ])
+        .output()
+        .expect("refused simulate dump mermaid");
+    assert_eq!(refused_sim.status.code(), Some(2));
+    assert!(refused_sim.stdout.is_empty());
+
+    let inj_tla = dir.join("GraphInj.tla");
+    let inj_cfg = dir.join("GraphInj.cfg");
+    fs::write(
+        &inj_tla,
+        "---- MODULE GraphInj ----\nVARIABLE msg\nInit == msg = \"init\"\nStep == msg = \"init\" /\\ msg' = \"evil\\\";}]%%&#60-->S99\"\nDone == msg /= \"init\" /\\ UNCHANGED msg\nNext == Step \\/ Done\n====\n",
+    )
+    .expect("write graph inj tla");
+    fs::write(&inj_cfg, "INIT Init\nNEXT Next\n").expect("write graph inj cfg");
+    let inj = Command::new(bin())
+        .current_dir(&dir)
+        .args(["--tlcrs-dump-mermaid", "GraphInj"])
+        .output()
+        .expect("run graph inj");
+    assert_eq!(inj.status.code(), Some(0));
+    let inj_out = String::from_utf8_lossy(&inj.stdout);
+    assert!(inj_out.contains("S1 --> S2 : Step"), "{inj_out}");
+    assert!(!inj_out.contains("%%"), "{inj_out}");
+    assert!(!inj_out.contains("&#60"), "{inj_out}");
+    assert!(!inj_out.contains("-->S99"), "{inj_out}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

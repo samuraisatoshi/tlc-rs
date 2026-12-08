@@ -45,6 +45,7 @@ pub struct RunOptions {
     /// O tamanho do conjunto de threads da busca (card CD-TLARS-092): a opção, a variável
     /// `TLARS_WORKERS` ou um quarto dos núcleos, preso entre `-workers-min` e `-workers-max`.
     pub pool: usize,
+    pub pool_explicit: bool,
     /// `-maxSetSize N`: o máximo de elementos de um conjunto construído.
     pub max_set_size: Option<usize>,
     /// `false` com `-nowarning`.
@@ -311,8 +312,8 @@ impl Reader<'_> {
             };
         }
         // O conjunto de threads (card CD-TLARS-092): a opção, o ambiente ou um quarto dos núcleos.
-        let pool = match self.resolve_pool(lookup) {
-            Ok(pool) => pool,
+        let (pool, pool_explicit) = match self.resolve_pool(lookup) {
+            Ok(pair) => pair,
             Err(message) => {
                 return Parsed::Usage {
                     notes: self.notes,
@@ -331,6 +332,7 @@ impl Reader<'_> {
             check_deadlock: self.check_deadlock,
             workers: self.workers,
             pool,
+            pool_explicit,
             max_set_size: self.max_set_size,
             warnings: self.warnings,
             lncheck: self.lncheck,

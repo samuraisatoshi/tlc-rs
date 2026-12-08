@@ -9,7 +9,73 @@ use std::collections::BTreeSet;
 
 use tla_msg::{clock, sink};
 
-use super::{enabled, Relation, Root, TABLE};
+use super::{enabled, Relation, Root, Table, TABLE};
+
+#[derive(Clone)]
+pub struct Fork(Table);
+
+pub type Counts = Vec<Vec<(u64, u64)>>;
+
+pub fn fork_zeroed() -> Option<Fork> {
+    if !enabled() {
+        return None;
+    }
+    TABLE.with(|cell| {
+        let mut cloned = cell.borrow().clone()?;
+        cloned.opened.clear();
+        for root in &mut cloned.roots {
+            for node in &mut root.nodes {
+                node.eval = 0;
+                node.secondary = 0;
+            }
+        }
+        Some(Fork(cloned))
+    })
+}
+
+pub fn install_fork(fork: Option<Fork>) {
+    TABLE.with(|cell| *cell.borrow_mut() = fork.map(|f| f.0));
+}
+
+pub fn take_counts() -> Option<Counts> {
+    if !enabled() {
+        return None;
+    }
+    TABLE.with(|cell| {
+        let table = cell.borrow_mut().take()?;
+        Some(
+            table
+                .roots
+                .iter()
+                .map(|r| r.nodes.iter().map(|n| (n.eval, n.secondary)).collect())
+                .collect(),
+        )
+    })
+}
+
+pub fn merge_counts(batches: &[Counts]) {
+    if batches.is_empty() || !enabled() {
+        return;
+    }
+    TABLE.with(|cell| {
+        let mut borrow = cell.borrow_mut();
+        let Some(table) = borrow.as_mut() else {
+            return;
+        };
+        for counts in batches {
+            for (r_idx, r_counts) in counts.iter().enumerate() {
+                if let Some(root) = table.roots.get_mut(r_idx) {
+                    for (n_idx, &(ev, sec)) in r_counts.iter().enumerate() {
+                        if let Some(node) = root.nodes.get_mut(n_idx) {
+                            node.eval = node.eval.saturating_add(ev);
+                            node.secondary = node.secondary.saturating_add(sec);
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
 
 /// `CostModelCreator.report`: a tabela no fim da execução.
 pub(super) fn emit() {

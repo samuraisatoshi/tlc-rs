@@ -112,6 +112,7 @@ pub struct Checker {
 
     /// `-dump`: o escritor dos estados, aberto antes da busca e fechado no fim.
     pub(crate) dump: Option<crate::writer::StateWriter>,
+    pub(crate) mermaid_dump: Option<crate::mermaid_dump::MermaidCollector>,
 
     /// `-checkpoint N`: o diretório do ponto de checagem e o intervalo em minutos. `None` quando a
     /// linha não pediu nenhum ponto.
@@ -136,9 +137,8 @@ pub struct Checker {
     /// `-workers N`: o número que o resumo mostra: com N workers, o jar tem N-1 estados em voo
     /// quando um deles para a busca (CD-TLARS-064).
     pub(crate) workers: usize,
-    /// O tamanho do conjunto de threads resolvido (CD-TLARS-092). É separado de `workers` porque o
-    /// resumo continua no número pedido na linha, e o padrão dele é 1.
     pub(crate) pool: usize,
+    pub(crate) pool_explicit: bool,
     /// `-seed N`: cada thread da busca em paralelo recomeça o sorteio desta semente, como o jar.
     pub(crate) seed: i64,
     /// `-nowarning`: as threads da busca em paralelo copiam a decisão da thread principal.
@@ -194,6 +194,7 @@ impl Checker {
             tool_mode: options.tool,
 
             dump: None,
+            mermaid_dump: options.mermaid_dump,
 
             checkpoint: options.checkpoint,
             last_checkpoint: std::time::Instant::now(),
@@ -207,6 +208,7 @@ impl Checker {
 
             workers: options.workers,
             pool: options.pool,
+            pool_explicit: options.pool_explicit,
             seed: options.seed,
             warnings: options.warnings,
             search_started: std::time::Instant::now(),

@@ -119,6 +119,13 @@ Safe == n <= 2
     assert!(check_res.contains("\"isError\":false"), "{check_res}");
     assert!(check_res.contains("VALID_EXHAUSTIVE"), "{check_res}");
     assert!(check_res.contains("tlcrs.trace.v1"), "{check_res}");
+    let host_cores = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(64);
+    assert!(
+        check_res.contains(&format!("workers={host_cores}")),
+        "expected default auto workers={host_cores} in MCP report: {check_res}"
+    );
 
     let inf_tla = dir.join("InfMcp.tla");
     let inf_cfg = dir.join("InfMcp.cfg");

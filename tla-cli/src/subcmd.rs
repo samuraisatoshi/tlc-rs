@@ -8,6 +8,7 @@ use crate::{mcp, pcal_cmd, sany_cmd};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
+    Version,
     Pcal(pcal_cmd::PcalArgs),
     Sany(sany_cmd::SanyArgs),
     Mcp(mcp::McpPolicy),
@@ -18,6 +19,11 @@ pub fn try_parse(
     args: &[String],
     lookup: &dyn Fn(&str) -> Option<String>,
 ) -> Option<Result<Command, String>> {
+    if let [only] = args {
+        if matches!(only.as_str(), "--version" | "-V" | "--tlcrs-version") {
+            return Some(Ok(Command::Version));
+        }
+    }
     let mut has_pcal = false;
     let mut has_sany = false;
     let mut has_mcp = false;
@@ -94,6 +100,7 @@ fn option_takes_separate_value(opt: &str) -> bool {
             | "-fpbits"
             | "--tlcrs-priority"
             | "--tlcrs-report-html"
+            | "--tlcrs-dump-mermaid-max"
             | "--tlcrs-max-time"
             | "--tlcrs-max-output"
             | "--tlcrs-max-memory"
@@ -108,6 +115,13 @@ fn option_takes_separate_value(opt: &str) -> bool {
 
 pub fn execute(command: &Command) -> i32 {
     match command {
+        Command::Version => {
+            sink::println(&format!(
+                "{} (TLC2 2.19 / v1.7.4 rev: 5a47802)",
+                crate::RELEASE
+            ));
+            0
+        }
         Command::Pcal(args) => pcal_cmd::execute(args),
         Command::Sany(args) => sany_cmd::execute(args),
         Command::Mcp(policy) => mcp::serve_stdio(policy),
@@ -247,4 +261,23 @@ pub fn render_source_excerpt(path: &Path, target_line: usize) -> Option<String> 
         out.push_str(&format!("  {marker} {lno:>4} | {}\n", lines[lno - 1]));
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_flags_parse_to_version_command_and_exit_zero() {
+        for flag in ["--version", "-V", "--tlcrs-version"] {
+            let args = vec![flag.to_string()];
+            let parsed = try_parse(&args, &|_| None);
+            assert_eq!(parsed, Some(Ok(Command::Version)));
+        }
+        sink::reset();
+        sink::set_echo(false);
+        assert_eq!(execute(&Command::Version), 0);
+        let out = sink::take().join("\n");
+        assert!(out.starts_with("tlc-rs ") && out.contains("TLC2 2.19"));
+    }
 }

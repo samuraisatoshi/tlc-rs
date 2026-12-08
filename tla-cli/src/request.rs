@@ -16,6 +16,7 @@ pub(crate) fn request_of(
     fp_index: usize,
     seed: i64,
     metadir: Option<PathBuf>,
+    mermaid_dump: Option<tla_check::MermaidCollector>,
 ) -> ProcessRequest {
     let main = Path::new(&options.main_file);
     let (base, module) = match (main.is_absolute(), main.parent(), main.file_name()) {
@@ -69,6 +70,7 @@ pub(crate) fn request_of(
             check_deadlock: options.check_deadlock,
             workers: options.workers,
             pool: options.pool,
+            pool_explicit: options.pool_explicit,
             max_set_size: options.max_set_size,
             warnings: options.warnings,
             lncheck: options.lncheck,
@@ -82,6 +84,7 @@ pub(crate) fn request_of(
             aril: options.aril,
             coverage: options.coverage,
             dump: options.dump.clone(),
+            mermaid_dump,
         },
     }
 }

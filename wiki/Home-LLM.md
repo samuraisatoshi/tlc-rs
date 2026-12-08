@@ -11,7 +11,7 @@ WHEN=session-bootstrap
 WHERE=samuraisatoshi/tlc-rs.wiki
 WHY=select-minimal-chapter-context
 HOW=lazy-read-single-llm-chapter
-HOW_MUCH=chapters=5,deps=0
+HOW_MUCH=chapters=7,sample_pages=9,deps=0
 ```
 
 ## 2. Deterministic Chapter Dispatch Table
@@ -23,6 +23,8 @@ HOW_MUCH=chapters=5,deps=0
 | Configure global defaults or project MCP confinement | [`03-Configuration-Global-And-Project-LLM`](./03-Configuration-Global-And-Project-LLM) | `tlc-rs --tlcrs-mcp --tlcrs-mcp-root <ABS_DIR> --tlcrs-mcp-mode readonly` |
 | Execute SANY, PlusCal, TLC, `5W2H`, or Mermaid trace | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | `tlc-rs --tlcrs-llm <Spec.tla>` |
 | Route branches, Pull Requests, RCs, or release promotions | [`05-Release-Governance-LLM`](./05-Release-Governance-LLM) | `feat/*` -> `next` -> `rc/vX.Y.Z` -> `main` |
+| Audit Java TLC 2.19 parity, `.cfg` directives, or TLA+ model-checking benchmarks | [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM) | `./examples/verify-oracle.sh` |
+| Learn or teach TLA+ / PlusCal via 9 step-by-step developer samples | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | `Sample-01..09-*-LLM` |
 
 ## 3. Mandatory Agent Invariants
 

@@ -44,7 +44,7 @@ impl Checkpoint {
         }
         let _ = writeln!(text, "records {}", self.records.len());
         for record in &self.records {
-            let parent = match record.predecessor {
+            let parent = match record.predecessor() {
                 Some(parent) => parent.to_string(),
                 None => "-".to_string(),
             };
@@ -78,11 +78,10 @@ impl Checkpoint {
                 parent => Some(parent.parse::<usize>().ok()?),
             };
             let level = columns.next()?.parse::<u32>().ok()?;
-            columns.next().is_none().then_some(TraceRecord {
-                fingerprint,
-                predecessor,
-                level,
-            })
+            columns
+                .next()
+                .is_none()
+                .then(|| TraceRecord::new(fingerprint, predecessor, level))
         })?;
         let queue = parse_block(&mut lines, "queue", |line| line.parse::<usize>().ok())?;
         Some(Checkpoint {
@@ -163,18 +162,42 @@ pub fn prepare(
         let _ = std::fs::remove_dir_all(Path::new(META_ROOT));
     }
     let dir = metadir(&spec_dir(main_file), meta);
-    let absolute = absolute_path(&dir);
-    if dir.exists() {
-        return Err(assert_exception(&format!(
-            "TLC writes its files to a directory whose name is generated from the current time.\nThis directory should be {absolute}, but that directory already exists.\nTrying to run TLC again will probably fix this problem."
-        )));
+    if let Some(parent) = dir.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|_| {
+            let absolute = absolute_path(&dir);
+            assert_exception(&format!(
+                "TLC could not make a directory {absolute} for the disk files it needs to write."
+            ))
+        })?;
     }
-    std::fs::create_dir_all(&dir).map_err(|_| {
-        assert_exception(&format!(
-            "TLC could not make a directory {absolute} for the disk files it needs to write."
-        ))
-    })?;
-    Ok(dir)
+    match std::fs::create_dir(&dir) {
+        Ok(()) => return Ok(dir),
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(_) => {
+            let absolute = absolute_path(&dir);
+            return Err(assert_exception(&format!(
+                "TLC could not make a directory {absolute} for the disk files it needs to write."
+            )));
+        }
+    }
+    let base_text = dir.display().to_string();
+    let pid = std::process::id();
+    for seq in 0..4096u32 {
+        let candidate = if seq == 0 {
+            PathBuf::from(format!("{base_text}-{pid}"))
+        } else {
+            PathBuf::from(format!("{base_text}-{pid}-{seq}"))
+        };
+        match std::fs::create_dir(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => break,
+        }
+    }
+    let absolute = absolute_path(&dir);
+    Err(assert_exception(&format!(
+        "TLC could not make a directory {absolute} for the disk files it needs to write."
+    )))
 }
 
 /// O caminho absoluto como o `File.getAbsolutePath` do jar: a pasta atual na frente do relativo.
@@ -288,16 +311,8 @@ mod tests {
         Checkpoint {
             fingerprints: vec![0xdead_beef, 7],
             records: vec![
-                TraceRecord {
-                    fingerprint: 0xdead_beef,
-                    predecessor: None,
-                    level: 1,
-                },
-                TraceRecord {
-                    fingerprint: 7,
-                    predecessor: Some(0),
-                    level: 2,
-                },
+                TraceRecord::new(0xdead_beef, None, 1),
+                TraceRecord::new(7, Some(0), 2),
             ],
             queue: vec![1],
         }
@@ -372,5 +387,21 @@ mod tests {
             ),
             Found::Ready(_) | Found::Foreign(_) => panic!("esperava Missing"),
         }
+    }
+
+    #[test]
+    fn concurrent_prepare_in_same_second_allocates_distinct_directories() {
+        let root = std::env::temp_dir().join(format!("tlc-rs-meta-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let meta_arg = root.join("states").display().to_string();
+        let mut created = std::collections::HashSet::new();
+        for _ in 0..16 {
+            let dir = prepare(Path::new("Spec.tla"), Some(&meta_arg), None, false).unwrap();
+            assert!(dir.is_dir());
+            assert!(created.insert(dir));
+        }
+        assert_eq!(created.len(), 16);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

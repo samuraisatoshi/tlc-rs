@@ -1,21 +1,25 @@
-# Exemple 07 — Le Camion entre États et Villes : Substitution Fiscale, MVA Ajustée et `LC 214/2025` dans SAP (`SapPricingBr2027`)
+# Exemple 07 — Réforme Fiscale Brésilienne et Moteur SAP S/4HANA (`SapPricingBr2027`)
 
 Langues : [EN-US](README.md) | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | **FR**
 
 ---
 
-## 1. L'Histoire Ludique : Une Usine, Deux États, Trois Maires et Deux Pièges Cachés
+## 1. Portée Légale (`10 800` États Distincts, `37` Variables, `12` Invariants Légaux)
 
-Une brasserie basée à **São Paulo Capitale (`SP`)** expédie des commandes brutes de **`1 000,00 BRL`** (`pr00 = 100000` centavos) le **2 janvier 2027** vers **Campinas (`SP`)** et **Belo Horizonte (`MG`)** selon `EC 132/2023`, `LC 214/2025` et le `Convênio ICMS 142/2018` :
+`SapPricingBr2027.tla` modélise le moteur fiscal SAP S/4HANA (`V/08` + `J1BTAX`), la facturation électronique (`NF-e / NFS-e NT 2025.002`) et le règlement financier (`Split Payment` + remboursement `CGIBS`) selon la législation brésilienne en vigueur (`EC 132/2023`, `LC 214/2025`, `LC 227/2026`, `STF Tema 69`, `Convênio ICMS 142/2018`, `Res. Senado 22/1989` et `13/2012`, `EC 87/2015` `DIFAL`, `EC 31/2000` `FCP`, `LC 116/2003` `ISS-ST` et `LC 123/2006` `Simples Nacional`).
 
-1. **Extinction `PIS`/`COFINS` (`= 0`) et Plafond `2027` de la `TVA Duale` (`LC 214/2025` Arts. 343–344)** : **`CBS = 8,70 %` (`870 bps`) + `IBS = 0,10 %` (`10 bps`) = `8,80 %`**, avec `100 %` de l'`IBS` routé à destination (`SP`/`MG` et mairies de `Campinas`/`BH`).
-2. **Exclusion de l'`ICMS` et de l'`ISS` *Inclus* de `vBC` (`LC 214/2025` Art. 12 §2º V et Art. 417 §4º)** : `vbc = (grossPrice + jsel) - jicmsOwn - jissRet`, sans aucune cascade d'`ICMS-ST`.
-3. **`MVA Ajustée` Inter-États (`Convênio ICMS 142/2018`)** : `40 %` en interne (`SP`), et **`50,24 %`** sur `SP -> BH/MG` (`12 % -> 18 %`, soit `150,43 BRL` d'`ICMS-ST`).
-4. **Split Payment Bancaire vs Retenue Municipale `ISS-ST`** : La banque isole uniquement `CBS + IBS`, tandis que le client retient les `5 %` d'`ISS-ST` pour sa mairie.
+## 2. Sept Profils `.cfg` Vérifiés Face à `tla2tools.jar v1.7.4`
 
----
+| Profil (`.cfg`) | Directives `.cfg` | Exit (`rs` / `jar`) | États (`gen` / `dist`) | Parité |
+| :--- | :--- | :---: | :---: | :---: |
+| [`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) | `INIT`, `NEXT`, `<-` Override, `CONSTRAINT`, `ACTION_CONSTRAINT`, `ASSUME`, `12` `INVARIANT`s | `0 / 0` | `15 840 / 10 800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Liveness.cfg`](SapPricingBr2027_Liveness.cfg) | `SPECIFICATION Spec` (`5` `WF_vars`), `PROPERTY`, `12` `INVARIANT`s | `0 / 0` | `15 840 / 10 800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Symmetry.cfg`](SapPricingBr2027_Symmetry.cfg) | Model Values `{w1, w2}`, `SYMMETRY WorkerSymmetry`, `12` `INVARIANT`s | `0 / 0` | `16 560 / 10 800` | `BYTE-EXACT` |
+| [`SapPricingBr2027_View.cfg`](SapPricingBr2027_View.cfg) | `VIEW FiscalAuditView`, `<-` Override, `4` `INVARIANT`s | `0 / 0` | `8 280 / 5 400` | `BYTE-EXACT` |
+| [`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) | `LegacyStBaseBug = TRUE` (viole `LegacyTaxesAndStExcludedFromVbc`) | `12 / 12` | `361 / 361` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyCredit.cfg`](SapPricingBr2027_BuggyCredit.cfg) | `PrematureCreditBug = TRUE` (viole `CreditConditionedOnEffectiveTaxPayment`) | `12 / 12` | `1 085 / 1 085` | `BYTE-EXACT` |
+| [`SapPricingBr2027_BuggyFciSimples.cfg`](SapPricingBr2027_BuggyFciSimples.cfg) | `IgnoreFciAndSimplesCapBug = TRUE` (viole `SenateResolutionsAndMvaAjustadaCompliance`) | `12 / 12` | `469 / 469` | `BYTE-EXACT` |
 
-## 2. Verdict sur `128` États (`SapPricingBr2027_Buggy.cfg` vs `SapPricingBr2027.cfg`)
+## 3. Extension Nationale `27` UFs et `3` Groupes CNAE avec `ICMS-ST` (`SapPricingBr27UfStCnae.tla`)
 
-- **[`SapPricingBr2027_Buggy.cfg`](SapPricingBr2027_Buggy.cfg) (`LegacyStBaseBug = TRUE`)** : Viole `LegacyTaxesAndStExcludedFromVbc` en **`2` étapes (`exit=12`)** ([`explain-buggy.txt`](explain-buggy.txt), [`report-buggy.html`](report-buggy.html)).
-- **[`SapPricingBr2027.cfg`](SapPricingBr2027.cfg) (`LegacyStBaseBug = FALSE`)** : Prouve **`TypeOK` + `7` invariants légaux** sur les `128` états (`exit=0`, `proof=yes`, `dead_count=0`), `BYTE-EXACT` face à `tla2tools.jar`.
+[`SapPricingBr27UfStCnae.tla`](SapPricingBr27UfStCnae.tla) couvre les `27 x 27` États brésiliens (`729` routes), `3` groupes CNAE (`CNAE_NACIONAL`, `CNAE_SEMI_IMPORTADO`, `CNAE_IMPORTADO`) et `ICMS-ST` complet (`8 964 432` états générés / `6 186 240` distincts : **`22,00s` et `848 MiB` sur `tlc-rs` contre `48,79s` et `3 721 MiB` sur `tla2tools.jar`, `2,22x` plus rapide et `4,39x` moins de RAM**).

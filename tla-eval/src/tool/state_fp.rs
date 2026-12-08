@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use tla_sema::graph::Nid;
 use tla_value::error::VResult;
+use tla_value::symmetry_fp::{compare_under_perms, fingerprint_under_perm, prepare_fast_symmetry};
 use tla_value::{MVPerm, Value};
 
 use crate::context::Context;
@@ -50,6 +51,13 @@ impl ToolInner {
                 Ok(fp)
             })?;
             return Ok(fp);
+        }
+        if let Some(perms) = perms {
+            if !perms.is_empty() && perms.iter().all(MVPerm::is_bijection) {
+                if let Some(fp) = self.try_fast_symmetry_fp(state, perms, view)? {
+                    return Ok(fp);
+                }
+            }
         }
         let (min_vals, min_is_original) =
             state.with_values(|slots| -> VResult<(Vec<Value>, bool)> {
@@ -142,6 +150,99 @@ impl ToolInner {
             }
         }
         Ok(fp)
+    }
+
+    fn try_fast_symmetry_fp(
+        &self,
+        state: &Arc<StateMut>,
+        perms: &[MVPerm],
+        view: Option<Nid>,
+    ) -> VResult<Option<u64>> {
+        let outcome = state.with_values(|slots| -> VResult<Option<(Option<usize>, u64)>> {
+            for slot in slots {
+                let Some(value) = slot.as_ref() else {
+                    return Ok(None);
+                };
+                if !prepare_fast_symmetry(value)? {
+                    return Ok(None);
+                }
+            }
+            let mut best_idx: Option<usize> = None;
+            'next_perm: for (p_idx, perm) in perms.iter().enumerate() {
+                if perm.is_identity() {
+                    continue;
+                }
+                let best_perm = best_idx.map(|i| &perms[i]);
+                for slot in slots {
+                    let orig = slot.as_ref().expect("verified slot");
+                    let cmp = compare_under_perms(orig, Some(perm), orig, best_perm)?;
+                    if cmp > 0 {
+                        continue 'next_perm;
+                    }
+                    if cmp < 0 {
+                        best_idx = Some(p_idx);
+                        break;
+                    }
+                }
+            }
+            if view.is_some() {
+                return Ok(Some((best_idx, 0)));
+            }
+            let mut fp = self.fp64.new_fp();
+            match best_idx {
+                None => {
+                    for slot in slots {
+                        fp = slot
+                            .as_ref()
+                            .expect("verified slot")
+                            .fingerprint(&self.fp64, fp)?;
+                    }
+                }
+                Some(idx) => {
+                    let win_perm = &perms[idx];
+                    for slot in slots {
+                        fp = fingerprint_under_perm(
+                            slot.as_ref().expect("verified slot"),
+                            &self.fp64,
+                            fp,
+                            win_perm,
+                        )?;
+                    }
+                }
+            }
+            Ok(Some((best_idx, fp)))
+        })?;
+        let Some((best_idx, direct_fp)) = outcome else {
+            return Ok(None);
+        };
+        let Some(view) = view else {
+            return Ok(Some(direct_fp));
+        };
+        let target = match best_idx {
+            None => Arc::clone(state),
+            Some(idx) => {
+                let win_perm = &perms[idx];
+                let min_vals = state.with_values(|slots| -> VResult<Vec<Value>> {
+                    let mut out = Vec::with_capacity(slots.len());
+                    for slot in slots {
+                        out.push(slot.as_ref().expect("verified slot").permute(win_perm)?);
+                    }
+                    Ok(out)
+                })?;
+                Arc::new(StateMut::from_values(min_vals))
+            }
+        };
+        let empty = self.empty_state();
+        let val = crate::callstack::untracked(|| {
+            self.eval(
+                view,
+                &Context::empty(),
+                &State::Mut(target),
+                Some(&empty),
+                eval_control::CLEAR,
+            )
+        })?;
+        Ok(Some(val.fingerprint(&self.fp64, self.fp64.new_fp())?))
     }
 
     /// `TLCStateMut.toString()`: `/\ nome = valor` por variável (ou `nome = valor` se é uma só).

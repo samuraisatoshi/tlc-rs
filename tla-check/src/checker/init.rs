@@ -196,6 +196,14 @@ impl InitFunctor<'_> {
                     let text = tool.state_text_using(current, self.checker.use_view)?;
                     writer.initial(fingerprint, &text, 1);
                 }
+                if let Some(mmd) = self.checker.mermaid_dump.as_ref() {
+                    let text = if mmd.needs_state_text(fingerprint) {
+                        tool.state_text_using(current, self.checker.use_view)?
+                    } else {
+                        String::new()
+                    };
+                    mmd.record_initial(fingerprint, &text);
+                }
                 self.checker.queue.enqueue(Entry {
                     state: Arc::clone(current),
                     loc,

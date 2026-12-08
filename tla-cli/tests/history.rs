@@ -62,7 +62,10 @@ fn a_run_with_history_keeps_the_exact_output_the_stderr_and_a_complete_meta() {
         assert_eq!(field(run, key), value, "{key}");
     }
     assert_eq!(field(run, "hashed_options"), "-fp=0 -seed=1");
-    assert_eq!(field(run, "tool"), "tlc-rs 0.1.0");
+    assert_eq!(
+        field(run, "tool"),
+        concat!("tlc-rs ", env!("CARGO_PKG_VERSION"))
+    );
     assert!(
         world.listing(&world.home.join("incoming")).is_empty(),
         "nada em andamento sobrou"

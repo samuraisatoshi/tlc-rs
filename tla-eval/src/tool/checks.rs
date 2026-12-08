@@ -34,7 +34,21 @@ impl ToolInner {
     }
 
     fn in_model(&self, constraints: &[Nid], state: &State, empty: &State) -> VResult<bool> {
+        let fast = !crate::callstack::recording_threads()
+            && !crate::coverage::enabled()
+            && !crate::tool::ir_stats::enabled();
         for constraint in constraints {
+            if fast {
+                if let Some(pred) = self.info(*constraint).and_then(|i| i.state_pred.as_ref()) {
+                    crate::callstack::guard()?;
+                    if let Some(flag) = pred.eval(state, Some(empty)) {
+                        if !flag {
+                            return Ok(false);
+                        }
+                        continue;
+                    }
+                }
+            }
             let bval = self.eval(
                 *constraint,
                 &Context::empty(),
@@ -61,7 +75,21 @@ impl ToolInner {
     }
 
     fn in_actions(&self, constraints: &[Nid], s1: &State, s2: &State) -> VResult<bool> {
+        let fast = !crate::callstack::recording_threads()
+            && !crate::coverage::enabled()
+            && !crate::tool::ir_stats::enabled();
         for constraint in constraints {
+            if fast {
+                if let Some(pred) = self.info(*constraint).and_then(|i| i.state_pred.as_ref()) {
+                    crate::callstack::guard()?;
+                    if let Some(flag) = pred.eval(s1, Some(s2)) {
+                        if !flag {
+                            return Ok(false);
+                        }
+                        continue;
+                    }
+                }
+            }
             let bval = self.eval(
                 *constraint,
                 &Context::empty(),
@@ -87,7 +115,20 @@ impl ToolInner {
 
     /// `isValid(act, s0, s1)`: o predicado da ação vale no par de estados.
     pub fn is_valid(&self, act: &Action, s0: &State, s1: &State) -> VResult<bool> {
-        // O invariante conta como avaliação da raiz dele (`Tool.isValid` passa `act.cm`).
+        if act.substs.is_empty()
+            && !crate::callstack::recording_threads()
+            && !crate::coverage::enabled()
+            && !crate::tool::ir_stats::enabled()
+        {
+            if let Some(pred) = self.info(act.pred).and_then(|i| i.state_pred.as_ref()) {
+                if (act.con.raw_mask() & pred.sym_mask) == 0 {
+                    crate::callstack::guard()?;
+                    if let Some(flag) = pred.eval(s0, Some(s1)) {
+                        return Ok(flag);
+                    }
+                }
+            }
+        }
         let entered = crate::coverage::enter(act.pred);
         let val = if act.substs.is_empty() {
             self.eval(act.pred, &act.con, s0, Some(s1), eval_control::CLEAR)

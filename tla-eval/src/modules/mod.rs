@@ -123,8 +123,8 @@ fn catalog() -> &'static [&'static JavaModule] {
 }
 
 pub use checker_view::{
-    checker_installed, counts, install_checker, local_value, publish_counts, remove_checker,
-    request_stop, set_local_value, stop_requested, Counts,
+    checker_installed, counts, install_checker, install_counts_provider, local_value,
+    publish_counts, remove_checker, request_stop, set_local_value, stop_requested, Counts,
 };
 pub use random::{
     current_level, reset_random, set_current_state, set_random_seed, set_random_worker, JavaRandom,
@@ -136,6 +136,22 @@ thread_local! {
     static INT: Value = UserValue::new(Box::new(integers::IntSet));
     static STRING_SET: Value = UserValue::new(Box::new(strings::StringSet));
     static ANY: Value = UserValue::new(Box::new(strings::AnySet));
+    static IMPURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[inline]
+pub fn clear_impure() {
+    IMPURE.with(|flag| flag.set(false));
+}
+
+#[inline]
+pub fn mark_impure() {
+    IMPURE.with(|flag| flag.set(true));
+}
+
+#[inline]
+pub fn take_impure() -> bool {
+    IMPURE.with(|flag| flag.replace(false))
 }
 
 /// `Naturals.SetNat`: o conjunto `Nat`, o mesmo objeto cada vez.

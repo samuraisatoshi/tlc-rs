@@ -35,6 +35,7 @@ pub mod set_enum;
 pub mod shared;
 pub mod source;
 pub mod spin;
+pub mod symmetry_fp;
 #[cfg(test)]
 mod test_support;
 pub mod tuple;

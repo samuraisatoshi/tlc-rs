@@ -25,18 +25,44 @@ use crate::vars;
 #[derive(Debug, Clone)]
 pub struct StateMut {
     values: Arc<[Option<Value>]>,
+    assigned_mask: u64,
+    full_mask: u64,
+}
+
+#[inline]
+fn full_mask_for(len: usize) -> u64 {
+    if len >= 64 {
+        u64::MAX
+    } else if len == 0 {
+        0
+    } else {
+        (1u64 << len) - 1
+    }
+}
+
+#[inline]
+fn mask_of_opt_slice(values: &[Option<Value>]) -> u64 {
+    let mut mask = 0u64;
+    for (i, slot) in values.iter().take(64).enumerate() {
+        if slot.is_some() {
+            mask |= 1u64 << i;
+        }
+    }
+    mask
 }
 
 impl StateMut {
-    /// `createEmpty()`: nenhuma variável tem valor.
     pub fn empty() -> StateMut {
+        let count = vars::var_count();
         StateMut {
-            values: Arc::from(vec![None; vars::var_count()].into_boxed_slice()),
+            values: Arc::from(vec![None; count].into_boxed_slice()),
+            assigned_mask: 0,
+            full_mask: full_mask_for(count),
         }
     }
 
-    /// `new TLCStateMut(values)`: um estado com esses valores, na ordem das variáveis.
     pub fn from_values(values: Vec<Value>) -> StateMut {
+        let full = full_mask_for(values.len());
         StateMut {
             values: Arc::from(
                 values
@@ -45,6 +71,19 @@ impl StateMut {
                     .collect::<Vec<_>>()
                     .into_boxed_slice(),
             ),
+            assigned_mask: full,
+            full_mask: full,
+        }
+    }
+
+    #[inline]
+    pub fn from_opt_values(values: Vec<Option<Value>>) -> StateMut {
+        let full = full_mask_for(values.len());
+        let assigned = mask_of_opt_slice(&values);
+        StateMut {
+            values: Arc::from(values.into_boxed_slice()),
+            assigned_mask: assigned,
+            full_mask: full,
         }
     }
 
@@ -94,19 +133,36 @@ impl StateMut {
         self.value_at(loc).cloned()
     }
 
-    /// `bind(name, value)` por posição, quando a posição já é conhecida.
     pub fn bind_at(&mut self, loc: usize, value: Value) {
         Arc::make_mut(&mut self.values)[loc] = Some(value);
+        if loc < 64 {
+            self.assigned_mask |= 1u64 << loc;
+        }
     }
 
-    /// `bind(name, value)` por posição com um valor que pode ser nulo.
     pub fn bind_opt_at(&mut self, loc: usize, value: Option<Value>) {
+        let has_val = value.is_some();
         Arc::make_mut(&mut self.values)[loc] = value;
+        if loc < 64 {
+            if has_val {
+                self.assigned_mask |= 1u64 << loc;
+            } else {
+                self.assigned_mask &= !(1u64 << loc);
+            }
+        }
     }
 
-    /// `unbind(name)` por posição, quando a posição já é conhecida.
     pub fn unbind_at(&mut self, loc: usize) {
         Arc::make_mut(&mut self.values)[loc] = None;
+        if loc < 64 {
+            self.assigned_mask &= !(1u64 << loc);
+        }
+    }
+
+    #[inline]
+    pub fn with_slots_mut<R>(&mut self, f: impl FnOnce(&mut [Option<Value>], &mut u64) -> R) -> R {
+        let slots = Arc::make_mut(&mut self.values);
+        f(slots, &mut self.assigned_mask)
     }
 
     /// `copy()`: os mesmos valores (o mesmo objeto de cada um), em outro estado. A fotografia é
@@ -125,12 +181,17 @@ impl StateMut {
             .collect();
         StateMut {
             values: Arc::from(values.into_boxed_slice()),
+            assigned_mask: self.assigned_mask,
+            full_mask: self.full_mask,
         }
     }
 
-    /// `allAssigned()`.
+    #[inline]
     pub fn all_assigned(&self) -> bool {
-        self.values.iter().all(Option::is_some)
+        if self.assigned_mask != self.full_mask {
+            return false;
+        }
+        self.values.len() <= 64 || self.values[64..].iter().all(Option::is_some)
     }
 
     /// Os valores, na ordem das variáveis.
@@ -203,8 +264,8 @@ mod tests {
     fn o_estado_nao_tem_palavra_de_trava() {
         assert_eq!(
             std::mem::size_of::<StateMut>(),
-            std::mem::size_of::<Arc<[Option<Value>]>>(),
-            "o estado guarda a fotografia atrás de um só `Arc`, sem trava"
+            std::mem::size_of::<Arc<[Option<Value>]>>() + 2 * std::mem::size_of::<u64>(),
+            "o estado guarda a fotografia atrás de um só `Arc` e as duas máscaras `u64`, sem trava"
         );
     }
 

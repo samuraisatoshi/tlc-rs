@@ -32,6 +32,11 @@ impl Tok {
         self.0
     }
 
+    #[inline]
+    pub fn from_raw(raw: u32) -> Tok {
+        Tok(raw)
+    }
+
     /// `UniqueString.compareTo`: a diferença dos números, e não a ordem do texto.
     pub fn compare(self, other: Tok) -> i32 {
         self.0 as i32 - other.0 as i32

@@ -37,6 +37,10 @@ updated: 2026-12-05
 | `MCLamportMutex` (multi-worker wall) | `2.05 s` (`8` workers) | `3.84 s` (`12` workers) | `1.87x` faster |
 | `MCLamportMutex` (total CPU time) | `16.22 s` (`8` workers) | `19.37 s` (`4` workers) | `1.19x` less CPU (`98.8%` 8-core efficiency) |
 | `MCLamportMutex` (peak RSS) | `129 MB` | `167 MB` (`-Xmx48m`) | `1.29x` less memory |
+| `SapPricingBr27UfStCnae` (`8.96M` gen / `6.19M` dist, `4` workers) | `22.00 s` (`848 MiB`) | `48.79 s` (`3,721 MiB`) | `2.22x` faster · `4.39x` less RAM |
+| `WideFrontierProf` (`62.18M` gen / `8.48M` dist, `4` workers) | `30.22 s` (`503 MiB`) | `90.97 s` (`3,234 MiB`) | `3.01x` faster · `6.43x` less RAM |
+| `K2_MultiQuant3Vars_7` (`4.75M` gen / `726k` dist, `4` workers) | `3.94 s` (`264 MiB`) | `14.36 s` (`2,949 MiB`) | `3.64x` faster · `11.17x` less RAM |
+| `K4_LetAndParamOps_Fixed` (`14.80M` gen / `1.95M` dist, `4` workers) | `4.22 s` (`273 MiB`) | `11.87 s` (`3,095 MiB`) | `2.81x` faster · `11.34x` less RAM |
 
 ### 2.2 Cloud VM (`Intel Xeon @ 2.30 GHz`, `2` vCPUs, `7.8 GiB` RAM, Ubuntu `24.04` `x86_64`)
 

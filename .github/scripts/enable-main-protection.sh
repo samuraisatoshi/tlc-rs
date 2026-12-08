@@ -131,7 +131,6 @@ RULESET_NEXT_RC_PR_CI="$(cat <<JSON
   "rules": [
     { "type": "deletion" },
     { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
     {
       "type": "pull_request",
       "parameters": {

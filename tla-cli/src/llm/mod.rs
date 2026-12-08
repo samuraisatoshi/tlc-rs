@@ -1,4 +1,5 @@
 pub mod coach;
+pub mod collector;
 pub mod html;
 pub mod json;
 pub mod mermaid;
@@ -6,18 +7,16 @@ pub mod parse;
 pub mod render;
 pub mod trace;
 
-use std::collections::VecDeque;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::path::PathBuf;
 use std::time::Instant;
 
-use tla_msg::sink::{self, Stream, Tee};
+use tla_msg::sink;
 
 use crate::allocator;
 use crate::history;
 use crate::options::RunOptions;
+
+pub use collector::{write_atomic, Captured, ChainedTee, Collector};
 
 pub const OPTION_LLM: &str = "--tlcrs-llm";
 pub const ENV_LLM: &str = "TLCRS_LLM";
@@ -29,11 +28,12 @@ pub const OPTION_TRACE_JSON: &str = "--tlcrs-trace-json";
 pub const ENV_TRACE_JSON: &str = "TLCRS_TRACE_JSON";
 pub const OPTION_MERMAID: &str = "--tlcrs-mermaid";
 pub const ENV_MERMAID: &str = "TLCRS_MERMAID";
-
-const MAX_HEAD_LINES: usize = 2048;
-const MAX_TAIL_LINES: usize = 2048;
-
-static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+pub const OPTION_DUMP_MERMAID: &str = "--tlcrs-dump-mermaid";
+pub const ENV_DUMP_MERMAID: &str = "TLCRS_DUMP_MERMAID";
+pub const OPTION_DUMP_MERMAID_MAX: &str = "--tlcrs-dump-mermaid-max";
+pub const ENV_DUMP_MERMAID_MAX: &str = "TLCRS_DUMP_MERMAID_MAX";
+pub const DEFAULT_DUMP_MERMAID_MAX: usize = 200;
+pub const MAX_DUMP_MERMAID_NODES: usize = 100_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum LlmTarget {
@@ -60,22 +60,25 @@ pub struct Requested {
     pub html: Option<PathBuf>,
     pub trace_json: Option<LlmTarget>,
     pub mermaid: Option<LlmTarget>,
+    pub dump_mermaid: Option<LlmTarget>,
+    pub dump_mermaid_max: Option<usize>,
     pub translate: Option<bool>,
+}
+
+fn parse_llm_target(value: Option<&str>, source: &str) -> Result<LlmTarget, String> {
+    match value {
+        None | Some("1") | Some("on") | Some("stdout") | Some("-") => Ok(LlmTarget::Stdout),
+        Some("0") | Some("off") => Ok(LlmTarget::Off),
+        Some("") => Err(format!(
+            "Error: {source} requires 'on', 'off', 'stdout' or a file path."
+        )),
+        Some(path) => Ok(LlmTarget::File(PathBuf::from(path))),
+    }
 }
 
 impl Requested {
     pub fn apply_llm(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
-        let target = match value {
-            None | Some("1") | Some("on") | Some("stdout") | Some("-") => LlmTarget::Stdout,
-            Some("0") | Some("off") => LlmTarget::Off,
-            Some("") => {
-                return Err(format!(
-                    "Error: {source} requires 'on', 'off', 'stdout' or a file path."
-                ))
-            }
-            Some(path) => LlmTarget::File(PathBuf::from(path)),
-        };
-        self.llm = Some(target);
+        self.llm = Some(parse_llm_target(value, source)?);
         Ok(())
     }
 
@@ -113,32 +116,40 @@ impl Requested {
     }
 
     pub fn apply_trace_json(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
-        let target = match value {
-            None | Some("1") | Some("on") | Some("stdout") | Some("-") => LlmTarget::Stdout,
-            Some("0") | Some("off") => LlmTarget::Off,
-            Some("") => {
-                return Err(format!(
-                    "Error: {source} requires 'on', 'off', 'stdout' or a file path."
-                ))
-            }
-            Some(path) => LlmTarget::File(PathBuf::from(path)),
-        };
-        self.trace_json = Some(target);
+        self.trace_json = Some(parse_llm_target(value, source)?);
         Ok(())
     }
 
     pub fn apply_mermaid(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
-        let target = match value {
-            None | Some("1") | Some("on") | Some("stdout") | Some("-") => LlmTarget::Stdout,
-            Some("0") | Some("off") => LlmTarget::Off,
-            Some("") => {
-                return Err(format!(
-                    "Error: {source} requires 'on', 'off', 'stdout' or a file path."
-                ))
-            }
-            Some(path) => LlmTarget::File(PathBuf::from(path)),
+        self.mermaid = Some(parse_llm_target(value, source)?);
+        Ok(())
+    }
+
+    pub fn apply_dump_mermaid(&mut self, value: Option<&str>, source: &str) -> Result<(), String> {
+        self.dump_mermaid = Some(parse_llm_target(value, source)?);
+        Ok(())
+    }
+
+    pub fn apply_dump_mermaid_max(
+        &mut self,
+        value: Option<&str>,
+        source: &str,
+    ) -> Result<(), String> {
+        let Some(raw) = value.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Err(format!(
+                "Error: {source} requires an integer between 1 and {MAX_DUMP_MERMAID_NODES}."
+            ));
         };
-        self.mermaid = Some(target);
+        let parsed = raw
+            .parse::<usize>()
+            .ok()
+            .filter(|&n| (1..=MAX_DUMP_MERMAID_NODES).contains(&n))
+            .ok_or_else(|| {
+                format!(
+                    "Error: {source} requires an integer between 1 and {MAX_DUMP_MERMAID_NODES}."
+                )
+            })?;
+        self.dump_mermaid_max = Some(parsed);
         Ok(())
     }
 
@@ -181,6 +192,16 @@ impl Requested {
                 self.apply_mermaid(Some(&raw), ENV_MERMAID)?;
             }
         }
+        if self.dump_mermaid.is_none() {
+            if let Some(raw) = lookup(ENV_DUMP_MERMAID).filter(|s| !s.is_empty()) {
+                self.apply_dump_mermaid(Some(&raw), ENV_DUMP_MERMAID)?;
+            }
+        }
+        if self.dump_mermaid_max.is_none() {
+            if let Some(raw) = lookup(ENV_DUMP_MERMAID_MAX).filter(|s| !s.is_empty()) {
+                self.apply_dump_mermaid_max(Some(&raw), ENV_DUMP_MERMAID_MAX)?;
+            }
+        }
         if self.translate.is_none() {
             if let Some(raw) = lookup(crate::pcal_cmd::ENV_TRANSLATE).filter(|s| !s.is_empty()) {
                 self.apply_translate(Some(&raw), crate::pcal_cmd::ENV_TRANSLATE)?;
@@ -189,10 +210,22 @@ impl Requested {
         Ok(())
     }
 
+    pub fn dump_mermaid_active(&self) -> bool {
+        matches!(
+            self.dump_mermaid,
+            Some(LlmTarget::Stdout | LlmTarget::File(_))
+        )
+    }
+
+    pub fn effective_dump_mermaid_max(&self) -> usize {
+        self.dump_mermaid_max.unwrap_or(DEFAULT_DUMP_MERMAID_MAX)
+    }
+
     pub fn suppress_stdout(&self) -> bool {
         matches!(self.llm, Some(LlmTarget::Stdout))
             || matches!(self.trace_json, Some(LlmTarget::Stdout))
             || matches!(self.mermaid, Some(LlmTarget::Stdout))
+            || matches!(self.dump_mermaid, Some(LlmTarget::Stdout))
             || matches!(
                 self.explain,
                 Some(
@@ -210,6 +243,7 @@ impl Requested {
                 Some(LlmTarget::Stdout | LlmTarget::File(_))
             )
             || matches!(self.mermaid, Some(LlmTarget::Stdout | LlmTarget::File(_)))
+            || self.dump_mermaid_active()
             || matches!(
                 self.explain,
                 Some(
@@ -359,11 +393,31 @@ pub fn emit(
             LlmTarget::Off => {}
             LlmTarget::Stdout if !stdout_written => {
                 print_final_stdout(&mmd);
+                stdout_written = true;
             }
             LlmTarget::Stdout => {}
             LlmTarget::File(path) => {
                 if let Err(err) = write_atomic(path, &mmd) {
                     eprintln!("tlc-rs: {err}");
+                }
+            }
+        }
+    }
+
+    if finish.outcome != "refused" {
+        if let (Some(target), Some(mc)) = (&options.llm_ux.dump_mermaid, collector.mermaid()) {
+            let graph = mc.snapshot();
+            let mmd = mermaid::render_state_graph_mermaid(&graph);
+            match target {
+                LlmTarget::Off => {}
+                LlmTarget::Stdout if !stdout_written => {
+                    print_final_stdout(&mmd);
+                }
+                LlmTarget::Stdout => {}
+                LlmTarget::File(path) => {
+                    if let Err(err) = write_atomic(path, &mmd) {
+                        eprintln!("tlc-rs: {err}");
+                    }
                 }
             }
         }
@@ -385,140 +439,4 @@ fn print_final_stdout(text: &str) {
             sink::println(line);
         }
     }
-}
-
-#[derive(Default)]
-struct RingLines {
-    head: Vec<String>,
-    tail: VecDeque<String>,
-}
-
-impl RingLines {
-    fn push(&mut self, line: String) {
-        if self.head.len() < MAX_HEAD_LINES {
-            self.head.push(line);
-            return;
-        }
-        if self.tail.len() == MAX_TAIL_LINES {
-            self.tail.pop_front();
-        }
-        self.tail.push_back(line);
-    }
-
-    fn to_vec(&self) -> Vec<String> {
-        let mut out = Vec::with_capacity(self.head.len() + self.tail.len());
-        out.extend(self.head.iter().cloned());
-        out.extend(self.tail.iter().cloned());
-        out
-    }
-}
-
-#[derive(Default)]
-struct CapturedRing {
-    stdout: RingLines,
-    stderr: RingLines,
-}
-
-#[derive(Clone, Default)]
-pub struct Collector {
-    lines: Arc<Mutex<CapturedRing>>,
-}
-
-#[derive(Default)]
-pub struct Captured {
-    pub stdout: Vec<String>,
-    pub stderr: Vec<String>,
-}
-
-impl Collector {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn tee(&self) -> Box<dyn Tee> {
-        Box::new(CollectorTee(Arc::clone(&self.lines)))
-    }
-
-    pub fn snapshot(&self) -> Captured {
-        let guard = self
-            .lines
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        Captured {
-            stdout: guard.stdout.to_vec(),
-            stderr: guard.stderr.to_vec(),
-        }
-    }
-}
-
-struct CollectorTee(Arc<Mutex<CapturedRing>>);
-
-impl Tee for CollectorTee {
-    fn line(&mut self, stream: Stream, text: &str) {
-        let mut guard = self
-            .0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let target = match stream {
-            Stream::Out => &mut guard.stdout,
-            Stream::Err => &mut guard.stderr,
-        };
-        if text.is_empty() {
-            target.push(String::new());
-            return;
-        }
-        for part in text.lines() {
-            target.push(part.to_string());
-        }
-    }
-}
-
-pub struct ChainedTee {
-    first: Box<dyn Tee>,
-    second: Box<dyn Tee>,
-}
-
-impl ChainedTee {
-    pub fn boxed(first: Box<dyn Tee>, second: Box<dyn Tee>) -> Box<dyn Tee> {
-        Box::new(Self { first, second })
-    }
-}
-
-impl Tee for ChainedTee {
-    fn line(&mut self, stream: Stream, text: &str) {
-        self.first.line(stream, text);
-        self.second.line(stream, text);
-    }
-}
-
-pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
-    use std::io::Write as _;
-    if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-        return Err(format!("refusing symlink target {}", path.display()));
-    }
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
-    let fname = path
-        .file_name()
-        .map_or_else(|| "tlcrs".to_string(), |n| n.to_string_lossy().into_owned());
-    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp = parent.join(format!(".{fname}.{}.{seq}.tmp", std::process::id()));
-    let mut f = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)
-        .map_err(|e| format!("cannot create temp {}: {e}", tmp.display()))?;
-    f.write_all(content.as_bytes())
-        .and_then(|()| f.sync_all())
-        .and_then(|()| {
-            drop(f);
-            fs::rename(&tmp, path)
-        })
-        .map_err(|e| {
-            let _ = fs::remove_file(&tmp);
-            format!("cannot write {}: {e}", path.display())
-        })
 }

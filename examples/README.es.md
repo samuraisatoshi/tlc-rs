@@ -76,9 +76,9 @@ Siempre que crees un archivo `.cfg`, cuatro reglas sencillas te ahorrarán horas
 
 ---
 
-## 5. Paridad medida frente al oráculo original en Java (`tla2tools.jar v1.7.4`)
+## 5. Paridad medida frente a la referencia Java TLC 2.19 (`tla2tools.jar v1.7.4`)
 
-Cada ejemplo se ejecutó tanto en `tlc-rs` como en el oráculo original `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
+Cada ejemplo se ejecutó tanto en `tlc-rs` como en la referencia original `.refs/tla2tools.jar` (`TLC 2.19`, SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`):
 
 | Escenario (`-workers 1 -fp 0 -seed 1`) | Salida (`rs` / `jar`) | Generados / Distintos | Stdout normalizado | `tlc-rs` | `tla2tools.jar` |
 |---|---|---|---:|---:|---:|
@@ -88,8 +88,15 @@ Cada ejemplo se ejecutó tanto en `tlc-rs` como en el oráculo original `.refs/t
 | `04-deadlock` | `11 / 11` | `27 / 14` | `BYTE-EXACT` | `~11 ms` | `~600 ms` |
 | `05-temporal-liveness-lasso` | `13 / 13` | `5 / 4` | `BYTE-EXACT` | `~10 ms` | `~586 ms` |
 | `06-live-query-and-limit` (`-dfid 6`) | `0 / 0` | `1 / 1` | `BYTE-EXACT` | `~12 ms` | `~156 ms` |
-| `07-sap-pricing-br-2027` (conforme) | `0 / 0` | `160 / 128` | `BYTE-EXACT` | `~10 ms` | `~768 ms` |
-| `07-sap-pricing-br-2027` (`vBC` con bug) | `12 / 12` | `37 / 37` | `BYTE-EXACT` | `~12 ms` | `~764 ms` |
+| `07-sap-pricing-br-2027` (conforme, `12` invariantes) | `0 / 0` | `15.840 / 10.800` | `BYTE-EXACT` | `~200 ms` | `~1.113 ms` |
+| `07-sap-pricing-br-2027` (liveness temporal `WF_vars`) | `0 / 0` | `15.840 / 10.800` | `BYTE-EXACT` | `~385 ms` | `~8.936 ms` |
+| `07-sap-pricing-br-2027` (`SYMMETRY` `{w1, w2}`) | `0 / 0` | `16.560 / 10.800` | `BYTE-EXACT` | `~196 ms` | `~963 ms` |
+| `07-sap-pricing-br-2027` (proyección `VIEW`) | `0 / 0` | `8.280 / 5.400` | `BYTE-EXACT` | `~91 ms` | `~812 ms` |
+| `07-sap-pricing-br-2027` (`vBC` con bug) | `12 / 12` | `361 / 361` | `BYTE-EXACT` | `~12 ms` | `~672 ms` |
+| `07-sap-pricing-br-2027` (crédito sin pago Art. 47) | `12 / 12` | `1.085 / 1.085` | `BYTE-EXACT` | `~40 ms` | `~743 ms` |
+| `07-sap-pricing-br-2027` (`FCI 4%` y tope `Simples`) | `12 / 12` | `469 / 469` | `BYTE-EXACT` | `~25 ms` | `~709 ms` |
+| `08-tlcrs-self-verification` (`pause` / `verdict` / `addon`) | `0 / 0` | `4.665 / 3.111` | `BYTE-EXACT` | `~22 ms` | `~1.838 ms` |
+| `09-pluscal-agentic-workflow` (válido / bug) | `0 / 12` | `20 / 16` | `BYTE-EXACT` | `~16 ms` | `~1.223 ms` |
 
 ## 6. Ejecuta y verifica todo por tu cuenta
 

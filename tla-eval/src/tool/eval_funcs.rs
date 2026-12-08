@@ -3,18 +3,16 @@
 //! Derivado de `tlc2/tool/impl/Tool.java (evalAppl)` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
-use tla_msg::ec;
 use tla_sema::ast::{OP_APPL_KIND, VARIABLE_DECL_KIND};
 use tla_sema::graph::Nid;
 use tla_value::error::{fail, VResult};
-use tla_value::{Value, ValueExcept};
+use tla_value::Value;
 
 use crate::callstack::set_source;
 use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::*;
 use crate::state::State;
-use crate::tool::eval::EXCEPT_AT;
 use crate::tool::ToolInner;
 use crate::values::{FcnLambdaValue, FcnParams};
 
@@ -31,156 +29,7 @@ impl ToolInner {
         let appl = self.sema.op_appl(expr);
         let args = &appl.operands;
         match opcode {
-            OPCODE_EXC => {
-                if args.len() == 2 {
-                    let pair_args = &self.sema.op_appl(args[1]).operands;
-                    let cmpts = &self.sema.op_appl(pair_args[0]).operands;
-                    let rhs_node = pair_args[1];
-                    let has_at = self.info(rhs_node).is_none_or(|info| info.has_at);
-                    if cmpts.len() == 1 {
-                        if let Some(Value::Fcn(fcn)) =
-                            self.eval_borrowed(args[0], c, s0, s1, control)?
-                        {
-                            if fcn.intv.is_none() {
-                                let k = self.eval(cmpts[0], c, s0, s1, control)?;
-                                match fcn.find_domain_index(&k)? {
-                                    Some(i)
-                                        if !fcn
-                                            .with_value(i, |v| Ok(matches!(v, Value::Null)))? =>
-                                    {
-                                        let rhs = if has_at {
-                                            let c1 = c.cons(EXCEPT_AT, Obj::Value(fcn.value_at(i)));
-                                            self.eval(rhs_node, &c1, s0, s1, control)?
-                                        } else {
-                                            self.eval(rhs_node, c, s0, s1, control)?
-                                        };
-                                        return Ok(Value::Fcn(std::sync::Arc::new(
-                                            tla_value::fcn_rcd::FcnRcd::with_shared_domain(
-                                                fcn.domain_for_copy(),
-                                                fcn.replace_value(i, rhs),
-                                                fcn.is_normalized(),
-                                            ),
-                                        )));
-                                    }
-                                    _ => {
-                                        tla_msg::sink::print_warning(
-                                            ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                                            &[self.node_text(args[0])],
-                                        );
-                                        return Ok(Value::Fcn(std::sync::Arc::clone(fcn)));
-                                    }
-                                }
-                            }
-                        }
-                    } else if cmpts.len() == 2 {
-                        if let Some(Value::Fcn(fcn)) =
-                            self.eval_borrowed(args[0], c, s0, s1, control)?
-                        {
-                            if fcn.intv.is_none() {
-                                let k1 = self.eval(cmpts[0], c, s0, s1, control)?;
-                                let k2 = self.eval(cmpts[1], c, s0, s1, control)?;
-                                let Some(i) = fcn.find_domain_index(&k1)? else {
-                                    tla_msg::sink::print_warning(
-                                        ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                                        &[self.node_text(args[0])],
-                                    );
-                                    return Ok(Value::Fcn(std::sync::Arc::clone(fcn)));
-                                };
-                                enum Fast2 {
-                                    Done(Value),
-                                    UnknownField,
-                                    Fallback,
-                                }
-                                let step = fcn.with_value(i, |inner_val| {
-                                    let Value::Fcn(inner_fcn) = inner_val else {
-                                        return Ok(Fast2::Fallback);
-                                    };
-                                    if inner_fcn.intv.is_some() {
-                                        return Ok(Fast2::Fallback);
-                                    }
-                                    let Some(j) = inner_fcn.find_domain_index(&k2)? else {
-                                        return Ok(Fast2::UnknownField);
-                                    };
-                                    if inner_fcn.with_value(j, |v| Ok(matches!(v, Value::Null)))? {
-                                        return Ok(Fast2::UnknownField);
-                                    }
-                                    let rhs = if has_at {
-                                        let c1 =
-                                            c.cons(EXCEPT_AT, Obj::Value(inner_fcn.value_at(j)));
-                                        self.eval(rhs_node, &c1, s0, s1, control)?
-                                    } else {
-                                        self.eval(rhs_node, c, s0, s1, control)?
-                                    };
-                                    let new_inner = Value::Fcn(std::sync::Arc::new(
-                                        tla_value::fcn_rcd::FcnRcd::with_shared_domain(
-                                            inner_fcn.domain_for_copy(),
-                                            inner_fcn.replace_value(j, rhs),
-                                            inner_fcn.is_normalized(),
-                                        ),
-                                    ));
-                                    Ok(Fast2::Done(Value::Fcn(std::sync::Arc::new(
-                                        tla_value::fcn_rcd::FcnRcd::with_shared_domain(
-                                            fcn.domain_for_copy(),
-                                            fcn.replace_value(i, new_inner),
-                                            fcn.is_normalized(),
-                                        ),
-                                    ))))
-                                })?;
-                                match step {
-                                    Fast2::Done(updated) => return Ok(updated),
-                                    Fast2::UnknownField => {
-                                        tla_msg::sink::print_warning(
-                                            ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                                            &[self.node_text(args[0])],
-                                        );
-                                        return Ok(Value::Fcn(std::sync::Arc::clone(fcn)));
-                                    }
-                                    Fast2::Fallback => {
-                                        let mut result = Value::Fcn(std::sync::Arc::clone(fcn));
-                                        let lhs = vec![k1, k2];
-                                        match result.select(&lhs)? {
-                                            None => tla_msg::sink::print_warning(
-                                                ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                                                &[self.node_text(args[0])],
-                                            ),
-                                            Some(at_val) => {
-                                                let c1 = c.cons(EXCEPT_AT, Obj::Value(at_val));
-                                                let rhs =
-                                                    self.eval(rhs_node, &c1, s0, s1, control)?;
-                                                let vex = ValueExcept::new(lhs, rhs);
-                                                result = result.take_except(&vex)?;
-                                            }
-                                        }
-                                        return Ok(result);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                let mut result = self.eval(args[0], c, s0, s1, control)?;
-                for pair_node in &args[1..] {
-                    let pair_args = &self.sema.op_appl(*pair_node).operands;
-                    let cmpts = &self.sema.op_appl(pair_args[0]).operands;
-                    let mut lhs = Vec::with_capacity(cmpts.len());
-                    for cmpt in cmpts {
-                        lhs.push(self.eval(*cmpt, c, s0, s1, control)?);
-                    }
-                    match result.select(&lhs)? {
-                        None => tla_msg::sink::print_warning(
-                            ec::TLC_EXCEPT_APPLIED_TO_UNKNOWN_FIELD,
-                            &[self.node_text(args[0])],
-                        ),
-                        Some(at_val) => {
-                            let c1 = c.cons(EXCEPT_AT, Obj::Value(at_val));
-                            let rhs = self.eval(pair_args[1], &c1, s0, s1, control)?;
-                            let vex = ValueExcept::new(lhs, rhs);
-                            result = result.take_except(&vex)?;
-                        }
-                    }
-                }
-                Ok(result)
-            }
+            OPCODE_EXC => self.eval_except_op(args, c, s0, s1, control),
             OPCODE_FA => {
                 if args.len() == 2 {
                     if let Some(borrowed) = self.eval_borrowed(
@@ -252,30 +101,41 @@ impl ToolInner {
                             match &domain_val {
                                 Value::Interval(intv) => {
                                     let size = intv.size()? as usize;
-                                    let mut dom = Vec::with_capacity(size);
+                                    if size == 0 {
+                                        return Ok(set_source(
+                                            expr,
+                                            Value::fcn(Vec::new(), Vec::new(), true),
+                                        ));
+                                    }
                                     let mut vals = Vec::with_capacity(size);
+                                    let mut c1 = Context::empty();
                                     for v in intv.low..=intv.high {
-                                        let arg = Value::Int(v);
-                                        let c1 = c.cons(var, Obj::Value(arg.clone()));
-                                        dom.push(arg);
+                                        c1.rebind_top(var, Obj::Value(Value::Int(v)), c);
+                                        vals.push(self.eval(fbody, &c1, s0, s1, control)?);
+                                    }
+                                    let dom = tla_value::fcn_rcd::FcnRcd::interval_domain_list(
+                                        intv.low, intv.high,
+                                    );
+                                    return Ok(set_source(
+                                        expr,
+                                        Value::Fcn(std::sync::Arc::new(
+                                            tla_value::fcn_rcd::FcnRcd::with_shared_domain(
+                                                dom, vals, true,
+                                            ),
+                                        )),
+                                    ));
+                                }
+                                Value::Set(set) => {
+                                    let elems = set.normalized_elems()?;
+                                    let mut dom = Vec::with_capacity(elems.len());
+                                    let mut vals = Vec::with_capacity(elems.len());
+                                    let mut c1 = Context::empty();
+                                    for elem in elems {
+                                        c1.rebind_top(var, Obj::Value(elem.clone()), c);
+                                        dom.push(elem.clone());
                                         vals.push(self.eval(fbody, &c1, s0, s1, control)?);
                                     }
                                     return Ok(set_source(expr, Value::fcn(dom, vals, true)));
-                                }
-                                Value::Set(set) => {
-                                    let size = set.size()?;
-                                    let mut dom = Vec::with_capacity(size);
-                                    let mut vals = Vec::with_capacity(size);
-                                    for i in 0..set.raw_len() {
-                                        let arg = set.raw_at(i);
-                                        let c1 = c.cons(var, Obj::Value(arg.clone()));
-                                        dom.push(arg);
-                                        vals.push(self.eval(fbody, &c1, s0, s1, control)?);
-                                    }
-                                    return Ok(set_source(
-                                        expr,
-                                        Value::fcn(dom, vals, set.is_normalized()),
-                                    ));
                                 }
                                 _ => {}
                             }
@@ -433,7 +293,15 @@ impl ToolInner {
         let appl = self.sema.op_appl(expr);
         let args = &appl.operands;
         let op_node = appl.operator;
-        let opcode = info.appl_opcode;
+        let opcode = info.opcode();
+        if opcode == OPCODE_SE
+            && !crate::callstack::recording_threads()
+            && !crate::coverage::enabled()
+        {
+            if let Some(lit) = info.literal.as_ref() {
+                return Ok(Some(lit));
+            }
+        }
         if opcode == 0 && args.is_empty() {
             if let Some(op_info) = self.info(op_node) {
                 let cutoff = eval_control::is_primed(control) && op_info.kind == VARIABLE_DECL_KIND;
@@ -452,6 +320,18 @@ impl ToolInner {
             if let Some(Value::Fcn(fcn)) =
                 self.eval_borrowed(args[0], c, s0, s1, eval_control::set_keep_lazy(control))?
             {
+                if let Some(arg_ref) = self.eval_borrowed(args[1], c, s0, s1, control)? {
+                    if let Some(selected) = fcn.select_ref(arg_ref)? {
+                        return match selected {
+                            Some(val) if !matches!(val, Value::Null) => Ok(Some(val)),
+                            _ => fail(format!(
+                                "Attempted to apply function:\n{}\nto argument {}, which is not in the domain of the function.",
+                                Value::Fcn(std::sync::Arc::clone(fcn)).ppr()?,
+                                arg_ref.ppr()?
+                            )),
+                        };
+                    }
+                }
                 let arg_val = self.eval(args[1], c, s0, s1, control)?;
                 if let Some(selected) = fcn.select_ref(&arg_val)? {
                     return match selected {
@@ -462,6 +342,19 @@ impl ToolInner {
                             arg_val.ppr()?
                         )),
                     };
+                }
+            }
+        }
+        if opcode == OPCODE_RS && args.len() == 2 {
+            if let Some(Value::Record(record)) = self.eval_borrowed(args[0], c, s0, s1, control)? {
+                if let Some(Obj::Value(Value::Str(tok))) =
+                    self.info(args[1]).and_then(|info| info.tail.as_ref())
+                {
+                    if let Some(selected) = record.select_ref(*tok) {
+                        if !matches!(selected, Value::Null) {
+                            return Ok(Some(selected));
+                        }
+                    }
                 }
             }
         }

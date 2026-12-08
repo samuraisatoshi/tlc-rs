@@ -23,13 +23,36 @@ pub struct FcnRcd {
     norm: AtomicBool,
 }
 
+type IntervalDomainEntry = ((i32, i32), Arc<SharedList<Value>>);
+
 thread_local! {
     static LOCAL_DOMAINS: std::cell::RefCell<LocalSealedCache<Value>> =
         const { std::cell::RefCell::new(LocalSealedCache::new()) };
+    static INTERVAL_DOMAINS: std::cell::RefCell<Vec<IntervalDomainEntry>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 impl FcnRcd {
     /// `new FcnRcdValue(domain, values, isNorm)`.
+    pub fn interval_domain_list(low: i32, high: i32) -> Arc<SharedList<Value>> {
+        let len = (i64::from(high) - i64::from(low) + 1).max(0) as usize;
+        if len <= 4096 {
+            return INTERVAL_DOMAINS.with(|cell| {
+                let mut cache = cell.borrow_mut();
+                if let Some((_, found)) = cache.iter().find(|(k, _)| *k == (low, high)) {
+                    return Arc::clone(found);
+                }
+                let dom = Arc::new(SharedList::sealed((low..=high).map(Value::Int).collect()));
+                if cache.len() >= 16 {
+                    cache.remove(0);
+                }
+                cache.push(((low, high), Arc::clone(&dom)));
+                dom
+            });
+        }
+        Arc::new(SharedList::sealed((low..=high).map(Value::Int).collect()))
+    }
+
     pub fn from_domain(domain: Vec<Value>, values: Vec<Value>, is_norm: bool) -> FcnRcd {
         let domain = if is_norm {
             SharedList::sealed(domain)
@@ -77,6 +100,11 @@ impl FcnRcd {
         self.norm.load(Ordering::Acquire)
     }
 
+    #[inline]
+    pub fn shared_domain_arc(&self) -> Option<&Arc<SharedList<Value>>> {
+        self.domain.as_ref()
+    }
+
     /// Os valores, com a leitura que o estado da função permite: sem trava quando ela está
     /// normalizada (design D3), com a trava quando ainda pode mudar.
     #[inline]
@@ -101,6 +129,14 @@ impl FcnRcd {
 
     pub fn read_values_vec(&self) -> Vec<Value> {
         self.read_values(<[Value]>::to_vec)
+    }
+
+    #[inline]
+    pub fn with_raw_parts<R>(&self, read: impl FnOnce(Option<&[Value]>, &[Value]) -> R) -> R {
+        match &self.domain {
+            Some(domain) => domain.with(|dom| self.read_values(|values| read(Some(dom), values))),
+            None => self.read_values(|values| read(None, values)),
+        }
     }
 
     /// O valor da posição `index`, lido no lugar: quem só lê não paga a cópia.
@@ -179,12 +215,39 @@ impl FcnRcd {
 
     /// A posição de `arg` no domínio em lista para `select` (`domain[i].equals(arg)`).
     #[inline]
-    pub fn find_domain_index(&self, arg: &Value) -> VResult<Option<usize>> {
-        let Some(domain) = &self.domain else {
-            return Ok(None);
+    pub fn find_interval_index(&self, arg: &Value) -> Option<usize> {
+        let intv = self.intv?;
+        let Value::Int(idx) = arg else {
+            return None;
         };
-        if let Some(items) = domain.frozen() {
-            if let Value::Int(target) = arg {
+        if *idx >= intv.low && *idx <= intv.high {
+            Some((*idx - intv.low) as usize)
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    fn search_frozen_items(items: &[Value], arg: &Value) -> VResult<Option<usize>> {
+        match arg {
+            Value::Int(target) => {
+                if items.len() >= 2 {
+                    if let (Some(Value::Int(lo)), Some(Value::Int(hi))) =
+                        (items.first(), items.last())
+                    {
+                        if i64::from(*hi) - i64::from(*lo) == items.len() as i64 - 1
+                            && *target >= *lo
+                            && *target <= *hi
+                        {
+                            let idx = (i64::from(*target) - i64::from(*lo)) as usize;
+                            if matches!(items[idx], Value::Int(v) if v == *target)
+                                && items[..idx].iter().all(|e| matches!(e, Value::Int(_)))
+                            {
+                                return Ok(Some(idx));
+                            }
+                        }
+                    }
+                }
                 for (i, element) in items.iter().enumerate() {
                     match element {
                         Value::Int(val) => {
@@ -199,14 +262,60 @@ impl FcnRcd {
                         }
                     }
                 }
-                return Ok(None);
+                Ok(None)
             }
-            for (i, element) in items.iter().enumerate() {
-                if element.equals(arg)? {
-                    return Ok(Some(i));
+            Value::Model(target) if target.ty == 0 => {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Model(m) if m.ty == 0 => {
+                            if m.index == target.index {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if element.equals(arg)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
                 }
+                Ok(None)
             }
+            Value::Str(target) => {
+                for (i, element) in items.iter().enumerate() {
+                    match element {
+                        Value::Str(tok) => {
+                            if tok == target {
+                                return Ok(Some(i));
+                            }
+                        }
+                        _ => {
+                            if element.equals(arg)? {
+                                return Ok(Some(i));
+                            }
+                        }
+                    }
+                }
+                Ok(None)
+            }
+            _ => {
+                for (i, element) in items.iter().enumerate() {
+                    if element.equals(arg)? {
+                        return Ok(Some(i));
+                    }
+                }
+                Ok(None)
+            }
+        }
+    }
+
+    #[inline]
+    pub fn find_domain_index(&self, arg: &Value) -> VResult<Option<usize>> {
+        let Some(domain) = &self.domain else {
             return Ok(None);
+        };
+        if let Some(items) = domain.frozen() {
+            return Self::search_frozen_items(items, arg);
         }
         let len = domain.len();
         for i in 0..len {
@@ -217,7 +326,6 @@ impl FcnRcd {
         Ok(None)
     }
 
-    /// A posição de `arg` no domínio em lista para `takeExcept` (`arg.equals(domain[i])`).
     #[inline]
     pub fn find_domain_index_for_except(&self, arg: &Value) -> VResult<Option<usize>> {
         let Some(domain) = &self.domain else {
@@ -257,9 +365,6 @@ impl FcnRcd {
         Ok(None)
     }
 
-    /// O valor associado a `arg` por empréstimo direto quando a função e o domínio já estão
-    /// normalizados/selados (`Some(Some(val))` encontrado, `Some(None)` fora do domínio, `None` se
-    /// a função ainda não está normalizada).
     #[inline]
     pub fn select_ref(&self, arg: &Value) -> VResult<Option<Option<&Value>>> {
         if !self.is_normalized() {
@@ -284,29 +389,9 @@ impl FcnRcd {
         let Some(items) = domain.frozen() else {
             return Ok(None);
         };
-        if let Value::Int(target) = arg {
-            for (i, element) in items.iter().enumerate() {
-                match element {
-                    Value::Int(val) => {
-                        if val == target {
-                            return Ok(Some(Some(&values[i])));
-                        }
-                    }
-                    _ => {
-                        if element.equals(arg)? {
-                            return Ok(Some(Some(&values[i])));
-                        }
-                    }
-                }
-            }
-            return Ok(Some(None));
-        }
-        for (i, element) in items.iter().enumerate() {
-            if element.equals(arg)? {
-                return Ok(Some(Some(&values[i])));
-            }
-        }
-        Ok(Some(None))
+        Ok(Some(
+            Self::search_frozen_items(items, arg)?.map(|i| &values[i]),
+        ))
     }
 
     /// Copia o vetor de valores substituindo a posição `index` por `updated` sem clonar o valor

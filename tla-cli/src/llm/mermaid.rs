@@ -149,3 +149,57 @@ pub fn render_mermaid(digest: &Digest) -> String {
 
     out
 }
+
+fn compact_state_assignment(raw: &str) -> String {
+    let mut parts = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let stripped = trimmed.strip_prefix("/\\").map_or(trimmed, str::trim_start);
+        if !stripped.is_empty() {
+            parts.push(stripped);
+        }
+    }
+    if parts.is_empty() {
+        "(empty)".to_string()
+    } else {
+        parts.join(", ")
+    }
+}
+
+pub fn render_state_graph_mermaid(graph: &tla_check::MermaidGraph) -> String {
+    let mut out = String::with_capacity(512);
+    out.push_str("stateDiagram-v2\n");
+    if graph.nodes.is_empty() {
+        out.push_str("    state \"No reachable states\" as S0\n");
+        out.push_str("    [*] --> S0\n");
+        return out;
+    }
+    for (id, raw_text) in &graph.nodes {
+        let summary = clean_mermaid_label(&compact_state_assignment(raw_text), 64);
+        let _ = writeln!(out, "    state \"S{id} - {summary}\" as S{id}");
+    }
+    for &init_id in &graph.init_ids {
+        let _ = writeln!(out, "    [*] --> S{init_id}");
+    }
+    for (src, dst, action) in &graph.edges {
+        let act = clean_mermaid_label(action, 32);
+        let _ = writeln!(out, "    S{src} --> S{dst} : {act}");
+    }
+    if graph.total_distinct > graph.nodes.len() {
+        if let Some((last_id, _)) = graph.nodes.last() {
+            let omitted_states = graph.total_distinct - graph.nodes.len();
+            let _ = writeln!(
+                out,
+                "    note right of S{last_id} : Truncated at {} of {} states - {} states and {} edges omitted",
+                graph.nodes.len(),
+                graph.total_distinct,
+                omitted_states,
+                graph.omitted_edges
+            );
+        }
+    }
+    out
+}

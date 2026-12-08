@@ -52,6 +52,103 @@ impl SetOfFcns {
         }
         Ok(Some(sz))
     }
+    pub fn check_member_direct(elem: &Value, domain: &Value, range: &Value) -> VResult<bool> {
+        let converted;
+        let fcn = match elem {
+            Value::Fcn(f) => f,
+            _ => match elem.to_fcn_rcd()? {
+                Some(Value::Fcn(f)) => {
+                    converted = f;
+                    &converted
+                }
+                _ => {
+                    let me = Value::set_of_fcns(domain.clone(), range.clone());
+                    if let Value::Model(model) = elem {
+                        return model.model_value_member(&me);
+                    }
+                    return fail(format!(
+                        "Attempted to check if \n{}\nwhich is not a TLC function value, is in the set of functions:\n{}",
+                        elem.text()?,
+                        shown(&me)?
+                    ));
+                }
+            },
+        };
+        Self::check_fcn_in_space(fcn, domain, range)
+    }
+
+    fn check_fcn_in_space(
+        fcn: &crate::fcn_rcd::FcnRcd,
+        domain: &Value,
+        range: &Value,
+    ) -> VResult<bool> {
+        match fcn.intv {
+            None => {
+                let (fcn_dom_opt, fcn_vals) = fcn.normalized_parts()?;
+                let fcn_dom = fcn_dom_opt.unwrap_or(&[]);
+                let dom_matches = match domain {
+                    Value::Set(dom_set) => {
+                        let dom_elems = dom_set.normalized_elems()?;
+                        if dom_elems.len() != fcn_dom.len() {
+                            false
+                        } else {
+                            let mut all_eq = true;
+                            for (a, b) in dom_elems.iter().zip(fcn_dom) {
+                                if !a.equals(b)? {
+                                    all_eq = false;
+                                    break;
+                                }
+                            }
+                            all_eq
+                        }
+                    }
+                    Value::Interval(intv) => {
+                        if intv.size()? != fcn_dom.len() as i32 {
+                            false
+                        } else {
+                            let mut all_eq = true;
+                            for (i, b) in fcn_dom.iter().enumerate() {
+                                let target = Value::Int(intv.low.wrapping_add(i as i32));
+                                if !target.equals(b)? {
+                                    all_eq = false;
+                                    break;
+                                }
+                            }
+                            all_eq
+                        }
+                    }
+                    _ => {
+                        let fdom = Value::set(fcn_dom.to_vec(), true);
+                        domain.equals(&fdom)?
+                    }
+                };
+                if dom_matches {
+                    for val in fcn_vals {
+                        if !range.member(val)? {
+                            return Ok(false);
+                        }
+                    }
+                    return Ok(true);
+                }
+            }
+            Some(intv) => {
+                let matched = match domain {
+                    Value::Interval(other) => intv.low == other.low && intv.high == other.high,
+                    _ => Value::Interval(intv).equals(domain)?,
+                };
+                if matched {
+                    let (_, fcn_vals) = fcn.normalized_parts()?;
+                    for val in fcn_vals {
+                        if !range.member(val)? {
+                            return Ok(false);
+                        }
+                    }
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
 }
 
 impl LazySet for SetOfFcns {
@@ -76,80 +173,27 @@ impl LazySet for SetOfFcns {
     }
 
     fn member(&self, me: &Value, elem: &Value) -> VResult<bool> {
-        let Some(Value::Fcn(fcn)) = elem.to_fcn_rcd()? else {
-            if let Value::Model(model) = elem {
-                return model.model_value_member(me);
-            }
-            return fail(format!(
-                "Attempted to check if \n{}\nwhich is not a TLC function value, is in the set of functions:\n{}",
-                elem.text()?,
-                shown(me)?
-            ));
+        let converted;
+        let fcn = match elem {
+            Value::Fcn(f) => f,
+            _ => match elem.to_fcn_rcd()? {
+                Some(Value::Fcn(f)) => {
+                    converted = f;
+                    &converted
+                }
+                _ => {
+                    if let Value::Model(model) = elem {
+                        return model.model_value_member(me);
+                    }
+                    return fail(format!(
+                        "Attempted to check if \n{}\nwhich is not a TLC function value, is in the set of functions:\n{}",
+                        elem.text()?,
+                        shown(me)?
+                    ));
+                }
+            },
         };
-        match fcn.intv {
-            None => {
-                fcn.normalize()?;
-                let dom_matches = match &self.domain {
-                    Value::Set(dom_set) => {
-                        dom_set.normalize()?;
-                        let dlen = fcn.domain_len();
-                        if dom_set.raw_len() != dlen {
-                            false
-                        } else {
-                            let mut all_eq = true;
-                            for i in 0..dlen {
-                                if !dom_set.with_elem(i, |a| {
-                                    fcn.with_domain_unlocked(i, |b| a.equals(b))
-                                })? {
-                                    all_eq = false;
-                                    break;
-                                }
-                            }
-                            all_eq
-                        }
-                    }
-                    Value::Interval(intv) => {
-                        let dlen = fcn.domain_len();
-                        if intv.size()? != dlen as i32 {
-                            false
-                        } else {
-                            let mut all_eq = true;
-                            for i in 0..dlen {
-                                let target = Value::Int(intv.low.wrapping_add(i as i32));
-                                if !fcn.with_domain_unlocked(i, |b| target.equals(b))? {
-                                    all_eq = false;
-                                    break;
-                                }
-                            }
-                            all_eq
-                        }
-                    }
-                    _ => {
-                        let fdom = Value::set(fcn.domain_vec(), true);
-                        self.domain.equals(&fdom)?
-                    }
-                };
-                if dom_matches {
-                    for i in 0..fcn.raw_len() {
-                        if !fcn.with_value(i, |val| self.range.member(val))? {
-                            return Ok(false);
-                        }
-                    }
-                    return Ok(true);
-                }
-            }
-            Some(intv) => {
-                if Value::Interval(intv).equals(&self.domain)? {
-                    for i in 0..fcn.raw_len() {
-                        if !fcn.with_value(i, |val| self.range.member(val))? {
-                            return Ok(false);
-                        }
-                    }
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
+        Self::check_fcn_in_space(fcn, &self.domain, &self.range)
     }
 
     fn is_finite(&self, _me: &Value) -> VResult<bool> {

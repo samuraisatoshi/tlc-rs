@@ -12,16 +12,94 @@ use crate::value::Value;
 #[derive(Debug, Clone)]
 pub struct MVPerm {
     elems: Vec<Option<ModelValue>>,
+    inv: Vec<u16>,
     count: usize,
+    bijective: bool,
 }
 
 impl MVPerm {
-    /// `new MVPerm()`: a permutação vazia, do tamanho da tabela `ModelValue.mvs`.
     pub fn new() -> MVPerm {
+        let len = model::values_by_index().len();
         MVPerm {
-            elems: vec![None; model::values_by_index().len()],
+            elems: vec![None; len],
+            inv: (0..len as u16).collect(),
             count: 0,
+            bijective: true,
         }
+    }
+
+    pub fn is_bijection(&self) -> bool {
+        self.bijective
+    }
+
+    #[inline]
+    pub fn is_identity(&self) -> bool {
+        self.count == 0
+    }
+
+    #[inline]
+    pub fn inv_index(&self, dst_index: usize) -> usize {
+        usize::from(self.inv[dst_index])
+    }
+
+    #[inline]
+    pub fn stabilizes_range(&self, base: usize, len: usize) -> bool {
+        if !self.bijective || base + len > self.inv.len() {
+            return false;
+        }
+        let lo = base as u16;
+        let hi = (base + len) as u16;
+        for &src in &self.inv[base..base + len] {
+            if src < lo || src >= hi {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[inline]
+    pub fn map_model(&self, key: ModelValue) -> ModelValue {
+        self.elems
+            .get(key.index as usize)
+            .and_then(|slot| *slot)
+            .unwrap_or(key)
+    }
+
+    fn refresh_bijective(&mut self) {
+        let len = self.elems.len();
+        if self.inv.len() != len {
+            self.inv.resize(len, 0);
+        }
+        if len <= 64 {
+            let mut seen = 0u64;
+            for (idx, slot) in self.elems.iter().enumerate() {
+                let dst = slot.map_or(idx, |mv| mv.index as usize);
+                if dst >= len {
+                    self.bijective = false;
+                    return;
+                }
+                let bit = 1u64 << dst;
+                if (seen & bit) != 0 {
+                    self.bijective = false;
+                    return;
+                }
+                seen |= bit;
+                self.inv[dst] = idx as u16;
+            }
+            self.bijective = true;
+            return;
+        }
+        let mut seen = vec![false; len];
+        for (idx, slot) in self.elems.iter().enumerate() {
+            let dst = slot.map_or(idx, |mv| mv.index as usize);
+            if dst >= len || seen[dst] {
+                self.bijective = false;
+                return;
+            }
+            seen[dst] = true;
+            self.inv[dst] = idx as u16;
+        }
+        self.bijective = true;
     }
 
     /// `size()`: quantos valores se movem.
@@ -41,6 +119,7 @@ impl MVPerm {
         if !same && self.elems[key.index as usize].is_none() {
             self.elems[key.index as usize] = Some(*value);
             self.count += 1;
+            self.refresh_bijective();
         }
         Ok(())
     }
@@ -50,6 +129,7 @@ impl MVPerm {
             if let Some(value) = value {
                 self.elems[index] = Some(value);
                 self.count += 1;
+                self.refresh_bijective();
             }
         }
     }

@@ -50,22 +50,24 @@ impl Checker {
         // do jar com um worker, byte a byte, e os casos dirigidos da linha de comando contam com
         // isso. O conjunto resolvido (CD-TLARS-092) diz quantas threads esse pedido custa.
         self.pool > 1
-            && self.workers > 1
+            && (self.workers > 1 || self.pool_explicit)
             && self.liveness.is_none()
             && self.dump.is_none()
+            && self.mermaid_dump.is_none()
             && self.checkpoint.is_none()
-            && !self.coverage
             && self.recover.is_none()
             && self.dfid.is_none()
             && !self.continuation
             && !tla_msg::sink::has_user_output()
     }
 
-    /// O laço de `Worker.run`: até a fila esvaziar ou uma parada.
     fn search_loop(&mut self) {
         let tool = Arc::clone(&self.tool);
+        let mut progress =
+            super::summary::ProgressTracker::new(self.total_generated(), self.fps.len() as u64);
+        let mut step_ticks = 0u32;
+        let mut prev_state: Option<Arc<StateMut>> = None;
         loop {
-            // O ponto de parada dos limites de execução (card 019), a cada estado.
             if tla_msg::limits::stopped() {
                 self.stopped_by_limit = true;
                 self.done = true;
@@ -81,12 +83,21 @@ impl Checker {
                 self.done = true;
                 return;
             }
-            // `-checkpoint`: o ponto periódico é conferido antes de expandir o estado retirado.
+            step_ticks = step_ticks.wrapping_add(1);
+            if step_ticks.is_multiple_of(512) {
+                progress.maybe_report(
+                    self.depth_for_reporting(),
+                    self.total_generated(),
+                    self.fps.len() as u64,
+                    self.queue.len() as u64,
+                );
+            }
             self.maybe_checkpoint();
             let Some(current) = self.queue.dequeue() else {
                 self.done = true;
                 return;
             };
+            let _ = prev_state.replace(Arc::clone(&current.state));
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
             tla_eval::modules::set_current_state(Some((
@@ -266,6 +277,22 @@ impl NextAdapter<'_> {
                     .unwrap_or_default()
                     .to_string();
                 writer.successor(current_fp, fingerprint, &text, !seen, level, Some(&name));
+            }
+            if let Some(mmd) = self.checker.mermaid_dump.as_ref() {
+                let current_fp = self.checker.trace.record(entry.loc).fingerprint;
+                let text = if !seen && mmd.needs_state_text(fingerprint) {
+                    tool.state_text_using(successor, self.checker.use_view)?
+                } else {
+                    String::new()
+                };
+                let name = tla_intern::text_of(action.name);
+                mmd.record_transition(
+                    current_fp,
+                    fingerprint,
+                    !seen,
+                    &text,
+                    name.as_deref().unwrap_or("Action"),
+                );
             }
             // `isSeenState`: o sucessor entra no conjunto do liveness, visto ou não.
             if self.checker.liveness.is_some() {

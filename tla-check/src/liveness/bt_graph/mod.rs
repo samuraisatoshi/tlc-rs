@@ -132,10 +132,8 @@ impl BTGraph {
             if let Some(&node) = component.iter().find(|&&node| {
                 behavior
                     .node(self.nodes[node].state)
-                    .checks()
-                    .get(check)
-                    .copied()
-                    .unwrap_or(false)
+                    .checks_bits()
+                    .at(check)
             }) {
                 required_nodes.push(node);
             }

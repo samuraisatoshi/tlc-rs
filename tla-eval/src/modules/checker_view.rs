@@ -79,7 +79,23 @@ pub fn counts() -> Option<Counts> {
     })
 }
 
-/// `getLocalValue(idx)`: `None` para um índice nunca escrito.
+pub fn snapshot_local_values() -> Vec<Option<Value>> {
+    VIEW.with(|view| {
+        view.borrow()
+            .as_ref()
+            .map(|v| v.locals.clone())
+            .unwrap_or_default()
+    })
+}
+
+pub fn install_local_values(locals: Vec<Option<Value>>) {
+    VIEW.with(|view| {
+        if let Some(view) = view.borrow_mut().as_mut() {
+            view.locals = locals;
+        }
+    });
+}
+
 pub fn local_value(index: usize) -> Option<Value> {
     VIEW.with(|view| {
         view.borrow()

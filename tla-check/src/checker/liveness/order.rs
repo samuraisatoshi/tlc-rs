@@ -8,7 +8,7 @@ pub(super) const INITIAL_CAPACITY: usize = 16;
 pub(super) fn successor_order(
     successors: &[(Arc<StateMut>, u64)],
     multiplier: &mut usize,
-) -> VResult<(Vec<usize>, Vec<usize>)> {
+) -> VResult<(Vec<usize>, Box<[u32]>)> {
     let mut unique: Vec<usize> = Vec::with_capacity(successors.len());
     let mut buckets: Vec<(u64, Vec<usize>)> = Vec::new();
     let mut representative = vec![usize::MAX; successors.len()];
@@ -45,19 +45,19 @@ pub(super) fn successor_order(
     for (slot, &raw) in unique.iter().enumerate() {
         slot_of_raw[raw] = slot;
     }
-    let generation = (0..successors.len())
+    let generation: Vec<u32> = (0..successors.len())
         .map(|index| {
             let raw = if representative[index] == usize::MAX {
                 index
             } else {
                 representative[index]
             };
-            position_in_bucket[slot_of_raw[raw]]
+            position_in_bucket[slot_of_raw[raw]] as u32
         })
         .collect();
     Ok((
         order.into_iter().map(|slot| unique[slot]).collect(),
-        generation,
+        generation.into_boxed_slice(),
     ))
 }
 

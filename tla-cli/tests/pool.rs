@@ -162,3 +162,66 @@ fn a_search_with_more_workers_gives_the_verdict_totals_and_trace_of_one_worker()
         }
     }
 }
+
+#[test]
+fn liveness_models_scale_on_worker_pool_with_identical_verdicts() {
+    let folder = Folder::new("liveness-pool");
+    let valid_tla = r#"---- MODULE LiveOk ----
+EXTENDS Naturals
+VARIABLES a, b
+vars == <<a, b>>
+Init == a = 0 /\ b = 0
+StepA == a < 4 /\ a' = a + 1 /\ b' = b
+StepB == b < 4 /\ b' = b + 1 /\ a' = a
+Done == a = 4 /\ b = 4 /\ UNCHANGED vars
+Next == StepA \/ StepB \/ Done
+Spec == Init /\ [][Next]_vars /\ WF_vars(StepA) /\ WF_vars(StepB)
+Prop == ((a < 4) ~> (a = 4)) /\ <>[](a = 4 /\ b = 4)
+===="#;
+    let valid_cfg = "SPECIFICATION Spec\nPROPERTY Prop\n";
+    fs::write(folder.dir.join("LiveOk.tla"), valid_tla).expect("write LiveOk.tla");
+    fs::write(folder.dir.join("LiveOk.cfg"), valid_cfg).expect("write LiveOk.cfg");
+
+    let bad_tla = r#"---- MODULE LiveFail ----
+EXTENDS Naturals
+VARIABLES a, b
+vars == <<a, b>>
+Init == a = 0 /\ b = 0
+StepA == a < 3 /\ a' = a + 1 /\ b' = b
+LoopB == a < 3 /\ b' = 1 - b /\ a' = a
+Done == a = 3 /\ UNCHANGED vars
+Next == StepA \/ LoopB \/ Done
+Spec == Init /\ [][Next]_vars /\ WF_vars(LoopB)
+Prop == <>(a = 3)
+===="#;
+    let bad_cfg = "SPECIFICATION Spec\nPROPERTY Prop\n";
+    fs::write(folder.dir.join("LiveFail.tla"), bad_tla).expect("write LiveFail.tla");
+    fs::write(folder.dir.join("LiveFail.cfg"), bad_cfg).expect("write LiveFail.cfg");
+
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let single_ok = verdict_of(&folder.run("LiveOk", 1, false));
+    assert_eq!(single_ok.0, 0);
+    for workers in [2, 4] {
+        let out = folder.run("LiveOk", workers, true);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let expected = workers.min(8).min(cores);
+        if expected > 1 {
+            assert!(
+                stderr.contains(&format!("tlc-rs lock stats: workers={expected} ")),
+                "expected parallel pool on LiveOk with -workers {workers}, got:\n{stderr}"
+            );
+        }
+        assert_eq!(verdict_of(&out), single_ok, "LiveOk -workers {workers}");
+    }
+
+    let single_fail = folder.run("LiveFail", 1, false);
+    assert_eq!(single_fail.status.code(), Some(13));
+    for workers in [2, 4] {
+        let out = folder.run("LiveFail", workers, false);
+        assert_eq!(out.status.code(), Some(13), "LiveFail -workers {workers}");
+        assert!(
+            stdout_of(&out).contains("Temporal properties were violated."),
+            "missing temporal violation message"
+        );
+    }
+}

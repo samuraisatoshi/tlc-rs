@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::liveness::be_graph::BEGraph;
 use crate::liveness::tb_graph::{TBGraph, TBGraphNode};
 use crate::liveness::LiveExpr;
@@ -7,6 +5,39 @@ use crate::liveness::LiveExpr;
 use super::bits::{CheckBits, CheckMask};
 use super::index::ProductIndex;
 use super::{BTGraph, BtLink, BtNode};
+
+#[derive(Clone, Default)]
+struct StateProducts {
+    inline: [u32; 4],
+    len: u8,
+    extra: Vec<u32>,
+}
+
+impl StateProducts {
+    #[inline]
+    fn len(&self) -> usize {
+        self.len as usize + self.extra.len()
+    }
+
+    #[inline]
+    fn get(&self, pos: usize) -> usize {
+        if pos < 4 {
+            self.inline[pos] as usize
+        } else {
+            self.extra[pos - 4] as usize
+        }
+    }
+
+    #[inline]
+    fn push(&mut self, idx: usize) {
+        if (self.len as usize) < 4 {
+            self.inline[self.len as usize] = idx as u32;
+            self.len += 1;
+        } else {
+            self.extra.push(idx as u32);
+        }
+    }
+}
 
 struct TableauMasks {
     positive: CheckMask,
@@ -54,14 +85,12 @@ fn bin_index(state_bin: &[LiveExpr], leaf: &LiveExpr) -> usize {
 struct ProductBuilder<'a> {
     behavior: &'a BEGraph,
     tableau: &'a TBGraph,
-    state_checks: Vec<CheckBits>,
     tableau_masks: Vec<TableauMasks>,
-    behavior_index: HashMap<(u64, i32), usize>,
     nodes: Vec<BtNode>,
     index: ProductIndex,
     private: Vec<bool>,
     epoch: Vec<usize>,
-    by_state: Vec<Vec<usize>>,
+    by_state: Vec<StateProducts>,
     pending: Vec<usize>,
     init: Vec<usize>,
 }
@@ -69,24 +98,16 @@ struct ProductBuilder<'a> {
 impl<'a> ProductBuilder<'a> {
     fn new(behavior: &'a BEGraph, tableau: &'a TBGraph, state_bin: &'a [LiveExpr]) -> Self {
         let state_count = behavior.nodes().len();
-        let mut behavior_index = HashMap::with_capacity(state_count);
-        let mut state_checks = Vec::with_capacity(state_count);
-        for (idx, node) in behavior.nodes().iter().enumerate() {
-            behavior_index.insert((node.fp, node.tidx), idx);
-            state_checks.push(CheckBits::from_bools(node.checks()));
-        }
         let tableau_masks = TableauMasks::compile(tableau, state_bin);
         ProductBuilder {
             behavior,
             tableau,
-            state_checks,
             tableau_masks,
-            behavior_index,
-            nodes: Vec::new(),
+            nodes: Vec::with_capacity(state_count),
             index: ProductIndex::new(state_count, tableau.len()),
-            private: Vec::new(),
-            epoch: Vec::new(),
-            by_state: vec![Vec::new(); state_count],
+            private: Vec::with_capacity(state_count),
+            epoch: Vec::with_capacity(state_count),
+            by_state: vec![StateProducts::default(); state_count],
             pending: Vec::new(),
             init: Vec::new(),
         }
@@ -100,7 +121,7 @@ impl<'a> ProductBuilder<'a> {
         self.nodes.push(BtNode {
             state,
             tableau: tableau_index,
-            checks: self.state_checks[state].clone(),
+            checks: self.behavior.node(state).checks_bits().clone(),
             links: Vec::new(),
         });
         self.index.insert(state, tableau_index, index);
@@ -117,14 +138,6 @@ impl<'a> ProductBuilder<'a> {
         index
     }
 
-    #[inline]
-    fn behaviour_state(&self, fp: u64, tidx: i32) -> usize {
-        *self
-            .behavior_index
-            .get(&(fp, tidx))
-            .expect("link do comportamento aponta para um nó inexistente")
-    }
-
     fn fill_private(&mut self, index: usize) {
         let behavior = self.behavior;
         let tableau = self.tableau;
@@ -135,17 +148,18 @@ impl<'a> ProductBuilder<'a> {
         let next_count = tableau_node.next_size();
         let state_node = behavior.node(state);
         let state_fp = state_node.fp;
+        let state_checks = state_node.checks_bits();
         let self_checks = state_node
             .successors()
             .iter()
             .rev()
             .find(|successor| successor.fp == state_fp)
-            .map(|successor| CheckBits::from_bools(successor.checks()))
+            .map(|successor| successor.checks_bits().clone())
             .unwrap_or_default();
         let mut links: Vec<BtLink> = Vec::new();
         for next_pos in 0..next_count {
             let next = tableau_node.next_at(next_pos);
-            if !self.tableau_masks[next].matches(&self.state_checks[state]) {
+            if !self.tableau_masks[next].matches(state_checks) {
                 continue;
             }
             let target = self.record(state, next, epoch, false);
@@ -158,9 +172,8 @@ impl<'a> ProductBuilder<'a> {
         }
         let successors = state_node.successors();
         for &position in state_node.generation_order() {
-            let successor = &successors[position];
-            let next_state = self.behaviour_state(successor.fp, successor.tidx);
-            let mut edge_bits: Option<CheckBits> = None;
+            let successor = &successors[position as usize];
+            let next_state = behavior.target_of(successor);
             for next_pos in 0..next_count {
                 let next = tableau_node.next_at(next_pos);
                 if !successor.consistent(next) {
@@ -168,10 +181,10 @@ impl<'a> ProductBuilder<'a> {
                 }
                 let target = self.record(next_state, next, epoch, false);
                 if !links.iter().any(|link| link.target == target) {
-                    let checks = edge_bits
-                        .get_or_insert_with(|| CheckBits::from_bools(successor.checks()))
-                        .clone();
-                    links.push(BtLink { target, checks });
+                    links.push(BtLink {
+                        target,
+                        checks: successor.checks_bits().clone(),
+                    });
                 }
             }
         }
@@ -184,12 +197,12 @@ impl<'a> ProductBuilder<'a> {
         let existing_len = self.by_state[state].len();
         let successors = behavior.node(state).successors();
         for pos in 0..existing_len {
-            let index = self.by_state[state][pos];
+            let index = self.by_state[state].get(pos);
             let tableau_index = self.nodes[index].tableau;
             let tableau_node = tableau.get_node(tableau_index);
             let next_count = tableau_node.next_size();
             for successor in successors {
-                let next_state = self.behaviour_state(successor.fp, successor.tidx);
+                let next_state = behavior.target_of(successor);
                 for next in 0..next_count {
                     let next_tableau = tableau_node.next_at(next);
                     if successor.consistent(next_tableau) {
@@ -206,7 +219,7 @@ impl<'a> ProductBuilder<'a> {
     fn finish(mut self) -> BTGraph {
         for index in 0..self.nodes.len() {
             let state = self.nodes[index].state;
-            self.nodes[index].checks = self.state_checks[state].clone();
+            self.nodes[index].checks = self.behavior.node(state).checks_bits().clone();
             if self.private[index] {
                 continue;
             }
@@ -226,8 +239,7 @@ impl<'a> ProductBuilder<'a> {
         let next_count = tableau_node.next_size();
         let mut links: Vec<BtLink> = Vec::new();
         for successor in self.behavior.node(state).successors() {
-            let next_state = self.behaviour_state(successor.fp, successor.tidx);
-            let mut edge_bits: Option<CheckBits> = None;
+            let next_state = self.behavior.target_of(successor);
             for next in 0..next_count {
                 let next_tableau = tableau_node.next_at(next);
                 if !successor.consistent(next_tableau) {
@@ -239,10 +251,10 @@ impl<'a> ProductBuilder<'a> {
                 if next_state < state && links.iter().any(|link| link.target == target) {
                     continue;
                 }
-                let checks = edge_bits
-                    .get_or_insert_with(|| CheckBits::from_bools(successor.checks()))
-                    .clone();
-                links.push(BtLink { target, checks });
+                links.push(BtLink {
+                    target,
+                    checks: successor.checks_bits().clone(),
+                });
             }
         }
         links
@@ -253,8 +265,9 @@ pub fn product(behavior: &BEGraph, tableau: &TBGraph, state_bin: &[LiveExpr]) ->
     let mut builder = ProductBuilder::new(behavior, tableau, state_bin);
     for initial in 0..behavior.init_size() {
         let state = behavior.init_node(initial);
+        let state_checks = behavior.node(state).checks_bits();
         for tableau_index in 0..tableau.get_init_cnt() {
-            if builder.tableau_masks[tableau_index].matches(&builder.state_checks[state]) {
+            if builder.tableau_masks[tableau_index].matches(state_checks) {
                 builder.record(state, tableau_index, 0, true);
             }
         }
@@ -267,10 +280,6 @@ pub fn product(behavior: &BEGraph, tableau: &TBGraph, state_bin: &[LiveExpr]) ->
 
 pub fn from_behavior(behavior: &BEGraph) -> BTGraph {
     let state_count = behavior.nodes().len();
-    let mut index = HashMap::with_capacity(state_count);
-    for (state, node) in behavior.nodes().iter().enumerate() {
-        index.insert((node.fp, node.tidx), state);
-    }
     let mut nodes: Vec<BtNode> = behavior
         .nodes()
         .iter()
@@ -278,22 +287,19 @@ pub fn from_behavior(behavior: &BEGraph) -> BTGraph {
         .map(|(state, node)| BtNode {
             state,
             tableau: 0,
-            checks: CheckBits::from_bools(node.checks()),
+            checks: node.checks_bits().clone(),
             links: Vec::new(),
         })
         .collect();
     for (state, node) in nodes.iter_mut().enumerate() {
         for successor in behavior.node(state).successors() {
-            let target = index
-                .get(&(successor.fp, successor.tidx))
-                .copied()
-                .expect("link do comportamento aponta para um nó inexistente");
+            let target = behavior.target_of(successor);
             if target < state && node.links.iter().any(|link| link.target == target) {
                 continue;
             }
             node.links.push(BtLink {
                 target,
-                checks: CheckBits::from_bools(successor.checks()),
+                checks: successor.checks_bits().clone(),
             });
         }
     }

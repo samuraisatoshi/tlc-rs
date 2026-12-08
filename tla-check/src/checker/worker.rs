@@ -51,7 +51,6 @@ impl Checker {
         // isso. O conjunto resolvido (CD-TLARS-092) diz quantas threads esse pedido custa.
         self.pool > 1
             && (self.workers > 1 || self.pool_explicit)
-            && self.liveness.is_none()
             && self.dump.is_none()
             && self.mermaid_dump.is_none()
             && self.checkpoint.is_none()
@@ -164,7 +163,7 @@ impl Checker {
             let periodic = if self.lncheck == crate::run::LnCheck::Default {
                 self.liveness
                     .as_mut()
-                    .and_then(|liveness| liveness.maybe_check(started, periodic_started))
+                    .and_then(|liveness| liveness.maybe_check(started, periodic_started, 1))
             } else {
                 None
             };

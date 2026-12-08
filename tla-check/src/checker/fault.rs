@@ -38,8 +38,11 @@ pub(super) enum Fault {
     },
     /// `doNextFailed` ou o aviso de exceção inesperada: a geração lançou uma exceção que nenhum
     /// tratamento da violação pegou.
-    NextFailed { current: Entry, error: Thrown },
-    /// Um limite de execução (card 019) levantou a bandeira.
+    NextFailed {
+        current: Entry,
+        error: Thrown,
+    },
+    LiveEval(tla_value::ValueError),
     Limit,
 }
 
@@ -72,6 +75,11 @@ pub(super) fn replay(checker: &mut Checker, fault: Fault) {
                 checker.unexpected_failure(&current, &error, false);
                 Ok(())
             }
+        }
+        Fault::LiveEval(error) => {
+            checker.error_code = report::escaped(&error);
+            checker.done = true;
+            Ok(())
         }
         Fault::Limit => {
             checker.stopped_by_limit = true;

@@ -1,0 +1,134 @@
+# Chapter 8 — FuzzTLA Differential Parity and Benchmark Strategy
+
+> **LLM Edition**: Read [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM) for the compact campaign contract.
+
+> **Report status**: This page separates completed validation from planned work.
+> It contains no private model data and no new performance measurements.
+
+`tlc-rs` needs two independent evidence tracks. Differential fuzzing must test semantic parity. Fixed workloads must measure execution time and memory.
+
+| Track | Primary question | Method | Public output |
+| :--- | :--- | :--- | :--- |
+| Differential parity | Do the checkers reach the same verdict? | FuzzTLA with a generic `tlc-rs` adapter | Triaged corpus and reduced cases |
+| Performance | How much time and memory does each binary need? | Fixed specifications and repeated measurements | Time, peak RSS, and state counts |
+
+---
+
+## 1. Completed Validation
+
+The current evidence covers correctness and concurrency. It does not cover FuzzTLA, Jar 1.8.0, execution time, or peak RSS.
+
+| Evidence | Scope | Result |
+| :--- | :--- | :--- |
+| `cli-check` | `295` corpus pairs against pinned `tla2tools.jar v1.7.4` | `295/295` equal |
+| Official corpus action-parameter check | `293` cases with the option off and on | `293/293` equal |
+| Action-parameter trace headers | Parameterized actions in the official corpus | `103` headers exercised |
+| Official corpus worker check | Four workers against one worker | `293/293` equal |
+| Workspace test suite | Serial execution | `exit=0` |
+
+The pinned reference remains `tla2tools.jar v1.7.4`, commit `5a47802`. The campaign did not compare against Jar 1.8.0.
+
+PR `#32` contains the worker fixes. Commit `511cb64` fixes trace replay, global stop propagation, queue accounting, and initial diameter reporting.
+
+---
+
+## 2. What FuzzTLA Adds
+
+[FuzzTLA](https://github.com/tlaplus/model-checker-hardening) generates typed intermediate representations and renders TLA+ modules. SANY must accept each module before checker execution.
+
+The framework runs TLC and Apalache on the same input. It compares their verdicts. It can also run one additional generic checker. Campaigns mutate productive inputs and retain a resumable corpus.
+
+FuzzTLA serves hardening, not controlled timing. A verdict corpus cannot establish a performance ratio.
+
+The project already provides a preset for `tla-rs`. That project differs from `tlc-rs`. The `tlc-rs` integration needs its own generic configuration.
+
+---
+
+## 3. Generic `tlc-rs` Adapter
+
+The [generic checker contract](https://tlaplus.github.io/model-checker-hardening/user/generic-checker/) accepts a command template and a compatibility mode. This configuration is a starting point for a pilot.
+
+```toml
+[generic]
+name = "tlc-rs"
+compatibility = "tlc"
+executable = "/absolute/path/to/tlc-rs"
+arguments = ["-workers", "1", "-config", "{config}", "{module}"]
+fairness = false
+properties = false
+apalache = false
+
+[workflow]
+checkers = ["tlc", "generic"]
+
+[workflow.generic]
+timeout_sec = 30
+max_heap_mb = 0
+workers = 2
+```
+
+`compatibility = "tlc"` selects TLC verdict interpretation. FuzzTLA reads the standard state totals when the checker completes.
+
+`max_heap_mb = 0` disables the systemd memory scope. macOS needs this setting because it has no systemd user manager.
+
+The pilot starts with state invariants. A later phase can enable fairness and temporal properties.
+
+Update the executable path for the local checkout. Initialize a new corpus after each FuzzTLA upgrade.
+
+---
+
+## 4. Pilot Campaign Plan
+
+1. Build FuzzTLA with JDK 25 and Maven 3.9.10 or newer.
+2. Configure the generic `tlc-rs` adapter and a fresh corpus.
+3. Run a bounded pilot with a fixed seed and a short timeout.
+4. Inspect every disagreement before increasing the campaign size.
+5. Reproduce each candidate defect with the pinned Java reference.
+6. Publish only reduced public specifications and complete commands.
+
+Use this triage table for every candidate.
+
+| Observation | Classification | Required action |
+| :--- | :--- | :--- |
+| Verdict mismatch | Candidate semantic defect | Reproduce with both checkers |
+| Crash or fatal signal | Candidate robustness defect | Preserve the input and diagnostics |
+| Timeout | Candidate performance or termination issue | Measure the reduced case separately |
+| Parse rejection | Unsupported construct or parser gap | Classify the unsupported feature |
+| State-count mismatch | Candidate search defect | Compare exit status and final totals |
+
+Do not classify unsupported TLA+ constructs as soundness failures. Do not publish private specifications or private configurations.
+
+---
+
+## 5. Performance Benchmark Contract
+
+Performance measurements need a separate harness. Use fixed inputs and one process at a time.
+
+1. Select public specifications with stable state spaces.
+2. Record the binary version, commit, configuration, and host details.
+3. Run each candidate with four and eight workers.
+4. Alternate the binary order across repeated executions.
+5. Record wall time, peak RSS, generated states, distinct states, and exit status.
+6. Confirm verdict parity before comparing performance.
+7. Publish raw summaries and normalized results.
+
+On macOS, `/usr/bin/time -l` reports wall time and peak RSS. Run at least two executions per configuration. Use more executions for noisy workloads.
+
+Do not infer performance from FuzzTLA verdicts. Do not combine results from different hosts. Obtain authorization before measuring a private model.
+
+---
+
+## 6. Publication Gate
+
+A public report must identify the measured artifact and the reference checker.
+
+| Item | Required value |
+| :--- | :--- |
+| `tlc-rs` version and commit | Exact binary under test |
+| Java reference | Exact JAR version and commit |
+| Corpus | Public source and revision |
+| Configuration | Worker count, timeout, and checker options |
+| Results | Verdicts, state counts, time, and peak RSS |
+| Limitations | Unsupported features and incomplete runs |
+
+The current report makes no performance claim. It also makes no Jar 1.8.0 parity claim. The next evidence step is a bounded FuzzTLA pilot.

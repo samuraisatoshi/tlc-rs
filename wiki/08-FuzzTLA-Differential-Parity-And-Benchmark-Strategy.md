@@ -16,7 +16,7 @@
 
 ## 1. Completed Validation
 
-The completed evidence covers correctness and concurrency. The FuzzTLA pilot used a bundled TLC 1.8.0-SNAPSHOT. It did not use the separate Jar 1.8.0 reference. No evidence covers execution time or peak RSS.
+The completed evidence covers correctness, concurrency, and one public performance workload. The FuzzTLA pilot used a bundled TLC 1.8.0-SNAPSHOT. It did not use the separate Jar 1.8.0 reference. The performance evidence does not cover private models or energy use.
 
 | Evidence | Scope | Result |
 | :--- | :--- | :--- |
@@ -26,6 +26,7 @@ The completed evidence covers correctness and concurrency. The FuzzTLA pilot use
 | Official corpus worker check | Four workers against one worker | `293/293` equal |
 | Workspace test suite | Serial execution | `exit=0` |
 | Bounded FuzzTLA PBT pilot | `100` safety modules, one generation, generic adapter | `100/100` agreed, `0` crashes |
+| Public performance pilot | `8` runs, two worker counts, two repetitions | `8/8` state-count parity |
 
 The pinned reference for the `xtask` rulers remains `tla2tools.jar v1.7.4`, commit `5a47802`. FuzzTLA used its bundled `tla2tools 1.8.0-SNAPSHOT`. Treat these references separately.
 
@@ -132,7 +133,7 @@ A public report must identify the measured artifact and the reference checker.
 | Results | Verdicts, state counts, time, and peak RSS |
 | Limitations | Unsupported features and incomplete runs |
 
-The current report makes no performance claim. The bounded pilot supplies the first FuzzTLA evidence. A larger temporal campaign remains future work.
+The report limits performance claims to the measured public workload. A larger temporal FuzzTLA campaign remains future work.
 
 ---
 
@@ -176,3 +177,32 @@ The quality gate selected only two entries. Treat this pilot as a smoke test, no
 FuzzTLA's report records the checkout versions, not tool versions stored in the corpus. The same checkout generated this report after the run.
 
 The campaign artifacts remain in the ignored workspace. They contain no private model data.
+
+---
+
+## 8. Public Performance Results
+
+The performance pilot used `SapPricingBr27UfStCnae.tla` with `SapPricingBr27UfStCnae.cfg`. The model generated `8,964,432` states and `6,186,240` distinct states in every run.
+
+The `tlc-rs` binary came from commit `511cb64`. Its SHA-256 is `5d130c1b46a5662a9ef7b01c13006bfc9ff71aa07c47836af7e14ff6353bcbef`.
+
+The TLC artifact is FuzzTLA's `tla2tools 1.8.0-SNAPSHOT`, git revision `ee917f66ce5cd75fe18845f5fdd9aa0dbdf41e9c`. Java used Temurin 25.0.5.1 on AArch64. The Java classpath includes `apalache.jar` to supply `javax.mail`.
+
+Each configuration ran twice. The binary order alternated. One process ran at a time. `/usr/bin/time -l` supplied wall time, CPU time, and peak RSS.
+
+| Workers | Metric | `tlc-rs` | FuzzTLA TLC | Result |
+| :---: | :--- | :---: | :---: | :--- |
+| `4` | Wall time | `10.775 s` | `49.005 s` | `4.55x` faster |
+| `4` | CPU time | `40.150 s` | `210.125 s` | `5.23x` less CPU |
+| `4` | CPU utilization | `372.6%` | `428.8%` | Multi-core use |
+| `4` | Peak RSS | `1313.8 MiB` | `3439.5 MiB` | `2.62x` less RAM |
+| `8` | Wall time | `7.825 s` | `37.090 s` | `4.74x` faster |
+| `8` | CPU time | `55.325 s` | `294.960 s` | `5.33x` less CPU |
+| `8` | CPU utilization | `707.0%` | `795.3%` | Multi-core use |
+| `8` | Peak RSS | `1314.3 MiB` | `4132.6 MiB` | `3.14x` less RAM |
+
+Each value is the mean of two runs. CPU time is user plus system time. CPU utilization can exceed `100%` on multiple cores.
+
+All eight runs exited `0`. Every run generated `8,964,432` states and found `6,186,240` distinct states. Every run left `0` states in the queue.
+
+These results cover one public workload on one host. They do not establish performance for the private 45 M state model.

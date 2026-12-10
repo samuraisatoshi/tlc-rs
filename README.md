@@ -252,6 +252,7 @@ Derivative works must retain copyright and attribution notices for both **Júlio
 | [**ACVC**](https://github.com/samuraisatoshi/acvc) | Agent Code Variant Control | Candidate trees and measurements stay outside Git. Only an approved tree enters the repository. |
 | [**TLA+ / TLC**](https://lamport.azurewebsites.net/tla/tla.html) | Official specification language and model checker | Official Java TLC supplies the behavioral reference for differential parity. |
 | **`tlc-rs`** | This model checker | The project verifies its own models and counterexample workflows. |
+| **Models** | AWS ERGO via Amazon Bedrock; Google Hydrogen | Agent-assisted design, implementation, and documentation. |
 
 ### AGENT-C
 
@@ -264,3 +265,7 @@ ACVC records candidate implementations and their measurements outside Git. We us
 ### TLA+ and `tlc-rs`
 
 Official TLA+ tools define the behavioral oracle used by the parity rulers. `tlc-rs` also checks its own specifications. See [`examples/08-tlcrs-self-verification/`](examples/08-tlcrs-self-verification/README.md). This is our dogfooding loop.
+
+### Models
+
+The project uses AWS ERGO through Amazon Bedrock and Google Hydrogen.

@@ -155,7 +155,7 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | `-deadlock` | `-deadlock` | Disable deadlock checking when terminal states are expected. |
 | `-coverage` | `-coverage <minutes>` | Print action state-generation counts (detects dead vacuous actions). |
 | `-dfid` | `-dfid <max_depth>` | Run depth-first iterative deepening (`1` worker, safety properties only). |
-| `-simulate` | `-simulate [num=N]` | Run random trace simulation (pair with `-depth <N>`, `-seed <S>`, `-aril <A>`). |
+| `-simulate` | `-simulate [num=N,file=F]` | Run random trace simulation (pair with `-depth <N>`, `-seed <S>`, `-aril <A>`). `file=F` writes `F_<worker>_<trace>`. |
 | `-checkpoint` / `-recover` | `-checkpoint <min>` / `-recover <dir>` | Save periodic text checkpoints and resume search losslessly. |
 | `-dump` | `-dump [dot,colorize,actionlabels] <file>` | Export reachable state graph (`tlc-rs-mermaid <file>.dot > graph.mmd`). |
 | `-difftrace` / `-terse` / `-view` | Flags | Show only changed variables in traces, keep lazy sets unexpanded, or print `VIEW`. |

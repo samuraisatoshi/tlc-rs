@@ -60,6 +60,7 @@ pub enum Mode {
     Simulate {
         /// `num=N`: o número de traças; sem ele, o jar gera traças para sempre.
         trace_num: Option<i64>,
+        trace_file: Option<String>,
     },
 }
 
@@ -351,7 +352,11 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             if request.options.coverage.is_some() {
                 tool.install_coverage();
             }
-            if let Mode::Simulate { trace_num } = request.options.mode {
+            if let Mode::Simulate {
+                trace_num,
+                trace_file,
+            } = &request.options.mode
+            {
                 if !lock(&tool.spec).temporals.is_empty() {
                     // O jar checa a propriedade temporal de cada traça (`LiveCheck1`); o binário
                     // ainda não porta essa checagem, e simulá-la pela metade seria pior.
@@ -360,11 +365,12 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                     );
                 }
                 tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Simulate);
-                let settings = crate::simulator::Settings::from_options(
-                    trace_num,
+                let mut settings = crate::simulator::Settings::from_options(
+                    *trace_num,
                     request.options.depth,
                     request.options.aril,
                 );
+                settings.trace_file = trace_file.clone();
                 let code = crate::simulator::simulate(
                     &tool,
                     deadlock,

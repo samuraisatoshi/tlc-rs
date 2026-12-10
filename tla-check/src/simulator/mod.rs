@@ -9,6 +9,8 @@ mod primes;
 mod rng;
 mod trace;
 
+use std::fs::File;
+use std::io::Write;
 use std::sync::Arc;
 use tla_eval::lock::lock;
 
@@ -22,7 +24,7 @@ use rng::{pick_index, SimulationRandom};
 use trace::{Failure, Occurrence};
 
 /// `num=`, `-depth` e `-aril` do `-simulate`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     /// `num=N`: o número de traças; sem a opção o jar usa `Long.MAX_VALUE` (traças para sempre).
     pub trace_num: u64,
@@ -30,6 +32,7 @@ pub struct Settings {
     pub depth: i32,
     /// `-aril N`: quantos sorteios a semente avança antes do primeiro traço.
     pub aril: i64,
+    pub trace_file: Option<String>,
 }
 
 impl Settings {
@@ -43,6 +46,7 @@ impl Settings {
             },
             depth: depth.unwrap_or(100),
             aril: aril.unwrap_or(0),
+            trace_file: None,
         }
     }
 }
@@ -57,6 +61,12 @@ struct Simulator<'a> {
     difftrace: bool,
     init: Vec<Arc<StateMut>>,
     generated: u64,
+}
+
+enum TraceFileError {
+    Create(std::io::Error),
+    Write(std::io::Error),
+    State(ValueError),
 }
 
 /// `Simulator.simulate()`: o código do resultado (`EC`), com tudo o que o jar escreve.
@@ -171,8 +181,14 @@ impl Simulator<'_> {
         let mut code = ec::NO_ERROR;
         let mut traces = 0u64;
         while traces < settings.trace_num {
+            let trace_index = traces;
             traces += 1;
-            let Some(failure) = self.trace(&mut random, depth) else {
+            let Some(failure) = self.trace(
+                &mut random,
+                depth,
+                trace_index,
+                settings.trace_file.as_deref(),
+            ) else {
                 continue;
             };
             let failure_code = trace::print_error(&failure.failure);
@@ -202,7 +218,13 @@ impl Simulator<'_> {
 
     /// `SimulationWorker.simulateRandomTrace()`: uma traça sorteada, do estado inicial sorteado até
     /// o limite de profundidade, com a checagem de cada sucessor.
-    fn trace(&mut self, random: &mut SimulationRandom, depth: u64) -> Option<Occurrence> {
+    fn trace(
+        &mut self,
+        random: &mut SimulationRandom,
+        depth: u64,
+        trace_index: u64,
+        trace_file: Option<&str>,
+    ) -> Option<Occurrence> {
         let mut current = Arc::clone(&self.init[pick_index(random, self.init.len())]);
         let mut states: Vec<Arc<StateMut>> = Vec::new();
         let mut in_constraints = match self.tool.is_in_model(&State::Mut(Arc::clone(&current))) {
@@ -250,7 +272,48 @@ impl Simulator<'_> {
             };
             current = successor;
         }
+        if let Some(prefix) = trace_file {
+            let file_name = format!("{prefix}_0_{trace_index}");
+            if let Err(error) = self.write_trace(&file_name, &states) {
+                let failure = match error {
+                    TraceFileError::Create(error) => Failure::TraceFile {
+                        file_name: file_name.clone(),
+                        message: format!("{file_name} ({})", file_error_message(&error)),
+                    },
+                    TraceFileError::Write(error) => Failure::TraceWrite {
+                        message: error.to_string(),
+                    },
+                    TraceFileError::State(error) => {
+                        return Some(self.thrown(error, &current, &states));
+                    }
+                };
+                return Some(Occurrence {
+                    failure,
+                    state: current,
+                    trace: states,
+                });
+            }
+        }
         None
+    }
+
+    fn write_trace(&self, file_name: &str, states: &[Arc<StateMut>]) -> Result<(), TraceFileError> {
+        let mut file = File::create(file_name).map_err(TraceFileError::Create)?;
+        writeln!(
+            file,
+            "---------------- MODULE {file_name} -----------------"
+        )
+        .map_err(TraceFileError::Write)?;
+        for (index, state) in states.iter().enumerate() {
+            let text = self
+                .tool
+                .state_text_using(state, self.use_view)
+                .map_err(TraceFileError::State)?;
+            writeln!(file, "STATE_{} == ", index + 1).map_err(TraceFileError::Write)?;
+            write!(file, "{text}\n\n").map_err(TraceFileError::Write)?;
+        }
+        writeln!(file, "=================================================")
+            .map_err(TraceFileError::Write)
     }
 
     /// `randomNextStates`: a ação sorteada e, se ela não tiver sucessor, as seguintes no passo do
@@ -411,6 +474,17 @@ fn final_progress(generated: u64) {
 /// dele derrube o que já foi escrito: o jar a deixaria escapar para `TLC.process`.
 fn state_text(tool: &Tool, state: &Arc<StateMut>, use_view: bool) -> String {
     tool.state_text_using(state, use_view).unwrap_or_default()
+}
+
+fn file_error_message(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => text
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(&text)
+            .to_string(),
+        None => text,
+    }
 }
 
 /// `e.getMessage()` de uma exceção de Java: a mensagem do erro de valor ou a do pânico.

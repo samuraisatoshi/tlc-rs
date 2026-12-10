@@ -32,6 +32,13 @@ pub enum Failure {
     ActionPropertyEval(String, String),
     /// Uma `TLCRuntimeException` que escapou da avaliação; o jar a imprime com o código dela.
     Runtime(tla_value::ValueError),
+    TraceFile {
+        file_name: String,
+        message: String,
+    },
+    TraceWrite {
+        message: String,
+    },
 }
 
 /// Um erro e a traça até ele: o estado que falhou e os estados já percorridos.
@@ -65,6 +72,13 @@ pub fn print_error(failure: &Failure) -> i32 {
             &[name.clone(), message.clone()],
         ),
         Failure::Runtime(error) => report::escaped(error),
+        Failure::TraceFile { file_name, message } => {
+            sink::println(&format!("Error: Unable to write to file {file_name}"));
+            report::unexpected_exception("java.io.FileNotFoundException", Some(message))
+        }
+        Failure::TraceWrite { message } => {
+            report::unexpected_exception("java.io.IOException", Some(message))
+        }
     }
 }
 

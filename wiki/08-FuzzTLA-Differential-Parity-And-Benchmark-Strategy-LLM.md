@@ -8,7 +8,7 @@ WHEN=planning-checker-hardening-or-performance-validation
 WHERE=wiki,FuzzTLA,generic-checker,target/release/tlc-rs
 WHY=separate-semantic-parity-from-performance-evidence
 HOW=run-generic-fuzztla-and-a-fixed-time-rss-harness
-HOW_MUCH=official_cases=293,cli_pairs=295,parameter_headers=103,performance_runs=0
+HOW_MUCH=official_cases=293,cli_pairs=295,parameter_headers=103,fuzztla_entries=100,fuzztla_disagreements=0,performance_runs=0
 ```
 ## 2. Evidence Boundary
 | Evidence | Result | Limit |
@@ -18,8 +18,12 @@ HOW_MUCH=official_cases=293,cli_pairs=295,parameter_headers=103,performance_runs
 | Worker corpus | `293/293` equal | Four workers versus one |
 | Parameterized trace headers | `103` exercised | Header parity only |
 | Workspace tests | `exit=0` | Serial execution |
-| FuzzTLA campaign | Not run | No FuzzTLA result exists |
-| Jar 1.8.0, time, and peak RSS | Not measured | No 1.8.0 or performance claim |
+| FuzzTLA PBT pilot | `100/100` agree, `0` crashes | One generation, safety only |
+| FuzzTLA TLC reference | `1.8.0-SNAPSHOT` | Bundled checkout build |
+| Pilot verdicts | `8` pass, `26` cex, `66` fail | Both checkers identical |
+| Pilot quality | `2` keep, `98` drop, `23` filtered | Smoke test only |
+| Separate Jar 1.8.0, time, RSS | Not measured | No official 1.8.0 or performance claim |
+Pilot seeds: generator `7797994337480988312`, `tlc_fp` `110`, `tlc_seed` `-6540868126806750272`. FuzzTLA commit `ae70e39`; `tlc-rs` commit `511cb64`. The triager reported `0` `NEW`, `0` `STATE_COUNT`, and no timeouts.
 PR `#32` contains commit `511cb64`. Its fixes cover worker replay, global stop, queue accounting, and initial diameter.
 ## 3. FuzzTLA Adapter Contract
 FuzzTLA generates typed IR and TLA+ modules. SANY gates execution. TLC, Apalache, and one generic checker produce verdicts.

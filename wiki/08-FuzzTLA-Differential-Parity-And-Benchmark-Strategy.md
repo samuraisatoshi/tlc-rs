@@ -16,7 +16,7 @@
 
 ## 1. Completed Validation
 
-The current evidence covers correctness and concurrency. It does not cover FuzzTLA, Jar 1.8.0, execution time, or peak RSS.
+The completed evidence covers correctness and concurrency. The FuzzTLA pilot used a bundled TLC 1.8.0-SNAPSHOT. It did not use the separate Jar 1.8.0 reference. No evidence covers execution time or peak RSS.
 
 | Evidence | Scope | Result |
 | :--- | :--- | :--- |
@@ -25,8 +25,9 @@ The current evidence covers correctness and concurrency. It does not cover FuzzT
 | Action-parameter trace headers | Parameterized actions in the official corpus | `103` headers exercised |
 | Official corpus worker check | Four workers against one worker | `293/293` equal |
 | Workspace test suite | Serial execution | `exit=0` |
+| Bounded FuzzTLA PBT pilot | `100` safety modules, one generation, generic adapter | `100/100` agreed, `0` crashes |
 
-The pinned reference remains `tla2tools.jar v1.7.4`, commit `5a47802`. The campaign did not compare against Jar 1.8.0.
+The pinned reference for the `xtask` rulers remains `tla2tools.jar v1.7.4`, commit `5a47802`. FuzzTLA used its bundled `tla2tools 1.8.0-SNAPSHOT`. Treat these references separately.
 
 PR `#32` contains the worker fixes. Commit `511cb64` fixes trace replay, global stop propagation, queue accounting, and initial diameter reporting.
 
@@ -131,4 +132,47 @@ A public report must identify the measured artifact and the reference checker.
 | Results | Verdicts, state counts, time, and peak RSS |
 | Limitations | Unsupported features and incomplete runs |
 
-The current report makes no performance claim. It also makes no Jar 1.8.0 parity claim. The next evidence step is a bounded FuzzTLA pilot.
+The current report makes no performance claim. The bounded pilot supplies the first FuzzTLA evidence. A larger temporal campaign remains future work.
+
+---
+
+## 7. Bounded FuzzTLA Pilot Results
+
+The pilot ran on 2026-12-10. It used FuzzTLA commit `ae70e39`, JDK 25.0.5.1, Maven 3.9.10, and `tlc-rs` commit `511cb64`.
+
+| Setting | Value |
+| :--- | :--- |
+| Technique | Property-based testing, one generation |
+| Checkers | FuzzTLA TLC and generic `tlc-rs` |
+| TLC reference | `tla2tools 1.8.0-SNAPSHOT` from the FuzzTLA checkout |
+| Entries | `100` admitted and `100` aggregated |
+| Seeds | generator `7797994337480988312`, `tlc_fp` `110`, `tlc_seed` `-6540868126806750272` |
+| Scope | State invariants only; `fairness = false`, `properties = false`, `apalache = false` |
+| Generic invocation | One worker, `30 s` timeout, no memory limit |
+| Campaign limit | Two concurrent jobs, generation size `100` |
+
+The generic adapter used `compatibility = "tlc"` and `errors = "exact"`.
+
+| Verdict | TLC | `tlc-rs` generic |
+| :--- | :---: | :---: |
+| Pass | `8` | `8` |
+| Counterexample | `26` | `26` |
+| Fail | `66` | `66` |
+| Crash | `0` | `0` |
+
+The `fail` rows are checker verdicts, not process crashes.
+
+| Outcome | Result |
+| :--- | :--- |
+| Aggregated verdicts | `100` agree, `0` differ |
+| Crashes and timeouts | `0` crashes, `0` timeouts |
+| Triage | `0` `NEW`, `0` `STATE_COUNT` |
+| Quality selection | `2` keep, `98` drop |
+| Candidates filtered before checking | `23` |
+| Elapsed run time | `13 s` |
+
+The quality gate selected only two entries. Treat this pilot as a smoke test, not exhaustive coverage. FuzzTLA filtered 23 candidates before checking. The run did not check those candidates.
+
+FuzzTLA's report records the checkout versions, not tool versions stored in the corpus. The same checkout generated this report after the run.
+
+The campaign artifacts remain in the ignored workspace. They contain no private model data.

@@ -241,6 +241,7 @@ fn execute(
     sink::set_tool(options.tool);
     // `TLCGlobals.debug = true`: o rastro de cada chamada de `MP` e do model checker (`-debug`).
     sink::set_debug(options.debug);
+    tla_eval::action::set_show_params(options.llm_ux.action_params == Some(true));
     for note in &options.notes {
         sink::println(note);
     }

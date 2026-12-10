@@ -67,6 +67,7 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Standalone PlusCal translator and CRC-32 drift checker without JVM |
 | `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Standalone SANY syntax, semantic, and `.cfg` preflight validator (`proof=no`) |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translates PlusCal atomically before SANY and TLC model checking run |
+| `--tlcrs-action-params` | `TLCRS_ACTION_PARAMS` | `on`, `off`, `1`, `0` | Shows action parameter values in trace headers (`<Step(p1) line ...>`); off keeps byte parity |
 | `--tlcrs-mcp` | — | — | Runs standalone JSON-RPC `2.0` STDIO MCP server (`0` external runtimes) |
 | `--tlcrs-mcp-root` | — | `<abs_dir>` (requires `--tlcrs-mcp`) | Confines all MCP specification, config, checkpoint, and home paths inside `<abs_dir>` |
 | `--tlcrs-mcp-mode` | — | `full`, `stateless`, `readonly` (requires `--tlcrs-mcp`) | Enforces Security Proxy confinement (`0` disk writes in `readonly` mode) |

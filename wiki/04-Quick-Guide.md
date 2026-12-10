@@ -135,6 +135,7 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | `--tlcrs-dump-mermaid-max` | `TLCRS_DUMP_MERMAID_MAX` | `<1..100000>` (`200` default) | Cap distinct node count in `--tlcrs-dump-mermaid` while full BFS completes. |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Translate PlusCal in-place, print to stdout, or verify CRC-32 sync (`--check`). |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translate PlusCal automatically before SANY and TLC model checking start. |
+| `--tlcrs-action-params` | `TLCRS_ACTION_PARAMS` | `on`, `off`, `1`, `0` | Show action parameter values in trace headers (`<Step(p1) line ...>`). Default output keeps byte parity. |
 | `--tlcrs-max-time` | `TLCRS_MAX_TIME` | `90`, `60s`, `10m`, `2h`, `1d` (`<= 365d`) | Stop search cleanly at wall-clock deadline with partial totals (`exit 4`). |
 | `--tlcrs-max-memory` | `TLCRS_MAX_MEMORY` | `512MiB`, `2GiB` (`1B..1TiB`) | Cap live allocated heap bytes in the slab allocator (`exit 4`). |
 | `--tlcrs-max-output` | `TLCRS_MAX_OUTPUT` | `10MiB` (`1B..1TiB`) | Cap combined `stdout` + `stderr` bytes (`exit 4`). |
@@ -169,7 +170,7 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 | :--- | :--- | :--- | :---: |
 | `tlcrs_sany_check` | `spec*`, `config` | `tool`, `exit`, `ok`, `action_reads`, `action_writes`, `independent_pairs`, `report_5w2h`, `stderr` | Allowed |
 | `tlcrs_pcal_translate` | `spec*`, `check_only` (`bool`) | `tool`, `exit`, `ok`, `report_5w2h`, `stderr` | Requires `check_only: true` |
-| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
+| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `action_params` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
 | `tlcrs_runs_query` | `run_id`, `home` | `tool`, `exit`, `ok`, `report_5w2h` (includes `DECISION=KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`) | Disabled (`full` only) |
 | `tlcrs_runs_control` | `action*` (`pause\|stop\|list`), `run_id`, `home` | `tool`, `action`, `exit`, `ok`, `stdout`, `stderr` | Disabled (`full` only) |
 

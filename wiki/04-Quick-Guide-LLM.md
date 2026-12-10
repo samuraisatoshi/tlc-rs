@@ -54,7 +54,7 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
 | :--- | :--- | :--- |
 | `tlcrs_sany_check` | `{spec*, config?}` | `{tool, exit, ok, action_reads, action_writes, independent_pairs, report_5w2h, stderr}` |
 | `tlcrs_pcal_translate` | `{spec*, check_only?: bool}` (`check_only:true` required in `readonly`) | `{tool, exit, ok, report_5w2h, stderr}` |
-| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, workers?: 1..64 (auto default), max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
+| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, action_params?: bool, workers?: 1..64 (auto default), max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
 | `tlcrs_runs_query` | `{run_id?, home?}` (`full` mode only) | `{tool, exit, ok, report_5w2h}` |
 | `tlcrs_runs_control` | `{action*: "pause"\|"stop"\|"list", run_id?, home?}` (`full` mode only) | `{tool, action, exit, ok, stdout, stderr}` |
 

@@ -50,7 +50,7 @@ OPTIONS TLC 2.19 HAS AND THIS PROGRAM ALSO RUNS
   -generateSpecTE             turns on the Toolbox protocol and the SpecTE notice; the SpecTE pair itself is refused (exit 2) when the run ends with an error trace
   -lncheck <strategy>         liveness checking strategy: final and seqfinal check once, at the end; anything else keeps the periodic check
   -recover <dir>              resumes the search from a checkpoint that -checkpoint wrote in <dir> (a checkpoint of TLC 2.19 itself is refused, exit 2)
-  -simulate [num=N]           random simulation instead of the breadth-first search; -depth sets the length of each trace and -seed the draw, and without num= it never ends
+  -simulate [num=N,file=F]   random simulation instead of the breadth-first search; -depth sets the length of each trace and -seed the draw, and without num= it never ends; file=F writes each successful trace as F_<worker>_<trace>
   -tool                       the Toolbox protocol: every message between @!@!@STARTMSG and @!@!@ENDMSG
   -userFile <file>            writes the output of TLC.Print and TLC.PrintT to <file> (created or truncated) instead of standard output; a path that cannot be opened is a usage error
 
@@ -189,7 +189,6 @@ A missing module or configuration file ends with an error message and a non-zero
 
 @topic refused-options
 No option of TLC 2.19's help is refused anymore: every one of them is run (the options with a mode of their own are listed in the OPTIONS section of topic general, the others have a topic each). The topic stays for the forms that tlc-rs still refuses, in writing: standard error, exit code 2, nothing is checked. A usage error (exit code 1) on the same line is reported first.
-  -simulate file=<file>          a trace file for the simulation is not written
   -dfid with -dump, -checkpoint, -recover, -coverage, -continue or -tool
 Refusal text on standard error: "Error: tlc-rs does not support <what was asked> (TLC 2.19 accepts it)." followed by "tlc-rs refuses instead of ignoring: no model checking was done."
 Refusals are tracked as work to do.
@@ -211,7 +210,7 @@ Refusals are tracked as work to do.
 
 @topic refused-models
 Models are not refused for temporal properties or for carrying a PlusCal algorithm. A configuration that names a temporal property is checked (liveness and fairness), and a module with --algorithm is read from the TLA+ translation already in the file, as TLC does; nothing is translated.
-What is still refused with exit code 2 (standard error, nothing is checked) is a request tlc-rs does not reproduce yet: an argument form of an option (such as -simulate file=) or a combination (such as -dfid with -tool), and the message names it (topic refused-options). No option of TLC 2.19's help is refused. A refused run never writes the success line, so it is never reported as valid (topic verdict).
+What is still refused with exit code 2 (standard error, nothing is checked) is a combination (such as -dfid with -tool) that tlc-rs does not reproduce yet, and the message names it (topic refused-options). No option of TLC 2.19's help is refused. A refused run never writes the success line, so it is never reported as valid (topic verdict).
 
 @topic -h
 -h, -help, --help

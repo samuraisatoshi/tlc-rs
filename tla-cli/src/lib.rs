@@ -457,6 +457,7 @@ mod tests {
             depth: None,
             simulate: false,
             trace_num: None,
+            trace_file: None,
             dfid: None,
             cleanup: false,
             notes: Vec::new(),

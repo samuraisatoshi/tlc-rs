@@ -185,6 +185,61 @@ fn the_simulator_runs_the_requested_traces() {
     assert!(!text.contains("does not support"), "{text}");
 }
 
+#[test]
+fn a_trace_file_that_cannot_be_created_is_reported() {
+    let folder = Folder::new("simulate-file-error");
+    let prefix = folder.dir.join("missing").join("trace");
+    let arguments = format!("num=1,file={}", prefix.display());
+    let output = folder.run(&[
+        "-simulate",
+        &arguments,
+        "-depth",
+        "3",
+        "-seed",
+        "1",
+        "Ok.tla",
+    ]);
+    assert_eq!(code_of(&output), 255);
+    let text = stdout_of(&output);
+    assert!(
+        text.contains(&format!(
+            "Error: Unable to write to file {}_0_0",
+            prefix.display()
+        )),
+        "{text}"
+    );
+    assert!(text.contains("java.io.FileNotFoundException"), "{text}");
+    assert!(
+        text.contains("Error: The behavior up to this point is:"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_simulator_writes_tlc_trace_modules_for_successful_traces() {
+    let folder = Folder::new("simulate-file");
+    let prefix = folder.dir.join("trace");
+    let arguments = format!("num=2,file={}", prefix.display());
+    let output = folder.run(&[
+        "-simulate",
+        &arguments,
+        "-depth",
+        "3",
+        "-seed",
+        "1",
+        "Ok.tla",
+    ]);
+    assert_eq!(code_of(&output), 0, "{}", stderr_of(&output));
+    for index in 0..2 {
+        let file = folder.dir.join(format!("trace_0_{index}"));
+        let expected = format!(
+            "---------------- MODULE {} -----------------\nSTATE_1 == \nx = 0\n\n\nSTATE_2 == \nx = 1\n\n\nSTATE_3 == \nx = 2\n\n\n=================================================\n",
+            file.display()
+        );
+        assert_eq!(fs::read_to_string(&file).expect("ler traço"), expected);
+    }
+}
+
 /// `-checkpoint` grava o ponto quando um erro para a busca e deixa estados na fila, e `-recover`
 /// retoma de onde parou. A saída da retomada é a que o jar deu para o mesmo caso (medida com
 /// `-fp 0 -seed 1`): 4 estados examinados, 1 na fila, e a busca termina sem erro porque o único

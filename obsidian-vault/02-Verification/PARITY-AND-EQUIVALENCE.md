@@ -1,14 +1,14 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # Operating Premises and Equivalence Guarantees
 
 `tlc-rs` enforces byte-for-byte result parity against the pinned `TLA+ Tools 2.19` (`v1.7.4`) Java implementation.
-Speed optimizations never alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
+Speed optimizations do not alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
 
 ## 1. Reference Oracle Pin
 
@@ -27,7 +27,7 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 
 1. **Single source of truth**: `.refs/tla2tools.jar` decides every semantic, formatting, and error-reporting detail.
 2. **Byte-for-byte parity**: Normalized stdout/stderr, exit codes, generated/distinct state counts, search depth, outdegree statistics, and error traces match the jar.
-3. **Zero silent fallback**: Unsupported option combinations terminate immediately with exit code `2` (`tla-cli/src/refusal.rs:6`) and never emit the completion banner.
+3. **Zero silent fallback**: Unsupported option combinations terminate immediately with exit code `2` (`tla-cli/src/refusal.rs:6`) and do not emit the completion banner.
 4. **Errors as values**: Specification evaluation faults map to `EC` codes and `ValueError`; unhandled panics classify as `EXIT_DEFECT` (`3`).
 
 ## 3. Mathematical Equivalence Mechanisms
@@ -52,7 +52,7 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 
 ### 5.1 Primary Release Rulers (`12` Rulers)
 
-| Ruler | Mode | Measured `v0.1.0` Result | What `xtask` Verifies |
+| Ruler | Mode | Measured `v0.2.0` Result | What `xtask` Verifies |
 |---|---|---|---|
 | `check-check` | Golden + `.refs/` (`golden/check-corpus.tsv`) | `267 / 267` | Safety BFS state totals, depths, exit codes, and error traces |
 | `eval-check` | Golden + `.refs/` (`golden/eval-corpus.tsv`) | `297 / 297` (`1` excluded) | Bounded BFS (`1,000` states) fingerprints and successor order |
@@ -62,7 +62,7 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 | `pcal-ast-raw` | Golden (`corpus/pcal-test-model`) | `89 / 89` | `AST.toString()` byte-for-byte comparison |
 | `pcal-gen` | Golden (`corpus/pcal-test-model`) | `88 / 88` | Generated TLA+ `BEGIN TRANSLATION` module byte-for-byte |
 | `pcal-crc` | Golden (`corpus/pcal-examples`) | `10 / 10` | `pcal.Validator` warning windows in SANY output |
-| `help-check` | Binary vs `golden/help-seals.tsv` | `242 / 242` | Sealed LLM help topics, aliases, and `--help-llm` queries |
+| `help-check` | Binary vs `golden/help-seals.tsv` | `285 / 285` | Sealed LLM help topics, aliases, and `--help-llm` queries |
 | `liveness-check` | Live jar (`-lncheck final`) | `27 / 27` (`1` excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
 | `limits-check` | Live jar (`xtask/limit-fixtures`) | `18 / 18` (`0` diffs) | Memory, time, output, disk, invalid-option, and signal limits |
 | `robust-check` | Live jar (`--specs 27 --concurrent-specs 18`) | `699` cases (`671` equal, `0` diffs, `0` panics) | `29` deterministic mutation recipes plus multi-worker runs |

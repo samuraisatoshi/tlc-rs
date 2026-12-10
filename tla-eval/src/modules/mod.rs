@@ -123,11 +123,13 @@ fn catalog() -> &'static [&'static JavaModule] {
 }
 
 pub use checker_view::{
-    checker_installed, counts, install_checker, install_counts_provider, local_value,
-    publish_counts, remove_checker, request_stop, set_local_value, stop_requested, Counts,
+    checker_installed, counts, install_checker, install_counts_provider, install_local_values,
+    install_stop_provider, local_value, publish_counts, remove_checker, request_stop,
+    set_local_value, snapshot_local_values, stop_requested, Counts,
 };
 pub use random::{
-    current_level, reset_random, set_current_state, set_random_seed, set_random_worker, JavaRandom,
+    current_level, random_worker, reset_random, set_current_state, set_random_seed,
+    set_random_worker, JavaRandom,
 };
 pub use support::set_fp64;
 

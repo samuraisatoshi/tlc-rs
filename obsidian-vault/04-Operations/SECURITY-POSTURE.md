@@ -1,15 +1,15 @@
 ---
-title: Supply-Chain and Static Analysis Posture
+title: Supply-Chain, Runtime Controls, and Static Analysis Posture
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # Security Posture
 
-`tlc-rs` ships a zero-dependency Rust binary and isolates all `38` Python and `8` Java offline scripts inside `xtask/`.
+`tlc-rs` ships a zero-dependency Rust binary and isolates all `39` Python and `8` Java offline scripts inside `xtask/`.
 
-## 1. Supply-Chain Baseline (`Cargo.lock` at `v0.1.0`)
+## 1. Supply-Chain Baseline (`Cargo.lock` at `v0.2.0`)
 
 | Metric | Measured Value | Verification Command |
 |---|---:|---|
@@ -20,9 +20,28 @@ updated: 2026-12-04
 
 Adding any third-party crate requires explicit owner approval, a pinned version, and a fresh dependency vulnerability scan.
 
-## 2. Static Code Analysis Baseline (Snyk Code `v1.1305.1`, `2026-10-30`)
+## 2. Isolated `unsafe` Surface and Runtime Security Controls (`v0.2.0`)
 
-Recorded at tree `62c6ac1` (`9` `tla-*` crates + `xtask`):
+`tlc-rs` confines `unsafe` Rust to `5` narrow low-level modules and contains `0` `unsafe` blocks in `tla-syntax`, `tla-pcal`, `tla-sema`, `tla-eval`, `tla-check`, or `tla-seal`:
+
+| Module | Isolated `unsafe` Scope | Purpose |
+|---|---|---|
+| `tla-value/src/spin.rs` | `UnsafeCell` inside `Spin<T>` (`Send`/`Sync`, `peek_unlocked`) | Synchronizes lazy value normalization before `OnceLock` sealing |
+| `tla-cli/src/allocator.rs` | `GlobalAlloc` implementation (`Counting` + thread-local slab pools) | Enforces `--tlcrs-max-memory` byte tracking and small-object pooling |
+| `tla-msg/src/clock.rs` | POSIX `localtime_r` FFI call | Formats local wall-clock timestamps without external time crates |
+| `tla-cli/src/diskspace.rs` | POSIX `statvfs` FFI call | Reads free filesystem bytes for `--tlcrs-max-disk` percentage caps |
+| `tla-cli/src/priority.rs` | POSIX `getpriority` / `setpriority` FFI calls | Applies and verifies `--tlcrs-priority` (`low` / `background`) |
+
+Runtime, MCP, and distribution controls enforced in `v0.2.0`:
+
+- **MCP workspace and write confinement**: `--tlcrs-mcp-root <abs_dir>` rejects paths outside `<abs_dir>`, and `--tlcrs-mcp-mode readonly` enforces `0` disk writes.
+- **Untrusted specification output isolation**: `--tlcrs-llm` (`SPEC_DATA`) and `--tlcrs-trace-json` (`"spec_data"`) segregate `Print`/`PrintT`/`Assert` strings from machine verdicts.
+- **Cooperative resource ceilings**: `--tlcrs-max-time`, `--tlcrs-max-memory`, `--tlcrs-max-output`, and `--tlcrs-max-disk` halt runaway runs cleanly with `EXIT_LIMIT = 4`.
+- **Integrity-sealed help and release digests**: `tla-seal` verifies embedded `--help-llm` SHA-256 digests (`EXIT_DEFECT = 3` on mismatch), while `install.sh` and `samuraisatoshi/homebrew-tap` verify `64`-character `SHA256SUMS.txt` archive digests.
+
+## 3. Static Code Analysis Baseline (Snyk Code `v1.1305.1`, `2026-10-30`)
+
+Recorded at tree `62c6ac1` (`9` `tla-*` crates + `xtask` at snapshot time; `tla-seal` added later with `0` `unsafe` blocks and `0` external crates):
 
 | Target Scope | Critical / High | Medium | Low | Notes |
 |---|---:|---:|---:|---|
@@ -30,7 +49,7 @@ Recorded at tree `62c6ac1` (`9` `tla-*` crates + `xtask`):
 | `xtask/generators/*.py` (`19` files flagged) | `0` | `1` (`CWE-78`) | `43` (`CWE-23`) | Local developer corpus generators only |
 | `xtask/oracle-tools/*.java` (`8` files flagged) | `0` | `0` | `13` (`CWE-23`) | Local JVM probes run against `.refs/tla2tools.jar` |
 
-## 3. Triage of Development-Tool Findings
+## 4. Triage of Development-Tool Findings
 
 - **Medium finding (`xtask/generators/run_eval_batch.py:30`, `CWE-78`)**: `run_eval_batch.py` calls `subprocess.Popen([xtask, "eval-run", tla, cfg])` (`shell=False`) on local corpus paths.
 - **Low findings (`43` Python + `13` Java, `CWE-23`)**: These offline scripts open developer-supplied local corpus and output paths by design.

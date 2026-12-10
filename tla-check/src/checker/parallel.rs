@@ -6,6 +6,7 @@ use tla_eval::action::Action;
 use crate::store::{AtomicFpShard, OutDegree, RamSlabBudget, SideTable, PARALLEL_FP_SHARDS};
 
 use super::fault::{self, Fault};
+use super::liveness::{EvalPlan, EvalScratch, Liveness, PreparedLiveStep};
 use super::parallel_expand::expand;
 use super::pool::{
     flush_worker_lines, CachePadded, Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS,
@@ -24,6 +25,7 @@ impl Checker {
             let _ = fps[AtomicFpShard::shard_index(*fingerprint)].put(*fingerprint);
         }
         let initial_items = self.queue.take_all();
+        let initial_level = self.trace.max_level();
         let queue_len = initial_items.len();
         let slab_budget = RamSlabBudget::shared_from_env();
         let slab_side = SideTable::new();
@@ -37,6 +39,8 @@ impl Checker {
             q.enqueue(item.into_raw());
             wq.refresh_state(&q);
         }
+        let live_plan = self.liveness.as_ref().map(Liveness::plan_unshared_copy);
+        let liveness = self.liveness.take().map(Mutex::new);
         let shared = Arc::new(Shared {
             tool: Arc::clone(&self.tool),
             invariants: Arc::clone(&self.invariants),
@@ -45,6 +49,7 @@ impl Checker {
             seed: self.seed,
             variables: tla_eval::vars::snapshot(),
             model: tla_value::model::snapshot(),
+            local_values: tla_eval::modules::snapshot_local_values(),
             queues,
             slab_budget,
             slab_side,
@@ -57,10 +62,16 @@ impl Checker {
             generated: CachePadded(AtomicU64::new(0)),
             distinct: CachePadded(AtomicU64::new(initial.len() as u64)),
             queue_len: CachePadded(AtomicUsize::new(queue_len)),
-            max_level: CachePadded(AtomicU32::new(0)),
+            max_level: CachePadded(AtomicU32::new(initial_level)),
             outdegree: Mutex::new(OutDegree::new()),
             coverage_fork: tla_eval::coverage::fork_zeroed(),
             coverage_merged: Mutex::new(Vec::new()),
+            liveness,
+            live_plan,
+            periodic_found: Mutex::new(None),
+            lncheck: self.lncheck,
+            search_started: self.search_started,
+            periodic_started: self.periodic_started,
             fault: Mutex::new(None),
             stop: AtomicBool::new(false),
             warnings: self.warnings,
@@ -121,10 +132,15 @@ impl Checker {
                 tla_value::spin::contended()
             );
         }
-        let fault = Shared::adopt_into_checker(shared, self, threads);
+        let (fault, periodic_found) = Shared::adopt_into_checker(shared, self, threads);
         self.publish();
         if let Some(fault) = fault {
             fault::replay(self, fault);
+        } else if let Some((found, elapsed)) = periodic_found {
+            if let Err(error) = self.emit_liveness(found, elapsed) {
+                self.error_code = crate::report::escaped(&error);
+            }
+            self.done = true;
         }
     }
 }
@@ -152,6 +168,15 @@ fn worker(
     tla_eval::modules::set_fp64(Arc::clone(&tool.fp64));
     tla_msg::sink::set_warnings(shared.warnings);
     tla_eval::modules::install_checker();
+    tla_eval::modules::install_local_values(shared.local_values.clone());
+    let stop_shared = weak_shared.clone();
+    tla_eval::modules::install_stop_provider(Arc::new(move || {
+        if let Some(shared) = stop_shared.upgrade() {
+            shared.stop.store(true, Ordering::SeqCst);
+            let _guard = shared.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+            shared.available.notify_all();
+        }
+    }));
     tla_eval::modules::install_counts_provider(Arc::new(move || {
         weak_shared
             .upgrade()
@@ -160,6 +185,9 @@ fn worker(
     }));
     tla_eval::modules::set_random_seed(shared.seed);
     tla_eval::modules::set_random_worker(true);
+    let live_plan = shared.live_plan.as_ref().map(EvalPlan::unshared_copy);
+    let mut live_scratch = EvalScratch::default();
+    let mut live_multiplier = 1usize;
     let mut local = OutDegree::new();
     'search: loop {
         if shared.stop.load(Ordering::Acquire) {
@@ -178,20 +206,28 @@ fn worker(
         }
         let mut rest = batch.into_iter();
         let mut local_pending = Vec::new();
+        let mut local_live_steps: Vec<PreparedLiveStep> = Vec::new();
         let mut done_since_commit = 0usize;
         let mut generated_since_commit = 0u64;
         while let Some(entry) = rest.next() {
-            let (pending, added, drop_last_pending, aborted) = expand(
+            let live_ctx = live_plan
+                .as_ref()
+                .map(|plan| (plan, &mut live_scratch, &mut live_multiplier));
+            let (pending, added, drop_last_pending, aborted, live_step) = expand(
                 shared,
                 &tool,
                 &invariants,
                 &implied_actions,
                 entry,
                 &mut local,
+                live_ctx,
             );
             done_since_commit += 1;
             generated_since_commit += added as u64;
             local_pending.extend(pending);
+            if let Some(step) = live_step {
+                local_live_steps.push(step);
+            }
             flush_worker_lines(sender);
             let pause_req = tla_msg::telemetry::state().pause_requested();
             if shared.stop.load(Ordering::Acquire) || pause_req {
@@ -212,6 +248,7 @@ fn worker(
                 shared.commit_batch(
                     worker_id,
                     local_pending,
+                    local_live_steps,
                     done_since_commit + extra_done,
                     generated_since_commit,
                     drop_last_pending,
@@ -229,6 +266,7 @@ fn worker(
                 shared.commit_batch(
                     worker_id,
                     local_pending,
+                    local_live_steps,
                     done_since_commit + rest.len(),
                     generated_since_commit,
                     drop_last_pending,
@@ -239,6 +277,7 @@ fn worker(
             if remaining == 0
                 || drop_last_pending
                 || local_pending.len() >= BATCH
+                || local_live_steps.len() >= BATCH
                 || (!local_pending.is_empty()
                     && (shared.waiting.load(Ordering::Relaxed) > 0
                         || shared.queue_len.load(Ordering::Relaxed) < 256))
@@ -246,6 +285,7 @@ fn worker(
                 shared.commit_batch(
                     worker_id,
                     std::mem::take(&mut local_pending),
+                    std::mem::take(&mut local_live_steps),
                     done_since_commit,
                     generated_since_commit,
                     drop_last_pending,

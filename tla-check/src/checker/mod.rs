@@ -451,13 +451,19 @@ impl Checker {
                         sink::debug_line("checking liveness");
                     }
                     let started = std::time::Instant::now();
+                    let live_threads = if self.pool > 1 && (self.workers > 1 || self.pool_explicit)
+                    {
+                        self.pool.min(pool::MAX_USEFUL_THREADS)
+                    } else {
+                        1
+                    };
                     let found = self.liveness.as_ref().and_then(|liveness| {
                         report::checking_temporal_props(
                             true,
                             liveness.node_count(),
                             liveness.solutions_len(),
                         );
-                        liveness.verdict()
+                        liveness.verdict(live_threads)
                     });
                     if let Some(found) = found {
                         if let Err(error) =

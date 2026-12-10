@@ -39,6 +39,77 @@ impl CheckBits {
     }
 
     #[inline]
+    pub fn set(&mut self, index: usize) {
+        match self {
+            CheckBits::Inline(word) if index < 64 => {
+                *word |= 1u64 << index;
+            }
+            CheckBits::Inline(word) => {
+                let mut words = vec![0u64; (index / 64) + 1];
+                words[0] = *word;
+                words[index / 64] |= 1u64 << (index % 64);
+                *self = CheckBits::Heap(words.into_boxed_slice());
+            }
+            CheckBits::Heap(words) => {
+                let slot = index / 64;
+                if slot < words.len() {
+                    let mut vec = std::mem::take(words).into_vec();
+                    vec[slot] |= 1u64 << (index % 64);
+                    *words = vec.into_boxed_slice();
+                } else {
+                    let mut vec = std::mem::take(words).into_vec();
+                    vec.resize(slot + 1, 0);
+                    vec[slot] |= 1u64 << (index % 64);
+                    *words = vec.into_boxed_slice();
+                }
+            }
+        }
+    }
+
+    #[inline]
+    pub fn or_assign(&mut self, other: &CheckBits) {
+        match (self, other) {
+            (CheckBits::Inline(a), CheckBits::Inline(b)) => {
+                *a |= *b;
+            }
+            (CheckBits::Heap(a), CheckBits::Inline(b)) => {
+                if *b != 0 {
+                    let mut vec = std::mem::take(a).into_vec();
+                    if vec.is_empty() {
+                        vec.push(*b);
+                    } else {
+                        vec[0] |= *b;
+                    }
+                    *a = vec.into_boxed_slice();
+                }
+            }
+            (this @ CheckBits::Inline(_), CheckBits::Heap(b)) => {
+                let prev = match *this {
+                    CheckBits::Inline(w) => w,
+                    CheckBits::Heap(_) => 0,
+                };
+                let mut vec = b.to_vec();
+                if vec.is_empty() {
+                    vec.push(prev);
+                } else {
+                    vec[0] |= prev;
+                }
+                *this = CheckBits::Heap(vec.into_boxed_slice());
+            }
+            (CheckBits::Heap(a), CheckBits::Heap(b)) => {
+                let mut vec = std::mem::take(a).into_vec();
+                if vec.len() < b.len() {
+                    vec.resize(b.len(), 0);
+                }
+                for (dst, &src) in vec.iter_mut().zip(b.iter()) {
+                    *dst |= src;
+                }
+                *a = vec.into_boxed_slice();
+            }
+        }
+    }
+
+    #[inline]
     pub fn at(&self, index: usize) -> bool {
         match self {
             CheckBits::Inline(word) => index < 64 && ((*word >> index) & 1) != 0,

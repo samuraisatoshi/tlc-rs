@@ -1,8 +1,8 @@
 ---
 title: CLI, Exit Codes, Extensions, and Help Seals
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # CLI Reference and Extensions
@@ -35,12 +35,12 @@ Opt-in limits, priority, and history use `--tlcrs-*` flags (`TLCRS_*` variables)
 
 ## 2. Standard `tlc2.TLC` Options
 
-`tlc-rs` passes all `97` directed CLI cases in `xtask/cli-fixtures/cases.tsv` (`87` `same` + `10` `agent-help`, `0` diffs):
+`tlc-rs` passes all `97` directed CLI cases in `xtask/cli-fixtures/cases.tsv` (`87` `same`, `7` `agent-help`, and `3` `help-refused`, `0` diffs):
 
 - **Model and search**: `-modelcheck`, `-config <file>`, `-workers <N|auto>`, `-dfid <depth>`, `-deadlock`, `-continue`, `-cleanup`, `-metadir <dir>`.
 - **Simulation**: `-simulate [num=N,file=...]`, `-depth <N>`, `-seed <N>`, `-aril <N>`.
 - **Liveness and traces**: `-lncheck <default|final|...>`, `-dump [dot,...] <file>`, `-recover <id>`, `-checkpoint <minutes>`, `-difftrace`.
-- **Output**: `-tool`, `-coverage <min>`, `-nowarning`, `-terse`, `-userFile <file>`, `-debug`, `-view`, `-gzip`, `-generateSpecTE [nomonolith]`.
+- **Output**: `-tool`, `-coverage <min>`, `-nowarning`, `-terse`, `-userFile <file>`, `-debug`, `-view`, `-gzip`, `-generateSpecTE [nomonolith]`, `--version` (`-V`).
 - **Tuning**: `-fp <0..130>`, `-fpbits <0..30>`, `-fpmem <0..1|MB>`, `-maxSetSize <N>`.
 
 ## 3. Opt-In `--tlcrs-*` and Worker Pool Extensions
@@ -63,6 +63,7 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-report-html` | `TLCRS_REPORT_HTML` | `<file>` | Writes self-contained HTML report with Developer Coach, source spotlight, and delta timeline |
 | `--tlcrs-trace-json` | `TLCRS_TRACE_JSON` | `on`, `off`, `stdout`, `<file>` | Writes deterministic `tlcrs.trace.v1` JSON counterexample report (`0` external crates) |
 | `--tlcrs-mermaid` | `TLCRS_MERMAID` | `on`, `off`, `stdout`, `<file>` | Writes sanitized Mermaid `stateDiagram-v2` chart natively in Rust (`0` external crates) |
+| `--tlcrs-dump-mermaid` | `TLCRS_DUMP_MERMAID` | `on`, `off`, `stdout`, `<file>` | Exports full reachable BFS `stateDiagram-v2` graph capped by `--tlcrs-dump-mermaid-max` (`200` default) |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Standalone PlusCal translator and CRC-32 drift checker without JVM |
 | `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Standalone SANY syntax, semantic, and `.cfg` preflight validator (`proof=no`) |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translates PlusCal atomically before SANY and TLC model checking run |
@@ -93,4 +94,4 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 - **Cooperative control (`--tlcrs-runs pause|stop [<run>]`)**: `pause` saves a recovery checkpoint before exiting `4`; `stop` halts cleanly with partial totals.
 - **Engineer UX (`--tlcrs-runs watch` / `--tlcrs-report-html`)**: Renders a live terminal monitor or a standalone HTML delta-timeline report.
 - **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` with `1:1` field parity against `5W2H` (`proof`, `exit`, `violated_property`, `lasso_start_step`, `steps`, and isolated `spec_data`).
-- **Host-Independent MCP & Lazy-Reader Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` directly to Claude Code, OpenCode, and Antigravity with zero external runtimes, paired with a 3-tier ASD-STE100 progressive-disclosure skill (`SKILL.md <= 45` lines).
+- **Host-Independent MCP & Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` to AI harnesses with `0` runtimes and a `3`-tier progressive skill (`SKILL.md <= 45` lines).

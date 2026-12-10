@@ -11,7 +11,7 @@ WHEN=session-bootstrap
 WHERE=samuraisatoshi/tlc-rs.wiki
 WHY=select-minimal-chapter-context
 HOW=lazy-read-single-llm-chapter
-HOW_MUCH=chapters=7,sample_pages=9,deps=0
+HOW_MUCH=chapters=8,sample_pages=9,deps=0
 ```
 
 ## 2. Deterministic Chapter Dispatch Table
@@ -25,6 +25,7 @@ HOW_MUCH=chapters=7,sample_pages=9,deps=0
 | Route branches, Pull Requests, RCs, or release promotions | [`05-Release-Governance-LLM`](./05-Release-Governance-LLM) | `feat/*` -> `next` -> `rc/vX.Y.Z` -> `main` |
 | Audit Java TLC 2.19 parity, `.cfg` directives, or TLA+ model-checking benchmarks | [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM) | `./examples/verify-oracle.sh` |
 | Learn or teach TLA+ / PlusCal via 9 step-by-step developer samples | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | `Sample-01..09-*-LLM` |
+| Plan FuzzTLA parity or fixed performance measurements | [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM) | `checkers = ["tlc", "generic"]` |
 
 ## 3. Mandatory Agent Invariants
 

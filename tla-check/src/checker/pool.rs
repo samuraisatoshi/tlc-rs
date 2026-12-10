@@ -10,6 +10,7 @@ use crate::store::{
 };
 
 use super::fault::Fault;
+use super::liveness::{EvalPlan, Liveness, PreparedLiveStep};
 use super::{Checker, Entry, EntryQueue};
 
 pub(super) fn flush_worker_lines(
@@ -69,6 +70,7 @@ pub(super) struct Shared {
     pub(super) seed: i64,
     pub(super) variables: tla_eval::vars::Variables,
     pub(super) model: tla_value::model::Snapshot,
+    pub(super) local_values: Vec<Option<tla_value::Value>>,
     pub(super) queues: Vec<WorkerQueue>,
     pub(super) slab_budget: Arc<RamSlabBudget>,
     pub(super) slab_side: Arc<SideTable>,
@@ -85,6 +87,12 @@ pub(super) struct Shared {
     pub(super) outdegree: Mutex<OutDegree>,
     pub(super) coverage_fork: Option<tla_eval::coverage::Fork>,
     pub(super) coverage_merged: Mutex<Vec<tla_eval::coverage::Counts>>,
+    pub(super) liveness: Option<Mutex<Liveness>>,
+    pub(super) live_plan: Option<EvalPlan>,
+    pub(super) periodic_found: Mutex<Option<(crate::liveness::Counterexample, u64)>>,
+    pub(super) lncheck: crate::run::LnCheck,
+    pub(super) search_started: std::time::Instant,
+    pub(super) periodic_started: std::time::Instant,
     pub(super) fault: Mutex<Option<Fault>>,
     pub(super) stop: AtomicBool,
     pub(super) warnings: bool,
@@ -222,6 +230,7 @@ impl Shared {
         &self,
         worker_id: usize,
         mut entries: Vec<Entry>,
+        live_steps: Vec<PreparedLiveStep>,
         done: usize,
         generated: u64,
         drop_last: bool,
@@ -229,8 +238,15 @@ impl Shared {
         if generated > 0 {
             self.generated.fetch_add(generated, Ordering::Relaxed);
         }
-        if entries.is_empty() && done == 0 {
+        if entries.is_empty() && done == 0 && live_steps.is_empty() {
             return;
+        }
+        if !live_steps.is_empty() {
+            if let Some(live) = &self.liveness {
+                live.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .record_prepared_batch(live_steps);
+            }
         }
         let unseen_total = entries.len();
         if unseen_total > 0 {
@@ -266,15 +282,16 @@ impl Shared {
                 drop(raw_items);
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.enqueue_pre_encoded(first_lvl, count, encoded);
+                self.queue_len.fetch_add(count, Ordering::Relaxed);
                 wq.refresh_state(&q);
                 drop(q);
             } else {
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.enqueue_batch(raw_items);
+                self.queue_len.fetch_add(count, Ordering::Relaxed);
                 wq.refresh_state(&q);
                 drop(q);
             }
-            self.queue_len.fetch_add(count, Ordering::Relaxed);
         }
         let prev_inflight = if done > 0 {
             self.inflight.fetch_sub(done, Ordering::SeqCst)
@@ -297,9 +314,9 @@ impl Shared {
         let wq = &self.queues[worker_id];
         let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.push_front_batch(raw_items);
+        self.queue_len.fetch_add(count, Ordering::Relaxed);
         wq.refresh_state(&q);
         drop(q);
-        self.queue_len.fetch_add(count, Ordering::Relaxed);
         let prev = self.inflight.fetch_sub(count, Ordering::SeqCst);
         if prev == count || self.waiting.load(Ordering::SeqCst) > 0 {
             let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -335,6 +352,28 @@ impl Shared {
         let dist = self.distinct.load(Ordering::Relaxed);
         let queue = self.queue_len.load(Ordering::Relaxed) as u64;
         progress.maybe_report(depth, gen, dist, queue);
+        if self.lncheck == crate::run::LnCheck::Default && !self.stop.load(Ordering::Relaxed) {
+            if let Some(live_mutex) = &self.liveness {
+                let mut live = live_mutex.lock().unwrap_or_else(|e| e.into_inner());
+                if live.is_periodic_due(self.periodic_started) {
+                    if let Some(found) =
+                        live.maybe_check(self.search_started, self.periodic_started, threads)
+                    {
+                        drop(live);
+                        let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut slot = self
+                            .periodic_found
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
+                        if slot.is_none() {
+                            *slot = Some(found);
+                        }
+                        self.stop.store(true, Ordering::SeqCst);
+                        self.available.notify_all();
+                    }
+                }
+            }
+        }
     }
 
     pub(super) fn publish_telemetry(&self, initial_states: u64, threads: usize) {
@@ -410,7 +449,10 @@ impl Shared {
         shared: Arc<Shared>,
         checker: &mut Checker,
         threads: usize,
-    ) -> Option<Fault> {
+    ) -> (
+        Option<Fault>,
+        Option<(crate::liveness::Counterexample, u64)>,
+    ) {
         let mut owned = Arc::into_inner(shared).expect("worker threads joined");
         let worker_queues: Vec<SlabQueue> = owned
             .queues
@@ -427,15 +469,24 @@ impl Shared {
             .outdegree
             .into_inner()
             .unwrap_or_else(|e| e.into_inner());
+        checker.liveness = owned
+            .liveness
+            .map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()));
         let cov_batches = owned
             .coverage_merged
             .into_inner()
             .unwrap_or_else(|e| e.into_inner());
         tla_eval::coverage::merge_counts(&cov_batches);
-        owned
+        let fault = owned
             .fault
             .get_mut()
             .unwrap_or_else(|e| e.into_inner())
-            .take()
+            .take();
+        let periodic = owned
+            .periodic_found
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        (fault, periodic)
     }
 }

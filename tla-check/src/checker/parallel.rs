@@ -25,6 +25,7 @@ impl Checker {
             let _ = fps[AtomicFpShard::shard_index(*fingerprint)].put(*fingerprint);
         }
         let initial_items = self.queue.take_all();
+        let initial_level = self.trace.max_level();
         let queue_len = initial_items.len();
         let slab_budget = RamSlabBudget::shared_from_env();
         let slab_side = SideTable::new();
@@ -61,7 +62,7 @@ impl Checker {
             generated: CachePadded(AtomicU64::new(0)),
             distinct: CachePadded(AtomicU64::new(initial.len() as u64)),
             queue_len: CachePadded(AtomicUsize::new(queue_len)),
-            max_level: CachePadded(AtomicU32::new(0)),
+            max_level: CachePadded(AtomicU32::new(initial_level)),
             outdegree: Mutex::new(OutDegree::new()),
             coverage_fork: tla_eval::coverage::fork_zeroed(),
             coverage_merged: Mutex::new(Vec::new()),
@@ -168,6 +169,14 @@ fn worker(
     tla_msg::sink::set_warnings(shared.warnings);
     tla_eval::modules::install_checker();
     tla_eval::modules::install_local_values(shared.local_values.clone());
+    let stop_shared = weak_shared.clone();
+    tla_eval::modules::install_stop_provider(Arc::new(move || {
+        if let Some(shared) = stop_shared.upgrade() {
+            shared.stop.store(true, Ordering::SeqCst);
+            let _guard = shared.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
+            shared.available.notify_all();
+        }
+    }));
     tla_eval::modules::install_counts_provider(Arc::new(move || {
         weak_shared
             .upgrade()

@@ -282,15 +282,16 @@ impl Shared {
                 drop(raw_items);
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.enqueue_pre_encoded(first_lvl, count, encoded);
+                self.queue_len.fetch_add(count, Ordering::Relaxed);
                 wq.refresh_state(&q);
                 drop(q);
             } else {
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.enqueue_batch(raw_items);
+                self.queue_len.fetch_add(count, Ordering::Relaxed);
                 wq.refresh_state(&q);
                 drop(q);
             }
-            self.queue_len.fetch_add(count, Ordering::Relaxed);
         }
         let prev_inflight = if done > 0 {
             self.inflight.fetch_sub(done, Ordering::SeqCst)
@@ -313,9 +314,9 @@ impl Shared {
         let wq = &self.queues[worker_id];
         let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.push_front_batch(raw_items);
+        self.queue_len.fetch_add(count, Ordering::Relaxed);
         wq.refresh_state(&q);
         drop(q);
-        self.queue_len.fetch_add(count, Ordering::Relaxed);
         let prev = self.inflight.fetch_sub(count, Ordering::SeqCst);
         if prev == count || self.waiting.load(Ordering::SeqCst) > 0 {
             let _guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());

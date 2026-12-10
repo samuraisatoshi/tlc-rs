@@ -1,8 +1,8 @@
 ---
 title: Multi-Core CPU Scaling Ledger
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # Multi-Core CPU Scaling Ledger (`Seed` to `H9`)
@@ -39,6 +39,6 @@ The benchmark runs `MCLamportMutex` (`724,274` distinct states, `2,729,079` gene
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` exit `0`.
 - All `5` PlusCal golden rulers (`pcal-port`, `pcal-labels`, `pcal-ast-raw`, `pcal-gen`, `pcal-crc`) pass `5 / 5`.
 
-## 4. Remaining Optimization Axis
+## 4. Subsequent `v0.2.0` Multi-Ten-Million-State Frontier
 
-- Unshare or arena-allocate `UNCHANGED` sibling variable payloads inside `StateMut` when work-stealing crosses worker threads.
+- `v0.2.0` extended `H9` with `1,024`-shard `2`-choice `AtomicFpShard`, bounded `SlabQueue` + `SchemaBook` + `pread`/`pwrite` spill, positional `u64` bitmask/`LET`/`StateIr`, and CoW `EXCEPT` (see [`PERFORMANCE-CENSUS.md`](PERFORMANCE-CENSUS.md)).

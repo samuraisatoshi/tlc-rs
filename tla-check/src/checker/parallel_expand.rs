@@ -10,9 +10,12 @@ use tla_value::error::{catch_throwable, Thrown, VResult, ValueError};
 use crate::store::OutDegree;
 
 use super::fault::{self, Fault};
+use super::liveness::{EvalPlan, EvalScratch, PreparedLiveStep};
 use super::pool::Shared;
 use super::thrown;
 use super::Entry;
+
+pub(super) type LiveExpandCtx<'a> = (&'a EvalPlan, &'a mut EvalScratch, &'a mut usize);
 
 pub(super) fn expand(
     shared: &Shared,
@@ -21,13 +24,21 @@ pub(super) fn expand(
     implied_actions: &[(Action, String)],
     entry: Entry,
     local: &mut OutDegree,
-) -> (Vec<Entry>, usize, bool, Option<Entry>) {
+    live_ctx: Option<LiveExpandCtx<'_>>,
+) -> (
+    Vec<Entry>,
+    usize,
+    bool,
+    Option<Entry>,
+    Option<PreparedLiveStep>,
+) {
     tla_eval::modules::set_current_state(Some((
         Arc::as_ptr(&entry.state) as usize,
         entry.fingerprint,
         entry.level,
     )));
     let state = State::Mut(Arc::clone(&entry.state));
+    let collect_live = live_ctx.is_some();
     let mut adapter = Adapter {
         shared,
         tool,
@@ -41,6 +52,8 @@ pub(super) fn expand(
         stage: EvalStage::Next,
         last_succ: None,
         pending: Vec::new(),
+        collect_live,
+        live_successors: Vec::new(),
     };
     let outcome = catch_throwable(|| tool.get_next_states(&mut adapter, &state));
     let added = adapter.added;
@@ -50,7 +63,9 @@ pub(super) fn expand(
     let stage = adapter.stage;
     let last_succ = adapter.last_succ.take();
     let pending = std::mem::take(&mut adapter.pending);
+    let mut live_successors = std::mem::take(&mut adapter.live_successors);
     drop(adapter);
+    let mut prepared_live = None;
     let aborted = match outcome {
         Ok(()) => {
             local.add_sample(unseen);
@@ -61,6 +76,28 @@ pub(super) fn expand(
                     code: ec::TLC_DEADLOCK_REACHED,
                     parameter: None,
                 });
+            } else if let Some((plan, scratch, multiplier)) = live_ctx {
+                if !shared.stop.load(Ordering::Acquire) {
+                    live_successors.push((Arc::clone(&entry.state), entry.fingerprint));
+                    match plan.prepare_step(
+                        tool,
+                        &state,
+                        entry.fingerprint,
+                        &live_successors,
+                        multiplier,
+                        scratch,
+                    ) {
+                        Ok(step) => prepared_live = Some(step),
+                        Err(err) => {
+                            let thrown = Thrown::Error(err);
+                            if thrown::is_limit(&thrown) {
+                                shared.fail(Fault::Limit);
+                            } else if let Thrown::Error(err) = thrown {
+                                shared.fail(Fault::LiveEval(err));
+                            }
+                        }
+                    }
+                }
             }
             None
         }
@@ -97,7 +134,7 @@ pub(super) fn expand(
             Some(entry)
         }
     };
-    (pending, added, drop_last_pending, aborted)
+    (pending, added, drop_last_pending, aborted, prepared_live)
 }
 
 #[cold]
@@ -146,6 +183,8 @@ struct Adapter<'a> {
     stage: EvalStage,
     last_succ: Option<State>,
     pending: Vec<Entry>,
+    collect_live: bool,
+    live_successors: Vec<(Arc<StateMut>, u64)>,
 }
 
 impl NextStateFunctor for Adapter<'_> {
@@ -196,6 +235,10 @@ impl Adapter<'_> {
         if in_model {
             let fingerprint = tool.state_fingerprint(succ_ref.as_mut_arc())?;
             let seen = self.shared.put(fingerprint);
+            if self.collect_live {
+                self.live_successors
+                    .push((Arc::clone(succ_ref.as_mut_arc()), fingerprint));
+            }
             if !seen {
                 let next_level = self.current.level.saturating_add(1);
                 if self.unseen == 0 && next_level > self.shared.max_level.load(Ordering::Relaxed) {

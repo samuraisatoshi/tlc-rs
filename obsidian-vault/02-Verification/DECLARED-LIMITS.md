@@ -1,8 +1,8 @@
 ---
 title: Declared Limits, Refusals, and Corpus Exclusions
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-04
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # Declared Limits and Exclusions
@@ -10,14 +10,14 @@ updated: 2026-12-04
 Each item records either a non-deterministic `.refs/tla2tools.jar` case or a platform boundary without a JVM.
 No exclusion enters `golden/` without a command and a measured result.
 
-## 1. Platform and Oracle Exclusions
+## 1. Platform and Reference Jar Exclusions
 
 | # | Case | Affected Rulers | Manifest Record | Measured Reason |
 |---:|---|---|---|---|
 | `1` | `UserModuleOverride` | `eval-check`, `check-check`, `cli-check` (`1` excluded) | `golden/eval-excluded.tsv`, `golden/cli-census.tsv` | Loads custom Java `.class` bytecode overrides; `tlc-rs` embeds no JVM |
 | `2` | `EWD840/MC` | `liveness-check` (`1` excluded) | `golden/liveness-excluded.tsv` | Jar (`300 s`) and `tlc-rs` (`180 s`) time out enumerating `2^20` initial states |
 | `3` | `EWD840/MC06` | `cli-check` (`1` excluded) | `golden/cli-excluded.tsv` | Jar verdict flips with CPU speed (`exit 13` under `taskpolicy -b` vs `exit 11` full speed) |
-| `4` | `checkpoint/InfiniteStateSpace` | `check-check`, `cli-check` | `golden/check-census.tsv`, `golden/cli-census.tsv` | The jar hits timeout by design; no finite oracle verdict exists |
+| `4` | `checkpoint/InfiniteStateSpace` | `check-check`, `cli-check` | `golden/check-census.tsv`, `golden/cli-census.tsv` | The jar hits timeout by design; no finite reference verdict exists |
 
 ## 2. Non-Reproducible Jar Artifacts on Specific Options
 
@@ -28,14 +28,15 @@ No exclusion enters `golden/` without a command and a measured result.
 
 ## 3. Explicit Exit-`2` Refusals
 
-`tlc-rs` passes all `97` directed CLI cases in `xtask/cli-fixtures/cases.tsv` (`87` `same` + `10` `agent-help`).
+`tlc-rs` passes all `97` directed CLI cases in `xtask/cli-fixtures/cases.tsv` (`87` `same`, `7` `agent-help`, and `3` `help-refused`).
 `-dfid` runs with `-dump`, `-checkpoint`, `-coverage`, `-continue`, and `-tool` (`cases.tsv:91-96`).
-`tlc-rs` refuses `4` unsupported runtime paths in writing on stderr with exit code `2`:
+`tlc-rs` refuses `5` unsupported runtime paths in writing on stderr with exit code `2`:
 
-1. `-simulate file=<prefix>` (`tla-cli/src/options/simulate.rs`).
-2. `-simulate` on a model with temporal `PROPERTY` formulas (`tla-check/src/run.rs:347`).
-3. `-dfid` combined with `-recover` (`tla-check/src/run.rs:333`).
-4. `-generateSpecTE` when model checking finds an error (`tla-check/src/run.rs:397`).
+1. `-simulate file=<prefix>` (`tla-cli/src/options/simulate.rs:28`).
+2. `-simulate` on a model with temporal `PROPERTY` formulas (`tla-check/src/run.rs:359`).
+3. `-dfid` combined with `-recover` (`tla-check/src/run.rs:335`).
+4. `--tlcrs-dump-mermaid` combined with `-dfid` or `-simulate` (`tla-check/src/run.rs:342`).
+5. `-generateSpecTE` when model checking finds an error (`tla-check/src/run.rs:401`).
 
 ## 4. Corpus Naming Exclusion (`SKIPPED_GROUPS`)
 

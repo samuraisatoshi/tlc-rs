@@ -4,71 +4,56 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use super::bt_graph::CheckBits;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
     pub fp: u64,
     pub tidx: i32,
     pub checks: Vec<bool>,
-    /// Um por **estado sucessor** que gerou esta aresta, na ordem do `SetOfStates`. O jar avalia
-    /// a consistência com o tableau por estado, não por impressão digital; sob simetria dois
-    /// estados da mesma órbita tornam consistentes nós diferentes.
-    pub instances: Vec<LinkInstance>,
 }
 
 impl Link {
     pub fn new(fp: u64, tidx: i32, checks: Vec<bool>) -> Link {
-        Link {
-            fp,
-            tidx,
-            checks,
-            instances: Vec::new(),
-        }
+        Link { fp, tidx, checks }
     }
 }
 
-/// Um **estado sucessor** na ordem do `SetOfStates`: a aresta a que ele pertence e o que ele
-/// contribuiu — as checagens de ação dele e a consistência de cada nó do tableau.
-///
-/// O jar percorre os sucessores como uma lista do estado (instância-major) e, para cada um, liga
-/// todos os nós do tableau de uma vez (`TableauLiveChecker.addNextState`). Guardar a lista no nó,
-/// e não por aresta, é o que reproduz essa ordem.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Successor {
     pub fp: u64,
     pub tidx: i32,
-    checks: Vec<bool>,
-    consistent: Vec<bool>,
+    pub target: u32,
+    checks: CheckBits,
+    consistent: CheckBits,
 }
 
 impl Successor {
-    pub fn checks(&self) -> &[bool] {
+    #[inline]
+    pub fn new_resolved(
+        fp: u64,
+        tidx: i32,
+        target: u32,
+        checks: CheckBits,
+        consistent: CheckBits,
+    ) -> Successor {
+        Successor {
+            fp,
+            tidx,
+            target,
+            checks,
+            consistent,
+        }
+    }
+
+    #[inline]
+    pub fn checks_bits(&self) -> &CheckBits {
         &self.checks
     }
 
+    #[inline]
     pub fn consistent(&self, tableau: usize) -> bool {
-        self.consistent.get(tableau).copied().unwrap_or(false)
-    }
-}
-
-/// O que cada estado sucessor contribuiu para a aresta: as checagens de ação dele e a
-/// consistência de cada nó do tableau (`TableauLiveChecker` calcula as duas antes de ligar).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LinkInstance {
-    checks: Vec<bool>,
-    consistent: Vec<bool>,
-}
-
-impl LinkInstance {
-    pub fn new(checks: Vec<bool>, consistent: Vec<bool>) -> LinkInstance {
-        LinkInstance { checks, consistent }
-    }
-
-    pub fn checks(&self) -> &[bool] {
-        &self.checks
-    }
-
-    pub fn consistent(&self, tableau: usize) -> bool {
-        self.consistent.get(tableau).copied().unwrap_or(false)
+        self.consistent.at(tableau)
     }
 }
 
@@ -77,18 +62,10 @@ pub struct BEGraphNode {
     pub fp: u64,
     pub tidx: i32,
     links: Vec<Link>,
-    /// Os estados sucessores na ordem em que chegaram (o `SetOfStates` do jar), com as checagens
-    /// e a consistência de cada um. É a ordem que o produto percorre.
     successors: Vec<Successor>,
-    /// `LiveCheck.TableauLiveChecker.addNextState(ITool, TLCState, long, TBGraphNode, ...)`
-    /// reenumera os sucessores **na ordem de geração** (`tool.getNextStates(actions[i], s)`) para
-    /// um nó `(estado, tableau)` criado depois de o estado já estar `done`. Cada posição é um
-    /// índice em `successors` (a instância repetida aponta para o representante).
-    generation: Vec<usize>,
-    checks: Vec<bool>,
+    generation: Box<[u32]>,
+    checks: CheckBits,
     number: i64,
-    /// `GraphNode.isDone`: o estado já foi expandido, então os sucessores dele estão completos.
-    /// A checagem periódica do liveness não pode fechar componente com nó ainda não expandido.
     done: bool,
 }
 
@@ -99,26 +76,21 @@ impl BEGraphNode {
             tidx,
             links: Vec::new(),
             successors: Vec::new(),
-            generation: Vec::new(),
-            checks: Vec::new(),
+            generation: Box::new([]),
+            checks: CheckBits::empty(),
             number: 0,
             done: false,
         }
     }
 
-    /// `GraphNode.setDone()`.
     pub fn set_done(&mut self) {
         self.done = true;
     }
 
-    /// `GraphNode.isDone()`.
     pub fn is_done(&self) -> bool {
         self.done
     }
 
-    /// Como `transExists`, uma chave de destino já presente não ganha outro link — mas os bits de
-    /// checagem se acumulam. Sem isso, dois estados simétricos (mesma impressão digital, valores
-    /// diferentes) perdem o sucessor que satisfaz o PEM: o primeiro link gerado vence.
     pub fn add_link(&mut self, link: Link) -> bool {
         if let Some(current) = self
             .links
@@ -134,8 +106,6 @@ impl BEGraphNode {
         true
     }
 
-    /// `addTransition` por estado sucessor: a aresta é uma só por `(fp, tidx)`, mas cada estado
-    /// que chega deixa as suas checagens e a sua consistência com o tableau.
     pub fn add_instance(
         &mut self,
         fp: u64,
@@ -143,46 +113,45 @@ impl BEGraphNode {
         checks: Vec<bool>,
         consistent: Vec<bool>,
     ) -> bool {
-        let instance = LinkInstance::new(checks.clone(), consistent.clone());
+        let already = self
+            .successors
+            .iter()
+            .any(|cur| cur.fp == fp && cur.tidx == tidx);
         self.successors.push(Successor {
             fp,
             tidx,
-            checks: checks.clone(),
-            consistent,
+            target: u32::MAX,
+            checks: CheckBits::from_bools(&checks),
+            consistent: CheckBits::from_bools(&consistent),
         });
-        if let Some(current) = self
-            .links
-            .iter_mut()
-            .find(|current| current.fp == fp && current.tidx == tidx)
-        {
-            // `transExists`: a transição repetida não entra. O produto e o caminho sem tableau
-            // leem as **instâncias** (`successors()`), uma por estado sucessor; estes bits
-            // acumulados não decidem mais nada.
-            if current.checks.len() < checks.len() {
-                current.checks.resize(checks.len(), false);
-            }
-            current.instances.push(instance);
-            return false;
-        }
-        let mut link = Link::new(fp, tidx, checks);
-        link.instances.push(instance);
-        self.links.push(link);
-        true
+        !already
     }
 
-    /// Os estados sucessores na ordem do `SetOfStates` (instância-major).
+    #[inline]
+    pub fn set_resolved_successors(&mut self, successors: Vec<Successor>, generation: Box<[u32]>) {
+        if self.successors.is_empty() {
+            self.successors = successors;
+        } else {
+            self.successors.extend(successors);
+        }
+        self.generation = generation;
+        self.done = true;
+    }
+
     pub fn successors(&self) -> &[Successor] {
         &self.successors
     }
 
-    /// A ordem de geração dos sucessores, como índices em `successors`.
-    pub fn generation_order(&self) -> &[usize] {
+    pub fn generation_order(&self) -> &[u32] {
         &self.generation
     }
 
-    /// Grava a ordem de geração; cada posição aponta para o representante em `successors`.
     pub fn set_generation_order(&mut self, generation: Vec<usize>) {
-        self.generation = generation;
+        self.generation = generation
+            .into_iter()
+            .map(|idx| idx as u32)
+            .collect::<Vec<_>>()
+            .into_boxed_slice();
     }
 
     pub fn links(&self) -> &[Link] {
@@ -197,20 +166,18 @@ impl BEGraphNode {
         &self.links[index]
     }
 
-    pub fn checks(&self) -> &[bool] {
+    #[inline]
+    pub fn checks_bits(&self) -> &CheckBits {
         &self.checks
     }
 
-    /// Como `setCheckState`, valores verdadeiros ligam bits sem apagar os anteriores.
+    #[inline]
+    pub fn set_checks_bits(&mut self, bits: &CheckBits) {
+        self.checks.or_assign(bits);
+    }
+
     pub fn set_checks(&mut self, values: &[bool]) {
-        if self.checks.len() < values.len() {
-            self.checks.resize(values.len(), false);
-        }
-        for (index, value) in values.iter().enumerate() {
-            if *value {
-                self.checks[index] = true;
-            }
-        }
+        self.checks.or_assign(&CheckBits::from_bools(values));
     }
 
     pub fn reset_number_field(&mut self) -> i64 {
@@ -335,6 +302,34 @@ impl BEGraph {
         None
     }
 
+    #[inline]
+    pub fn target_of(&self, successor: &Successor) -> usize {
+        if successor.target != u32::MAX {
+            successor.target as usize
+        } else {
+            self.index_of(successor.fp, successor.tidx)
+                .expect("link do comportamento aponta para um nó inexistente")
+        }
+    }
+
+    pub fn record_transitions(
+        &mut self,
+        current_fp: u64,
+        state_bits: &CheckBits,
+        edges: Vec<(u64, CheckBits, CheckBits)>,
+        generation: Box<[u32]>,
+    ) {
+        let from = self.find_or_add(current_fp, -1);
+        let mut resolved = Vec::with_capacity(edges.len());
+        for (fp, checks, consistent) in edges {
+            let target = self.find_or_add(fp, -1) as u32;
+            resolved.push(Successor::new_resolved(fp, -1, target, checks, consistent));
+        }
+        let node = self.node_mut(from);
+        node.set_checks_bits(state_bits);
+        node.set_resolved_successors(resolved, generation);
+    }
+
     fn index_of(&self, fp: u64, tidx: i32) -> Option<usize> {
         self.index.get(&(fp, tidx)).copied()
     }
@@ -385,7 +380,8 @@ mod tests {
         assert_eq!(graph.node(first).next_size(), 1);
         assert_eq!(graph.node(first).next_at(0).fp, 20);
         assert_eq!(graph.node(first).links()[0].checks, vec![true, false]);
-        assert_eq!(graph.node(first).checks(), &[false, true]);
+        assert!(!graph.node(first).checks_bits().at(0));
+        assert!(graph.node(first).checks_bits().at(1));
     }
 
     /// O índice é o mapa do `DiskGraph`: uma construção quadrática não termina em 100 mil nós.

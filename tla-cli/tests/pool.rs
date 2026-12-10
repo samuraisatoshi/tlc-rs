@@ -162,3 +162,131 @@ fn a_search_with_more_workers_gives_the_verdict_totals_and_trace_of_one_worker()
         }
     }
 }
+
+#[test]
+fn a_random_successor_trace_is_replayed_with_the_worker_generator() {
+    let folder = Folder::new("random-replay");
+    let spec = r#"---- MODULE RandomElement ----
+EXTENDS Integers, TLC
+VARIABLES x, y
+Init == /\ x = RandomElement(1..1000)
+        /\ y = 0
+Next == /\ \/ x' = RandomElement(1..1000)
+           \/ x' = x
+        /\ y' = y + 1
+Spec == Init /\ [][Next]_<<x, y>>
+Inv == y < 10
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT Inv\n";
+    fs::write(folder.dir.join("RandomElement.tla"), spec).expect("write RandomElement.tla");
+    fs::write(folder.dir.join("RandomElement.cfg"), cfg).expect("write RandomElement.cfg");
+    let single = folder.run("RandomElement", 1, false);
+    assert_eq!(single.status.code(), Some(12), "{}", stdout_of(&single));
+    assert!(stdout_of(&single).contains("State 2: <Next"));
+    for workers in [2, 4] {
+        let many = folder.run("RandomElement", workers, false);
+        assert_eq!(many.status.code(), Some(12), "{}", stdout_of(&many));
+        assert!(stdout_of(&many).contains("State 2: <Next"));
+        assert!(!String::from_utf8_lossy(&many.stderr).contains("panicked"));
+    }
+}
+
+#[test]
+fn tlcset_exit_stops_all_workers_without_a_false_deadlock() {
+    let folder = Folder::new("tlcset-stop");
+    let spec = r#"---- MODULE TlcSetStop ----
+EXTENDS Integers, TLC
+VARIABLES x
+Init == /\ x = 0
+        /\ TLCGet("diameter") = 1
+        /\ TLCGet("queue") = 0
+        /\ TLCGet("distinct") = 0
+Next == /\ x' = x + 1
+        /\ TLCGet("distinct") = x + 1
+        /\ TLCGet("diameter") = x + 1
+        /\ TLCGet("queue") = 0
+        /\ TLCSet("exit", x = 4999)
+Spec == Init /\ [][Next]_x
+====
+"#;
+    fs::write(folder.dir.join("TlcSetStop.tla"), spec).expect("write TlcSetStop.tla");
+    fs::write(folder.dir.join("TlcSetStop.cfg"), "SPECIFICATION Spec\n")
+        .expect("write TlcSetStop.cfg");
+    for _ in 0..5 {
+        let out = folder.run("TlcSetStop", 4, false);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{}{}",
+            stdout_of(&out),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(stdout_of(&out).contains(
+            "5001 states generated, 5001 distinct states found, 1 states left on queue."
+        ));
+    }
+}
+
+#[test]
+fn liveness_models_scale_on_worker_pool_with_identical_verdicts() {
+    let folder = Folder::new("liveness-pool");
+    let valid_tla = r#"---- MODULE LiveOk ----
+EXTENDS Naturals
+VARIABLES a, b
+vars == <<a, b>>
+Init == a = 0 /\ b = 0
+StepA == a < 4 /\ a' = a + 1 /\ b' = b
+StepB == b < 4 /\ b' = b + 1 /\ a' = a
+Done == a = 4 /\ b = 4 /\ UNCHANGED vars
+Next == StepA \/ StepB \/ Done
+Spec == Init /\ [][Next]_vars /\ WF_vars(StepA) /\ WF_vars(StepB)
+Prop == ((a < 4) ~> (a = 4)) /\ <>[](a = 4 /\ b = 4)
+===="#;
+    let valid_cfg = "SPECIFICATION Spec\nPROPERTY Prop\n";
+    fs::write(folder.dir.join("LiveOk.tla"), valid_tla).expect("write LiveOk.tla");
+    fs::write(folder.dir.join("LiveOk.cfg"), valid_cfg).expect("write LiveOk.cfg");
+
+    let bad_tla = r#"---- MODULE LiveFail ----
+EXTENDS Naturals
+VARIABLES a, b
+vars == <<a, b>>
+Init == a = 0 /\ b = 0
+StepA == a < 3 /\ a' = a + 1 /\ b' = b
+LoopB == a < 3 /\ b' = 1 - b /\ a' = a
+Done == a = 3 /\ UNCHANGED vars
+Next == StepA \/ LoopB \/ Done
+Spec == Init /\ [][Next]_vars /\ WF_vars(LoopB)
+Prop == <>(a = 3)
+===="#;
+    let bad_cfg = "SPECIFICATION Spec\nPROPERTY Prop\n";
+    fs::write(folder.dir.join("LiveFail.tla"), bad_tla).expect("write LiveFail.tla");
+    fs::write(folder.dir.join("LiveFail.cfg"), bad_cfg).expect("write LiveFail.cfg");
+
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let single_ok = verdict_of(&folder.run("LiveOk", 1, false));
+    assert_eq!(single_ok.0, 0);
+    for workers in [2, 4] {
+        let out = folder.run("LiveOk", workers, true);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let expected = workers.min(8).min(cores);
+        if expected > 1 {
+            assert!(
+                stderr.contains(&format!("tlc-rs lock stats: workers={expected} ")),
+                "expected parallel pool on LiveOk with -workers {workers}, got:\n{stderr}"
+            );
+        }
+        assert_eq!(verdict_of(&out), single_ok, "LiveOk -workers {workers}");
+    }
+
+    let single_fail = folder.run("LiveFail", 1, false);
+    assert_eq!(single_fail.status.code(), Some(13));
+    for workers in [2, 4] {
+        let out = folder.run("LiveFail", workers, false);
+        assert_eq!(out.status.code(), Some(13), "LiveFail -workers {workers}");
+        assert!(
+            stdout_of(&out).contains("Temporal properties were violated."),
+            "missing temporal violation message"
+        );
+    }
+}

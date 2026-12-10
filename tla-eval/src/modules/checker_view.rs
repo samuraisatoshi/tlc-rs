@@ -24,6 +24,7 @@ struct View {
     locals: Vec<Option<Value>>,
     /// `TLCSet("exit", TRUE)`: `ModelChecker.stop()`.
     stop: bool,
+    stop_fn: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 thread_local! {
@@ -38,6 +39,7 @@ pub fn install_checker() {
             counts_fn: None,
             locals: Vec::new(),
             stop: false,
+            stop_fn: None,
         })
     });
 }
@@ -46,6 +48,14 @@ pub fn install_counts_provider(provider: Arc<dyn Fn() -> Counts + Send + Sync>) 
     VIEW.with(|view| {
         if let Some(view) = view.borrow_mut().as_mut() {
             view.counts_fn = Some(provider);
+        }
+    });
+}
+
+pub fn install_stop_provider(provider: Arc<dyn Fn() + Send + Sync>) {
+    VIEW.with(|view| {
+        if let Some(view) = view.borrow_mut().as_mut() {
+            view.stop_fn = Some(provider);
         }
     });
 }
@@ -79,7 +89,23 @@ pub fn counts() -> Option<Counts> {
     })
 }
 
-/// `getLocalValue(idx)`: `None` para um índice nunca escrito.
+pub fn snapshot_local_values() -> Vec<Option<Value>> {
+    VIEW.with(|view| {
+        view.borrow()
+            .as_ref()
+            .map(|v| v.locals.clone())
+            .unwrap_or_default()
+    })
+}
+
+pub fn install_local_values(locals: Vec<Option<Value>>) {
+    VIEW.with(|view| {
+        if let Some(view) = view.borrow_mut().as_mut() {
+            view.locals = locals;
+        }
+    });
+}
+
 pub fn local_value(index: usize) -> Option<Value> {
     VIEW.with(|view| {
         view.borrow()
@@ -104,7 +130,13 @@ pub fn set_local_value(index: usize, value: Value) {
 pub fn request_stop() {
     VIEW.with(|view| {
         if let Some(view) = view.borrow_mut().as_mut() {
+            let already_stopped = view.stop;
             view.stop = true;
+            if !already_stopped {
+                if let Some(provider) = &view.stop_fn {
+                    provider();
+                }
+            }
         }
     });
 }

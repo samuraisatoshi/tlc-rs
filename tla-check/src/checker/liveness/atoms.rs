@@ -15,6 +15,25 @@ pub(super) enum StateAtomKind {
     },
 }
 
+impl StateAtomKind {
+    pub(super) fn unshared_copy(&self) -> StateAtomKind {
+        match self {
+            StateAtomKind::EnabledSub {
+                nid,
+                sub,
+                branched_con,
+            } => StateAtomKind::EnabledSub {
+                nid: *nid,
+                sub: *sub,
+                branched_con: branched_con.unshared_copy(),
+            },
+            StateAtomKind::Pred { action } => StateAtomKind::Pred {
+                action: action.unshared_copy(),
+            },
+        }
+    }
+}
+
 pub(super) struct StateAtom {
     pub(super) expr: LiveExpr,
     pub(super) con: Context,
@@ -22,14 +41,48 @@ pub(super) struct StateAtom {
     pub(super) kind: StateAtomKind,
 }
 
+impl StateAtom {
+    pub(super) fn unshared_copy(&self) -> StateAtom {
+        StateAtom {
+            expr: self.expr.clone(),
+            con: self.con.unshared_copy(),
+            subscript: self.subscript,
+            kind: self.kind.unshared_copy(),
+        }
+    }
+}
+
 pub(super) struct SubscriptAtom {
     pub(super) sub: Nid,
     pub(super) con: Context,
 }
 
+impl SubscriptAtom {
+    pub(super) fn unshared_copy(&self) -> SubscriptAtom {
+        SubscriptAtom {
+            sub: self.sub,
+            con: self.con.unshared_copy(),
+        }
+    }
+}
+
 pub(super) enum ActionAtomKind {
     Subscripted { sub_id: usize, action: Action },
     Direct { action: Action },
+}
+
+impl ActionAtomKind {
+    pub(super) fn unshared_copy(&self) -> ActionAtomKind {
+        match self {
+            ActionAtomKind::Subscripted { sub_id, action } => ActionAtomKind::Subscripted {
+                sub_id: *sub_id,
+                action: action.unshared_copy(),
+            },
+            ActionAtomKind::Direct { action } => ActionAtomKind::Direct {
+                action: action.unshared_copy(),
+            },
+        }
+    }
 }
 
 pub(super) struct ActionAtom {
@@ -39,6 +92,18 @@ pub(super) struct ActionAtom {
     pub(super) kind: ActionAtomKind,
 }
 
+impl ActionAtom {
+    pub(super) fn unshared_copy(&self) -> ActionAtom {
+        ActionAtom {
+            expr: self.expr.clone(),
+            con: self.con.unshared_copy(),
+            subscript: self.subscript,
+            kind: self.kind.unshared_copy(),
+        }
+    }
+}
+
+#[derive(Clone)]
 pub(super) enum CompiledState {
     Bool(bool),
     Atom(usize),
@@ -48,6 +113,7 @@ pub(super) enum CompiledState {
     Invalid,
 }
 
+#[derive(Clone)]
 pub(super) enum CompiledAction {
     Bool(bool),
     OriginState(usize),
@@ -58,11 +124,13 @@ pub(super) enum CompiledAction {
     Invalid,
 }
 
+#[derive(Clone)]
 pub(super) struct TableauPlan {
     pub(super) leaf_ids: Vec<usize>,
     pub(super) nodes: Vec<Vec<(usize, bool)>>,
 }
 
+#[derive(Clone)]
 pub(super) struct SolutionPlan {
     pub(super) state_bin: Vec<CompiledState>,
     pub(super) actions: Vec<CompiledAction>,

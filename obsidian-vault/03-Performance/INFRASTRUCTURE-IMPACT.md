@@ -1,8 +1,8 @@
 ---
 title: Complex Systems Verification and Infrastructure Impact
 project: tlc-rs
-version: v0.1.0
-updated: 2026-12-05
+version: v0.2.0
+updated: 2026-12-08
 ---
 
 # Complex Systems Verification and Infrastructure Impact
@@ -80,5 +80,5 @@ Running `10` concurrent CI verification jobs in `512 MiB` containers needs `2 Gi
 1. **Compact `16 B` `Value` Representation**: `tla-value/src/value.rs:27-58` stores scalars, strings, intervals, and model values inline with `0 B` heap allocation.
 2. **ABA-Safe Thread-Local Fanout Cache**: `LocalSealedCache<T>` (`tla-value/src/shared.rs:11-40`) retains `Weak<SharedList<T>>`, preventing heap-address reuse across stolen worker states.
 3. **Copy-on-First-Change `SYMMETRY`**: `Value::permute_opt` (`tla-value/src/permute.rs:40-42`) and `state_fp.rs` (`tla-eval/src/tool/state_fp.rs:54-91`) skip unchanged subtrees without heap allocations.
-4. **Lock-Free `64`-Shard `FPSet`**: `AtomicFpShard` (`tla-check/src/store/fingerprints.rs:194`) partitions `Fp64` fingerprints across `64` open-addressed shards without mutex contention.
-5. **Fail-Closed Defect Boundary**: `EXIT_DEFECT = 3` (`tla-cli/src/refusal.rs:10`) halts on any internal invariant fault and never emits false `No error` verdicts.
+4. **Lock-Free `1,024`-Shard `FPSet` & `SlabQueue`**: `AtomicFpShard` (`fp_shard.rs`) partitions fingerprints across `1,024` cache-line shards while `SlabQueue` caps RAM and spills cold slabs.
+5. **Fail-Closed Defect Boundary**: `EXIT_DEFECT = 3` (`tla-cli/src/refusal.rs:10`) halts on any internal invariant fault and does not emit false `No error` verdicts.

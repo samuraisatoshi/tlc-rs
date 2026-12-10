@@ -1,16 +1,15 @@
-use std::sync::Arc;
-
 use tla_eval::action::Action;
 use tla_eval::context::Context;
 use tla_eval::modules::{clear_impure, take_impure};
 use tla_eval::opcode::eval_control;
-use tla_eval::state::{State, StateMut};
+use tla_eval::state::State;
 use tla_eval::tool::ToolInner;
 use tla_msg::ec;
 use tla_sema::graph::Nid;
 use tla_value::error::{VResult, ValueError};
 use tla_value::Value;
 
+use crate::liveness::bt_graph::CheckBits;
 use crate::liveness::tb_graph::TBGraph;
 use crate::liveness::{LiveExpr, OrderOfSolution};
 
@@ -19,13 +18,11 @@ use super::atoms::{
     StateAtomKind, SubscriptAtom, TableauPlan,
 };
 
-pub(super) type SolutionLinks = Vec<(u64, Vec<bool>, Vec<bool>)>;
-
-pub(super) struct EvalPlan {
-    state_atoms: Vec<StateAtom>,
-    subscripts: Vec<SubscriptAtom>,
-    action_atoms: Vec<ActionAtom>,
-    solutions: Vec<SolutionPlan>,
+pub(crate) struct EvalPlan {
+    pub(super) state_atoms: Vec<StateAtom>,
+    pub(super) subscripts: Vec<SubscriptAtom>,
+    pub(super) action_atoms: Vec<ActionAtom>,
+    pub(super) solutions: Vec<SolutionPlan>,
 }
 
 impl EvalPlan {
@@ -216,114 +213,59 @@ impl EvalPlan {
         &self,
         tool: &ToolInner,
         state: &State,
-    ) -> VResult<Vec<Vec<bool>>> {
+    ) -> VResult<Vec<CheckBits>> {
         let memoize = !tla_eval::coverage::enabled();
         let mut s0_memo = vec![None; self.state_atoms.len()];
-        self.eval_state_bins(tool, state, &mut s0_memo, memoize)
+        self.eval_state_bins_bits(tool, state, &mut s0_memo, memoize)
     }
 
-    pub(super) fn eval_transition_step(
-        &self,
-        tool: &ToolInner,
-        current: &State,
-        ordered: &[usize],
-        successors: &[(Arc<StateMut>, u64)],
-    ) -> VResult<(Vec<Vec<bool>>, Vec<SolutionLinks>)> {
-        let memoize = !tla_eval::coverage::enabled();
-        let mut s0_memo = vec![None; self.state_atoms.len()];
-        let state_bits = self.eval_state_bins(tool, current, &mut s0_memo, memoize)?;
-        let slots_len = ordered.len();
-        let mut s0_subs: Vec<Option<Value>> = vec![None; self.subscripts.len()];
-        let mut slot_edge_memo = vec![vec![None; self.action_atoms.len()]; slots_len];
-        let mut slot_sub_changed = vec![vec![None; self.subscripts.len()]; slots_len];
-        let mut slot_next_state = vec![vec![None; self.state_atoms.len()]; slots_len];
-        let next_states: Vec<(State, u64)> = ordered
-            .iter()
-            .map(|&slot| {
-                let (succ, fp) = &successors[slot];
-                (State::Mut(Arc::clone(succ)), *fp)
-            })
-            .collect();
-
-        let mut per_solution = Vec::with_capacity(self.solutions.len());
-        for solution in &self.solutions {
-            let mut links = Vec::with_capacity(slots_len);
-            for (pos, (next, fingerprint)) in next_states.iter().enumerate() {
-                let mut ctx = EdgeEvalCtx {
-                    s0_memo: &mut s0_memo,
-                    s0_subs: &mut s0_subs,
-                    edge_memo: &mut slot_edge_memo[pos],
-                    edge_sub_changed: &mut slot_sub_changed[pos],
-                    memoize,
-                };
-                let mut checks = Vec::with_capacity(solution.actions.len());
-                for action_expr in &solution.actions {
-                    checks.push(self.eval_compiled_action(
-                        tool,
-                        action_expr,
-                        current,
-                        next,
-                        &mut ctx,
-                    )?);
-                }
-                let consistent = match &solution.tableau {
-                    Some(tab) => self.eval_tableau_nodes(
-                        tool,
-                        tab,
-                        next,
-                        &mut slot_next_state[pos],
-                        memoize,
-                    )?,
-                    None => Vec::new(),
-                };
-                links.push((*fingerprint, checks, consistent));
-            }
-            per_solution.push(links);
-        }
-        Ok((state_bits, per_solution))
-    }
-
-    fn eval_state_bins(
+    pub(super) fn eval_state_bins_bits(
         &self,
         tool: &ToolInner,
         state: &State,
         memo: &mut [Option<bool>],
         memoize: bool,
-    ) -> VResult<Vec<Vec<bool>>> {
+    ) -> VResult<Vec<CheckBits>> {
         let mut out = Vec::with_capacity(self.solutions.len());
         for solution in &self.solutions {
-            let mut bits = Vec::with_capacity(solution.state_bin.len());
-            for item in &solution.state_bin {
-                bits.push(self.eval_compiled_state(tool, item, state, memo, memoize)?);
+            let mut bits = CheckBits::empty();
+            for (idx, item) in solution.state_bin.iter().enumerate() {
+                if self.eval_compiled_state(tool, item, state, memo, memoize)? {
+                    bits.set(idx);
+                }
             }
             out.push(bits);
         }
         Ok(out)
     }
 
-    fn eval_tableau_nodes(
+    pub(super) fn eval_tableau_bits(
         &self,
         tool: &ToolInner,
         tableau: &TableauPlan,
         next: &State,
         memo: &mut [Option<bool>],
+        leaf_vals: &mut Vec<bool>,
         memoize: bool,
-    ) -> VResult<Vec<bool>> {
-        let mut leaf_vals = Vec::with_capacity(tableau.leaf_ids.len());
+    ) -> VResult<CheckBits> {
+        leaf_vals.clear();
+        leaf_vals.reserve(tableau.leaf_ids.len());
         for &atom_id in &tableau.leaf_ids {
             leaf_vals.push(self.eval_state_atom(tool, atom_id, next, memo, memoize)?);
         }
-        let mut consistent = Vec::with_capacity(tableau.nodes.len());
-        for preds in &tableau.nodes {
+        let mut consistent = CheckBits::empty();
+        for (node_idx, preds) in tableau.nodes.iter().enumerate() {
             let holds = preds
                 .iter()
                 .all(|&(local_idx, expected)| leaf_vals[local_idx] == expected);
-            consistent.push(holds);
+            if holds {
+                consistent.set(node_idx);
+            }
         }
         Ok(consistent)
     }
 
-    fn eval_compiled_state(
+    pub(super) fn eval_compiled_state(
         &self,
         tool: &ToolInner,
         expr: &CompiledState,
@@ -388,7 +330,7 @@ impl EvalPlan {
         Ok(value)
     }
 
-    fn eval_compiled_action(
+    pub(super) fn eval_compiled_action(
         &self,
         tool: &ToolInner,
         expr: &CompiledAction,
@@ -508,10 +450,10 @@ impl EvalPlan {
     }
 }
 
-struct EdgeEvalCtx<'a> {
-    s0_memo: &'a mut [Option<bool>],
-    s0_subs: &'a mut [Option<Value>],
-    edge_memo: &'a mut [Option<bool>],
-    edge_sub_changed: &'a mut [Option<bool>],
-    memoize: bool,
+pub(super) struct EdgeEvalCtx<'a> {
+    pub(super) s0_memo: &'a mut [Option<bool>],
+    pub(super) s0_subs: &'a mut [Option<Value>],
+    pub(super) edge_memo: &'a mut [Option<bool>],
+    pub(super) edge_sub_changed: &'a mut [Option<bool>],
+    pub(super) memoize: bool,
 }

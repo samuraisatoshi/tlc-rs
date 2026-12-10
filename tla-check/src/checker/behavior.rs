@@ -13,6 +13,26 @@ use super::{Checker, Entry};
 use crate::replay::{self, Replayed, INITIAL_INFO};
 use crate::report;
 
+struct RandomWorkerGuard(bool);
+
+impl RandomWorkerGuard {
+    fn enter() -> Self {
+        let previous = tla_eval::modules::random_worker();
+        tla_eval::modules::set_random_worker(true);
+        Self(previous)
+    }
+
+    fn was_worker(&self) -> bool {
+        self.0
+    }
+}
+
+impl Drop for RandomWorkerGuard {
+    fn drop(&mut self) {
+        tla_eval::modules::set_random_worker(self.0);
+    }
+}
+
 impl Checker {
     /// `printTrace(s1, s2)`: o comportamento até `s1` e, se há, o sucessor `s2`.
     ///
@@ -20,12 +40,16 @@ impl Checker {
     /// saídas da spec): os estados do prefixo se refazem todos antes da linha "The behavior up to
     /// this point is:", e `s1` e `s2` se refazem na hora de serem impressos.
     pub(crate) fn print_trace(&self, s1: &Entry, s2: Option<&Arc<StateMut>>) -> VResult<()> {
+        let random_worker = RandomWorkerGuard::enter();
         let tool = &self.tool;
         // Um estado inicial não se refaz: o jar mostra o próprio `s1`.
         if self.trace.level(s1.loc) == 1 {
             sink::print_error(ec::TLC_BEHAVIOR_UP_TO_THIS_POINT, &[]);
             self.show(1, INITIAL_INFO, &s1.state)?;
             if let Some(s2) = s2 {
+                if !random_worker.was_worker() {
+                    tla_eval::modules::reset_random();
+                }
                 // Sem o estado, o jar lança `NullPointerException` ao imprimi-lo.
                 let step = replay::next_equal_to(tool, s2, &s1.state, 1)?.unwrap_or_else(|| {
                     panic!(
@@ -106,6 +130,7 @@ impl Checker {
         stuttering: bool,
         cycle_position: usize,
     ) -> VResult<()> {
+        let _random_worker = RandomWorkerGuard::enter();
         sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
         sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
         // `getTrace(fps)` recomeça o sorteio da semente antes de refazer os estados.

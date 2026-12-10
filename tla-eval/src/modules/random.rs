@@ -150,6 +150,10 @@ pub fn set_random_worker(in_worker: bool) {
     RANDOM.with(|random| random.borrow_mut().in_worker = in_worker);
 }
 
+pub fn random_worker() -> bool {
+    RANDOM.with(|random| random.borrow().in_worker)
+}
+
 /// `IdThread.setCurrentState(state)` e `resetCurrentState()`: o estado cujos sucessores a thread
 /// corrente gera, com a impressão digital e o nível dele. Sem ele (estados iniciais) o gerador do
 /// worker também segue a sequência da semente.

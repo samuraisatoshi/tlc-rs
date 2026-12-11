@@ -19,6 +19,7 @@ use tla_eval::tool::{StateFunctor, Tool};
 use tla_msg::{clock, ec, sink};
 use tla_value::error::{catch_throwable, java_class_of_panic, java_message, Thrown, ValueError};
 
+use crate::checker::Liveness;
 use crate::report;
 use rng::{pick_index, SimulationRandom};
 use trace::{Failure, Occurrence};
@@ -61,6 +62,7 @@ struct Simulator<'a> {
     difftrace: bool,
     init: Vec<Arc<StateMut>>,
     generated: u64,
+    liveness: Option<Liveness>,
 }
 
 enum TraceFileError {
@@ -79,6 +81,33 @@ pub fn simulate(
     settings: Settings,
     seed: i64,
 ) -> i32 {
+    let liveness = match crate::checker::Liveness::new(tool) {
+        Ok(liveness) => liveness,
+        Err(error) => return report::escaped(&error),
+    };
+    simulate_with_liveness(
+        tool,
+        check_deadlock,
+        continuation,
+        use_view,
+        difftrace,
+        settings,
+        seed,
+        liveness,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_with_liveness(
+    tool: &Tool,
+    check_deadlock: bool,
+    continuation: bool,
+    use_view: bool,
+    difftrace: bool,
+    settings: Settings,
+    seed: i64,
+    liveness: Option<Liveness>,
+) -> i32 {
     let mut simulator = Simulator {
         tool,
         check_deadlock,
@@ -87,6 +116,7 @@ pub fn simulate(
         difftrace,
         init: Vec::new(),
         generated: 0,
+        liveness,
     };
     simulator.run(settings, seed)
 }
@@ -191,21 +221,26 @@ impl Simulator<'_> {
             ) else {
                 continue;
             };
-            let failure_code = trace::print_error(&failure.failure);
-            let printed = trace::print_behavior(
-                self.tool,
-                &failure.state,
-                &failure.trace,
-                bounded,
-                self.use_view,
-                self.difftrace,
-            );
+            let temporal = matches!(&failure.failure, Failure::Temporal(_));
+            let failure_code = trace::print_error(self.tool, self.use_view, &failure.failure);
+            let printed = if temporal {
+                Ok(())
+            } else {
+                trace::print_behavior(
+                    self.tool,
+                    &failure.state,
+                    &failure.trace,
+                    bounded,
+                    self.use_view,
+                    self.difftrace,
+                )
+            };
             let failure_code = match printed {
                 Ok(()) => failure_code,
                 Err(error) => report::escaped(&error),
             };
             self.summary(seed, aril);
-            if !self.continuation {
+            if !self.continuation || temporal {
                 code = failure_code;
                 break;
             }
@@ -271,6 +306,21 @@ impl Simulator<'_> {
                 Err(error) => return Some(self.thrown(error, &successor, &states)),
             };
             current = successor;
+        }
+        let temporal = match self.liveness.as_mut() {
+            Some(liveness) => liveness.check_trace(self.tool, &states),
+            None => Ok(None),
+        };
+        match temporal {
+            Ok(Some(found)) => {
+                return Some(Occurrence {
+                    failure: Failure::Temporal(found),
+                    state: current,
+                    trace: states,
+                });
+            }
+            Ok(None) => {}
+            Err(error) => return Some(self.thrown(error, &current, &states)),
         }
         if let Some(prefix) = trace_file {
             let file_name = format!("{prefix}_0_{trace_index}");

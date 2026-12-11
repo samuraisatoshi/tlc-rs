@@ -150,6 +150,54 @@ impl Liveness {
         self.check_all_solutions(threads, true)
     }
 
+    pub(crate) fn check_trace(
+        &mut self,
+        tool: &ToolInner,
+        trace: &[Arc<StateMut>],
+    ) -> VResult<Option<Counterexample>> {
+        for graph in &mut self.graphs {
+            *graph = BEGraph::new();
+        }
+        self.scratch = EvalScratch::default();
+        self.multiplier = 1;
+        let Some(first) = trace.first() else {
+            return Ok(None);
+        };
+        let first_fp = tool.state_fingerprint(first)?;
+        self.add_init_state(tool, &State::Mut(Arc::clone(first)), first_fp)?;
+        for pair in trace.windows(2) {
+            let current = &pair[0];
+            let next = &pair[1];
+            let current_fp = tool.state_fingerprint(current)?;
+            let next_fp = tool.state_fingerprint(next)?;
+            let successors = [
+                (Arc::clone(next), next_fp),
+                (Arc::clone(current), current_fp),
+            ];
+            let step = self.plan.prepare_step(
+                tool,
+                &State::Mut(Arc::clone(current)),
+                current_fp,
+                &successors,
+                &mut self.multiplier,
+                &mut self.scratch,
+            )?;
+            self.record_prepared_step(step);
+        }
+        let last = trace.last().expect("traço não vazio");
+        let last_fp = tool.state_fingerprint(last)?;
+        let step = self.plan.prepare_step(
+            tool,
+            &State::Mut(Arc::clone(last)),
+            last_fp,
+            &[(Arc::clone(last), last_fp)],
+            &mut self.multiplier,
+            &mut self.scratch,
+        )?;
+        self.record_prepared_step(step);
+        Ok(self.verdict(1))
+    }
+
     fn check_all_solutions(&self, threads: usize, final_check: bool) -> Option<Counterexample> {
         let count = self.graphs.len();
         let par = threads.min(count);

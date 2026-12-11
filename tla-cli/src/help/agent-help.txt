@@ -50,7 +50,7 @@ OPTIONS TLC 2.19 HAS AND THIS PROGRAM ALSO RUNS
   -generateSpecTE             turns on the Toolbox protocol and the SpecTE notice; the SpecTE pair itself is refused (exit 2) when the run ends with an error trace
   -lncheck <strategy>         liveness checking strategy: final and seqfinal check once, at the end; anything else keeps the periodic check
   -recover <dir>              resumes the search from a checkpoint that -checkpoint wrote in <dir> (a checkpoint of TLC 2.19 itself is refused, exit 2)
-  -simulate [num=N,file=F]   random simulation instead of the breadth-first search; -depth sets the length of each trace and -seed the draw, and without num= it never ends; file=F writes each successful trace as F_<worker>_<trace>
+  -simulate [num=N,file=F]   random simulation instead of the breadth-first search; -depth sets the length of each trace and -seed the draw, and without num= it never ends; file=F writes each successful trace as F_<worker>_<trace>; temporal properties are checked on each trace
   -tool                       the Toolbox protocol: every message between @!@!@STARTMSG and @!@!@ENDMSG
   -userFile <file>            writes the output of TLC.Print and TLC.PrintT to <file> (created or truncated) instead of standard output; a path that cannot be opened is a usage error
 

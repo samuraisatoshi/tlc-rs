@@ -240,6 +240,76 @@ fn the_simulator_writes_tlc_trace_modules_for_successful_traces() {
     }
 }
 
+#[test]
+fn the_simulator_checks_temporal_properties() {
+    let folder = Folder::new("simulate-temporal");
+    fs::write(
+        folder.dir.join("Temporal.tla"),
+        "---- MODULE Temporal ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x' = (x + 1) % 3\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nEventually == <>(x = 3)\n====\n",
+    )
+    .expect("escrever spec");
+    fs::write(
+        folder.dir.join("Temporal.cfg"),
+        "SPECIFICATION Spec\nPROPERTY Eventually\n",
+    )
+    .expect("escrever cfg");
+    let output = folder.run(&[
+        "-simulate",
+        "num=1,file=trace",
+        "-depth",
+        "5",
+        "-seed",
+        "1",
+        "Temporal.tla",
+    ]);
+    assert_eq!(code_of(&output), 13, "{}", stderr_of(&output));
+    let text = stdout_of(&output);
+    assert!(
+        text.contains("Error: Temporal properties were violated."),
+        "{text}"
+    );
+    assert!(text.contains("Back to state 1:"), "{text}");
+    assert!(!folder.dir.join("trace_0_0").exists());
+    let continued = folder.run(&[
+        "-continue",
+        "-simulate",
+        "num=3",
+        "-depth",
+        "5",
+        "-seed",
+        "1",
+        "Temporal.tla",
+    ]);
+    assert_eq!(code_of(&continued), 13, "{}", stderr_of(&continued));
+    assert_eq!(
+        stdout_of(&continued)
+            .matches("Error: Temporal properties were violated.")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn the_simulator_accepts_a_satisfied_temporal_property() {
+    let folder = Folder::new("simulate-temporal-ok");
+    let output = folder.run(&[
+        "-simulate",
+        "num=1",
+        "-depth",
+        "5",
+        "-seed",
+        "1",
+        "Live.tla",
+    ]);
+    assert_eq!(code_of(&output), 0, "{}", stderr_of(&output));
+    let text = stdout_of(&output);
+    assert!(
+        text.contains("Implied-temporal checking--satisfiability problem has 1 branches."),
+        "{text}"
+    );
+    assert!(!text.contains("does not support"), "{text}");
+}
+
 /// `-checkpoint` grava o ponto quando um erro para a busca e deixa estados na fila, e `-recover`
 /// retoma de onde parou. A saída da retomada é a que o jar deu para o mesmo caso (medida com
 /// `-fp 0 -seed 1`): 4 estados examinados, 1 na fila, e a busca termina sem erro porque o único

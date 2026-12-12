@@ -141,8 +141,11 @@ impl BitMatrix {
             let dst_start = row * wpr;
             let src = bits.as_words();
             let n = wpr.min(src.len());
-            for i in 0..n {
-                self.words[dst_start + i] |= src[i];
+            for (dst, &word) in self.words[dst_start..dst_start + n]
+                .iter_mut()
+                .zip(src.iter())
+            {
+                *dst |= word;
             }
         }
     }

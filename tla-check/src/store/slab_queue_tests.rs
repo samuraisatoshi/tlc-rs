@@ -42,20 +42,12 @@ impl SpillStore for MemSpillStore {
     fn read_slab(&mut self, handle: DiskSlabHandle) -> EncodedSlab {
         let bytes = self.slabs.remove(&handle.segment_id).expect("stored");
         self.bytes -= bytes.len() as u64;
-        EncodedSlab {
-            bytes,
-            count: handle.count,
-            level: handle.level,
-        }
+        EncodedSlab::raw(bytes, handle.count, handle.level)
     }
 
     fn peek_slab(&self, handle: DiskSlabHandle) -> EncodedSlab {
         let bytes = self.slabs.get(&handle.segment_id).expect("stored").clone();
-        EncodedSlab {
-            bytes,
-            count: handle.count,
-            level: handle.level,
-        }
+        EncodedSlab::raw(bytes, handle.count, handle.level)
     }
 
     fn disk_bytes(&self) -> u64 {
@@ -101,5 +93,75 @@ fn disk_limit_fallback_keeps_fifo_and_releases_budget_on_drain() {
         assert_eq!(lvl, (expected / 500) as u32 + 1);
     }
     assert!(q.is_empty());
+    assert_eq!(budget.live_slabs(), 0);
+}
+
+#[test]
+fn slab_ref_dedup_shares_repeated_arcs_across_siblings() {
+    let side = SideTable::new();
+    let shared_inner = Value::record(
+        vec![tla_intern::intern("x"), tla_intern::intern("y")],
+        vec![Value::Int(7), Value::Bool(true)],
+        false,
+    );
+    let _ = shared_inner.deep_normalize();
+    let shared_slot = Value::tuple(vec![shared_inner.clone(), Value::Int(99)]);
+    let s1 = Arc::new(StateMut::from_opt_values(vec![
+        Some(shared_slot.clone()),
+        Some(Value::tuple(vec![shared_inner.clone(), Value::Int(1)])),
+    ]));
+    let s2 = Arc::new(StateMut::from_opt_values(vec![
+        Some(shared_slot.clone()),
+        Some(Value::tuple(vec![shared_inner.clone(), Value::Int(2)])),
+    ]));
+    let items = vec![(10usize, 100u64, 1u32, s1), (11usize, 200u64, 1u32, s2)];
+    let raw = super::super::state_codec::encode_raw_batch_buf(&items, &side);
+    let decoded = super::super::state_decode::decode_slab_records(&raw, 2, 1, &side);
+    assert_eq!(decoded.len(), 2);
+    let v0_s1 = decoded[0].3.value_at_owned(0).expect("slot 0");
+    let v0_s2 = decoded[1].3.value_at_owned(0).expect("slot 0");
+    match (&v0_s1, &v0_s2) {
+        (Value::Tuple(a), Value::Tuple(b)) => assert!(Arc::ptr_eq(a, b)),
+        _ => panic!("expected shared tuple"),
+    }
+    let v1_s1 = decoded[0].3.value_at_owned(1).expect("slot 1");
+    let v1_s2 = decoded[1].3.value_at_owned(1).expect("slot 1");
+    match (&v1_s1, &v1_s2) {
+        (Value::Tuple(a), Value::Tuple(b)) => match (&a.elems[0], &b.elems[0]) {
+            (Value::Record(ra), Value::Record(rb)) => assert!(Arc::ptr_eq(ra, rb)),
+            _ => panic!("expected shared nested record"),
+        },
+        _ => panic!("expected tuples"),
+    }
+}
+
+#[test]
+fn pop_work_returns_packed_slab_for_outside_lock_decompression() {
+    let budget = RamSlabBudget::new(2);
+    let side = SideTable::new();
+    let mut q = super::super::SlabQueue::new(Arc::clone(&budget), Arc::clone(&side));
+    for i in 0..3_000usize {
+        q.enqueue((i, i as u64, 1, make_state(i as i32)));
+    }
+    let mut saw_packed = false;
+    let mut count = 0usize;
+    loop {
+        match q.pop_work(64, u32::MAX) {
+            super::PoppedWork::Empty => break,
+            work => {
+                if let super::PoppedWork::Slab(ref slab, _) = work {
+                    if slab.is_compressed() {
+                        saw_packed = true;
+                    }
+                }
+                for (loc, _, _, _) in work.into_entries(false) {
+                    assert_eq!(loc, count);
+                    count += 1;
+                }
+            }
+        }
+    }
+    assert!(saw_packed);
+    assert_eq!(count, 3_000);
     assert_eq!(budget.live_slabs(), 0);
 }

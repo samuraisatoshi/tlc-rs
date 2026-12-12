@@ -18,6 +18,14 @@ pub const TAG_RECORD_SCHEMA: u8 = 15;
 pub const TAG_FCN_SCHEMA: u8 = 16;
 pub const TAG_MODEL_ID: u8 = 17;
 pub const TAG_SET_NORM: u8 = 18;
+pub const TAG_SAME_PREV: u8 = 19;
+pub const TAG_REF: u8 = 20;
+pub const TAG_DEF_REF: u8 = 21;
+
+pub const REF_INLINE_BASE: u8 = 0x20;
+pub const REF_INLINE_END: u8 = 0x7F;
+pub const REF_INLINE_MAX: u32 = 95;
+pub const SLAB_REF_MAX: u32 = 4_000;
 
 pub const INT_INLINE_BASE: u8 = 0x80;
 pub const INT_INLINE_END: u8 = 0xBF;

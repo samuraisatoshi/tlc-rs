@@ -6,6 +6,7 @@ mod fp_shard;
 mod lz4_block;
 mod outdegree;
 mod queue;
+mod ref_table;
 mod schema_cache;
 mod slab_queue;
 mod slab_spill;

@@ -253,20 +253,37 @@ impl<C: BlockCompressor, M: DiskMeter> SegmentedSpillStore<C, M> {
             let mut raw = take_slab_buf(raw_len);
             self.compressor.decompress(&comp, raw_len, &mut raw);
             recycle_slab_buf(comp);
-            EncodedSlab {
-                bytes: raw,
-                count: handle.count,
-                level: handle.level,
-            }
+            EncodedSlab::raw(raw, handle.count, handle.level)
         } else {
             let mut raw = take_slab_buf(raw_len);
             raw.resize(raw_len, 0);
             seg.read_at(handle.offset, &mut raw);
-            EncodedSlab {
-                bytes: raw,
-                count: handle.count,
-                level: handle.level,
-            }
+            EncodedSlab::raw(raw, handle.count, handle.level)
+        }
+    }
+
+    fn read_packed_from_segment(
+        &self,
+        seg: &SpillSegment<M>,
+        handle: DiskSlabHandle,
+    ) -> EncodedSlab {
+        let disk_len = handle.disk_len as usize;
+        let raw_len = handle.raw_len as usize;
+        if handle.compressed {
+            let mut comp = vec![0u8; disk_len];
+            seg.read_at(handle.offset, &mut comp);
+            EncodedSlab::packed(
+                comp,
+                raw_len,
+                handle.count,
+                handle.level,
+                self.compressor.decompress_fn(),
+            )
+        } else {
+            let mut raw = take_slab_buf(raw_len);
+            raw.resize(raw_len, 0);
+            seg.read_at(handle.offset, &mut raw);
+            EncodedSlab::raw(raw, handle.count, handle.level)
         }
     }
 
@@ -284,15 +301,49 @@ impl<C: BlockCompressor, M: DiskMeter> SegmentedSpillStore<C, M> {
 }
 
 impl<C: BlockCompressor, M: DiskMeter> SpillStore for SegmentedSpillStore<C, M> {
-    fn write_slab(&mut self, slab: &EncodedSlab) -> Result<DiskSlabHandle, SpillError> {
+    fn compress_slab(&self, mut slab: EncodedSlab) -> EncodedSlab {
+        if slab.is_compressed() {
+            return slab;
+        }
         let raw_len = slab.bytes.len();
-        assert!(raw_len <= u32::MAX as usize, "slab size overflow");
         let mut comp_buf = take_slab_buf(raw_len);
-        let compressed = self.compressor.compress(&slab.bytes, &mut comp_buf);
-        let payload: &[u8] = if compressed { &comp_buf } else { &slab.bytes };
+        if self.compressor.compress(&slab.bytes, &mut comp_buf) {
+            let compact = comp_buf.to_vec();
+            recycle_slab_buf(comp_buf);
+            let raw_buf = std::mem::take(&mut slab.bytes);
+            recycle_slab_buf(raw_buf);
+            EncodedSlab::packed(
+                compact,
+                raw_len,
+                slab.count,
+                slab.level,
+                self.compressor.decompress_fn(),
+            )
+        } else {
+            recycle_slab_buf(comp_buf);
+            slab
+        }
+    }
+
+    fn write_slab(&mut self, slab: &EncodedSlab) -> Result<DiskSlabHandle, SpillError> {
+        let raw_len = slab.raw_len;
+        assert!(raw_len <= u32::MAX as usize, "slab size overflow");
+        let mut comp_buf = Vec::new();
+        let (compressed, payload): (bool, &[u8]) = if slab.is_compressed() {
+            (true, &slab.bytes)
+        } else {
+            comp_buf = take_slab_buf(raw_len);
+            if self.compressor.compress(&slab.bytes, &mut comp_buf) {
+                (true, &comp_buf)
+            } else {
+                (false, &slab.bytes)
+            }
+        };
         let disk_len = payload.len() as u64;
         if !self.meter.admit(disk_len) {
-            recycle_slab_buf(comp_buf);
+            if comp_buf.capacity() > 0 {
+                recycle_slab_buf(comp_buf);
+            }
             return Err(SpillError::DiskLimitExceeded);
         }
         let need_new = self.segments.back().is_none_or(|seg| {
@@ -311,7 +362,9 @@ impl<C: BlockCompressor, M: DiskMeter> SpillStore for SegmentedSpillStore<C, M> 
         seg.live_slabs += 1;
         let segment_id = seg.id;
         self.total_disk_bytes += disk_len;
-        recycle_slab_buf(comp_buf);
+        if comp_buf.capacity() > 0 {
+            recycle_slab_buf(comp_buf);
+        }
         Ok(DiskSlabHandle {
             segment_id,
             offset,
@@ -328,6 +381,16 @@ impl<C: BlockCompressor, M: DiskMeter> SpillStore for SegmentedSpillStore<C, M> 
             .find_segment_idx(handle.segment_id)
             .expect("missing spill segment");
         let slab = self.read_from_segment(&self.segments[idx], handle);
+        self.segments[idx].live_slabs -= 1;
+        self.reclaim_drained();
+        slab
+    }
+
+    fn read_slab_packed(&mut self, handle: DiskSlabHandle) -> EncodedSlab {
+        let idx = self
+            .find_segment_idx(handle.segment_id)
+            .expect("missing spill segment");
+        let slab = self.read_packed_from_segment(&self.segments[idx], handle);
         self.segments[idx].live_slabs -= 1;
         self.reclaim_drained();
         slab
@@ -403,11 +466,7 @@ mod tests {
         for i in 0..25u32 {
             let mut bytes = payload.clone();
             bytes.extend_from_slice(&i.to_le_bytes());
-            let slab = EncodedSlab {
-                bytes,
-                count: 10,
-                level: i,
-            };
+            let slab = EncodedSlab::raw(bytes, 10, i);
             let h = store.write_slab(&slab).expect("admit");
             assert!(h.compressed);
             assert!(h.disk_len < 200);
@@ -439,11 +498,7 @@ mod tests {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1);
             noise.push((x >> 56) as u8);
         }
-        let slab = EncodedSlab {
-            bytes: noise,
-            count: 1,
-            level: 1,
-        };
+        let slab = EncodedSlab::raw(noise, 1, 1);
         assert_eq!(store.write_slab(&slab), Err(SpillError::DiskLimitExceeded));
         assert_eq!(store.disk_bytes(), 0);
         assert_eq!(meter.used(), 0);

@@ -1,5 +1,5 @@
 // obsidian-vault/01-Architecture/FRONTIER-STORE.md
-use super::spill_port::BlockCompressor;
+use super::spill_port::{BlockCompressor, DecompressFn};
 
 const MIN_MATCH: usize = 4;
 const MFLIMIT: usize = 12;
@@ -146,58 +146,66 @@ impl BlockCompressor for Lz4BlockCodec {
     }
 
     fn decompress(&self, input: &[u8], raw_len: usize, out: &mut Vec<u8>) {
-        out.clear();
-        if out.capacity() < raw_len {
-            out.reserve(raw_len - out.capacity());
-        }
-        let mut pos = 0usize;
-        while pos < input.len() {
-            let token = input[pos];
-            pos += 1;
-            let mut lit_len = (token >> 4) as usize;
-            if lit_len == 15 {
-                loop {
-                    let b = input[pos];
-                    pos += 1;
-                    lit_len += b as usize;
-                    if b != 255 {
-                        break;
-                    }
-                }
-            }
-            out.extend_from_slice(&input[pos..pos + lit_len]);
-            pos += lit_len;
-            if pos == input.len() {
-                break;
-            }
-            let offset = u16::from_le_bytes([input[pos], input[pos + 1]]) as usize;
-            pos += 2;
-            assert!(offset > 0 && offset <= out.len(), "corrupted lz4 offset");
-            let mut match_len = ((token & 0x0F) as usize) + MIN_MATCH;
-            if (token & 0x0F) == 15 {
-                loop {
-                    let b = input[pos];
-                    pos += 1;
-                    match_len += b as usize;
-                    if b != 255 {
-                        break;
-                    }
-                }
-            }
-            let start = out.len() - offset;
-            if offset >= match_len {
-                out.extend_from_within(start..start + match_len);
-            } else {
-                let mut rem = match_len;
-                while rem > 0 {
-                    let chunk = rem.min(out.len() - start);
-                    out.extend_from_within(start..start + chunk);
-                    rem -= chunk;
-                }
-            }
-        }
-        assert_eq!(out.len(), raw_len, "corrupted lz4 output length");
+        decompress_lz4_block(input, raw_len, out);
     }
+
+    fn decompress_fn(&self) -> DecompressFn {
+        decompress_lz4_block
+    }
+}
+
+fn decompress_lz4_block(input: &[u8], raw_len: usize, out: &mut Vec<u8>) {
+    out.clear();
+    if out.capacity() < raw_len {
+        out.reserve(raw_len - out.capacity());
+    }
+    let mut pos = 0usize;
+    while pos < input.len() {
+        let token = input[pos];
+        pos += 1;
+        let mut lit_len = (token >> 4) as usize;
+        if lit_len == 15 {
+            loop {
+                let b = input[pos];
+                pos += 1;
+                lit_len += b as usize;
+                if b != 255 {
+                    break;
+                }
+            }
+        }
+        out.extend_from_slice(&input[pos..pos + lit_len]);
+        pos += lit_len;
+        if pos == input.len() {
+            break;
+        }
+        let offset = u16::from_le_bytes([input[pos], input[pos + 1]]) as usize;
+        pos += 2;
+        assert!(offset > 0 && offset <= out.len(), "corrupted lz4 offset");
+        let mut match_len = ((token & 0x0F) as usize) + MIN_MATCH;
+        if (token & 0x0F) == 15 {
+            loop {
+                let b = input[pos];
+                pos += 1;
+                match_len += b as usize;
+                if b != 255 {
+                    break;
+                }
+            }
+        }
+        let start = out.len() - offset;
+        if offset >= match_len {
+            out.extend_from_within(start..start + match_len);
+        } else {
+            let mut rem = match_len;
+            while rem > 0 {
+                let chunk = rem.min(out.len() - start);
+                out.extend_from_within(start..start + chunk);
+                rem -= chunk;
+            }
+        }
+    }
+    assert_eq!(out.len(), raw_len, "corrupted lz4 output length");
 }
 
 #[cfg(test)]

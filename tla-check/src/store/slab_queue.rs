@@ -9,7 +9,7 @@ use super::spill_port::{
     DiskSlabHandle, EncodedSlab, RamSlabBudget, SpillError, SpillStore, SLAB_MAX_COUNT,
     SLAB_TARGET_BYTES,
 };
-use super::state_codec::{encode_state_record, scan_slab_locs, SideTable};
+use super::state_codec::{encode_state_record_with_prev, scan_slab_locs, SideTable};
 use super::state_decode::decode_slab_records;
 
 const HOT_DIRECT_CAP: usize = 64;
@@ -35,7 +35,7 @@ impl PoppedWork {
                 items
             }
             PoppedWork::Slab(slab, side) => {
-                decode_slab_records(&slab.bytes, slab.count, slab.level, &side)
+                slab.with_raw_bytes(|raw| decode_slab_records(raw, slab.count, slab.level, &side))
             }
         }
     }
@@ -48,6 +48,7 @@ pub struct GenericSlabQueue<S: SpillStore> {
     disk_fifo: VecDeque<DiskSlabHandle>,
     ram_tail: VecDeque<EncodedSlab>,
     open_tail: Option<EncodedSlab>,
+    open_tail_prev: Option<Arc<StateMut>>,
     spill: S,
     budget: Arc<RamSlabBudget>,
     side: Arc<SideTable>,
@@ -56,8 +57,13 @@ pub struct GenericSlabQueue<S: SpillStore> {
 
 impl<S: SpillStore> Drop for GenericSlabQueue<S> {
     fn drop(&mut self) {
-        let held = self.ram_head.len() + self.ram_tail.len();
-        self.budget.release(held);
+        let held: usize = self
+            .ram_head
+            .iter()
+            .chain(self.ram_tail.iter())
+            .map(EncodedSlab::mem_bytes)
+            .sum();
+        self.budget.release_bytes(held);
     }
 }
 
@@ -73,6 +79,7 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             disk_fifo: VecDeque::new(),
             ram_tail: VecDeque::new(),
             open_tail: None,
+            open_tail_prev: None,
             spill,
             budget,
             side,
@@ -175,12 +182,9 @@ impl<S: SpillStore> GenericSlabQueue<S> {
         if let Some(cur_front) = self.front_level() {
             if level < cur_front {
                 if self.front_hot.is_empty() {
-                    self.budget.force_acquire();
-                    self.ram_head.push_front(EncodedSlab {
-                        bytes,
-                        count,
-                        level,
-                    });
+                    let slab = EncodedSlab::raw(bytes, count, level);
+                    self.budget.force_acquire_bytes(slab.mem_bytes());
+                    self.ram_head.push_front(slab);
                     self.total_len += count;
                 } else {
                     let decoded = decode_slab_records(&bytes, count, level, &self.side);
@@ -191,12 +195,14 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             }
         }
         self.total_len += count;
+        self.open_tail_prev = None;
         if let Some(open) = self.open_tail.as_mut() {
             if open.level == level
                 && open.count + count <= SLAB_MAX_COUNT
                 && open.bytes.len() + bytes.len() <= SLAB_TARGET_BYTES
             {
                 open.bytes.extend_from_slice(&bytes);
+                open.raw_len = open.bytes.len();
                 open.count += count;
                 recycle_slab_buf(bytes);
                 if open.bytes.len() >= SLAB_TARGET_BYTES || open.count >= SLAB_MAX_COUNT {
@@ -207,11 +213,7 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             }
         }
         self.seal_open_tail();
-        self.open_tail = Some(EncodedSlab {
-            bytes,
-            count,
-            level,
-        });
+        self.open_tail = Some(EncodedSlab::raw(bytes, count, level));
         if self.open_tail.as_ref().is_some_and(|open| {
             open.bytes.len() >= SLAB_TARGET_BYTES || open.count >= SLAB_MAX_COUNT
         }) {
@@ -238,12 +240,19 @@ impl<S: SpillStore> GenericSlabQueue<S> {
         if should_seal {
             self.seal_open_tail();
         }
-        let open = self.open_tail.get_or_insert_with(|| EncodedSlab {
-            bytes: take_slab_buf(SLAB_TARGET_BYTES + 1024),
-            count: 0,
-            level,
+        let open = self.open_tail.get_or_insert_with(|| {
+            EncodedSlab::raw(take_slab_buf(SLAB_TARGET_BYTES + 1024), 0, level)
         });
-        encode_state_record(&mut open.bytes, loc, fp, &state, &self.side);
+        encode_state_record_with_prev(
+            &mut open.bytes,
+            loc,
+            fp,
+            &state,
+            self.open_tail_prev.as_deref(),
+            &self.side,
+        );
+        self.open_tail_prev = Some(state);
+        open.raw_len = open.bytes.len();
         open.count += 1;
         if open.bytes.len() >= SLAB_TARGET_BYTES || open.count >= SLAB_MAX_COUNT {
             self.seal_open_tail();
@@ -261,42 +270,87 @@ impl<S: SpillStore> GenericSlabQueue<S> {
         }
     }
 
+    fn push_tail_or_spill(&mut self, mut slab: EncodedSlab) {
+        if self.budget.should_compress() {
+            slab = self.spill.compress_slab(slab);
+        }
+        let mut need = slab.mem_bytes();
+        if self.budget.try_acquire_bytes(need) {
+            self.ram_tail.push_back(slab);
+            return;
+        }
+        if !slab.is_compressed() {
+            slab = self.spill.compress_slab(slab);
+            need = slab.mem_bytes();
+        }
+        while !self.budget.try_acquire_bytes(need) {
+            if let Some(oldest_tail) = self.ram_tail.pop_front() {
+                match self.spill.write_slab(&oldest_tail) {
+                    Ok(handle) => {
+                        self.budget.release_bytes(oldest_tail.mem_bytes());
+                        self.disk_fifo.push_back(handle);
+                    }
+                    Err(SpillError::DiskLimitExceeded) => {
+                        self.ram_tail.push_front(oldest_tail);
+                        self.budget.force_acquire_bytes(need);
+                        self.ram_tail.push_back(slab);
+                        return;
+                    }
+                }
+            } else {
+                match self.spill.write_slab(&slab) {
+                    Ok(handle) => self.disk_fifo.push_back(handle),
+                    Err(SpillError::DiskLimitExceeded) => {
+                        self.budget.force_acquire_bytes(need);
+                        self.ram_tail.push_back(slab);
+                    }
+                }
+                return;
+            }
+        }
+        self.ram_tail.push_back(slab);
+    }
+
     fn seal_open_tail(&mut self) {
+        self.open_tail_prev = None;
         let Some(slab) = self.open_tail.take() else {
             return;
         };
         if slab.count == 0 {
             return;
         }
-        if self.disk_fifo.is_empty() && self.ram_tail.is_empty() && self.budget.try_acquire() {
+        if self.disk_fifo.is_empty()
+            && self.ram_tail.is_empty()
+            && self.ram_head.len() < 2
+            && self.budget.try_acquire_bytes(slab.mem_bytes())
+        {
             self.ram_head.push_back(slab);
             return;
         }
-        if self.budget.try_acquire() {
-            self.ram_tail.push_back(slab);
-            return;
+        self.push_tail_or_spill(slab);
+    }
+
+    fn promote_disk_to_head(&mut self, force: bool) -> bool {
+        let Some(&handle) = self.disk_fifo.front() else {
+            return false;
+        };
+        let packed_mem = handle.disk_len as usize;
+        if !self.budget.acquire_or_force(packed_mem, force) {
+            return false;
         }
-        if let Some(oldest_tail) = self.ram_tail.pop_front() {
-            match self.spill.write_slab(&oldest_tail) {
-                Ok(handle) => {
-                    self.disk_fifo.push_back(handle);
-                    self.ram_tail.push_back(slab);
-                }
-                Err(SpillError::DiskLimitExceeded) => {
-                    self.ram_tail.push_front(oldest_tail);
-                    self.budget.force_acquire();
-                    self.ram_tail.push_back(slab);
-                }
-            }
-        } else {
-            match self.spill.write_slab(&slab) {
-                Ok(handle) => self.disk_fifo.push_back(handle),
-                Err(SpillError::DiskLimitExceeded) => {
-                    self.budget.force_acquire();
-                    self.ram_tail.push_back(slab);
-                }
-            }
-        }
+        let handle = self.disk_fifo.pop_front().expect("checked front");
+        let slab = self.spill.read_slab_packed(handle);
+        self.budget.reconcile_bytes(packed_mem, slab.mem_bytes());
+        self.ram_head.push_back(slab);
+        true
+    }
+
+    fn promote_tail_to_head(&mut self) -> bool {
+        let Some(slab) = self.ram_tail.pop_front() else {
+            return false;
+        };
+        self.ram_head.push_back(slab);
+        true
     }
 
     fn ensure_head_ready(&mut self) {
@@ -304,39 +358,22 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             return;
         }
         while self.ram_head.len() < 2 {
-            if self.disk_fifo.front().is_some() {
-                let acquired = if self.ram_head.is_empty() {
-                    if !self.budget.try_acquire() {
-                        self.budget.force_acquire();
-                    }
-                    true
-                } else {
-                    self.budget.try_acquire()
-                };
-                if !acquired {
-                    break;
-                }
-                let handle = self.disk_fifo.pop_front().expect("checked front");
-                let slab = self.spill.read_slab(handle);
-                self.ram_head.push_back(slab);
+            let force = self.ram_head.is_empty();
+            if self.promote_disk_to_head(force) {
                 continue;
             }
-            if let Some(slab) = self.ram_tail.pop_front() {
-                self.ram_head.push_back(slab);
+            if !self.disk_fifo.is_empty() {
+                break;
+            }
+            if self.promote_tail_to_head() {
                 continue;
             }
             break;
         }
         if self.ram_head.is_empty() && self.open_tail.is_some() {
             self.seal_open_tail();
-            if self.ram_head.is_empty() {
-                if let Some(handle) = self.disk_fifo.pop_front() {
-                    self.budget.force_acquire();
-                    let slab = self.spill.read_slab(handle);
-                    self.ram_head.push_back(slab);
-                } else if let Some(slab) = self.ram_tail.pop_front() {
-                    self.ram_head.push_back(slab);
-                }
+            if self.ram_head.is_empty() && !self.promote_disk_to_head(true) {
+                let _ = self.promote_tail_to_head();
             }
         }
     }
@@ -348,9 +385,10 @@ impl<S: SpillStore> GenericSlabQueue<S> {
         }
         self.ensure_head_ready();
         let slab = self.ram_head.pop_front()?;
-        self.budget.release(1);
-        let mut decoded =
-            decode_slab_records(&slab.bytes, slab.count, slab.level, &self.side).into_iter();
+        self.budget.release_bytes(slab.mem_bytes());
+        let mut decoded = slab
+            .with_raw_bytes(|raw| decode_slab_records(raw, slab.count, slab.level, &self.side))
+            .into_iter();
         let first = decoded.next()?;
         self.front_hot.extend(decoded);
         self.total_len -= 1;
@@ -384,7 +422,7 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             return PoppedWork::Empty;
         }
         let slab = self.ram_head.pop_front().expect("checked front");
-        self.budget.release(1);
+        self.budget.release_bytes(slab.mem_bytes());
         self.total_len -= slab.count;
         PoppedWork::Slab(slab, Arc::clone(&self.side))
     }
@@ -395,14 +433,14 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             locs.push(item.0);
         }
         for slab in &self.ram_head {
-            scan_slab_locs(&slab.bytes, &mut locs);
+            slab.with_raw_bytes(|raw| scan_slab_locs(raw, &mut locs));
         }
         for &handle in &self.disk_fifo {
             let slab = self.spill.peek_slab(handle);
-            scan_slab_locs(&slab.bytes, &mut locs);
+            slab.with_raw_bytes(|raw| scan_slab_locs(raw, &mut locs));
         }
         for slab in &self.ram_tail {
-            scan_slab_locs(&slab.bytes, &mut locs);
+            slab.with_raw_bytes(|raw| scan_slab_locs(raw, &mut locs));
         }
         if let Some(open) = &self.open_tail {
             scan_slab_locs(&open.bytes, &mut locs);
@@ -431,15 +469,15 @@ impl<S: SpillStore> GenericSlabQueue<S> {
             self.total_len += 1;
         }
         while let Some(slab) = other.ram_head.pop_front() {
-            other.budget.release(1);
+            other.budget.release_bytes(slab.mem_bytes());
             self.absorb_slab(slab, &other.side);
         }
         while let Some(handle) = other.disk_fifo.pop_front() {
-            let slab = other.spill.read_slab(handle);
+            let slab = other.spill.read_slab_packed(handle);
             self.absorb_slab(slab, &other.side);
         }
         while let Some(slab) = other.ram_tail.pop_front() {
-            other.budget.release(1);
+            other.budget.release_bytes(slab.mem_bytes());
             self.absorb_slab(slab, &other.side);
         }
         if let Some(open) = other.open_tail.take() {
@@ -451,21 +489,18 @@ impl<S: SpillStore> GenericSlabQueue<S> {
         if Arc::ptr_eq(&self.side, other_side) {
             self.seal_open_tail();
             self.total_len += slab.count;
-            if self.disk_fifo.is_empty() && self.ram_tail.is_empty() && self.budget.try_acquire() {
+            if self.disk_fifo.is_empty()
+                && self.ram_tail.is_empty()
+                && self.ram_head.len() < 2
+                && self.budget.try_acquire_bytes(slab.mem_bytes())
+            {
                 self.ram_head.push_back(slab);
-            } else if self.budget.try_acquire() {
-                self.ram_tail.push_back(slab);
-            } else {
-                match self.spill.write_slab(&slab) {
-                    Ok(handle) => self.disk_fifo.push_back(handle),
-                    Err(SpillError::DiskLimitExceeded) => {
-                        self.budget.force_acquire();
-                        self.ram_tail.push_back(slab);
-                    }
-                }
+                return;
             }
+            self.push_tail_or_spill(slab);
         } else {
-            let entries = decode_slab_records(&slab.bytes, slab.count, slab.level, other_side);
+            let entries = slab
+                .with_raw_bytes(|raw| decode_slab_records(raw, slab.count, slab.level, other_side));
             self.enqueue_batch(entries);
         }
     }

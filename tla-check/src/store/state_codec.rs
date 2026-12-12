@@ -1,34 +1,20 @@
+// obsidian-vault/01-Architecture/FRONTIER-STORE.md
 use std::sync::{Arc, Mutex};
 
 use tla_eval::state::StateMut;
-use tla_intern::Tok;
-use tla_value::fcn_rcd::FcnRcd;
-use tla_value::interval::Interval;
-use tla_value::model::ModelValue;
-use tla_value::record::Record;
 use tla_value::set_enum::SetEnum;
-use tla_value::tuple::Tuple;
 use tla_value::Value;
 
-use super::schema_cache::{fallback_dom_schema, fallback_rcd_schema, take_slab_buf, SchemaBook};
-
-const TAG_NONE: u8 = 0;
-const TAG_FALSE: u8 = 1;
-const TAG_TRUE: u8 = 2;
-const TAG_INT: u8 = 3;
-const TAG_STR: u8 = 4;
-const TAG_MODEL: u8 = 5;
-const TAG_UNDEF: u8 = 6;
-const TAG_NULL: u8 = 7;
-const TAG_INTERVAL: u8 = 8;
-const TAG_SET: u8 = 9;
-const TAG_TUPLE: u8 = 10;
-const TAG_RECORD: u8 = 11;
-const TAG_FCN_INTV: u8 = 12;
-const TAG_FCN_DOM: u8 = 13;
-const TAG_SIDE: u8 = 14;
-const TAG_RECORD_SCHEMA: u8 = 15;
-const TAG_FCN_SCHEMA: u8 = 16;
+use super::schema_cache::{take_slab_buf, with_record_scratch, SchemaBook};
+use super::wire::{
+    put_u64, put_var_u32, put_var_u64, put_zigzag_i32, WireReader, FCN_SCHEMA_INLINE_BASE,
+    FCN_SCHEMA_INLINE_MAX, INT_INLINE_BASE, INT_INLINE_MAX, INT_INLINE_MIN, MODEL_INLINE_BASE,
+    MODEL_INLINE_MAX, RCD_SCHEMA_INLINE_BASE, RCD_SCHEMA_INLINE_MAX, SET_NORM_INLINE_BASE,
+    SET_NORM_INLINE_MAX, TAG_FALSE, TAG_FCN_DOM, TAG_FCN_INTV, TAG_FCN_SCHEMA, TAG_INT,
+    TAG_INTERVAL, TAG_MODEL, TAG_MODEL_ID, TAG_NONE, TAG_NULL, TAG_RECORD, TAG_RECORD_SCHEMA,
+    TAG_SET, TAG_SET_NORM, TAG_SIDE, TAG_STR, TAG_TRUE, TAG_TUPLE, TAG_UNDEF, TUPLE_INLINE_BASE,
+    TUPLE_INLINE_MAX,
+};
 
 #[derive(Debug, Default)]
 pub struct SideTable {
@@ -39,6 +25,11 @@ pub struct SideTable {
 impl SideTable {
     pub fn new() -> Arc<SideTable> {
         Arc::new(SideTable::default())
+    }
+
+    #[inline]
+    pub(super) fn schemas(&self) -> &SchemaBook {
+        &self.schemas
     }
 
     pub fn insert(&self, value: Value) -> u32 {
@@ -67,33 +58,14 @@ impl SideTable {
     }
 }
 
-#[inline]
-fn put_u16(buf: &mut Vec<u8>, v: u16) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-#[inline]
-fn put_u32(buf: &mut Vec<u8>, v: u32) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-#[inline]
-fn put_i32(buf: &mut Vec<u8>, v: i32) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
-#[inline]
-fn put_u64(buf: &mut Vec<u8>, v: u64) {
-    buf.extend_from_slice(&v.to_le_bytes());
-}
-
 pub fn encode_raw_batch_buf(
     items: &[(usize, u64, u32, Arc<StateMut>)],
     side: &SideTable,
 ) -> Vec<u8> {
-    let mut buf = take_slab_buf(items.len().saturating_mul(96).max(4096));
-    for (loc, fp, lvl, state) in items {
-        encode_state_record(&mut buf, *loc, *fp, *lvl, state, side);
+    debug_assert!(items.is_empty() || items.iter().all(|it| it.2 == items[0].2));
+    let mut buf = take_slab_buf(items.len().saturating_mul(64).max(4096));
+    for (loc, fp, _lvl, state) in items {
+        encode_state_record(&mut buf, *loc, *fp, state, side);
     }
     buf
 }
@@ -102,28 +74,26 @@ pub fn encode_state_record(
     buf: &mut Vec<u8>,
     loc: usize,
     fingerprint: u64,
-    level: u32,
     state: &StateMut,
     side: &SideTable,
 ) {
-    let len_pos = buf.len();
-    put_u32(buf, 0);
-    let payload_start = buf.len();
-    put_u64(buf, loc as u64);
-    put_u64(buf, fingerprint);
-    put_u32(buf, level);
-    state.with_values(|slots| {
-        assert!(slots.len() <= u16::MAX as usize, "var count overflow");
-        put_u16(buf, slots.len() as u16);
-        for slot in slots {
-            match slot {
-                None => buf.push(TAG_NONE),
-                Some(v) => encode_value(buf, v, side),
+    with_record_scratch(|scratch| {
+        put_var_u64(scratch, loc as u64);
+        put_u64(scratch, fingerprint);
+        state.with_values(|slots| {
+            assert!(slots.len() <= u32::MAX as usize, "var count overflow");
+            put_var_u32(scratch, slots.len() as u32);
+            for slot in slots {
+                match slot {
+                    None => scratch.push(TAG_NONE),
+                    Some(v) => encode_value(scratch, v, side),
+                }
             }
-        }
+        });
+        assert!(scratch.len() <= u32::MAX as usize, "record size overflow");
+        put_var_u32(buf, scratch.len() as u32);
+        buf.extend_from_slice(scratch);
     });
-    let payload_len = (buf.len() - payload_start) as u32;
-    buf[len_pos..len_pos + 4].copy_from_slice(&payload_len.to_le_bytes());
 }
 
 fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
@@ -131,30 +101,48 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
         Value::Bool(false) => buf.push(TAG_FALSE),
         Value::Bool(true) => buf.push(TAG_TRUE),
         Value::Int(v) => {
-            buf.push(TAG_INT);
-            put_i32(buf, *v);
+            if *v >= INT_INLINE_MIN && *v <= INT_INLINE_MAX {
+                buf.push(INT_INLINE_BASE + (*v - INT_INLINE_MIN) as u8);
+            } else {
+                buf.push(TAG_INT);
+                put_zigzag_i32(buf, *v);
+            }
         }
         Value::Str(tok) => {
             buf.push(TAG_STR);
-            put_u32(buf, tok.get());
+            put_var_u32(buf, tok.get());
         }
         Value::Model(m) => {
-            buf.push(TAG_MODEL);
-            put_u32(buf, m.val.get());
-            put_u16(buf, m.index);
-            put_u16(buf, m.ty);
+            if let Some(id) = side.schemas.intern_model(m) {
+                if id <= MODEL_INLINE_MAX {
+                    buf.push(MODEL_INLINE_BASE + id as u8);
+                } else {
+                    buf.push(TAG_MODEL_ID);
+                    put_var_u32(buf, id);
+                }
+            } else {
+                buf.push(TAG_MODEL);
+                put_var_u32(buf, m.val.get());
+                put_var_u32(buf, u32::from(m.index));
+                put_var_u32(buf, u32::from(m.ty));
+            }
         }
         Value::Undef => buf.push(TAG_UNDEF),
         Value::Null => buf.push(TAG_NULL),
         Value::Interval(intv) => {
             buf.push(TAG_INTERVAL);
-            put_i32(buf, intv.low);
-            put_i32(buf, intv.high);
+            put_zigzag_i32(buf, intv.low);
+            put_zigzag_i32(buf, intv.high);
         }
         Value::Set(set) => encode_set_enum(buf, set, side),
         Value::Tuple(tuple) => {
-            buf.push(TAG_TUPLE);
-            put_u32(buf, tuple.elems.len() as u32);
+            let len = tuple.elems.len();
+            if len <= TUPLE_INLINE_MAX {
+                buf.push(TUPLE_INLINE_BASE + len as u8);
+            } else {
+                buf.push(TAG_TUPLE);
+                put_var_u32(buf, len as u32);
+            }
             for elem in &tuple.elems {
                 encode_value(buf, elem, side);
             }
@@ -165,8 +153,12 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
                 if is_norm {
                     if let Some(schema_id) = side.schemas.intern_rcd(rcd.shared_names_arc(), names)
                     {
-                        buf.push(TAG_RECORD_SCHEMA);
-                        put_u32(buf, schema_id);
+                        if schema_id <= RCD_SCHEMA_INLINE_MAX {
+                            buf.push(RCD_SCHEMA_INLINE_BASE + schema_id as u8);
+                        } else {
+                            buf.push(TAG_RECORD_SCHEMA);
+                            put_var_u32(buf, schema_id);
+                        }
                         for val in values {
                             encode_value(buf, val, side);
                         }
@@ -175,9 +167,9 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
                 }
                 buf.push(TAG_RECORD);
                 buf.push(u8::from(is_norm));
-                put_u32(buf, names.len() as u32);
+                put_var_u32(buf, names.len() as u32);
                 for &tok in names {
-                    put_u32(buf, tok.get());
+                    put_var_u32(buf, tok.get());
                 }
                 for val in values {
                     encode_value(buf, val, side);
@@ -187,10 +179,10 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
         Value::Fcn(fcn) => {
             if let Some(intv) = fcn.intv {
                 buf.push(TAG_FCN_INTV);
-                put_i32(buf, intv.low);
-                put_i32(buf, intv.high);
+                put_zigzag_i32(buf, intv.low);
+                put_zigzag_i32(buf, intv.high);
                 fcn.with_raw_parts(|_, values| {
-                    put_u32(buf, values.len() as u32);
+                    put_var_u32(buf, values.len() as u32);
                     for val in values {
                         encode_value(buf, val, side);
                     }
@@ -202,8 +194,12 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
                     if is_norm {
                         if let Some(dom_arc) = fcn.shared_domain_arc() {
                             if let Some(schema_id) = side.schemas.intern_fcn(dom_arc, dom) {
-                                buf.push(TAG_FCN_SCHEMA);
-                                put_u32(buf, schema_id);
+                                if schema_id <= FCN_SCHEMA_INLINE_MAX {
+                                    buf.push(FCN_SCHEMA_INLINE_BASE + schema_id as u8);
+                                } else {
+                                    buf.push(TAG_FCN_SCHEMA);
+                                    put_var_u32(buf, schema_id);
+                                }
                                 for v in values {
                                     encode_value(buf, v, side);
                                 }
@@ -213,7 +209,7 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
                     }
                     buf.push(TAG_FCN_DOM);
                     buf.push(u8::from(is_norm));
-                    put_u32(buf, dom.len() as u32);
+                    put_var_u32(buf, dom.len() as u32);
                     for d in dom {
                         encode_value(buf, d, side);
                     }
@@ -238,248 +234,40 @@ fn encode_value(buf: &mut Vec<u8>, value: &Value, side: &SideTable) {
             }
             buf.push(TAG_SIDE);
             let id = side.insert(other.clone());
-            put_u32(buf, id);
+            put_var_u32(buf, id);
         }
     }
 }
 
 #[inline]
 fn encode_set_enum(buf: &mut Vec<u8>, set: &SetEnum, side: &SideTable) {
-    buf.push(TAG_SET);
-    buf.push(u8::from(set.is_normalized()));
+    let is_norm = set.is_normalized();
     set.with_raw_elems(|elems| {
-        put_u32(buf, elems.len() as u32);
+        if is_norm {
+            if elems.len() <= SET_NORM_INLINE_MAX {
+                buf.push(SET_NORM_INLINE_BASE + elems.len() as u8);
+            } else {
+                buf.push(TAG_SET_NORM);
+                put_var_u32(buf, elems.len() as u32);
+            }
+        } else {
+            buf.push(TAG_SET);
+            buf.push(0);
+            put_var_u32(buf, elems.len() as u32);
+        }
         for elem in elems {
             encode_value(buf, elem, side);
         }
     });
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> Reader<'a> {
-    #[inline]
-    fn read_u8(&mut self) -> u8 {
-        let b = self.bytes[self.pos];
-        self.pos += 1;
-        b
-    }
-
-    #[inline]
-    fn read_u16(&mut self) -> u16 {
-        let mut arr = [0u8; 2];
-        arr.copy_from_slice(&self.bytes[self.pos..self.pos + 2]);
-        self.pos += 2;
-        u16::from_le_bytes(arr)
-    }
-
-    #[inline]
-    fn read_u32(&mut self) -> u32 {
-        let mut arr = [0u8; 4];
-        arr.copy_from_slice(&self.bytes[self.pos..self.pos + 4]);
-        self.pos += 4;
-        u32::from_le_bytes(arr)
-    }
-
-    #[inline]
-    fn read_i32(&mut self) -> i32 {
-        let mut arr = [0u8; 4];
-        arr.copy_from_slice(&self.bytes[self.pos..self.pos + 4]);
-        self.pos += 4;
-        i32::from_le_bytes(arr)
-    }
-
-    #[inline]
-    fn read_u64(&mut self) -> u64 {
-        let mut arr = [0u8; 8];
-        arr.copy_from_slice(&self.bytes[self.pos..self.pos + 8]);
-        self.pos += 8;
-        u64::from_le_bytes(arr)
-    }
-}
-
-pub fn decode_slab_records(
-    bytes: &[u8],
-    expected_count: usize,
-    side: &SideTable,
-) -> Vec<(usize, u64, u32, Arc<StateMut>)> {
-    let mut reader = Reader { bytes, pos: 0 };
-    let mut out = Vec::with_capacity(expected_count);
-    while reader.pos < bytes.len() {
-        let _payload_len = reader.read_u32();
-        let loc = reader.read_u64() as usize;
-        let fingerprint = reader.read_u64();
-        let level = reader.read_u32();
-        let num_vars = reader.read_u16() as usize;
-        let mut slots = Vec::with_capacity(num_vars);
-        for _ in 0..num_vars {
-            let tag = reader.read_u8();
-            if tag == TAG_NONE {
-                slots.push(None);
-            } else {
-                slots.push(Some(decode_value_with_tag(&mut reader, tag, side)));
-            }
-        }
-        out.push((
-            loc,
-            fingerprint,
-            level,
-            Arc::new(StateMut::from_opt_values(slots)),
-        ));
-    }
-    out
-}
-
-fn decode_value(reader: &mut Reader<'_>, side: &SideTable) -> Value {
-    let tag = reader.read_u8();
-    decode_value_with_tag(reader, tag, side)
-}
-
-fn decode_value_with_tag(reader: &mut Reader<'_>, tag: u8, side: &SideTable) -> Value {
-    match tag {
-        TAG_FALSE => Value::Bool(false),
-        TAG_TRUE => Value::Bool(true),
-        TAG_INT => Value::Int(reader.read_i32()),
-        TAG_STR => Value::Str(Tok::from_raw(reader.read_u32())),
-        TAG_MODEL => {
-            let val = Tok::from_raw(reader.read_u32());
-            let index = reader.read_u16();
-            let ty = reader.read_u16();
-            Value::Model(ModelValue { val, index, ty })
-        }
-        TAG_UNDEF => Value::Undef,
-        TAG_NULL => Value::Null,
-        TAG_INTERVAL => {
-            let low = reader.read_i32();
-            let high = reader.read_i32();
-            Value::Interval(Interval::new(low, high))
-        }
-        TAG_SET => {
-            let is_norm = reader.read_u8() != 0;
-            let len = reader.read_u32() as usize;
-            let mut elems = Vec::with_capacity(len);
-            for _ in 0..len {
-                elems.push(decode_value(reader, side));
-            }
-            if elems.is_empty() && is_norm {
-                Value::set(elems, true)
-            } else {
-                Value::Set(Arc::new(SetEnum::new(elems, is_norm)))
-            }
-        }
-        TAG_TUPLE => {
-            let len = reader.read_u32() as usize;
-            let mut elems = Vec::with_capacity(len);
-            for _ in 0..len {
-                elems.push(decode_value(reader, side));
-            }
-            if elems.is_empty() {
-                Value::tuple(elems)
-            } else {
-                Value::Tuple(Arc::new(Tuple { elems }))
-            }
-        }
-        TAG_RECORD_SCHEMA => {
-            let schema_id = reader.read_u32();
-            let shared_names = side.schemas.resolve_rcd(schema_id);
-            let len = shared_names.len();
-            let mut values = Vec::with_capacity(len);
-            for _ in 0..len {
-                values.push(decode_value(reader, side));
-            }
-            Value::Record(Arc::new(Record::with_shared_names(
-                shared_names,
-                values,
-                true,
-            )))
-        }
-        TAG_RECORD => {
-            let is_norm = reader.read_u8() != 0;
-            let len = reader.read_u32() as usize;
-            let mut names = Vec::with_capacity(len);
-            for _ in 0..len {
-                names.push(Tok::from_raw(reader.read_u32()));
-            }
-            let mut values = Vec::with_capacity(len);
-            for _ in 0..len {
-                values.push(decode_value(reader, side));
-            }
-            if is_norm {
-                let shared_names = fallback_rcd_schema(names);
-                Value::Record(Arc::new(Record::with_shared_names(
-                    shared_names,
-                    values,
-                    true,
-                )))
-            } else {
-                Value::Record(Arc::new(Record::new(names, values, false)))
-            }
-        }
-        TAG_FCN_INTV => {
-            let low = reader.read_i32();
-            let high = reader.read_i32();
-            let len = reader.read_u32() as usize;
-            let mut values = Vec::with_capacity(len);
-            for _ in 0..len {
-                values.push(decode_value(reader, side));
-            }
-            Value::Fcn(Arc::new(FcnRcd::from_interval(
-                Interval::new(low, high),
-                values,
-            )))
-        }
-        TAG_FCN_SCHEMA => {
-            let schema_id = reader.read_u32();
-            let shared_dom = side.schemas.resolve_fcn(schema_id);
-            let len = shared_dom.len();
-            let mut values = Vec::with_capacity(len);
-            for _ in 0..len {
-                values.push(decode_value(reader, side));
-            }
-            Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
-                shared_dom, values, true,
-            )))
-        }
-        TAG_FCN_DOM => {
-            let is_norm = reader.read_u8() != 0;
-            let len = reader.read_u32() as usize;
-            let mut domain = Vec::with_capacity(len);
-            for _ in 0..len {
-                domain.push(decode_value(reader, side));
-            }
-            let mut values = Vec::with_capacity(len);
-            for _ in 0..len {
-                values.push(decode_value(reader, side));
-            }
-            if is_norm {
-                if let Some(shared_dom) = fallback_dom_schema(&domain) {
-                    return Value::Fcn(Arc::new(FcnRcd::with_shared_domain(
-                        shared_dom, values, true,
-                    )));
-                }
-            }
-            Value::Fcn(Arc::new(FcnRcd::from_domain(domain, values, is_norm)))
-        }
-        TAG_SIDE => {
-            let id = reader.read_u32();
-            side.take(id)
-        }
-        other => panic!("corrupted state slab tag {other}"),
-    }
-}
-
 pub fn scan_slab_locs(bytes: &[u8], out: &mut Vec<usize>) {
-    let mut pos = 0usize;
-    while pos + 12 <= bytes.len() {
-        let mut len_arr = [0u8; 4];
-        len_arr.copy_from_slice(&bytes[pos..pos + 4]);
-        let payload_len = u32::from_le_bytes(len_arr) as usize;
-        let mut loc_arr = [0u8; 8];
-        loc_arr.copy_from_slice(&bytes[pos + 4..pos + 12]);
-        out.push(u64::from_le_bytes(loc_arr) as usize);
-        pos += 4 + payload_len;
+    let mut reader = WireReader::new(bytes);
+    while !reader.is_empty() {
+        let payload_len = reader.read_var_u32() as usize;
+        let next_pos = reader.pos() + payload_len;
+        let loc = reader.read_var_u64() as usize;
+        out.push(loc);
+        reader.set_pos(next_pos);
     }
 }

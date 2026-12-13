@@ -368,9 +368,9 @@ impl ToolInner {
             }
         }
         let mut c1 = c.clone();
-        for i in 0..arity {
-            let v = std::mem::replace(&mut vals[i], Value::Null);
-            c1 = c1.cons(df.formals[i], Obj::Value(v));
+        for (formal, slot) in df.formals.iter().zip(vals.iter_mut()).take(arity) {
+            let v = std::mem::replace(slot, Value::Null);
+            c1 = c1.cons(*formal, Obj::Value(v));
         }
         Ok(Some((df.body, c1)))
     }

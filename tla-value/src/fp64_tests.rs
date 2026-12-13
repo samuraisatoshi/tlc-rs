@@ -173,7 +173,6 @@ fn all_131_polys_match_table_and_frozen_string_cache() {
     let mut rng = Rng(0x517C_C1B7_2722_0A95);
     for idx in 0..POLYS.len() {
         let fp = Fp64::from_index(idx).expect("poly");
-        assert_eq!(clmul_lo(1u64 | (fp.irred_poly << 1), fp.inv_q), 1u64);
         fp.freeze_interned();
         for &(tok, text) in &toks {
             let start = rng.next();

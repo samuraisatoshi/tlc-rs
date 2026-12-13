@@ -8,75 +8,13 @@ const X63: u64 = 1;
 #[derive(Clone, Copy)]
 struct StrFpEntry {
     zero_fp: u64,
-    #[cfg(target_arch = "aarch64")]
-    x_pow_8l: u64,
-    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
     byte_len: u32,
 }
 
 pub struct Fp64 {
     irred_poly: u64,
-    #[cfg(any(target_arch = "aarch64", test))]
-    inv_q: u64,
-    #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-    use_pmull: bool,
     tables: [[u64; 256]; 8],
     str_cache: OnceLock<Box<[StrFpEntry]>>,
-}
-
-#[cfg(any(target_arch = "aarch64", test))]
-fn clmul_lo(a: u64, b: u64) -> u64 {
-    let mut acc = 0u64;
-    for i in 0..64 {
-        if (b & (1u64 << i)) != 0 {
-            acc ^= a << i;
-        }
-    }
-    acc
-}
-
-#[cfg(any(target_arch = "aarch64", test))]
-fn compute_inv_q(poly: u64) -> u64 {
-    let q_lo = 1u64 | (poly << 1);
-    let mut u = 1u64;
-    for _ in 0..6 {
-        u = clmul_lo(u, clmul_lo(q_lo, u));
-    }
-    u
-}
-
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-#[inline(always)]
-fn reduce_x64_pmull(u: u64, poly: u64, inv_q: u64) -> u64 {
-    unsafe {
-        let m = std::arch::aarch64::vmull_p64(u, inv_q) as u64;
-        (std::arch::aarch64::vmull_p64(m, poly) >> 63) as u64
-    }
-}
-
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-#[inline(always)]
-fn gf2_mul_pmull(a: u64, b: u64, poly: u64, inv_q: u64) -> u64 {
-    unsafe {
-        let t = std::arch::aarch64::vmull_p64(a, b) << 1;
-        let m = std::arch::aarch64::vmull_p64(t as u64, inv_q) as u64;
-        ((t >> 64) as u64) ^ ((std::arch::aarch64::vmull_p64(m, poly) >> 63) as u64)
-    }
-}
-
-#[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-#[target_feature(enable = "aes")]
-unsafe fn reduce_x64_pmull_dyn(u: u64, poly: u64, inv_q: u64) -> u64 {
-    let m = std::arch::aarch64::vmull_p64(u, inv_q) as u64;
-    (std::arch::aarch64::vmull_p64(m, poly) >> 63) as u64
-}
-
-#[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-#[target_feature(enable = "aes")]
-unsafe fn gf2_mul_pmull_dyn(a: u64, b: u64, poly: u64, inv_q: u64) -> u64 {
-    let t = std::arch::aarch64::vmull_p64(a, b) << 1;
-    let m = std::arch::aarch64::vmull_p64(t as u64, inv_q) as u64;
-    ((t >> 64) as u64) ^ ((std::arch::aarch64::vmull_p64(m, poly) >> 63) as u64)
 }
 
 impl Fp64 {
@@ -111,10 +49,6 @@ impl Fp64 {
         }
         Fp64 {
             irred_poly: poly,
-            #[cfg(any(target_arch = "aarch64", test))]
-            inv_q: compute_inv_q(poly),
-            #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-            use_pmull: std::arch::is_aarch64_feature_detected!("aes"),
             tables,
             str_cache: OnceLock::new(),
         }
@@ -136,15 +70,7 @@ impl Fp64 {
                     let fp = self.extend_byte_int(0, crate::kind::STRINGVALUE, utf16_len as i32);
                     (self.extend_str(fp, text), (5 + utf16_len) as u32)
                 };
-                #[cfg(target_arch = "aarch64")]
-                let x_pow_8l = self.extend_zeros(ONE, byte_len);
-                entries.push(StrFpEntry {
-                    zero_fp,
-                    #[cfg(target_arch = "aarch64")]
-                    x_pow_8l,
-                    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-                    byte_len,
-                });
+                entries.push(StrFpEntry { zero_fp, byte_len });
             }
             entries.into_boxed_slice()
         });
@@ -226,18 +152,6 @@ impl Fp64 {
     pub fn extend_str_tok(&self, fp: u64, tok: tla_intern::Tok) -> u64 {
         if let Some(entries) = self.str_cache.get() {
             if let Some(entry) = entries.get(tok.get().wrapping_sub(1) as usize) {
-                #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-                {
-                    return gf2_mul_pmull(fp, entry.x_pow_8l, self.irred_poly, self.inv_q)
-                        ^ entry.zero_fp;
-                }
-                #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-                if self.use_pmull {
-                    return unsafe {
-                        gf2_mul_pmull_dyn(fp, entry.x_pow_8l, self.irred_poly, self.inv_q)
-                    } ^ entry.zero_fp;
-                }
-                #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
                 return self.extend_zeros(fp, entry.byte_len) ^ entry.zero_fp;
             }
         }
@@ -342,23 +256,9 @@ impl Fp64 {
 
     #[inline(always)]
     fn slice<const N: usize>(&self, fp: u64, x: u64) -> u64 {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            let u = (fp ^ x) << (64 - 8 * N);
-            let hi = fp.checked_shr(8 * N as u32).unwrap_or(0);
-            hi ^ reduce_x64_pmull(u, self.irred_poly, self.inv_q)
-        }
-        #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
-        if self.use_pmull {
-            let u = (fp ^ x) << (64 - 8 * N);
-            let hi = fp.checked_shr(8 * N as u32).unwrap_or(0);
-            return hi ^ unsafe { reduce_x64_pmull_dyn(u, self.irred_poly, self.inv_q) };
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
         self.slice_table::<N>(fp, x)
     }
 
-    #[allow(dead_code)]
     #[inline(always)]
     fn slice_table<const N: usize>(&self, fp: u64, x: u64) -> u64 {
         let y = fp ^ x;

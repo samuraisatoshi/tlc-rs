@@ -8,6 +8,7 @@ const X63: u64 = 1;
 #[derive(Clone, Copy)]
 struct StrFpEntry {
     zero_fp: u64,
+    #[cfg(target_arch = "aarch64")]
     x_pow_8l: u64,
     #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
     byte_len: u32,
@@ -15,6 +16,7 @@ struct StrFpEntry {
 
 pub struct Fp64 {
     irred_poly: u64,
+    #[cfg(any(target_arch = "aarch64", test))]
     inv_q: u64,
     #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
     use_pmull: bool,
@@ -22,6 +24,7 @@ pub struct Fp64 {
     str_cache: OnceLock<Box<[StrFpEntry]>>,
 }
 
+#[cfg(any(target_arch = "aarch64", test))]
 fn clmul_lo(a: u64, b: u64) -> u64 {
     let mut acc = 0u64;
     for i in 0..64 {
@@ -32,6 +35,7 @@ fn clmul_lo(a: u64, b: u64) -> u64 {
     acc
 }
 
+#[cfg(any(target_arch = "aarch64", test))]
 fn compute_inv_q(poly: u64) -> u64 {
     let q_lo = 1u64 | (poly << 1);
     let mut u = 1u64;
@@ -107,6 +111,7 @@ impl Fp64 {
         }
         Fp64 {
             irred_poly: poly,
+            #[cfg(any(target_arch = "aarch64", test))]
             inv_q: compute_inv_q(poly),
             #[cfg(all(target_arch = "aarch64", not(target_feature = "aes")))]
             use_pmull: std::arch::is_aarch64_feature_detected!("aes"),
@@ -131,9 +136,11 @@ impl Fp64 {
                     let fp = self.extend_byte_int(0, crate::kind::STRINGVALUE, utf16_len as i32);
                     (self.extend_str(fp, text), (5 + utf16_len) as u32)
                 };
+                #[cfg(target_arch = "aarch64")]
                 let x_pow_8l = self.extend_zeros(ONE, byte_len);
                 entries.push(StrFpEntry {
                     zero_fp,
+                    #[cfg(target_arch = "aarch64")]
                     x_pow_8l,
                     #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
                     byte_len,

@@ -80,6 +80,7 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | M2 level BFS | Done. Host batches parents through `expand_level`. Deadlock and outdegree match flat-jit. |
 | M3 hang timeout | Done. `TLCRS_METAL_LEVEL_MS` (default 120000). Hang is a structured limit stop. |
 | M3 GPU visited table | Wired. Level path seeds and filters through `VisitedTable`. |
-| M3 GPU `extend_bytes` | Wired. Host emits plan bytes; Metal hashes with FP64 tables. |
+| M3 GPU `extend_bytes` | Wired. Fallback when the plan has Seq/Union. |
+| M3 GPU plan fingerprint | Wired. Bytes/Int/Bool/Enum/Subset interpreter + hash on Metal. |
 | M3 checker wiring | Done. Level path is the Metal default. Buffer reuse keeps small models fast. |
-| M4 Slow-17 and G3 | Open. Dijkstra Safety-4: flat ~44 s, metal ~57 s, exact counts. Next: GPU plan emit. |
+| M4 Slow-17 and G3 | Open. Dijkstra Safety-4: flat ~34 s, metal ~55 s, exact counts. Next: fuse expand+fp+visited. |

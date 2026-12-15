@@ -343,7 +343,7 @@ impl Plan {
                         blob.extend_from_slice(&row.data[..row.len]);
                         ends.push(blob.len() as u32);
                     }
-                    while blob.len() % 4 != 0 {
+                    while !blob.len().is_multiple_of(4) {
                         blob.push(0);
                     }
                     let index_off = blob.len() as u32;
@@ -365,7 +365,7 @@ impl Plan {
                         blob.extend_from_slice(&row.data[..row.len]);
                         ends.push(blob.len() as u32);
                     }
-                    while blob.len() % 4 != 0 {
+                    while !blob.len().is_multiple_of(4) {
                         blob.push(0);
                     }
                     let index_off = blob.len() as u32;

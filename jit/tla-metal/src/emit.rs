@@ -150,9 +150,7 @@ fn emit_op(
             out.push_str(&format!(
                 "{pad}for (ulong __m = (ulong)regs[{mask}]; __m != 0; __m &= __m - 1ul) {{\n"
             ));
-            out.push_str(&format!(
-                "{pad}    regs[{var}] = (long)(__builtin_ctzl(__m));\n"
-            ));
+            out.push_str(&format!("{pad}    regs[{var}] = (long)ctz(__m);\n"));
             emit_body(out, name, program, body, indent + 1)?;
             out.push_str(&format!(
                 "{pad}    if (__flow == 2) {{ __flow = 0; break; }}\n"
@@ -246,8 +244,8 @@ fn un_expr(op: UnOp, src: u32) -> String {
         UnOp::Not => format!("(long)(regs[{src}] == 0)"),
         UnOp::BitNot => format!("~regs[{src}]"),
         UnOp::NegI32 => format!("(long)(-(int)regs[{src}])"),
-        UnOp::Popcnt => format!("(long)__builtin_popcountll((ulong)regs[{src}])"),
-        UnOp::Ctz => format!("(long)__builtin_ctzll((ulong)regs[{src}])"),
+        UnOp::Popcnt => format!("(long)popcount((ulong)regs[{src}])"),
+        UnOp::Ctz => format!("(long)ctz((ulong)regs[{src}])"),
     }
 }
 

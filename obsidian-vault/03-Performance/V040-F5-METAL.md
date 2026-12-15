@@ -70,3 +70,13 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 1. Dense bitmap path for one-word states.
 2. Symmetry on the GPU.
 3. Compact fingerprint encoding relative to the slot.
+
+## 9. Progress
+
+| Milestone | State |
+| :--- | :--- |
+| M1 crate, emitter, `TLCRS_ENGINE=metal` | Done. Metal compiles the emitted MSL. |
+| M2 expand kernel | In progress. `ExpandKernel` matches `Reference` on a hand program. |
+| M2 level BFS with fingerprints | Open. |
+| M3 checker wiring | Open. Metal still refuses at search start. |
+| M4 Slow-17 and G3 | Open. |

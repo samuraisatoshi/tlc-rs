@@ -2,11 +2,15 @@ mod emit;
 mod error;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod expand;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod runtime;
 
 pub use emit::emit_program;
 pub use error::{MetalError, MetalResult};
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub use expand::ExpandKernel;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use runtime::{available, compile_source, prelude, Device};
 

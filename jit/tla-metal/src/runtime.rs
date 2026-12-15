@@ -2,7 +2,8 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLCompileOptions, MTLCreateSystemDefaultDevice, MTLDevice, MTLLibrary, MTLMathMode,
+    MTLCommandQueue, MTLCompileOptions, MTLCreateSystemDefaultDevice, MTLDevice, MTLLibrary,
+    MTLMathMode,
 };
 
 use crate::error::{MetalError, MetalResult};
@@ -21,6 +22,16 @@ impl Device {
 
     pub fn name(&self) -> String {
         self.raw.name().to_string()
+    }
+
+    pub fn raw(&self) -> &ProtocolObject<dyn MTLDevice> {
+        &self.raw
+    }
+
+    pub fn queue(&self) -> MetalResult<Retained<ProtocolObject<dyn MTLCommandQueue>>> {
+        self.raw
+            .newCommandQueue()
+            .ok_or_else(|| MetalError::Device("Metal refused a command queue".into()))
     }
 
     pub fn compile(&self, source: &str) -> MetalResult<Retained<ProtocolObject<dyn MTLLibrary>>> {

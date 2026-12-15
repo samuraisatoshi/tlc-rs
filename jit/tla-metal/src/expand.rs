@@ -1,0 +1,218 @@
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2_foundation::NSString;
+use objc2_metal::{
+    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
+    MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions, MTLSize,
+};
+use tla_flat::{Compiled, Program};
+
+use crate::emit::emit_program;
+use crate::error::{MetalError, MetalResult};
+use crate::runtime::{prelude, Device};
+
+const MAX_SLOTS: u32 = 64;
+const MAX_SCRATCH: u32 = 256;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct ExpandArgs {
+    n: u32,
+    slots: u32,
+    out_cap: u32,
+    scratch: u32,
+}
+
+pub struct ExpandKernel {
+    device: Device,
+    slots: u32,
+    scratch: u32,
+    pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+}
+
+impl ExpandKernel {
+    pub fn new(compiled: &Compiled) -> MetalResult<ExpandKernel> {
+        if compiled.next.state_slots > MAX_SLOTS || compiled.next.scratch_slots > MAX_SCRATCH {
+            return Err(MetalError::Emit(
+                "the Metal expand kernel caps state at 64 slots and scratch at 256".into(),
+            ));
+        }
+        let device = Device::system()?;
+        let source = expand_source(&compiled.next)?;
+        let library = device.compile(&source)?;
+        let name = NSString::from_str("expand_level");
+        let function = library
+            .newFunctionWithName(&name)
+            .ok_or_else(|| MetalError::Compile("the expand_level kernel is missing".into()))?;
+        let pipeline = device
+            .raw()
+            .newComputePipelineStateWithFunction_error(&function)
+            .map_err(|error| MetalError::Compile(error.localizedDescription().to_string()))?;
+        Ok(ExpandKernel {
+            device,
+            slots: compiled.next.state_slots,
+            scratch: compiled.next.scratch_slots,
+            pipeline,
+        })
+    }
+
+    pub fn slots(&self) -> usize {
+        self.slots as usize
+    }
+
+    pub fn expand(&self, states: &[u64], out_cap: usize) -> MetalResult<Vec<u64>> {
+        if !states.len().is_multiple_of(self.slots as usize) {
+            return Err(MetalError::Device(
+                "the state buffer length is not a multiple of the slot count".into(),
+            ));
+        }
+        let n = (states.len() / self.slots as usize) as u32;
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        let out_cap = out_cap.max(1) as u32;
+        let next_words = (out_cap as usize)
+            .checked_mul(self.slots as usize)
+            .ok_or_else(|| MetalError::Device("the successor buffer is too large".into()))?;
+        let states_buf = self.buffer_words(states.len())?;
+        write_words(&states_buf, states);
+        let next_buf = self.buffer_words(next_words)?;
+        let counts_buf = self.buffer_words(1)?;
+        write_words(&counts_buf, &[0u64]);
+        let errors_buf = self.buffer_words(1)?;
+        write_words(&errors_buf, &[0u64]);
+        let args = ExpandArgs {
+            n,
+            slots: self.slots,
+            out_cap,
+            scratch: self.scratch,
+        };
+        let mut args_words = vec![0u64; std::mem::size_of::<ExpandArgs>().div_ceil(8)];
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                (&args as *const ExpandArgs) as *const u8,
+                args_words.as_mut_ptr() as *mut u8,
+                std::mem::size_of::<ExpandArgs>(),
+            );
+        }
+        let args_buf = self.buffer_words(args_words.len())?;
+        write_words(&args_buf, &args_words);
+        let queue = self.device.queue()?;
+        let command = queue
+            .commandBuffer()
+            .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
+        let encoder = command
+            .computeCommandEncoder()
+            .ok_or_else(|| MetalError::Device("Metal refused a compute encoder".into()))?;
+        encoder.setComputePipelineState(&self.pipeline);
+        unsafe {
+            encoder.setBuffer_offset_atIndex(Some(&states_buf), 0, 0);
+            encoder.setBuffer_offset_atIndex(Some(&next_buf), 0, 1);
+            encoder.setBuffer_offset_atIndex(Some(&counts_buf), 0, 2);
+            encoder.setBuffer_offset_atIndex(Some(&errors_buf), 0, 3);
+            encoder.setBuffer_offset_atIndex(Some(&args_buf), 0, 4);
+        }
+        let threads = MTLSize {
+            width: n as usize,
+            height: 1,
+            depth: 1,
+        };
+        let group = MTLSize {
+            width: 1,
+            height: 1,
+            depth: 1,
+        };
+        encoder.dispatchThreads_threadsPerThreadgroup(threads, group);
+        encoder.endEncoding();
+        command.commit();
+        command.waitUntilCompleted();
+        let counts = read_words(&counts_buf, 1);
+        let errors = read_words(&errors_buf, 1);
+        let error_bits = errors[0] as u32;
+        if error_bits != 0 {
+            return Err(MetalError::Device(format!(
+                "the expand kernel stopped with error bits {error_bits}"
+            )));
+        }
+        let written = counts[0] as usize;
+        if written > out_cap as usize {
+            return Err(MetalError::Device(
+                "the expand kernel wrote past the successor buffer".into(),
+            ));
+        }
+        Ok(read_words(&next_buf, written * self.slots as usize))
+    }
+
+    fn buffer_words(&self, words: usize) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        let bytes = words.max(1).saturating_mul(8).max(16);
+        self.device
+            .raw()
+            .newBufferWithLength_options(bytes, MTLResourceOptions::StorageModeShared)
+            .ok_or_else(|| MetalError::Device("Metal refused a shared buffer".into()))
+    }
+}
+
+fn expand_source(next: &Program) -> MetalResult<String> {
+    let mut source = String::from(prelude());
+    source.push('\n');
+    source.push_str(&emit_program("next", next)?);
+    source.push_str(
+        r#"
+struct ExpandArgs {
+    uint n;
+    uint slots;
+    uint out_cap;
+    uint scratch;
+};
+
+kernel void expand_level(
+    device const ulong* states [[buffer(0)]],
+    device ulong* next [[buffer(1)]],
+    device atomic_uint* counts [[buffer(2)]],
+    device atomic_uint* errors [[buffer(3)]],
+    constant ExpandArgs& args [[buffer(4)]],
+    uint gid [[thread_position_in_grid]]
+) {
+    if (gid >= args.n) return;
+    thread ulong state_local[64];
+    thread ulong next_local[64];
+    thread ulong scratch_local[256];
+    thread ulong out_local[64 * 64];
+    for (uint i = 0; i < args.slots; i++) {
+        state_local[i] = states[gid * args.slots + i];
+        next_local[i] = state_local[i];
+    }
+    for (uint i = 0; i < args.scratch; i++) scratch_local[i] = 0ul;
+    uint emitted = 0;
+    ulong status = next_run(state_local, next_local, scratch_local, out_local, &emitted, 64u);
+    if ((status & 0x80000000ul) != 0ul) {
+        atomic_fetch_or_explicit(errors, 1u, memory_order_relaxed);
+        return;
+    }
+    for (uint e = 0; e < emitted; e++) {
+        uint at = atomic_fetch_add_explicit(counts, 1u, memory_order_relaxed);
+        if (at >= args.out_cap) {
+            atomic_fetch_or_explicit(errors, 2u, memory_order_relaxed);
+            return;
+        }
+        for (uint i = 0; i < args.slots; i++) {
+            next[at * args.slots + i] = out_local[e * args.slots + i];
+        }
+    }
+}
+"#,
+    );
+    Ok(source)
+}
+
+fn write_words(buffer: &ProtocolObject<dyn MTLBuffer>, words: &[u64]) {
+    let ptr = buffer.contents().as_ptr() as *mut u64;
+    unsafe {
+        std::ptr::copy_nonoverlapping(words.as_ptr(), ptr, words.len());
+    }
+}
+
+fn read_words(buffer: &ProtocolObject<dyn MTLBuffer>, count: usize) -> Vec<u64> {
+    let ptr = buffer.contents().as_ptr() as *const u64;
+    unsafe { std::slice::from_raw_parts(ptr, count).to_vec() }
+}

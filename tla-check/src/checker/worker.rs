@@ -93,6 +93,65 @@ impl Checker {
                 );
             }
             self.maybe_checkpoint();
+            if self
+                .flat
+                .as_ref()
+                .is_some_and(|plan| plan.engine.prefers_level())
+            {
+                let mut handled = false;
+                let mut outcome: Result<(), Thrown> = Ok(());
+                let dummy = Arc::clone(&self.flat.as_ref().expect("flat plan").dummy);
+                let cause = {
+                    let mut adapter = NextAdapter {
+                        checker: &mut *self,
+                        current: Entry {
+                            state: Arc::clone(&dummy),
+                            loc: 0,
+                            fingerprint: 0,
+                            level: 0,
+                        },
+                        cause: None,
+                        successors: Vec::new(),
+                    };
+                    match catch_throwable(|| adapter.flat_level_batch()) {
+                        Ok(true) => handled = true,
+                        Ok(false) => {}
+                        Err(error) => {
+                            handled = true;
+                            outcome = Err(error);
+                        }
+                    }
+                    adapter.cause.take()
+                };
+                if !handled {
+                    // fall through to one-state expand with the interpreter for the front state
+                } else {
+                    match outcome {
+                        Ok(()) => {}
+                        Err(error) => {
+                            let current = Entry {
+                                state: Arc::clone(&dummy),
+                                loc: 0,
+                                fingerprint: 0,
+                                level: 0,
+                            };
+                            let _ = self.worker_failed(&current, cause, error);
+                        }
+                    }
+                    if self.done {
+                        return;
+                    }
+                    if tla_eval::modules::stop_requested() {
+                        self.done = true;
+                        return;
+                    }
+                    if self.queue.is_empty() {
+                        self.done = true;
+                        return;
+                    }
+                    continue;
+                }
+            }
             let taken = match self.flat.as_mut() {
                 Some(plan) => self.queue.dequeue_row(&mut plan.row),
                 None => self.queue.dequeue().map(Taken::State),

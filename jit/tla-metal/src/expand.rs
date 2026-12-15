@@ -23,6 +23,11 @@ struct ExpandArgs {
     scratch: u32,
 }
 
+pub struct Level {
+    pub successors: Vec<u64>,
+    pub parents: Vec<u32>,
+}
+
 pub struct ExpandKernel {
     device: Device,
     slots: u32,
@@ -60,7 +65,7 @@ impl ExpandKernel {
         self.slots as usize
     }
 
-    pub fn expand(&self, states: &[u64], out_cap: usize) -> MetalResult<Vec<u64>> {
+    pub fn expand(&self, states: &[u64], out_cap: usize) -> MetalResult<Level> {
         if !states.len().is_multiple_of(self.slots as usize) {
             return Err(MetalError::Device(
                 "the state buffer length is not a multiple of the slot count".into(),
@@ -68,7 +73,10 @@ impl ExpandKernel {
         }
         let n = (states.len() / self.slots as usize) as u32;
         if n == 0 {
-            return Ok(Vec::new());
+            return Ok(Level {
+                successors: Vec::new(),
+                parents: Vec::new(),
+            });
         }
         let out_cap = out_cap.max(1) as u32;
         let next_words = (out_cap as usize)
@@ -77,6 +85,7 @@ impl ExpandKernel {
         let states_buf = self.buffer_words(states.len())?;
         write_words(&states_buf, states);
         let next_buf = self.buffer_words(next_words)?;
+        let parents_buf = self.buffer_words(out_cap as usize)?;
         let counts_buf = self.buffer_words(1)?;
         write_words(&counts_buf, &[0u64]);
         let errors_buf = self.buffer_words(1)?;
@@ -108,21 +117,23 @@ impl ExpandKernel {
         unsafe {
             encoder.setBuffer_offset_atIndex(Some(&states_buf), 0, 0);
             encoder.setBuffer_offset_atIndex(Some(&next_buf), 0, 1);
-            encoder.setBuffer_offset_atIndex(Some(&counts_buf), 0, 2);
-            encoder.setBuffer_offset_atIndex(Some(&errors_buf), 0, 3);
-            encoder.setBuffer_offset_atIndex(Some(&args_buf), 0, 4);
+            encoder.setBuffer_offset_atIndex(Some(&parents_buf), 0, 2);
+            encoder.setBuffer_offset_atIndex(Some(&counts_buf), 0, 3);
+            encoder.setBuffer_offset_atIndex(Some(&errors_buf), 0, 4);
+            encoder.setBuffer_offset_atIndex(Some(&args_buf), 0, 5);
         }
-        let threads = MTLSize {
-            width: n as usize,
-            height: 1,
-            depth: 1,
-        };
-        let group = MTLSize {
-            width: 1,
-            height: 1,
-            depth: 1,
-        };
-        encoder.dispatchThreads_threadsPerThreadgroup(threads, group);
+        encoder.dispatchThreads_threadsPerThreadgroup(
+            MTLSize {
+                width: n as usize,
+                height: 1,
+                depth: 1,
+            },
+            MTLSize {
+                width: 1,
+                height: 1,
+                depth: 1,
+            },
+        );
         encoder.endEncoding();
         command.commit();
         command.waitUntilCompleted();
@@ -140,7 +151,14 @@ impl ExpandKernel {
                 "the expand kernel wrote past the successor buffer".into(),
             ));
         }
-        Ok(read_words(&next_buf, written * self.slots as usize))
+        let parents = read_words(&parents_buf, written)
+            .into_iter()
+            .map(|word| word as u32)
+            .collect();
+        Ok(Level {
+            successors: read_words(&next_buf, written * self.slots as usize),
+            parents,
+        })
     }
 
     fn buffer_words(&self, words: usize) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
@@ -168,9 +186,10 @@ struct ExpandArgs {
 kernel void expand_level(
     device const ulong* states [[buffer(0)]],
     device ulong* next [[buffer(1)]],
-    device atomic_uint* counts [[buffer(2)]],
-    device atomic_uint* errors [[buffer(3)]],
-    constant ExpandArgs& args [[buffer(4)]],
+    device ulong* parents [[buffer(2)]],
+    device atomic_uint* counts [[buffer(3)]],
+    device atomic_uint* errors [[buffer(4)]],
+    constant ExpandArgs& args [[buffer(5)]],
     uint gid [[thread_position_in_grid]]
 ) {
     if (gid >= args.n) return;
@@ -195,6 +214,7 @@ kernel void expand_level(
             atomic_fetch_or_explicit(errors, 2u, memory_order_relaxed);
             return;
         }
+        parents[at] = (ulong)gid;
         for (uint i = 0; i < args.slots; i++) {
             next[at * args.slots + i] = out_local[e * args.slots + i];
         }

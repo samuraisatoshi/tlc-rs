@@ -41,7 +41,7 @@ fn metal_expand_matches_the_reference_machine() {
         let count = reference.successors(&[state], &mut expected).unwrap();
         assert_eq!(count, 1);
         let got = kernel.expand(&[state], 8).expect("expand");
-        assert_eq!(got, expected, "state {state}");
+        assert_eq!(got.successors, expected, "state {state}");
     }
     let batch = [0u64, 3, 10];
     let mut expected = Vec::new();
@@ -50,7 +50,7 @@ fn metal_expand_matches_the_reference_machine() {
         reference.successors(&[state], &mut out).unwrap();
         expected.extend(out);
     }
-    let mut got = kernel.expand(&batch, 16).expect("batch");
+    let mut got = kernel.expand(&batch, 16).expect("batch").successors;
     expected.sort_unstable();
     got.sort_unstable();
     assert_eq!(got, expected);

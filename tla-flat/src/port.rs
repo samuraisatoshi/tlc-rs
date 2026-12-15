@@ -7,6 +7,37 @@ pub trait Engine {
     fn slots(&self) -> usize;
     fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, Trap>;
     fn holds(&mut self, predicate: usize, state: &[u64]) -> Result<bool, Trap>;
+
+    fn prefers_level(&self) -> bool {
+        false
+    }
+
+    fn expand_level(
+        &mut self,
+        states: &[u64],
+        out: &mut Vec<u64>,
+        parents: &mut Vec<u32>,
+    ) -> Result<usize, Trap> {
+        let slots = self.slots().max(1);
+        if !states.len().is_multiple_of(slots) {
+            return Err(Trap::BadAddress {
+                region: "state",
+                slot: states.len() as i64,
+            });
+        }
+        parents.clear();
+        let mut total = 0usize;
+        for index in 0..(states.len() / slots) {
+            let before = out.len();
+            let count = self.successors(&states[index * slots..(index + 1) * slots], out)?;
+            assert_eq!(out.len(), before + count * slots);
+            for _ in 0..count {
+                parents.push(index as u32);
+            }
+            total += count;
+        }
+        Ok(total)
+    }
 }
 
 #[derive(Clone)]

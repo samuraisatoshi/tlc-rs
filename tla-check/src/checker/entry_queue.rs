@@ -113,6 +113,47 @@ impl EntryQueue {
         rows.slots.extend(row.iter().copied());
     }
 
+    pub(crate) fn take_level_batch(
+        &mut self,
+        max: usize,
+        frontier: &mut Vec<u64>,
+        parents: &mut Vec<(usize, u64, u32)>,
+        encode: impl FnMut(&Entry, &mut Vec<u64>) -> bool,
+    ) -> usize {
+        frontier.clear();
+        parents.clear();
+        let Some(level) = self.front_level() else {
+            return 0;
+        };
+        let mut row = Vec::new();
+        let mut encode = encode;
+        while parents.len() < max && self.front_level() == Some(level) {
+            let Some(taken) = self.dequeue_row(&mut row) else {
+                break;
+            };
+            match taken {
+                Taken::Row {
+                    loc,
+                    fingerprint,
+                    level,
+                } => {
+                    frontier.extend_from_slice(&row);
+                    parents.push((loc, fingerprint, level));
+                }
+                Taken::State(entry) => {
+                    let start = frontier.len();
+                    if !encode(&entry, frontier) {
+                        frontier.truncate(start);
+                        self.enqueue(entry);
+                        break;
+                    }
+                    parents.push((entry.loc, entry.fingerprint, entry.level));
+                }
+            }
+        }
+        parents.len()
+    }
+
     pub(crate) fn dequeue_row(&mut self, row: &mut Vec<u64>) -> Option<Taken> {
         let Some(rows) = self.rows.as_mut() else {
             return self.dequeue().map(Taken::State);

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use tla_eval::state::{State, StateMut};
+use tla_msg::ec;
 use tla_value::error::VResult;
 use tla_value::ValueError;
 
@@ -17,6 +18,135 @@ impl NextAdapter<'_> {
         self.checker.flat = Some(plan);
         result
     }
+
+    pub(super) fn flat_level_batch(&mut self) -> VResult<bool> {
+        let Some(mut plan) = self.checker.flat.take() else {
+            return Ok(false);
+        };
+        let result = self.flat_level(&mut plan);
+        self.checker.flat = Some(plan);
+        result
+    }
+
+    fn flat_level(&mut self, plan: &mut FlatPlan) -> VResult<bool> {
+        const BATCH: usize = 1 << 14;
+        let slots = plan.layout.slots();
+        let mut encode_failed = false;
+        let count = {
+            let layout = &plan.layout;
+            let frontier = &mut plan.frontier;
+            let parents = &mut plan.parent_meta;
+            self.checker.queue.take_level_batch(BATCH, frontier, parents, |entry, out| {
+                let mut values = Vec::with_capacity(slots);
+                for value in entry.state.values() {
+                    let Some(value) = value else {
+                        encode_failed = true;
+                        return false;
+                    };
+                    values.push(value);
+                }
+                let start = out.len();
+                out.resize(start + slots, 0);
+                if layout.encode(&values, &mut out[start..]).is_err() {
+                    encode_failed = true;
+                    out.truncate(start);
+                    return false;
+                }
+                true
+            })
+        };
+        if count == 0 {
+            return Ok(false);
+        }
+        if encode_failed && plan.frontier.is_empty() {
+            plan.report.outside_layout += 1;
+            return Ok(false);
+        }
+        plan.out.clear();
+        plan.parents.clear();
+        let generated = match plan
+            .engine
+            .expand_level(&plan.frontier, &mut plan.out, &mut plan.parents)
+        {
+            Ok(n) => n,
+            Err(_) => {
+                plan.report.trapped += 1;
+                for (index, (loc, fingerprint, level)) in plan.parent_meta.iter().enumerate() {
+                    let row = &plan.frontier[index * slots..(index + 1) * slots];
+                    self.checker
+                        .queue
+                        .enqueue_slots(*loc, *fingerprint, *level, row);
+                }
+                return Ok(false);
+            }
+        };
+        assert_eq!(plan.parents.len(), generated);
+        assert_eq!(plan.out.len(), generated * slots);
+        if !self.flat_in_model(plan, generated, slots) {
+            plan.report.trapped += 1;
+            return Ok(false);
+        }
+        plan.report.flat_states += count as u64;
+        let mut by_parent: Vec<Vec<usize>> = vec![Vec::new(); plan.parent_meta.len()];
+        for (index, parent) in plan.parents.iter().enumerate() {
+            by_parent[*parent as usize].push(index);
+        }
+        for parent in 0..plan.parent_meta.len() {
+            let (loc, fingerprint, level) = plan.parent_meta[parent];
+            plan.row.clear();
+            plan.row
+                .extend_from_slice(&plan.frontier[parent * slots..(parent + 1) * slots]);
+            let values = plan
+                .layout
+                .decode(&plan.row)
+                .unwrap_or_else(|error| panic!("the flat frontier holds a bad row: {error}"));
+            self.current = Entry {
+                state: Arc::new(StateMut::from_values(values)),
+                loc,
+                fingerprint,
+                level,
+            };
+            plan.row_live = true;
+            self.checker.unseen_successors = 0;
+            for &index in &by_parent[parent] {
+                self.checker.generated += 1;
+                if let Err(error) = self.guard(|this| this.flat_successor(plan, index, slots)) {
+                    for rest in (parent + 1)..plan.parent_meta.len() {
+                        let (loc, fingerprint, level) = plan.parent_meta[rest];
+                        let row = &plan.frontier[rest * slots..(rest + 1) * slots];
+                        self.checker
+                            .queue
+                            .enqueue_slots(loc, fingerprint, level, row);
+                    }
+                    return Err(error);
+                }
+            }
+            self.checker
+                .outdegree
+                .add_sample(self.checker.unseen_successors);
+            self.checker.unseen_successors = 0;
+            if by_parent[parent].is_empty() && self.checker.check_deadlock {
+                if let Err(error) = self.checker.do_next_set_err(
+                    &self.current,
+                    None,
+                    ec::TLC_DEADLOCK_REACHED,
+                    None,
+                ) {
+                    panic!("the deadlock trace could not be rebuilt: {}", error.message);
+                }
+                for rest in (parent + 1)..plan.parent_meta.len() {
+                    let (loc, fingerprint, level) = plan.parent_meta[rest];
+                    let row = &plan.frontier[rest * slots..(rest + 1) * slots];
+                    self.checker
+                        .queue
+                        .enqueue_slots(loc, fingerprint, level, row);
+                }
+                return Ok(true);
+            }
+        }
+        Ok(true)
+    }
+
 
     fn flat_run(&mut self, plan: &mut FlatPlan) -> VResult<bool> {
         let slots = plan.layout.slots();

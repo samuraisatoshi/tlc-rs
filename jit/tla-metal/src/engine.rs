@@ -31,6 +31,10 @@ impl Engine for Metal {
         self.slots
     }
 
+    fn prefers_level(&self) -> bool {
+        true
+    }
+
     fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, Trap> {
         if state.len() != self.slots {
             return Err(Trap::BadAddress {
@@ -38,12 +42,32 @@ impl Engine for Metal {
                 slot: state.len() as i64,
             });
         }
-        let found = self
-            .expand
-            .expand(state, 1024)
-            .map_err(metal_trap)?;
-        let count = found.len() / self.slots;
-        out.extend_from_slice(&found);
+        let level = self.expand.expand(state, 1024).map_err(metal_trap)?;
+        let count = level.successors.len() / self.slots.max(1);
+        out.extend_from_slice(&level.successors);
+        Ok(count)
+    }
+
+    fn expand_level(
+        &mut self,
+        states: &[u64],
+        out: &mut Vec<u64>,
+        parents: &mut Vec<u32>,
+    ) -> Result<usize, Trap> {
+        if !states.len().is_multiple_of(self.slots.max(1)) {
+            return Err(Trap::BadAddress {
+                region: "state",
+                slot: states.len() as i64,
+            });
+        }
+        let n = states.len() / self.slots.max(1);
+        let cap = (n * 64).max(1024);
+        let level = self.expand.expand(states, cap).map_err(metal_trap)?;
+        let count = level.successors.len() / self.slots.max(1);
+        assert_eq!(level.parents.len(), count);
+        out.extend_from_slice(&level.successors);
+        parents.clear();
+        parents.extend_from_slice(&level.parents);
         Ok(count)
     }
 

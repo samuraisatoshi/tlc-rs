@@ -41,7 +41,7 @@ impl Engine for Metal {
         let found = self
             .expand
             .expand(state, 1024)
-            .map_err(|error| metal_trap(error))?;
+            .map_err(metal_trap)?;
         let count = found.len() / self.slots;
         out.extend_from_slice(&found);
         Ok(count)

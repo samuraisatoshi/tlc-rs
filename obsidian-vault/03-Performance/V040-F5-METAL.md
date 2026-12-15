@@ -77,6 +77,8 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | :--- | :--- |
 | M1 crate, emitter, `TLCRS_ENGINE=metal` | Done. Metal compiles the emitted MSL. |
 | M2 expand kernel | Done. `ExpandKernel` matches `Reference`. Skip/Branch flow fixed. |
-| M2 level BFS with fingerprints | Open. One GPU dispatch still expands one host state. |
-| M3 checker wiring | Partial. `TLCRS_ENGINE=metal` uses the flat checker with a Metal `Engine`. |
+| M2 level BFS | Done. Host batches parents through `expand_level`. Deadlock and outdegree match flat-jit. |
+| M3 hang timeout | Done. `TLCRS_METAL_LEVEL_MS` (default 120000). Hang is a structured limit stop. |
+| M3 GPU fingerprint table | Open. Host still inserts fingerprints. |
+| M3 checker wiring | Done. Level path is the Metal default. |
 | M4 Slow-17 and G3 | Open. |

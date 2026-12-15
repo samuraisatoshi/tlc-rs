@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use tla_eval::state::{State, StateMut};
-use tla_msg::ec;
+use tla_flat::Trap;
+use tla_msg::{ec, sink};
 use tla_value::error::VResult;
 use tla_value::ValueError;
 
@@ -69,6 +70,17 @@ impl NextAdapter<'_> {
             .expand_level(&plan.frontier, &mut plan.out, &mut plan.parents)
         {
             Ok(n) => n,
+            Err(Trap::Hang { limit_ms }) => {
+                sink::eprintln(&format!(
+                    "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+                ));
+                tla_msg::limits::state().trip(
+                    tla_msg::limits::Kind::Time,
+                    limit_ms.div_ceil(1000).max(1),
+                    limit_ms.div_ceil(1000).max(1),
+                );
+                return Err(ValueError::limit());
+            }
             Err(_) => {
                 plan.report.trapped += 1;
                 for (index, (loc, fingerprint, level)) in plan.parent_meta.iter().enumerate() {

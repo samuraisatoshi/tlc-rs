@@ -1,9 +1,13 @@
+use std::thread;
+use std::time::{Duration, Instant};
+
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
-    MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions, MTLSize,
+    MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder, MTLCommandQueue,
+    MTLComputeCommandEncoder, MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions,
+    MTLSize,
 };
 use tla_flat::{Compiled, Program};
 
@@ -13,6 +17,8 @@ use crate::runtime::{prelude, Device};
 
 const MAX_SLOTS: u32 = 64;
 const MAX_SCRATCH: u32 = 256;
+const DEFAULT_LEVEL_MS: u64 = 120_000;
+const POLL_MS: u64 = 5;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -136,7 +142,7 @@ impl ExpandKernel {
         );
         encoder.endEncoding();
         command.commit();
-        command.waitUntilCompleted();
+        wait_level(&command, level_timeout_ms())?;
         let counts = read_words(&counts_buf, 1);
         let errors = read_words(&errors_buf, 1);
         let error_bits = errors[0] as u32;
@@ -235,4 +241,37 @@ fn write_words(buffer: &ProtocolObject<dyn MTLBuffer>, words: &[u64]) {
 fn read_words(buffer: &ProtocolObject<dyn MTLBuffer>, count: usize) -> Vec<u64> {
     let ptr = buffer.contents().as_ptr() as *const u64;
     unsafe { std::slice::from_raw_parts(ptr, count).to_vec() }
+}
+
+fn level_timeout_ms() -> u64 {
+    match std::env::var("TLCRS_METAL_LEVEL_MS") {
+        Ok(text) => text.parse().unwrap_or(DEFAULT_LEVEL_MS).max(1),
+        Err(_) => DEFAULT_LEVEL_MS,
+    }
+}
+
+fn wait_level(
+    command: &ProtocolObject<dyn MTLCommandBuffer>,
+    limit_ms: u64,
+) -> MetalResult<()> {
+    let deadline = Instant::now() + Duration::from_millis(limit_ms);
+    let slice = Duration::from_millis(POLL_MS);
+    loop {
+        match command.status() {
+            MTLCommandBufferStatus::Completed => return Ok(()),
+            MTLCommandBufferStatus::Error => {
+                let detail = command
+                    .error()
+                    .map(|error| error.localizedDescription().to_string())
+                    .unwrap_or_else(|| "Metal command buffer failed".into());
+                return Err(MetalError::Device(detail));
+            }
+            _ => {
+                if Instant::now() >= deadline {
+                    return Err(MetalError::Hang { limit_ms });
+                }
+                thread::sleep(slice);
+            }
+        }
+    }
 }

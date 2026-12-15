@@ -83,8 +83,11 @@ impl Engine for Metal {
 }
 
 fn metal_trap(error: MetalError) -> Trap {
-    Trap::Program {
-        code: u32::MAX,
-        message: error.to_string(),
+    match error {
+        MetalError::Hang { limit_ms } => Trap::Hang { limit_ms },
+        other => Trap::Program {
+            code: u32::MAX,
+            message: other.to_string(),
+        },
     }
 }

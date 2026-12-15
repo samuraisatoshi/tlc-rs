@@ -296,9 +296,94 @@ impl Op {
     }
 }
 
+pub(crate) const GPU_OP_END: u32 = 0;
+pub(crate) const GPU_OP_BYTES: u32 = 1;
+pub(crate) const GPU_OP_INT: u32 = 2;
+pub(crate) const GPU_OP_BOOL: u32 = 3;
+pub(crate) const GPU_OP_ENUM: u32 = 4;
+pub(crate) const GPU_OP_SUBSET: u32 = 5;
+
+pub(crate) struct GpuProgram {
+    pub ops: Vec<u32>,
+    pub blob: Vec<u8>,
+    pub max_bytes: u32,
+}
+
 impl Plan {
     pub(crate) fn capacity(&self) -> usize {
         self.max + LANE
+    }
+
+    pub(crate) fn to_gpu(&self) -> Option<GpuProgram> {
+        let mut ops = Vec::new();
+        let mut blob = Vec::new();
+        self.encode_gpu(&mut ops, &mut blob)?;
+        ops.push(GPU_OP_END);
+        Some(GpuProgram {
+            ops,
+            blob,
+            max_bytes: self.max as u32,
+        })
+    }
+
+    fn encode_gpu(&self, ops: &mut Vec<u32>, blob: &mut Vec<u8>) -> Option<()> {
+        for op in &self.ops {
+            match op {
+                Op::Bytes(chunk) => {
+                    let off = blob.len() as u32;
+                    blob.extend_from_slice(&chunk.data[..chunk.len]);
+                    ops.extend_from_slice(&[GPU_OP_BYTES, off, chunk.len as u32]);
+                }
+                Op::Int(at) => ops.extend_from_slice(&[GPU_OP_INT, *at as u32]),
+                Op::Bool(at) => ops.extend_from_slice(&[GPU_OP_BOOL, *at as u32]),
+                Op::Enum(at, table) => {
+                    let mut ends = Vec::with_capacity(table.len());
+                    let base = blob.len() as u32;
+                    for row in table.iter() {
+                        blob.extend_from_slice(&row.data[..row.len]);
+                        ends.push(blob.len() as u32);
+                    }
+                    while blob.len() % 4 != 0 {
+                        blob.push(0);
+                    }
+                    let index_off = blob.len() as u32;
+                    for end in &ends {
+                        blob.extend_from_slice(&end.to_le_bytes());
+                    }
+                    ops.extend_from_slice(&[
+                        GPU_OP_ENUM,
+                        *at as u32,
+                        base,
+                        table.len() as u32,
+                        index_off,
+                    ]);
+                }
+                Op::Subset { at, members } => {
+                    let mut ends = Vec::with_capacity(members.len());
+                    let base = blob.len() as u32;
+                    for row in members.iter() {
+                        blob.extend_from_slice(&row.data[..row.len]);
+                        ends.push(blob.len() as u32);
+                    }
+                    while blob.len() % 4 != 0 {
+                        blob.push(0);
+                    }
+                    let index_off = blob.len() as u32;
+                    for end in &ends {
+                        blob.extend_from_slice(&end.to_le_bytes());
+                    }
+                    ops.extend_from_slice(&[
+                        GPU_OP_SUBSET,
+                        *at as u32,
+                        members.len() as u32,
+                        base,
+                        index_off,
+                    ]);
+                }
+                Op::Seq { .. } | Op::Union { .. } => return None,
+            }
+        }
+        Some(())
     }
 
     pub(crate) fn run(

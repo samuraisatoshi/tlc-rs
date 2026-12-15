@@ -3,6 +3,7 @@ use tla_value::Fp64;
 
 use crate::error::MetalError;
 use crate::expand::ExpandKernel;
+use crate::fingerprint::FingerprintKernel;
 use crate::hash::HashKernel;
 use crate::visited::VisitedTable;
 
@@ -10,6 +11,7 @@ pub struct Metal {
     expand: ExpandKernel,
     visited: VisitedTable,
     hash: Option<HashKernel>,
+    fingerprint: Option<FingerprintKernel>,
     predicates: Vec<Machine>,
     slots: usize,
 }
@@ -24,6 +26,7 @@ impl Metal {
             expand,
             visited,
             hash: None,
+            fingerprint: None,
             predicates,
             slots,
         })
@@ -87,6 +90,40 @@ impl Engine for Metal {
             return Ok(false);
         };
         hash.hash_batch(bytes, offsets, out).map_err(metal_trap)?;
+        Ok(true)
+    }
+
+    fn prepare_fp_program(
+        &mut self,
+        ops: &[u32],
+        blob: &[u8],
+        max_bytes: u32,
+        slots: u32,
+        irred: u64,
+        _tables: &[u64],
+    ) -> Result<(), Trap> {
+        if self.fingerprint.is_some() {
+            return Ok(());
+        }
+        if max_bytes > 4096 {
+            return Ok(());
+        }
+        let fp64 = Fp64::from_poly(irred);
+        self.fingerprint = Some(
+            FingerprintKernel::new(&fp64, ops, blob, max_bytes, slots).map_err(metal_trap)?,
+        );
+        Ok(())
+    }
+
+    fn fingerprint_level(
+        &mut self,
+        states: &[u64],
+        out: &mut Vec<u64>,
+    ) -> Result<bool, Trap> {
+        let Some(kernel) = self.fingerprint.as_mut() else {
+            return Ok(false);
+        };
+        kernel.fingerprint(states, out).map_err(metal_trap)?;
         Ok(true)
     }
 

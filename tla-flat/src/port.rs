@@ -43,6 +43,26 @@ pub trait Engine {
         Ok(false)
     }
 
+    fn prepare_fp_program(
+        &mut self,
+        _ops: &[u32],
+        _blob: &[u8],
+        _max_bytes: u32,
+        _slots: u32,
+        _irred: u64,
+        _tables: &[u64],
+    ) -> Result<(), Trap> {
+        Ok(())
+    }
+
+    fn fingerprint_level(
+        &mut self,
+        _states: &[u64],
+        _out: &mut Vec<u64>,
+    ) -> Result<bool, Trap> {
+        Ok(false)
+    }
+
     fn expand_level(
         &mut self,
         states: &[u64],

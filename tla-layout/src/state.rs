@@ -113,6 +113,11 @@ impl StateLayout {
         Ok(())
     }
 
+    pub fn gpu_fp_program(&self) -> Option<(Vec<u32>, Vec<u8>, u32)> {
+        let program = self.plan.as_ref()?.to_gpu()?;
+        Some((program.ops, program.blob, program.max_bytes))
+    }
+
     pub fn fingerprint_reference(&self, fp64: &Fp64, slots: &[u64]) -> Result<u64, LayoutError> {
         let mut fp = fp64.new_fp();
         for var in &self.vars {

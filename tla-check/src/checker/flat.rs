@@ -70,17 +70,7 @@ impl NextAdapter<'_> {
             .expand_level(&plan.frontier, &mut plan.out, &mut plan.parents)
         {
             Ok(n) => n,
-            Err(Trap::Hang { limit_ms }) => {
-                sink::eprintln(&format!(
-                    "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
-                ));
-                tla_msg::limits::state().trip(
-                    tla_msg::limits::Kind::Time,
-                    limit_ms.div_ceil(1000).max(1),
-                    limit_ms.div_ceil(1000).max(1),
-                );
-                return Err(ValueError::limit());
-            }
+            Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
             Err(_) => {
                 plan.report.trapped += 1;
                 for (index, (loc, fingerprint, level)) in plan.parent_meta.iter().enumerate() {
@@ -102,15 +92,7 @@ impl NextAdapter<'_> {
             if !plan.visited_seeded {
                 let seed = self.checker.fps.fingerprints();
                 if let Err(Trap::Hang { limit_ms }) = plan.engine.seed_visited(&seed) {
-                    sink::eprintln(&format!(
-                        "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
-                    ));
-                    tla_msg::limits::state().trip(
-                        tla_msg::limits::Kind::Time,
-                        limit_ms.div_ceil(1000).max(1),
-                        limit_ms.div_ceil(1000).max(1),
-                    );
-                    return Err(ValueError::limit());
+                    return self.metal_hang(limit_ms);
                 }
                 plan.visited_seeded = true;
             }
@@ -124,62 +106,68 @@ impl NextAdapter<'_> {
                 .flatten()
                 .copied()
                 .collect();
-            if let Err(error) = plan
+            let irred = self.checker.tool.fp64.irred_poly();
+            if let Some((ops, blob, max_bytes)) = plan.layout.gpu_fp_program() {
+                if let Err(error) = plan.engine.prepare_fp_program(
+                    &ops,
+                    &blob,
+                    max_bytes,
+                    slots as u32,
+                    irred,
+                    &tables,
+                ) {
+                    if let Trap::Hang { limit_ms } = error {
+                        return self.metal_hang(limit_ms);
+                    }
+                    plan.report.trapped += 1;
+                    return Ok(false);
+                }
+            }
+            let mut hashed = match plan
                 .engine
-                .prepare_hash(self.checker.tool.fp64.irred_poly(), &tables)
+                .fingerprint_level(&plan.out[..generated * slots], &mut plan.successor_fp)
             {
-                match error {
-                    Trap::Hang { limit_ms } => {
-                        sink::eprintln(&format!(
-                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
-                        ));
-                        tla_msg::limits::state().trip(
-                            tla_msg::limits::Kind::Time,
-                            limit_ms.div_ceil(1000).max(1),
-                            limit_ms.div_ceil(1000).max(1),
-                        );
-                        return Err(ValueError::limit());
+                Ok(true) => plan.successor_fp.len() == generated,
+                Ok(false) => false,
+                Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
+                Err(_) => {
+                    plan.report.trapped += 1;
+                    return Ok(false);
+                }
+            };
+            if !hashed {
+                if let Err(error) = plan.engine.prepare_hash(irred, &tables) {
+                    if let Trap::Hang { limit_ms } = error {
+                        return self.metal_hang(limit_ms);
                     }
-                    _ => {
-                        plan.report.trapped += 1;
-                        return Ok(false);
+                    plan.report.trapped += 1;
+                    return Ok(false);
+                }
+                let mut bytes = Vec::new();
+                let mut offsets = vec![0u32];
+                for index in 0..generated {
+                    let row = &plan.out[index * slots..(index + 1) * slots];
+                    match plan.layout.fingerprint_bytes(row, &mut bytes) {
+                        Ok(()) => offsets.push(bytes.len() as u32),
+                        Err(_) => {
+                            hashed = false;
+                            offsets.clear();
+                            break;
+                        }
                     }
                 }
-            }
-            let mut bytes = Vec::new();
-            let mut offsets = vec![0u32];
-            let mut hashed = false;
-            for index in 0..generated {
-                let row = &plan.out[index * slots..(index + 1) * slots];
-                match plan.layout.fingerprint_bytes(row, &mut bytes) {
-                    Ok(()) => offsets.push(bytes.len() as u32),
-                    Err(_) => {
-                        hashed = false;
-                        break;
-                    }
-                }
-            }
-            if offsets.len() == generated + 1 {
-                match plan
-                    .engine
-                    .hash_bytes(&bytes, &offsets, &mut plan.successor_fp)
-                {
-                    Ok(true) => hashed = true,
-                    Ok(false) => hashed = false,
-                    Err(Trap::Hang { limit_ms }) => {
-                        sink::eprintln(&format!(
-                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
-                        ));
-                        tla_msg::limits::state().trip(
-                            tla_msg::limits::Kind::Time,
-                            limit_ms.div_ceil(1000).max(1),
-                            limit_ms.div_ceil(1000).max(1),
-                        );
-                        return Err(ValueError::limit());
-                    }
-                    Err(_) => {
-                        plan.report.trapped += 1;
-                        return Ok(false);
+                if offsets.len() == generated + 1 {
+                    match plan
+                        .engine
+                        .hash_bytes(&bytes, &offsets, &mut plan.successor_fp)
+                    {
+                        Ok(true) => hashed = true,
+                        Ok(false) => hashed = false,
+                        Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
+                        Err(_) => {
+                            plan.report.trapped += 1;
+                            return Ok(false);
+                        }
                     }
                 }
             }
@@ -202,17 +190,7 @@ impl NextAdapter<'_> {
                 .filter_new(&plan.successor_fp, &mut plan.successor_new)
             {
                 match error {
-                    Trap::Hang { limit_ms } => {
-                        sink::eprintln(&format!(
-                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
-                        ));
-                        tla_msg::limits::state().trip(
-                            tla_msg::limits::Kind::Time,
-                            limit_ms.div_ceil(1000).max(1),
-                            limit_ms.div_ceil(1000).max(1),
-                        );
-                        return Err(ValueError::limit());
-                    }
+                    Trap::Hang { limit_ms } => return self.metal_hang(limit_ms),
                     _ => {
                         plan.report.trapped += 1;
                         return Ok(false);
@@ -284,6 +262,18 @@ impl NextAdapter<'_> {
         Ok(true)
     }
 
+
+    fn metal_hang(&self, limit_ms: u64) -> VResult<bool> {
+        sink::eprintln(&format!(
+            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+        ));
+        tla_msg::limits::state().trip(
+            tla_msg::limits::Kind::Time,
+            limit_ms.div_ceil(1000).max(1),
+            limit_ms.div_ceil(1000).max(1),
+        );
+        Err(ValueError::limit())
+    }
 
     fn flat_run(&mut self, plan: &mut FlatPlan) -> VResult<bool> {
         let slots = plan.layout.slots();

@@ -566,6 +566,8 @@ dependencies = [
  "objc2-foundation",
  "objc2-metal",
  "tla-flat",
+ "tla-intern",
+ "tla-layout",
  "tla-value",
 ]
 

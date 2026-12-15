@@ -1,0 +1,63 @@
+use tla_flat::{Addr, BinOp, Compiled, Op, Program, Region};
+use tla_layout::StateLayout;
+use tla_metal::{available, FingerprintKernel};
+use tla_value::{Fp64, Value};
+
+#[test]
+fn metal_fingerprint_matches_host_layout() {
+    if !available() {
+        return;
+    }
+    let layout = StateLayout::new(vec![
+        (tla_intern::intern("x"), tla_layout::FiniteType::int(0, 10)),
+        (tla_intern::intern("y"), tla_layout::FiniteType::bool()),
+    ])
+    .expect("layout");
+    let (ops, blob, max_bytes) = layout.gpu_fp_program().expect("gpu program");
+    let fp64 = Fp64::from_index(0).expect("poly");
+    let mut kernel =
+        FingerprintKernel::new(&fp64, &ops, &blob, max_bytes, layout.slots() as u32).expect("kernel");
+    let mut states = Vec::new();
+    let mut expected = Vec::new();
+    for x in 0i32..4 {
+        for y in [false, true] {
+            let mut row = vec![0u64; layout.slots()];
+            layout
+                .encode(&[Value::Int(x), Value::Bool(y)], &mut row)
+                .expect("encode");
+            expected.push(layout.fingerprint(&fp64, &row).expect("host fp"));
+            states.extend_from_slice(&row);
+        }
+    }
+    let mut got = Vec::new();
+    kernel.fingerprint(&states, &mut got).expect("gpu fp");
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn the_expand_program_still_builds() {
+    let mut next = Program::new(1);
+    next.regs = 2;
+    next.body = vec![
+        Op::Load {
+            dst: 0,
+            addr: Addr::at(Region::State, 0),
+        },
+        Op::Const { dst: 1, value: 1 },
+        Op::Bin {
+            op: BinOp::AddW,
+            dst: 0,
+            a: 0,
+            b: 1,
+        },
+        Op::Store {
+            addr: Addr::at(Region::Next, 0),
+            src: 0,
+        },
+        Op::Emit,
+    ];
+    let _ = Compiled {
+        next,
+        predicates: Vec::new(),
+    };
+}

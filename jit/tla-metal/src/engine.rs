@@ -1,12 +1,15 @@
 use tla_flat::{Compiled, Engine, Machine, Trap};
+use tla_value::Fp64;
 
 use crate::error::MetalError;
 use crate::expand::ExpandKernel;
+use crate::hash::HashKernel;
 use crate::visited::VisitedTable;
 
 pub struct Metal {
     expand: ExpandKernel,
     visited: VisitedTable,
+    hash: Option<HashKernel>,
     predicates: Vec<Machine>,
     slots: usize,
 }
@@ -20,6 +23,7 @@ impl Metal {
         Ok(Metal {
             expand,
             visited,
+            hash: None,
             predicates,
             slots,
         })
@@ -62,6 +66,28 @@ impl Engine for Metal {
         self.visited
             .insert_batch(fingerprints, is_new)
             .map_err(metal_trap)
+    }
+
+    fn prepare_hash(&mut self, irred: u64, _tables: &[u64]) -> Result<(), Trap> {
+        if self.hash.is_some() {
+            return Ok(());
+        }
+        let fp64 = Fp64::from_poly(irred);
+        self.hash = Some(HashKernel::new(&fp64).map_err(metal_trap)?);
+        Ok(())
+    }
+
+    fn hash_bytes(
+        &mut self,
+        bytes: &[u8],
+        offsets: &[u32],
+        out: &mut Vec<u64>,
+    ) -> Result<bool, Trap> {
+        let Some(hash) = self.hash.as_mut() else {
+            return Ok(false);
+        };
+        hash.hash_batch(bytes, offsets, out).map_err(metal_trap)?;
+        Ok(true)
     }
 
     fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, Trap> {

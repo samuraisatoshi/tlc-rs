@@ -7,6 +7,7 @@ description = "Metal GPU backend for the flat IR on macOS aarch64"
 
 [dependencies]
 tla-flat = { path = "../../tla-flat" }
+tla-value = { path = "../../tla-value" }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 objc2 = "=0.6.5"

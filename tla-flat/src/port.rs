@@ -30,6 +30,19 @@ pub trait Engine {
         Ok(())
     }
 
+    fn prepare_hash(&mut self, _irred: u64, _tables: &[u64]) -> Result<(), Trap> {
+        Ok(())
+    }
+
+    fn hash_bytes(
+        &mut self,
+        _bytes: &[u8],
+        _offsets: &[u32],
+        _out: &mut Vec<u64>,
+    ) -> Result<bool, Trap> {
+        Ok(false)
+    }
+
     fn expand_level(
         &mut self,
         states: &[u64],

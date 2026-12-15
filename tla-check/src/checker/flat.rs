@@ -115,14 +115,87 @@ impl NextAdapter<'_> {
                 plan.visited_seeded = true;
             }
             plan.successor_fp.clear();
-            plan.successor_fp.reserve(generated);
+            let tables: Vec<u64> = self
+                .checker
+                .tool
+                .fp64
+                .byte_tables()
+                .iter()
+                .flatten()
+                .copied()
+                .collect();
+            if let Err(error) = plan
+                .engine
+                .prepare_hash(self.checker.tool.fp64.irred_poly(), &tables)
+            {
+                match error {
+                    Trap::Hang { limit_ms } => {
+                        sink::eprintln(&format!(
+                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+                        ));
+                        tla_msg::limits::state().trip(
+                            tla_msg::limits::Kind::Time,
+                            limit_ms.div_ceil(1000).max(1),
+                            limit_ms.div_ceil(1000).max(1),
+                        );
+                        return Err(ValueError::limit());
+                    }
+                    _ => {
+                        plan.report.trapped += 1;
+                        return Ok(false);
+                    }
+                }
+            }
+            let mut bytes = Vec::new();
+            let mut offsets = vec![0u32];
+            let mut hashed = false;
             for index in 0..generated {
                 let row = &plan.out[index * slots..(index + 1) * slots];
-                let fingerprint = plan
-                    .layout
-                    .fingerprint(&self.checker.tool.fp64, row)
-                    .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"));
-                plan.successor_fp.push(fingerprint);
+                match plan.layout.fingerprint_bytes(row, &mut bytes) {
+                    Ok(()) => offsets.push(bytes.len() as u32),
+                    Err(_) => {
+                        hashed = false;
+                        break;
+                    }
+                }
+            }
+            if offsets.len() == generated + 1 {
+                match plan
+                    .engine
+                    .hash_bytes(&bytes, &offsets, &mut plan.successor_fp)
+                {
+                    Ok(true) => hashed = true,
+                    Ok(false) => hashed = false,
+                    Err(Trap::Hang { limit_ms }) => {
+                        sink::eprintln(&format!(
+                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+                        ));
+                        tla_msg::limits::state().trip(
+                            tla_msg::limits::Kind::Time,
+                            limit_ms.div_ceil(1000).max(1),
+                            limit_ms.div_ceil(1000).max(1),
+                        );
+                        return Err(ValueError::limit());
+                    }
+                    Err(_) => {
+                        plan.report.trapped += 1;
+                        return Ok(false);
+                    }
+                }
+            }
+            if !hashed {
+                plan.successor_fp.clear();
+                plan.successor_fp.reserve(generated);
+                for index in 0..generated {
+                    let row = &plan.out[index * slots..(index + 1) * slots];
+                    let fingerprint = plan
+                        .layout
+                        .fingerprint(&self.checker.tool.fp64, row)
+                        .unwrap_or_else(|error| {
+                            panic!("the flat engine produced a bad state: {error}")
+                        });
+                    plan.successor_fp.push(fingerprint);
+                }
             }
             if let Err(error) = plan
                 .engine

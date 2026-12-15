@@ -5,6 +5,8 @@ mod error;
 mod engine;
 mod expand;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod hash;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod runtime;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod visited;
@@ -15,6 +17,8 @@ pub use error::{MetalError, MetalResult};
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use engine::Metal;
 pub use expand::ExpandKernel;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub use hash::HashKernel;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use runtime::{available, compile_source, prelude, Device};
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]

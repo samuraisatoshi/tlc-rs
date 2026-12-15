@@ -98,6 +98,58 @@ impl NextAdapter<'_> {
             plan.report.trapped += 1;
             return Ok(false);
         }
+        if plan.engine.owns_visited() {
+            if !plan.visited_seeded {
+                let seed = self.checker.fps.fingerprints();
+                if let Err(Trap::Hang { limit_ms }) = plan.engine.seed_visited(&seed) {
+                    sink::eprintln(&format!(
+                        "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+                    ));
+                    tla_msg::limits::state().trip(
+                        tla_msg::limits::Kind::Time,
+                        limit_ms.div_ceil(1000).max(1),
+                        limit_ms.div_ceil(1000).max(1),
+                    );
+                    return Err(ValueError::limit());
+                }
+                plan.visited_seeded = true;
+            }
+            plan.successor_fp.clear();
+            plan.successor_fp.reserve(generated);
+            for index in 0..generated {
+                let row = &plan.out[index * slots..(index + 1) * slots];
+                let fingerprint = plan
+                    .layout
+                    .fingerprint(&self.checker.tool.fp64, row)
+                    .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"));
+                plan.successor_fp.push(fingerprint);
+            }
+            if let Err(error) = plan
+                .engine
+                .filter_new(&plan.successor_fp, &mut plan.successor_new)
+            {
+                match error {
+                    Trap::Hang { limit_ms } => {
+                        sink::eprintln(&format!(
+                            "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
+                        ));
+                        tla_msg::limits::state().trip(
+                            tla_msg::limits::Kind::Time,
+                            limit_ms.div_ceil(1000).max(1),
+                            limit_ms.div_ceil(1000).max(1),
+                        );
+                        return Err(ValueError::limit());
+                    }
+                    _ => {
+                        plan.report.trapped += 1;
+                        return Ok(false);
+                    }
+                }
+            }
+        } else {
+            plan.successor_fp.clear();
+            plan.successor_new.clear();
+        }
         plan.report.flat_states += count as u64;
         let mut by_parent: Vec<Vec<usize>> = vec![Vec::new(); plan.parent_meta.len()];
         for (index, parent) in plan.parents.iter().enumerate() {
@@ -242,11 +294,19 @@ impl NextAdapter<'_> {
                 Ok(())
             };
         }
-        let fingerprint = plan
-            .layout
-            .fingerprint(&self.checker.tool.fp64, &plan.scratch)
-            .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"));
-        if self.checker.fps.put(fingerprint) {
+        let fingerprint = if index < plan.successor_fp.len() {
+            plan.successor_fp[index]
+        } else {
+            plan.layout
+                .fingerprint(&self.checker.tool.fp64, &plan.scratch)
+                .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"))
+        };
+        if plan.engine.owns_visited() {
+            if index < plan.successor_new.len() && !plan.successor_new[index] {
+                return Ok(());
+            }
+            let _ = self.checker.fps.put(fingerprint);
+        } else if self.checker.fps.put(fingerprint) {
             return Ok(());
         }
         let parent = self.current.loc;

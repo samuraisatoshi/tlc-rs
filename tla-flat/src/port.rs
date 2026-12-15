@@ -12,6 +12,24 @@ pub trait Engine {
         false
     }
 
+    fn owns_visited(&self) -> bool {
+        false
+    }
+
+    fn seed_visited(&mut self, _fingerprints: &[u64]) -> Result<(), Trap> {
+        Ok(())
+    }
+
+    fn filter_new(
+        &mut self,
+        fingerprints: &[u64],
+        is_new: &mut Vec<bool>,
+    ) -> Result<(), Trap> {
+        is_new.clear();
+        is_new.resize(fingerprints.len(), true);
+        Ok(())
+    }
+
     fn expand_level(
         &mut self,
         states: &[u64],

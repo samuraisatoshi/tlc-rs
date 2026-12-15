@@ -2,9 +2,11 @@ use tla_flat::{Compiled, Engine, Machine, Trap};
 
 use crate::error::MetalError;
 use crate::expand::ExpandKernel;
+use crate::visited::VisitedTable;
 
 pub struct Metal {
     expand: ExpandKernel,
+    visited: VisitedTable,
     predicates: Vec<Machine>,
     slots: usize,
 }
@@ -12,10 +14,12 @@ pub struct Metal {
 impl Metal {
     pub fn new(compiled: Compiled) -> Result<Metal, String> {
         let expand = ExpandKernel::new(&compiled).map_err(|error| error.to_string())?;
+        let visited = VisitedTable::new(1 << 20).map_err(|error| error.to_string())?;
         let slots = compiled.next.state_slots as usize;
         let predicates = compiled.predicates.into_iter().map(Machine::new).collect();
         Ok(Metal {
             expand,
+            visited,
             predicates,
             slots,
         })
@@ -33,6 +37,31 @@ impl Engine for Metal {
 
     fn prefers_level(&self) -> bool {
         true
+    }
+
+    fn owns_visited(&self) -> bool {
+        true
+    }
+
+    fn seed_visited(&mut self, fingerprints: &[u64]) -> Result<(), Trap> {
+        if fingerprints.is_empty() {
+            return Ok(());
+        }
+        let mut flags = Vec::new();
+        self.visited
+            .insert_batch(fingerprints, &mut flags)
+            .map_err(metal_trap)?;
+        Ok(())
+    }
+
+    fn filter_new(
+        &mut self,
+        fingerprints: &[u64],
+        is_new: &mut Vec<bool>,
+    ) -> Result<(), Trap> {
+        self.visited
+            .insert_batch(fingerprints, is_new)
+            .map_err(metal_trap)
     }
 
     fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, Trap> {

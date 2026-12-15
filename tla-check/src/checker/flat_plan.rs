@@ -87,12 +87,8 @@ impl Checker {
         if choice.kind == EngineKind::Interp {
             return Ok(());
         }
-        if choice.kind == EngineKind::Metal {
-            return Err(if choice.factory.is_none() {
-                "Error: Metal needs tlc-rs-jit on macOS aarch64.".into()
-            } else {
-                "Error: the Metal level search is not ready.".into()
-            });
+        if choice.kind == EngineKind::Metal && choice.factory.is_none() {
+            return Err("Error: Metal needs tlc-rs-jit on macOS aarch64.".into());
         }
         match self.build_flat(choice) {
             Ok(plan) => {
@@ -100,10 +96,12 @@ impl Checker {
                 Ok(())
             }
             Err(_) if tla_msg::limits::stopped() => Ok(()),
-            Err(reasons) if choice.kind == EngineKind::Flat => Err(format!(
-                "Error: the flat engine cannot check this model: {}.",
-                reasons.join("; ")
-            )),
+            Err(reasons) if matches!(choice.kind, EngineKind::Flat | EngineKind::Metal) => {
+                Err(format!(
+                    "Error: the flat engine cannot check this model: {}.",
+                    reasons.join("; ")
+                ))
+            }
             Err(reasons) => {
                 self.flat_refusals = reasons;
                 Ok(())

@@ -138,13 +138,12 @@ fn emit_op(
             out.push_str(&format!("{pad}}} else {{\n"));
             emit_body(out, name, program, els, indent + 1)?;
             out.push_str(&format!("{pad}}}\n"));
-            out.push_str(&format!("{pad}if (__flow == 2) break;\n"));
-            out.push_str(&format!("{pad}if (__flow == 1) {{ __flow = 0; break; }}\n"));
+            out.push_str(&format!("{pad}if (__flow != 0) break;\n"));
         }
         Op::Branch { body } => {
             emit_body(out, name, program, body, indent)?;
             out.push_str(&format!("{pad}if (__flow == 2) break;\n"));
-            out.push_str(&format!("{pad}if (__flow == 1) {{ __flow = 0; break; }}\n"));
+            out.push_str(&format!("{pad}if (__flow == 1) {{ __flow = 0; }}\n"));
         }
         Op::ForBits { var, mask, body } => {
             out.push_str(&format!(

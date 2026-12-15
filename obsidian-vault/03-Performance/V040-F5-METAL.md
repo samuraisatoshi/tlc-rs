@@ -76,7 +76,7 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | Milestone | State |
 | :--- | :--- |
 | M1 crate, emitter, `TLCRS_ENGINE=metal` | Done. Metal compiles the emitted MSL. |
-| M2 expand kernel | In progress. `ExpandKernel` matches `Reference` on a hand program. |
-| M2 level BFS with fingerprints | Open. |
-| M3 checker wiring | Open. Metal still refuses at search start. |
+| M2 expand kernel | Done. `ExpandKernel` matches `Reference`. Skip/Branch flow fixed. |
+| M2 level BFS with fingerprints | Open. One GPU dispatch still expands one host state. |
+| M3 checker wiring | Partial. `TLCRS_ENGINE=metal` uses the flat checker with a Metal `Engine`. |
 | M4 Slow-17 and G3 | Open. |

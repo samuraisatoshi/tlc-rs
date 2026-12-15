@@ -35,7 +35,7 @@ fn metal_expand_matches_the_reference_machine() {
     }
     let compiled = program_add_one();
     let mut reference = Reference::new(compiled.clone());
-    let kernel = ExpandKernel::new(&compiled).expect("kernel");
+    let mut kernel = ExpandKernel::new(&compiled).expect("kernel");
     for state in [0u64, 3, 10] {
         let mut expected = Vec::new();
         let count = reference.successors(&[state], &mut expected).unwrap();

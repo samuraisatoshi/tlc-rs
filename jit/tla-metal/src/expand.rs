@@ -18,7 +18,8 @@ use crate::runtime::{prelude, Device};
 const MAX_SLOTS: u32 = 64;
 const MAX_SCRATCH: u32 = 256;
 const DEFAULT_LEVEL_MS: u64 = 120_000;
-const POLL_MS: u64 = 5;
+const SPIN_BEFORE_SLEEP: u32 = 50_000;
+const SLEEP_US: u64 = 50;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -34,11 +35,25 @@ pub struct Level {
     pub parents: Vec<u32>,
 }
 
+struct Scratch {
+    states: Retained<ProtocolObject<dyn MTLBuffer>>,
+    states_words: usize,
+    next: Retained<ProtocolObject<dyn MTLBuffer>>,
+    next_words: usize,
+    parents: Retained<ProtocolObject<dyn MTLBuffer>>,
+    parents_words: usize,
+    counts: Retained<ProtocolObject<dyn MTLBuffer>>,
+    errors: Retained<ProtocolObject<dyn MTLBuffer>>,
+    args: Retained<ProtocolObject<dyn MTLBuffer>>,
+}
+
 pub struct ExpandKernel {
     device: Device,
+    queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     slots: u32,
     scratch: u32,
     pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    buffers: Option<Scratch>,
 }
 
 impl ExpandKernel {
@@ -49,6 +64,7 @@ impl ExpandKernel {
             ));
         }
         let device = Device::system()?;
+        let queue = device.queue()?;
         let source = expand_source(&compiled.next)?;
         let library = device.compile(&source)?;
         let name = NSString::from_str("expand_level");
@@ -61,9 +77,11 @@ impl ExpandKernel {
             .map_err(|error| MetalError::Compile(error.localizedDescription().to_string()))?;
         Ok(ExpandKernel {
             device,
+            queue,
             slots: compiled.next.state_slots,
             scratch: compiled.next.scratch_slots,
             pipeline,
+            buffers: None,
         })
     }
 
@@ -71,7 +89,7 @@ impl ExpandKernel {
         self.slots as usize
     }
 
-    pub fn expand(&self, states: &[u64], out_cap: usize) -> MetalResult<Level> {
+    pub fn expand(&mut self, states: &[u64], out_cap: usize) -> MetalResult<Level> {
         if !states.len().is_multiple_of(self.slots as usize) {
             return Err(MetalError::Device(
                 "the state buffer length is not a multiple of the slot count".into(),
@@ -88,21 +106,18 @@ impl ExpandKernel {
         let next_words = (out_cap as usize)
             .checked_mul(self.slots as usize)
             .ok_or_else(|| MetalError::Device("the successor buffer is too large".into()))?;
-        let states_buf = self.buffer_words(states.len())?;
-        write_words(&states_buf, states);
-        let next_buf = self.buffer_words(next_words)?;
-        let parents_buf = self.buffer_words(out_cap as usize)?;
-        let counts_buf = self.buffer_words(1)?;
-        write_words(&counts_buf, &[0u64]);
-        let errors_buf = self.buffer_words(1)?;
-        write_words(&errors_buf, &[0u64]);
+        self.ensure_buffers(states.len(), next_words, out_cap as usize)?;
+        let buffers = self.buffers.as_ref().expect("buffers after ensure");
+        write_words(&buffers.states, states);
+        write_words(&buffers.counts, &[0u64]);
+        write_words(&buffers.errors, &[0u64]);
         let args = ExpandArgs {
             n,
             slots: self.slots,
             out_cap,
             scratch: self.scratch,
         };
-        let mut args_words = vec![0u64; std::mem::size_of::<ExpandArgs>().div_ceil(8)];
+        let mut args_words = [0u64; 2];
         unsafe {
             std::ptr::copy_nonoverlapping(
                 (&args as *const ExpandArgs) as *const u8,
@@ -110,10 +125,9 @@ impl ExpandKernel {
                 std::mem::size_of::<ExpandArgs>(),
             );
         }
-        let args_buf = self.buffer_words(args_words.len())?;
-        write_words(&args_buf, &args_words);
-        let queue = self.device.queue()?;
-        let command = queue
+        write_words(&buffers.args, &args_words);
+        let command = self
+            .queue
             .commandBuffer()
             .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
         let encoder = command
@@ -121,12 +135,12 @@ impl ExpandKernel {
             .ok_or_else(|| MetalError::Device("Metal refused a compute encoder".into()))?;
         encoder.setComputePipelineState(&self.pipeline);
         unsafe {
-            encoder.setBuffer_offset_atIndex(Some(&states_buf), 0, 0);
-            encoder.setBuffer_offset_atIndex(Some(&next_buf), 0, 1);
-            encoder.setBuffer_offset_atIndex(Some(&parents_buf), 0, 2);
-            encoder.setBuffer_offset_atIndex(Some(&counts_buf), 0, 3);
-            encoder.setBuffer_offset_atIndex(Some(&errors_buf), 0, 4);
-            encoder.setBuffer_offset_atIndex(Some(&args_buf), 0, 5);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.states), 0, 0);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.next), 0, 1);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.parents), 0, 2);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.counts), 0, 3);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.errors), 0, 4);
+            encoder.setBuffer_offset_atIndex(Some(&buffers.args), 0, 5);
         }
         encoder.dispatchThreads_threadsPerThreadgroup(
             MTLSize {
@@ -143,8 +157,8 @@ impl ExpandKernel {
         encoder.endEncoding();
         command.commit();
         wait_level(&command, level_timeout_ms())?;
-        let counts = read_words(&counts_buf, 1);
-        let errors = read_words(&errors_buf, 1);
+        let counts = read_words(&buffers.counts, 1);
+        let errors = read_words(&buffers.errors, 1);
         let error_bits = errors[0] as u32;
         if error_bits != 0 {
             return Err(MetalError::Device(format!(
@@ -157,14 +171,51 @@ impl ExpandKernel {
                 "the expand kernel wrote past the successor buffer".into(),
             ));
         }
-        let parents = read_words(&parents_buf, written)
+        let parents = read_words(&buffers.parents, written)
             .into_iter()
             .map(|word| word as u32)
             .collect();
         Ok(Level {
-            successors: read_words(&next_buf, written * self.slots as usize),
+            successors: read_words(&buffers.next, written * self.slots as usize),
             parents,
         })
+    }
+
+    fn ensure_buffers(
+        &mut self,
+        states_words: usize,
+        next_words: usize,
+        parents_words: usize,
+    ) -> MetalResult<()> {
+        let need_new = match &self.buffers {
+            None => true,
+            Some(buffers) => {
+                buffers.states_words < states_words
+                    || buffers.next_words < next_words
+                    || buffers.parents_words < parents_words
+            }
+        };
+        if !need_new {
+            return Ok(());
+        }
+        let states = self.buffer_words(states_words.max(1))?;
+        let next = self.buffer_words(next_words.max(1))?;
+        let parents = self.buffer_words(parents_words.max(1))?;
+        let counts = self.buffer_words(1)?;
+        let errors = self.buffer_words(1)?;
+        let args = self.buffer_words(2)?;
+        self.buffers = Some(Scratch {
+            states,
+            states_words: states_words.max(1),
+            next,
+            next_words: next_words.max(1),
+            parents,
+            parents_words: parents_words.max(1),
+            counts,
+            errors,
+            args,
+        });
+        Ok(())
     }
 
     fn buffer_words(&self, words: usize) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
@@ -255,7 +306,8 @@ fn wait_level(
     limit_ms: u64,
 ) -> MetalResult<()> {
     let deadline = Instant::now() + Duration::from_millis(limit_ms);
-    let slice = Duration::from_millis(POLL_MS);
+    let slice = Duration::from_micros(SLEEP_US);
+    let mut spins = 0u32;
     loop {
         match command.status() {
             MTLCommandBufferStatus::Completed => return Ok(()),
@@ -270,7 +322,12 @@ fn wait_level(
                 if Instant::now() >= deadline {
                     return Err(MetalError::Hang { limit_ms });
                 }
-                thread::sleep(slice);
+                spins = spins.saturating_add(1);
+                if spins < SPIN_BEFORE_SLEEP {
+                    std::hint::spin_loop();
+                } else {
+                    thread::sleep(slice);
+                }
             }
         }
     }

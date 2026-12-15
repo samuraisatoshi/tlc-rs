@@ -87,6 +87,13 @@ impl Checker {
         if choice.kind == EngineKind::Interp {
             return Ok(());
         }
+        if choice.kind == EngineKind::Metal {
+            return Err(if choice.factory.is_none() {
+                "Error: Metal needs tlc-rs-jit on macOS aarch64.".into()
+            } else {
+                "Error: the Metal level search is not ready.".into()
+            });
+        }
         match self.build_flat(choice) {
             Ok(plan) => {
                 self.flat = Some(plan);

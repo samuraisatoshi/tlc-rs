@@ -8,12 +8,33 @@ fn jit_engine(compiled: Compiled) -> Result<Box<dyn Engine>, String> {
     Jit::new(compiled).map(|jit| Box::new(jit) as Box<dyn Engine>)
 }
 
+fn metal_missing() -> Option<&'static str> {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        if tla_metal::available() {
+            None
+        } else {
+            Some("no Metal device on this host")
+        }
+    }
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    {
+        Some("the Metal backend needs macOS aarch64")
+    }
+}
+
 fn main() {
     tla_cli::install_engine(jit_engine);
-    let args = std::env::args_os()
+    let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
+    if std::env::var("TLCRS_ENGINE").ok().as_deref() == Some("metal") {
+        if let Some(reason) = metal_missing() {
+            eprintln!("Error: {reason}.");
+            std::process::exit(1);
+        }
+    }
     let code = tla_cli::run(args);
     std::process::exit(code);
 }

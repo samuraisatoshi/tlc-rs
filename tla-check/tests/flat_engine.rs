@@ -353,3 +353,17 @@ fn simulate_mode_refuses_flat_and_clears_stale_engine_report() {
     assert!(matches!(sim.outcome, Outcome::Refused(ref msg) if msg.contains("-simulate")));
     assert!(last_report().is_none());
 }
+
+#[test]
+fn metal_needs_the_jit_binary_or_is_not_ready() {
+    let flat = run("Diamond", EngineKind::Metal);
+    match flat.outcome {
+        Outcome::Refused(message) => {
+            assert!(
+                message.contains("Metal needs tlc-rs-jit") || message.contains("not ready"),
+                "{message}"
+            );
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}

@@ -24,7 +24,7 @@ pub(crate) fn engine_choice(value: Option<&str>) -> Result<EngineChoice, String>
     let kind = match value.filter(|text| !text.is_empty()) {
         None => default,
         Some(text) => EngineKind::parse(text).ok_or_else(|| {
-            format!("{ENV_ENGINE} requires 'interp', 'auto' or 'flat', not '{text}'.")
+            format!("{ENV_ENGINE} requires 'interp', 'auto', 'flat' or 'metal', not '{text}'.")
         })?,
     };
     Ok(EngineChoice { kind, factory })

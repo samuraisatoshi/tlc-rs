@@ -1,22 +1,14 @@
-use std::thread;
-use std::time::{Duration, Instant};
-
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder, MTLCommandQueue,
-    MTLComputeCommandEncoder, MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions,
-    MTLSize,
+    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
+    MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions, MTLSize,
 };
 use tla_value::Fp64;
 
 use crate::error::{MetalError, MetalResult};
-use crate::runtime::{prelude, Device};
-
-const DEFAULT_LEVEL_MS: u64 = 120_000;
-const SPIN_BEFORE_SLEEP: u32 = 50_000;
-const SLEEP_US: u64 = 50;
+use crate::runtime::{level_timeout_ms, prelude, threadgroup_width, wait_level, Device};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -53,6 +45,18 @@ impl FingerprintKernel {
     ) -> MetalResult<FingerprintKernel> {
         let device = Device::system()?;
         let queue = device.queue()?;
+        Self::with_device(device, queue, fp64, ops, blob, max_bytes, slots)
+    }
+
+    pub(crate) fn with_device(
+        device: Device,
+        queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+        fp64: &Fp64,
+        ops: &[u32],
+        blob: &[u8],
+        max_bytes: u32,
+        slots: u32,
+    ) -> MetalResult<FingerprintKernel> {
         let mut source = String::from(prelude());
         source.push_str(FP_SOURCE);
         let library = device.compile(&source)?;
@@ -90,11 +94,7 @@ impl FingerprintKernel {
         })
     }
 
-    pub fn fingerprint(
-        &mut self,
-        states: &[u64],
-        out: &mut Vec<u64>,
-    ) -> MetalResult<()> {
+    pub fn fingerprint(&mut self, states: &[u64], out: &mut Vec<u64>) -> MetalResult<()> {
         out.clear();
         if states.is_empty() {
             return Ok(());
@@ -106,9 +106,37 @@ impl FingerprintKernel {
         }
         let n = states.len() / self.slots as usize;
         self.ensure(states.len(), n)?;
-        let (states_buf, _) = self.states_buf.as_ref().expect("states");
-        let (out_buf, _) = self.out_buf.as_ref().expect("out");
-        write_words(states_buf, states);
+        let states_buf = self.states_buf.as_ref().expect("states").0.clone();
+        write_words(&states_buf, states);
+        let out_buf = self.dispatch(&states_buf, n)?;
+        out.extend_from_slice(&read_words(&out_buf, n));
+        Ok(())
+    }
+
+    pub fn fingerprint_device(
+        &mut self,
+        states: &ProtocolObject<dyn MTLBuffer>,
+        n: usize,
+    ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        if n == 0 {
+            self.ensure(1, 1)?;
+            return Ok(self.out_buf.as_ref().expect("out").0.clone());
+        }
+        self.ensure(n * self.slots as usize, n)?;
+        self.dispatch(states, n)
+    }
+
+    pub(crate) fn encode_device(
+        &mut self,
+        command: &ProtocolObject<dyn MTLCommandBuffer>,
+        states: &ProtocolObject<dyn MTLBuffer>,
+        n: usize,
+    ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        self.ensure(n.max(1) * self.slots as usize, n.max(1))?;
+        let out_buf = self.out_buf.as_ref().expect("out").0.clone();
+        if n == 0 {
+            return Ok(out_buf);
+        }
         let args = FpArgs {
             n: n as u32,
             slots: self.slots,
@@ -117,22 +145,19 @@ impl FingerprintKernel {
             irred: self.irred,
         };
         write_plain(&self.args_buf, &args);
-        let command = self
-            .queue
-            .commandBuffer()
-            .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
         let encoder = command
             .computeCommandEncoder()
             .ok_or_else(|| MetalError::Device("Metal refused a compute encoder".into()))?;
         encoder.setComputePipelineState(&self.pipeline);
         unsafe {
-            encoder.setBuffer_offset_atIndex(Some(states_buf), 0, 0);
-            encoder.setBuffer_offset_atIndex(Some(out_buf), 0, 1);
+            encoder.setBuffer_offset_atIndex(Some(states), 0, 0);
+            encoder.setBuffer_offset_atIndex(Some(&out_buf), 0, 1);
             encoder.setBuffer_offset_atIndex(Some(&self.ops), 0, 2);
             encoder.setBuffer_offset_atIndex(Some(&self.blob), 0, 3);
             encoder.setBuffer_offset_atIndex(Some(&self.tables), 0, 4);
             encoder.setBuffer_offset_atIndex(Some(&self.args_buf), 0, 5);
         }
+        let tg = threadgroup_width(&self.pipeline, n);
         encoder.dispatchThreads_threadsPerThreadgroup(
             MTLSize {
                 width: n,
@@ -140,16 +165,28 @@ impl FingerprintKernel {
                 depth: 1,
             },
             MTLSize {
-                width: 1,
+                width: tg,
                 height: 1,
                 depth: 1,
             },
         );
         encoder.endEncoding();
+        Ok(out_buf)
+    }
+
+    fn dispatch(
+        &mut self,
+        states: &ProtocolObject<dyn MTLBuffer>,
+        n: usize,
+    ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        let command = self
+            .queue
+            .commandBuffer()
+            .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
+        let out_buf = self.encode_device(&command, states, n)?;
         command.commit();
         wait_level(&command, level_timeout_ms())?;
-        out.extend_from_slice(&read_words(out_buf, n));
-        Ok(())
+        Ok(out_buf)
     }
 
     fn ensure(&mut self, state_words: usize, outs: usize) -> MetalResult<()> {
@@ -176,7 +213,10 @@ impl FingerprintKernel {
     }
 }
 
-fn buffer_bytes(device: &Device, bytes: usize) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+fn buffer_bytes(
+    device: &Device,
+    bytes: usize,
+) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
     device
         .raw()
         .newBufferWithLength_options(bytes.max(16), MTLResourceOptions::StorageModeShared)
@@ -220,45 +260,6 @@ fn read_words(buffer: &ProtocolObject<dyn MTLBuffer>, count: usize) -> Vec<u64> 
     unsafe { std::slice::from_raw_parts(ptr, count).to_vec() }
 }
 
-fn level_timeout_ms() -> u64 {
-    match std::env::var("TLCRS_METAL_LEVEL_MS") {
-        Ok(text) => text.parse().unwrap_or(DEFAULT_LEVEL_MS).max(1),
-        Err(_) => DEFAULT_LEVEL_MS,
-    }
-}
-
-fn wait_level(
-    command: &ProtocolObject<dyn MTLCommandBuffer>,
-    limit_ms: u64,
-) -> MetalResult<()> {
-    let deadline = Instant::now() + Duration::from_millis(limit_ms);
-    let slice = Duration::from_micros(SLEEP_US);
-    let mut spins = 0u32;
-    loop {
-        match command.status() {
-            MTLCommandBufferStatus::Completed => return Ok(()),
-            MTLCommandBufferStatus::Error => {
-                let detail = command
-                    .error()
-                    .map(|error| error.localizedDescription().to_string())
-                    .unwrap_or_else(|| "Metal command buffer failed".into());
-                return Err(MetalError::Device(detail));
-            }
-            _ => {
-                if Instant::now() >= deadline {
-                    return Err(MetalError::Hang { limit_ms });
-                }
-                spins = spins.saturating_add(1);
-                if spins < SPIN_BEFORE_SLEEP {
-                    std::hint::spin_loop();
-                } else {
-                    thread::sleep(slice);
-                }
-            }
-        }
-    }
-}
-
 const FP_SOURCE: &str = r#"
 constant uint OP_END = 0u;
 constant uint OP_BYTES = 1u;
@@ -266,9 +267,12 @@ constant uint OP_INT = 2u;
 constant uint OP_BOOL = 3u;
 constant uint OP_ENUM = 4u;
 constant uint OP_SUBSET = 5u;
+constant uint OP_UNION = 6u;
+constant uint OP_SEQ = 7u;
 constant uchar KIND_BOOL = 0;
 constant uchar KIND_INT = 1;
 constant uchar KIND_SET = 5;
+constant uchar KIND_FCN = 9;
 
 struct FpArgs {
     uint n;
@@ -288,35 +292,49 @@ inline ulong slice_n(device const ulong* tables, ulong fp, ulong x, uint n) {
     return out;
 }
 
-inline ulong extend_bytes(
+inline void push_byte(
     device const ulong* tables,
-    ulong fp,
-    thread const uchar* bytes,
-    uint len
+    thread ulong* fp,
+    thread ulong* word,
+    thread uint* fill,
+    uchar b
 ) {
-    uint at = 0u;
-    while (len - at >= 8u) {
-        ulong word = 0ul;
-        for (uint i = 0u; i < 8u; i++) {
-            word |= ((ulong)bytes[at + i]) << (8u * i);
-        }
-        fp = slice_n(tables, fp, word, 8u);
-        at += 8u;
+    *word |= ((ulong)b) << (8u * (*fill));
+    (*fill) += 1u;
+    if (*fill == 8u) {
+        *fp = slice_n(tables, *fp, *word, 8u);
+        *word = 0ul;
+        *fill = 0u;
     }
-    uint rem = len - at;
-    if (rem == 0u) return fp;
-    ulong word = 0ul;
-    for (uint i = 0u; i < rem; i++) {
-        word |= ((ulong)bytes[at + i]) << (8u * i);
-    }
-    return slice_n(tables, fp, word, rem);
 }
 
-inline void emit_bytes(thread uchar* out, thread uint* pos, device const uchar* src, uint off, uint len) {
+inline void push_i32(
+    device const ulong* tables,
+    thread ulong* fp,
+    thread ulong* word,
+    thread uint* fill,
+    uchar kind,
+    int value
+) {
+    push_byte(tables, fp, word, fill, kind);
+    push_byte(tables, fp, word, fill, (uchar)(value & 0xff));
+    push_byte(tables, fp, word, fill, (uchar)((value >> 8) & 0xff));
+    push_byte(tables, fp, word, fill, (uchar)((value >> 16) & 0xff));
+    push_byte(tables, fp, word, fill, (uchar)((value >> 24) & 0xff));
+}
+
+inline void push_blob(
+    device const ulong* tables,
+    thread ulong* fp,
+    thread ulong* word,
+    thread uint* fill,
+    device const uchar* src,
+    uint off,
+    uint len
+) {
     for (uint i = 0u; i < len; i++) {
-        out[*pos + i] = src[off + i];
+        push_byte(tables, fp, word, fill, src[off + i]);
     }
-    *pos += len;
 }
 
 kernel void fingerprint_level(
@@ -329,82 +347,135 @@ kernel void fingerprint_level(
     uint gid [[thread_position_in_grid]]
 ) {
     if (gid >= args.n) return;
-    thread uchar local_out[4096];
-    uint pos = 0u;
+    ulong fp = args.irred;
+    ulong word = 0ul;
+    uint fill = 0u;
     uint cursor = 0u;
+    uint base = 0u;
+    uint sp = 0u;
+    uint ret_cursor[8];
+    uint ret_base[8];
+    uint seq_rem[8];
+    uint seq_idx[8];
+    uint seq_stride[8];
+    uint seq_base[8];
+    uint seq_body[8];
     device const ulong* row = states + gid * args.slots;
     while (true) {
         uint code = ops[cursor];
         cursor += 1u;
-        if (code == OP_END) break;
-        if (code == OP_BYTES) {
+        if (code == OP_END) {
+            if (sp == 0u) break;
+            sp -= 1u;
+            if (seq_rem[sp] > 0u) {
+                push_i32(tables, &fp, &word, &fill, KIND_INT, (int)(seq_idx[sp] + 1u));
+                base = seq_base[sp] + seq_idx[sp] * seq_stride[sp];
+                seq_idx[sp] += 1u;
+                seq_rem[sp] -= 1u;
+                cursor = seq_body[sp];
+                sp += 1u;
+            } else {
+                cursor = ret_cursor[sp];
+                base = ret_base[sp];
+            }
+        } else if (code == OP_BYTES) {
             uint off = ops[cursor];
             uint len = ops[cursor + 1u];
             cursor += 2u;
-            emit_bytes(local_out, &pos, blob, off, len);
+            push_blob(tables, &fp, &word, &fill, blob, off, len);
         } else if (code == OP_INT) {
             uint at = ops[cursor];
             cursor += 1u;
-            int value = (int)(long)row[at];
-            local_out[pos] = KIND_INT;
-            local_out[pos + 1u] = (uchar)(value & 0xff);
-            local_out[pos + 2u] = (uchar)((value >> 8) & 0xff);
-            local_out[pos + 3u] = (uchar)((value >> 16) & 0xff);
-            local_out[pos + 4u] = (uchar)((value >> 24) & 0xff);
-            pos += 5u;
+            push_i32(tables, &fp, &word, &fill, KIND_INT, (int)(long)row[base + at]);
         } else if (code == OP_BOOL) {
             uint at = ops[cursor];
             cursor += 1u;
-            local_out[pos] = KIND_BOOL;
-            local_out[pos + 1u] = row[at] != 0ul ? (uchar)'t' : (uchar)'f';
-            pos += 2u;
+            push_byte(tables, &fp, &word, &fill, KIND_BOOL);
+            push_byte(tables, &fp, &word, &fill, row[base + at] != 0ul ? (uchar)'t' : (uchar)'f');
         } else if (code == OP_ENUM) {
             uint at = ops[cursor];
-            uint base = ops[cursor + 1u];
+            uint blob_base = ops[cursor + 1u];
             uint count = ops[cursor + 2u];
             uint index_off = ops[cursor + 3u];
             cursor += 4u;
-            uint index = (uint)row[at];
+            uint index = (uint)row[base + at];
             if (index >= count) {
                 out[gid] = 0ul;
                 return;
             }
             uint end = *((device const uint*)(blob + index_off) + index);
-            uint start = index == 0u ? base : *((device const uint*)(blob + index_off) + (index - 1u));
-            emit_bytes(local_out, &pos, blob, start, end - start);
+            uint start = index == 0u ? blob_base : *((device const uint*)(blob + index_off) + (index - 1u));
+            push_blob(tables, &fp, &word, &fill, blob, start, end - start);
         } else if (code == OP_SUBSET) {
             uint at = ops[cursor];
             uint count = ops[cursor + 1u];
-            uint base = ops[cursor + 2u];
+            uint blob_base = ops[cursor + 2u];
             uint index_off = ops[cursor + 3u];
             cursor += 4u;
             uint chosen = 0u;
             uint words = (count + 63u) / 64u;
             for (uint w = 0u; w < words; w++) {
-                chosen += popcount(row[at + w]);
+                chosen += popcount(row[base + at + w]);
             }
-            local_out[pos] = KIND_SET;
-            local_out[pos + 1u] = (uchar)(chosen & 0xffu);
-            local_out[pos + 2u] = (uchar)((chosen >> 8) & 0xffu);
-            local_out[pos + 3u] = (uchar)((chosen >> 16) & 0xffu);
-            local_out[pos + 4u] = (uchar)((chosen >> 24) & 0xffu);
-            pos += 5u;
+            push_i32(tables, &fp, &word, &fill, KIND_SET, (int)chosen);
             for (uint i = 0u; i < count; i++) {
-                ulong bit = (row[at + (i / 64u)] >> (i % 64u)) & 1ul;
+                ulong bit = (row[base + at + (i / 64u)] >> (i % 64u)) & 1ul;
                 if (bit == 0ul) continue;
                 uint end = *((device const uint*)(blob + index_off) + i);
-                uint start = i == 0u ? base : *((device const uint*)(blob + index_off) + (i - 1u));
-                emit_bytes(local_out, &pos, blob, start, end - start);
+                uint start = i == 0u ? blob_base : *((device const uint*)(blob + index_off) + (i - 1u));
+                push_blob(tables, &fp, &word, &fill, blob, start, end - start);
+            }
+        } else if (code == OP_UNION) {
+            uint at = ops[cursor];
+            uint count = ops[cursor + 1u];
+            uint table = cursor + 2u;
+            uint after = ops[table + count];
+            uint tag = (uint)row[base + at];
+            if (tag >= count || sp >= 8u) {
+                out[gid] = 0ul;
+                return;
+            }
+            ret_cursor[sp] = after;
+            ret_base[sp] = base;
+            seq_rem[sp] = 0u;
+            sp += 1u;
+            base = base + at + 1u;
+            cursor = ops[table + tag];
+        } else if (code == OP_SEQ) {
+            uint at = ops[cursor];
+            uint cap = ops[cursor + 1u];
+            uint width = ops[cursor + 2u];
+            uint body = ops[cursor + 3u];
+            uint after = ops[cursor + 4u];
+            uint len = (uint)row[base + at];
+            if (len > cap || sp >= 8u) {
+                out[gid] = 0ul;
+                return;
+            }
+            push_i32(tables, &fp, &word, &fill, KIND_FCN, (int)len);
+            if (len == 0u) {
+                cursor = after;
+            } else {
+                push_i32(tables, &fp, &word, &fill, KIND_INT, 1);
+                ret_cursor[sp] = after;
+                ret_base[sp] = base;
+                seq_rem[sp] = len - 1u;
+                seq_idx[sp] = 1u;
+                seq_stride[sp] = width;
+                seq_base[sp] = base + at + 1u;
+                seq_body[sp] = body;
+                sp += 1u;
+                base = base + at + 1u;
+                cursor = body;
             }
         } else {
             out[gid] = 0ul;
             return;
         }
-        if (pos > args.max_bytes) {
-            out[gid] = 0ul;
-            return;
-        }
     }
-    out[gid] = extend_bytes(tables, args.irred, local_out, pos);
+    if (fill > 0u) {
+        fp = slice_n(tables, fp, word, fill);
+    }
+    out[gid] = fp;
 }
 "#;

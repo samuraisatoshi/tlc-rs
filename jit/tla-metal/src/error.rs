@@ -6,6 +6,7 @@ pub enum MetalError {
     Compile(String),
     Device(String),
     Emit(String),
+    Overflow,
     Hang { limit_ms: u64 },
 }
 
@@ -16,6 +17,7 @@ impl fmt::Display for MetalError {
             | MetalError::Compile(text)
             | MetalError::Device(text)
             | MetalError::Emit(text) => out.write_str(text),
+            MetalError::Overflow => out.write_str("the Metal buffer capacity overflowed"),
             MetalError::Hang { limit_ms } => write!(
                 out,
                 "a Metal expand level did not finish within {limit_ms} ms"

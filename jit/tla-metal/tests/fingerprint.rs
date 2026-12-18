@@ -15,8 +15,8 @@ fn metal_fingerprint_matches_host_layout() {
     .expect("layout");
     let (ops, blob, max_bytes) = layout.gpu_fp_program().expect("gpu program");
     let fp64 = Fp64::from_index(0).expect("poly");
-    let mut kernel =
-        FingerprintKernel::new(&fp64, &ops, &blob, max_bytes, layout.slots() as u32).expect("kernel");
+    let mut kernel = FingerprintKernel::new(&fp64, &ops, &blob, max_bytes, layout.slots() as u32)
+        .expect("kernel");
     let mut states = Vec::new();
     let mut expected = Vec::new();
     for x in 0i32..4 {
@@ -28,6 +28,53 @@ fn metal_fingerprint_matches_host_layout() {
             expected.push(layout.fingerprint(&fp64, &row).expect("host fp"));
             states.extend_from_slice(&row);
         }
+    }
+    let mut got = Vec::new();
+    kernel.fingerprint(&states, &mut got).expect("gpu fp");
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn metal_fingerprint_matches_host_union_and_seq() {
+    if !available() {
+        return;
+    }
+    let union_ty = tla_layout::FiniteType::union(vec![
+        tla_layout::FiniteType::int(0, 5),
+        tla_layout::FiniteType::bool(),
+    ])
+    .expect("union");
+    let seq_ty = tla_layout::FiniteType::seq(tla_layout::FiniteType::int(0, 5), 3).expect("seq");
+    let layout = StateLayout::new(vec![
+        (tla_intern::intern("u"), union_ty),
+        (tla_intern::intern("s"), seq_ty),
+    ])
+    .expect("layout");
+    let (ops, blob, max_bytes) = layout.gpu_fp_program().expect("gpu program");
+    let fp64 = Fp64::from_index(0).expect("poly");
+    let mut kernel = FingerprintKernel::new(&fp64, &ops, &blob, max_bytes, layout.slots() as u32)
+        .expect("kernel");
+    let cases = [
+        (Value::Int(0), Value::tuple(vec![])),
+        (Value::Bool(true), Value::tuple(vec![Value::Int(3)])),
+        (
+            Value::Int(4),
+            Value::tuple(vec![Value::Int(1), Value::Int(2), Value::Int(5)]),
+        ),
+        (
+            Value::Bool(false),
+            Value::tuple(vec![Value::Int(0), Value::Int(4)]),
+        ),
+    ];
+    let mut states = Vec::new();
+    let mut expected = Vec::new();
+    for (u, s) in &cases {
+        let mut row = vec![0u64; layout.slots()];
+        layout
+            .encode(&[u.clone(), s.clone()], &mut row)
+            .expect("encode");
+        expected.push(layout.fingerprint(&fp64, &row).expect("host fp"));
+        states.extend_from_slice(&row);
     }
     let mut got = Vec::new();
     kernel.fingerprint(&states, &mut got).expect("gpu fp");

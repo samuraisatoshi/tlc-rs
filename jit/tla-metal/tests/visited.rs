@@ -16,3 +16,27 @@ fn the_visited_table_inserts_once_and_rejects_duplicates() {
     assert_eq!(flags, vec![false, true]);
     assert_eq!(table.len(), 4);
 }
+
+#[test]
+fn the_visited_table_handles_large_parallel_batches_with_duplicates() {
+    if !available() {
+        return;
+    }
+    let mut table = VisitedTable::new(1 << 12).expect("table");
+    let mut batch = Vec::with_capacity(4096);
+    for index in 0..4096u64 {
+        batch.push((index % 128) + 1);
+    }
+    let mut flags = Vec::new();
+    table.insert_batch(&batch, &mut flags).expect("batch");
+    assert_eq!(table.len(), 128);
+    assert_eq!(flags.iter().filter(|flag| **flag).count(), 128);
+    let mut kept: Vec<u64> = batch
+        .iter()
+        .zip(flags.iter())
+        .filter(|(_, flag)| **flag)
+        .map(|(fp, _)| *fp)
+        .collect();
+    kept.sort_unstable();
+    assert_eq!(kept, (1u64..=128).collect::<Vec<_>>());
+}

@@ -1,22 +1,14 @@
-use std::thread;
-use std::time::{Duration, Instant};
-
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder, MTLCommandQueue,
-    MTLComputeCommandEncoder, MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions,
-    MTLSize,
+    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
+    MTLComputePipelineState, MTLDevice, MTLLibrary, MTLResourceOptions, MTLSize,
 };
 use tla_value::Fp64;
 
 use crate::error::{MetalError, MetalResult};
-use crate::runtime::{prelude, Device};
-
-const DEFAULT_LEVEL_MS: u64 = 120_000;
-const SPIN_BEFORE_SLEEP: u32 = 50_000;
-const SLEEP_US: u64 = 50;
+use crate::runtime::{level_timeout_ms, prelude, threadgroup_width, wait_level, Device};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -112,6 +104,7 @@ impl HashKernel {
             encoder.setBuffer_offset_atIndex(Some(&self.tables), 0, 3);
             encoder.setBuffer_offset_atIndex(Some(&self.args_buf), 0, 4);
         }
+        let tg = threadgroup_width(&self.pipeline, n);
         encoder.dispatchThreads_threadsPerThreadgroup(
             MTLSize {
                 width: n,
@@ -119,7 +112,7 @@ impl HashKernel {
                 depth: 1,
             },
             MTLSize {
-                width: 1,
+                width: tg,
                 height: 1,
                 depth: 1,
             },
@@ -163,7 +156,10 @@ impl HashKernel {
     }
 }
 
-fn buffer_bytes(device: &Device, bytes: usize) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+fn buffer_bytes(
+    device: &Device,
+    bytes: usize,
+) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
     device
         .raw()
         .newBufferWithLength_options(bytes.max(16), MTLResourceOptions::StorageModeShared)
@@ -205,45 +201,6 @@ fn write_plain<T>(buffer: &ProtocolObject<dyn MTLBuffer>, value: &T) {
 fn read_words(buffer: &ProtocolObject<dyn MTLBuffer>, count: usize) -> Vec<u64> {
     let ptr = buffer.contents().as_ptr() as *const u64;
     unsafe { std::slice::from_raw_parts(ptr, count).to_vec() }
-}
-
-fn level_timeout_ms() -> u64 {
-    match std::env::var("TLCRS_METAL_LEVEL_MS") {
-        Ok(text) => text.parse().unwrap_or(DEFAULT_LEVEL_MS).max(1),
-        Err(_) => DEFAULT_LEVEL_MS,
-    }
-}
-
-fn wait_level(
-    command: &ProtocolObject<dyn MTLCommandBuffer>,
-    limit_ms: u64,
-) -> MetalResult<()> {
-    let deadline = Instant::now() + Duration::from_millis(limit_ms);
-    let slice = Duration::from_micros(SLEEP_US);
-    let mut spins = 0u32;
-    loop {
-        match command.status() {
-            MTLCommandBufferStatus::Completed => return Ok(()),
-            MTLCommandBufferStatus::Error => {
-                let detail = command
-                    .error()
-                    .map(|error| error.localizedDescription().to_string())
-                    .unwrap_or_else(|| "Metal command buffer failed".into());
-                return Err(MetalError::Device(detail));
-            }
-            _ => {
-                if Instant::now() >= deadline {
-                    return Err(MetalError::Hang { limit_ms });
-                }
-                spins = spins.saturating_add(1);
-                if spins < SPIN_BEFORE_SLEEP {
-                    std::hint::spin_loop();
-                } else {
-                    thread::sleep(slice);
-                }
-            }
-        }
-    }
 }
 
 const HASH_SOURCE: &str = r#"

@@ -1,13 +1,21 @@
+use std::thread;
+use std::time::{Duration, Instant};
+
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLCommandQueue, MTLCompileOptions, MTLCreateSystemDefaultDevice, MTLDevice, MTLLibrary,
-    MTLMathMode,
+    MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLCompileOptions,
+    MTLComputePipelineState, MTLCreateSystemDefaultDevice, MTLDevice, MTLLibrary, MTLMathMode,
 };
 
 use crate::error::{MetalError, MetalResult};
 
+const DEFAULT_LEVEL_MS: u64 = 120_000;
+const SPIN_BEFORE_SLEEP: u32 = 50_000;
+const SLEEP_US: u64 = 50;
+
+#[derive(Clone)]
 pub struct Device {
     raw: Retained<ProtocolObject<dyn MTLDevice>>,
 }
@@ -52,6 +60,53 @@ pub fn compile_source(source: &str) -> MetalResult<()> {
     let device = Device::system()?;
     let _ = device.compile(source)?;
     Ok(())
+}
+
+pub(crate) fn level_timeout_ms() -> u64 {
+    match std::env::var("TLCRS_METAL_LEVEL_MS") {
+        Ok(text) => text.parse().unwrap_or(DEFAULT_LEVEL_MS).max(1),
+        Err(_) => DEFAULT_LEVEL_MS,
+    }
+}
+
+pub(crate) fn threadgroup_width(
+    pipeline: &ProtocolObject<dyn MTLComputePipelineState>,
+    n: usize,
+) -> usize {
+    let max = pipeline.maxTotalThreadsPerThreadgroup().clamp(1, 256);
+    max.min(n.max(1))
+}
+
+pub(crate) fn wait_level(
+    command: &ProtocolObject<dyn MTLCommandBuffer>,
+    limit_ms: u64,
+) -> MetalResult<()> {
+    let deadline = Instant::now() + Duration::from_millis(limit_ms);
+    let slice = Duration::from_micros(SLEEP_US);
+    let mut spins = 0u32;
+    loop {
+        match command.status() {
+            MTLCommandBufferStatus::Completed => return Ok(()),
+            MTLCommandBufferStatus::Error => {
+                let detail = command
+                    .error()
+                    .map(|error| error.localizedDescription().to_string())
+                    .unwrap_or_else(|| "Metal command buffer failed".into());
+                return Err(MetalError::Device(detail));
+            }
+            _ => {
+                if Instant::now() >= deadline {
+                    return Err(MetalError::Hang { limit_ms });
+                }
+                spins = spins.saturating_add(1);
+                if spins < SPIN_BEFORE_SLEEP {
+                    std::hint::spin_loop();
+                } else {
+                    thread::sleep(slice);
+                }
+            }
+        }
+    }
 }
 
 pub fn prelude() -> &'static str {

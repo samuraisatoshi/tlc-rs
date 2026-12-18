@@ -6,6 +6,7 @@ use tla_layout::StateLayout;
 
 use super::Checker;
 use crate::engine::{self, EngineChoice, EngineFactory, EngineKind, EngineReport};
+use crate::store::{FingerprintSet, PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT};
 
 const LAYOUT_SAMPLE: usize = 4096;
 
@@ -24,6 +25,11 @@ pub(crate) struct FlatPlan {
     pub successor_fp: Vec<u64>,
     pub successor_new: Vec<bool>,
     pub visited_seeded: bool,
+    pub visited_unsynced: bool,
+    pub parent_counts: Vec<u32>,
+    pub parent_offsets: Vec<u32>,
+    pub parent_order: Vec<u32>,
+    pub fp_prepared: bool,
     pub constraints: usize,
     pub compiled: Compiled,
     pub factory: Option<EngineFactory>,
@@ -85,6 +91,11 @@ impl Checker {
             successor_fp: Vec::new(),
             successor_new: Vec::new(),
             visited_seeded: false,
+            visited_unsynced: false,
+            parent_counts: Vec::new(),
+            parent_offsets: Vec::new(),
+            parent_order: Vec::new(),
+            fp_prepared: false,
             constraints: self.tool.flat_constraint_count(),
             compiled,
             factory: choice.factory,
@@ -143,6 +154,20 @@ impl Checker {
             .unwrap_or_else(|error| panic!("the flat queue holds a bad row: {error}"));
         current.state = Arc::new(StateMut::from_values(values));
         plan.row_live = false;
+    }
+
+    pub(crate) fn sync_flat_visited(&mut self) {
+        let Some(plan) = self.flat.as_mut() else {
+            return;
+        };
+        if !plan.visited_unsynced {
+            return;
+        }
+        let shards = self
+            .trace
+            .collect_fp_shards(PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT);
+        self.fps = FingerprintSet::from_unsorted_shards(shards, self.trace.len());
+        plan.visited_unsynced = false;
     }
 
     pub(crate) fn finish_flat(&mut self) {

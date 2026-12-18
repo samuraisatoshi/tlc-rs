@@ -1,8 +1,16 @@
-use tla_flat::{Addr, BinOp, Op, Program, Region, UnOp};
+use tla_flat::{Addr, BinOp, Op, Program, Reg, Region, UnOp};
 
 use crate::error::{MetalError, MetalResult};
 
 pub fn emit_program(name: &str, program: &Program) -> MetalResult<String> {
+    emit_inner(name, program, false)
+}
+
+pub fn emit_predicate(name: &str, program: &Program) -> MetalResult<String> {
+    emit_inner(name, program, true)
+}
+
+fn emit_inner(name: &str, program: &Program, is_pred: bool) -> MetalResult<String> {
     if !is_ident(name) {
         return Err(MetalError::Emit(format!("bad program name '{name}'")));
     }
@@ -34,13 +42,19 @@ pub fn emit_program(name: &str, program: &Program) -> MetalResult<String> {
         }
     }
     out.push_str("};\n\n");
-    out.push_str(&format!(
-        "inline ulong {name}_run(thread const ulong* state, thread ulong* next, thread ulong* scratch, thread ulong* out, thread uint* emitted, uint out_cap) {{\n"
-    ));
+    if is_pred {
+        out.push_str(&format!(
+            "inline ulong {name}_eval(thread const ulong* state, thread ulong* scratch) {{\n"
+        ));
+    } else {
+        out.push_str(&format!(
+            "inline ulong {name}_run(thread const ulong* state, thread ulong* next, thread ulong* scratch, device ulong* out, device uint* parents, device atomic_uint* counts, uint gid, thread uint* emitted, uint out_cap) {{\n"
+        ));
+    }
     out.push_str(&format!(
         "    long regs[{name}_REGS];\n    for (uint i = 0; i < {name}_REGS; i++) regs[i] = 0;\n    int __flow = 0;\n"
     ));
-    emit_body(&mut out, name, program, &program.body, 1)?;
+    emit_body(&mut out, name, program, &program.body, 1, is_pred)?;
     match program.result {
         Some(reg) => out.push_str(&format!("    return (ulong)regs[{reg}];\n")),
         None => out.push_str("    return 0ul;\n"),
@@ -55,11 +69,12 @@ fn emit_body(
     program: &Program,
     body: &[Op],
     indent: usize,
+    is_pred: bool,
 ) -> MetalResult<()> {
     let pad = "    ".repeat(indent);
     out.push_str(&format!("{pad}do {{\n"));
     for op in body {
-        emit_op(out, name, program, op, indent + 1)?;
+        emit_op(out, name, program, op, indent + 1, is_pred)?;
         out.push_str(&format!(
             "{}if (__flow != 0) break;\n",
             "    ".repeat(indent + 1)
@@ -69,29 +84,36 @@ fn emit_body(
     Ok(())
 }
 
+fn emit_loop_tail(out: &mut String, pad: &str) {
+    out.push_str(&format!(
+        "{pad}    if (__flow == 2) {{ __flow = 0; break; }}\n"
+    ));
+    out.push_str(&format!("{pad}    if (__flow == 1) {{ __flow = 0; }}\n"));
+    out.push_str(&format!("{pad}}}\n"));
+}
+
 fn emit_op(
     out: &mut String,
     name: &str,
     program: &Program,
     op: &Op,
     indent: usize,
+    is_pred: bool,
 ) -> MetalResult<()> {
     let pad = "    ".repeat(indent);
     match op {
-        Op::Const { dst, value } => {
-            out.push_str(&format!("{pad}regs[{dst}] = {value}ll;\n"));
-        }
+        Op::Const { dst, value } => out.push_str(&format!("{pad}regs[{dst}] = {value}ll;\n")),
         Op::Load { dst, addr } => {
-            let src = load_expr(name, addr)?;
+            let src = load_expr(name, addr, is_pred)?;
             out.push_str(&format!("{pad}regs[{dst}] = (long)({src});\n"));
         }
         Op::Store { addr, src } => {
-            let dst = store_lvalue(name, addr)?;
+            let dst = store_lvalue(name, addr, is_pred)?;
             out.push_str(&format!("{pad}{dst} = (ulong)regs[{src}];\n"));
         }
         Op::Copy { dst, src, len } => {
-            let from = region_ptr(name, src.region, false)?;
-            let to = region_ptr(name, dst.region, true)?;
+            let from = region_ptr(name, src.region, false, is_pred)?;
+            let to = region_ptr(name, dst.region, true, is_pred)?;
             let from_index = index_expr(src);
             let to_index = index_expr(dst);
             out.push_str(&format!(
@@ -114,19 +136,13 @@ fn emit_op(
                 "{pad}regs[{dst}] = regs[{cond}] != 0 ? regs[{then}] : regs[{els}];\n"
             ));
         }
-        Op::Skip { cond } => {
-            out.push_str(&format!(
-                "{pad}if (regs[{cond}] == 0) {{ __flow = 1; break; }}\n"
-            ));
-        }
-        Op::Break { cond } => {
-            out.push_str(&format!(
-                "{pad}if (regs[{cond}] != 0) {{ __flow = 2; break; }}\n"
-            ));
-        }
-        Op::Trap { code } => {
-            out.push_str(&format!("{pad}return 0x80000000ul | {code}ul;\n"));
-        }
+        Op::Skip { cond } => out.push_str(&format!(
+            "{pad}if (regs[{cond}] == 0) {{ __flow = 1; break; }}\n"
+        )),
+        Op::Break { cond } => out.push_str(&format!(
+            "{pad}if (regs[{cond}] != 0) {{ __flow = 2; break; }}\n"
+        )),
+        Op::Trap { code } => out.push_str(&format!("{pad}return 0x80000000ul | {code}ul;\n")),
         Op::TrapIf { cond, code } => {
             out.push_str(&format!(
                 "{pad}if (regs[{cond}] != 0) return 0x80000000ul | {code}ul;\n"
@@ -134,66 +150,77 @@ fn emit_op(
         }
         Op::If { cond, then, els } => {
             out.push_str(&format!("{pad}if (regs[{cond}] != 0) {{\n"));
-            emit_body(out, name, program, then, indent + 1)?;
+            emit_body(out, name, program, then, indent + 1, is_pred)?;
             out.push_str(&format!("{pad}}} else {{\n"));
-            emit_body(out, name, program, els, indent + 1)?;
-            out.push_str(&format!("{pad}}}\n"));
-            out.push_str(&format!("{pad}if (__flow != 0) break;\n"));
+            emit_body(out, name, program, els, indent + 1, is_pred)?;
+            out.push_str(&format!("{pad}}}\n{pad}if (__flow != 0) break;\n"));
         }
         Op::Branch { body } => {
-            emit_body(out, name, program, body, indent)?;
-            out.push_str(&format!("{pad}if (__flow == 2) break;\n"));
-            out.push_str(&format!("{pad}if (__flow == 1) {{ __flow = 0; }}\n"));
+            emit_body(out, name, program, body, indent, is_pred)?;
+            out.push_str(&format!(
+                "{pad}if (__flow == 2) break;\n{pad}if (__flow == 1) {{ __flow = 0; }}\n"
+            ));
         }
         Op::ForBits { var, mask, body } => {
             out.push_str(&format!(
-                "{pad}for (ulong __m = (ulong)regs[{mask}]; __m != 0; __m &= __m - 1ul) {{\n"
+                "{pad}for (ulong __m = (ulong)regs[{mask}]; __m != 0; __m &= __m - 1ul) {{\n{pad}    regs[{var}] = (long)ctz(__m);\n"
             ));
-            out.push_str(&format!("{pad}    regs[{var}] = (long)ctz(__m);\n"));
-            emit_body(out, name, program, body, indent + 1)?;
-            out.push_str(&format!(
-                "{pad}    if (__flow == 2) {{ __flow = 0; break; }}\n"
-            ));
-            out.push_str(&format!("{pad}    if (__flow == 1) {{ __flow = 0; }}\n"));
-            out.push_str(&format!("{pad}}}\n"));
+            emit_body(out, name, program, body, indent + 1, is_pred)?;
+            emit_loop_tail(out, &pad);
         }
         Op::ForRange {
             var,
             low,
             high,
             body,
-        } => {
-            out.push_str(&format!(
-                "{pad}for (long __i = regs[{low}]; __i <= regs[{high}]; __i++) {{\n"
-            ));
-            out.push_str(&format!("{pad}    regs[{var}] = __i;\n"));
-            emit_body(out, name, program, body, indent + 1)?;
-            out.push_str(&format!(
-                "{pad}    if (__flow == 2) {{ __flow = 0; break; }}\n"
-            ));
-            out.push_str(&format!("{pad}    if (__flow == 1) {{ __flow = 0; }}\n"));
-            out.push_str(&format!("{pad}}}\n"));
+        } => emit_for_range(out, name, program, *var, *low, *high, body, indent, is_pred)?,
+        Op::Emit if is_pred => {
+            return Err(MetalError::Emit("predicates cannot emit states".into()))
         }
         Op::Emit => {
             out.push_str(&format!(
-                "{pad}if (*emitted >= out_cap) return 0x80000000ul | 2ul;\n"
+                "{pad}uint __at = atomic_fetch_add_explicit(counts, 1u, memory_order_relaxed);\n"
             ));
             out.push_str(&format!(
-                "{pad}for (uint i = 0; i < {name}_STATE; i++) out[(*emitted) * {name}_STATE + i] = next[i];\n"
+                "{pad}if (__at >= out_cap) return 0x80000000ul | 2ul;\n"
             ));
+            out.push_str(&format!("{pad}parents[__at] = gid;\n"));
+            out.push_str(&format!("{pad}for (uint i = 0; i < {name}_STATE; i++) out[__at * {name}_STATE + i] = next[i];\n"));
             out.push_str(&format!("{pad}(*emitted)++;\n"));
         }
     }
     Ok(())
 }
 
-fn load_expr(name: &str, addr: &Addr) -> MetalResult<String> {
-    let base = region_ptr(name, addr.region, false)?;
+#[allow(clippy::too_many_arguments)]
+fn emit_for_range(
+    out: &mut String,
+    name: &str,
+    program: &Program,
+    var: Reg,
+    low: Reg,
+    high: Reg,
+    body: &[Op],
+    indent: usize,
+    is_pred: bool,
+) -> MetalResult<()> {
+    let pad = "    ".repeat(indent);
+    out.push_str(&format!(
+        "{pad}for (long __i = regs[{low}]; __i <= regs[{high}]; __i++) {{\n"
+    ));
+    out.push_str(&format!("{pad}    regs[{var}] = __i;\n"));
+    emit_body(out, name, program, body, indent + 1, is_pred)?;
+    emit_loop_tail(out, &pad);
+    Ok(())
+}
+
+fn load_expr(name: &str, addr: &Addr, is_pred: bool) -> MetalResult<String> {
+    let base = region_ptr(name, addr.region, false, is_pred)?;
     Ok(format!("{base}[{}]", index_expr(addr)))
 }
 
-fn store_lvalue(name: &str, addr: &Addr) -> MetalResult<String> {
-    let base = region_ptr(name, addr.region, true)?;
+fn store_lvalue(name: &str, addr: &Addr, is_pred: bool) -> MetalResult<String> {
+    let base = region_ptr(name, addr.region, true, is_pred)?;
     Ok(format!("{base}[{}]", index_expr(addr)))
 }
 
@@ -204,10 +231,11 @@ fn index_expr(addr: &Addr) -> String {
     }
 }
 
-fn region_ptr(name: &str, region: Region, store: bool) -> MetalResult<String> {
+fn region_ptr(name: &str, region: Region, store: bool, is_pred: bool) -> MetalResult<String> {
     match region {
         Region::State if store => Err(MetalError::Emit("cannot store into state".into())),
         Region::State => Ok("state".into()),
+        Region::Next if is_pred => Err(MetalError::Emit("predicates cannot access next".into())),
         Region::Next => Ok("next".into()),
         Region::Scratch => Ok("scratch".into()),
         Region::Const if store => Err(MetalError::Emit("cannot store into const".into())),

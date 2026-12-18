@@ -2,6 +2,12 @@ use crate::error::Trap;
 use crate::ir::Program;
 use crate::machine::Machine;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FilteredLevel {
+    pub kept: usize,
+    pub invariants_ok: bool,
+}
+
 pub trait Engine {
     fn name(&self) -> &str;
     fn slots(&self) -> usize;
@@ -20,11 +26,7 @@ pub trait Engine {
         Ok(())
     }
 
-    fn filter_new(
-        &mut self,
-        fingerprints: &[u64],
-        is_new: &mut Vec<bool>,
-    ) -> Result<(), Trap> {
+    fn filter_new(&mut self, fingerprints: &[u64], is_new: &mut Vec<bool>) -> Result<(), Trap> {
         is_new.clear();
         is_new.resize(fingerprints.len(), true);
         Ok(())
@@ -55,11 +57,7 @@ pub trait Engine {
         Ok(())
     }
 
-    fn fingerprint_level(
-        &mut self,
-        _states: &[u64],
-        _out: &mut Vec<u64>,
-    ) -> Result<bool, Trap> {
+    fn fingerprint_level(&mut self, _states: &[u64], _out: &mut Vec<u64>) -> Result<bool, Trap> {
         Ok(false)
     }
 
@@ -88,6 +86,17 @@ pub trait Engine {
             total += count;
         }
         Ok(total)
+    }
+
+    fn expand_filter_level(
+        &mut self,
+        _states: &[u64],
+        _out: &mut Vec<u64>,
+        _parents: &mut Vec<u32>,
+        _fingerprints: &mut Vec<u64>,
+        _parent_counts: &mut Vec<u32>,
+    ) -> Result<Option<FilteredLevel>, Trap> {
+        Ok(None)
     }
 }
 

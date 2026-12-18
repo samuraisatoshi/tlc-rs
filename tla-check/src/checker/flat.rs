@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use tla_eval::state::{State, StateMut};
-use tla_flat::Trap;
-use tla_msg::{ec, sink};
+use tla_msg::sink;
 use tla_value::error::VResult;
 use tla_value::ValueError;
 
@@ -20,250 +19,7 @@ impl NextAdapter<'_> {
         result
     }
 
-    pub(super) fn flat_level_batch(&mut self) -> VResult<bool> {
-        let Some(mut plan) = self.checker.flat.take() else {
-            return Ok(false);
-        };
-        let result = self.flat_level(&mut plan);
-        self.checker.flat = Some(plan);
-        result
-    }
-
-    fn flat_level(&mut self, plan: &mut FlatPlan) -> VResult<bool> {
-        const BATCH: usize = 1 << 14;
-        let slots = plan.layout.slots();
-        let mut encode_failed = false;
-        let count = {
-            let layout = &plan.layout;
-            let frontier = &mut plan.frontier;
-            let parents = &mut plan.parent_meta;
-            self.checker.queue.take_level_batch(BATCH, frontier, parents, |entry, out| {
-                let mut values = Vec::with_capacity(slots);
-                for value in entry.state.values() {
-                    let Some(value) = value else {
-                        encode_failed = true;
-                        return false;
-                    };
-                    values.push(value);
-                }
-                let start = out.len();
-                out.resize(start + slots, 0);
-                if layout.encode(&values, &mut out[start..]).is_err() {
-                    encode_failed = true;
-                    out.truncate(start);
-                    return false;
-                }
-                true
-            })
-        };
-        if count == 0 {
-            return Ok(false);
-        }
-        if encode_failed && plan.frontier.is_empty() {
-            plan.report.outside_layout += 1;
-            return Ok(false);
-        }
-        plan.out.clear();
-        plan.parents.clear();
-        let generated = match plan
-            .engine
-            .expand_level(&plan.frontier, &mut plan.out, &mut plan.parents)
-        {
-            Ok(n) => n,
-            Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
-            Err(_) => {
-                plan.report.trapped += 1;
-                for (index, (loc, fingerprint, level)) in plan.parent_meta.iter().enumerate() {
-                    let row = &plan.frontier[index * slots..(index + 1) * slots];
-                    self.checker
-                        .queue
-                        .enqueue_slots(*loc, *fingerprint, *level, row);
-                }
-                return Ok(false);
-            }
-        };
-        assert_eq!(plan.parents.len(), generated);
-        assert_eq!(plan.out.len(), generated * slots);
-        if !self.flat_in_model(plan, generated, slots) {
-            plan.report.trapped += 1;
-            return Ok(false);
-        }
-        if plan.engine.owns_visited() {
-            if !plan.visited_seeded {
-                let seed = self.checker.fps.fingerprints();
-                if let Err(Trap::Hang { limit_ms }) = plan.engine.seed_visited(&seed) {
-                    return self.metal_hang(limit_ms);
-                }
-                plan.visited_seeded = true;
-            }
-            plan.successor_fp.clear();
-            let tables: Vec<u64> = self
-                .checker
-                .tool
-                .fp64
-                .byte_tables()
-                .iter()
-                .flatten()
-                .copied()
-                .collect();
-            let irred = self.checker.tool.fp64.irred_poly();
-            if let Some((ops, blob, max_bytes)) = plan.layout.gpu_fp_program() {
-                if let Err(error) = plan.engine.prepare_fp_program(
-                    &ops,
-                    &blob,
-                    max_bytes,
-                    slots as u32,
-                    irred,
-                    &tables,
-                ) {
-                    if let Trap::Hang { limit_ms } = error {
-                        return self.metal_hang(limit_ms);
-                    }
-                    plan.report.trapped += 1;
-                    return Ok(false);
-                }
-            }
-            let mut hashed = match plan
-                .engine
-                .fingerprint_level(&plan.out[..generated * slots], &mut plan.successor_fp)
-            {
-                Ok(true) => plan.successor_fp.len() == generated,
-                Ok(false) => false,
-                Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
-                Err(_) => {
-                    plan.report.trapped += 1;
-                    return Ok(false);
-                }
-            };
-            if !hashed {
-                if let Err(error) = plan.engine.prepare_hash(irred, &tables) {
-                    if let Trap::Hang { limit_ms } = error {
-                        return self.metal_hang(limit_ms);
-                    }
-                    plan.report.trapped += 1;
-                    return Ok(false);
-                }
-                let mut bytes = Vec::new();
-                let mut offsets = vec![0u32];
-                for index in 0..generated {
-                    let row = &plan.out[index * slots..(index + 1) * slots];
-                    match plan.layout.fingerprint_bytes(row, &mut bytes) {
-                        Ok(()) => offsets.push(bytes.len() as u32),
-                        Err(_) => {
-                            hashed = false;
-                            offsets.clear();
-                            break;
-                        }
-                    }
-                }
-                if offsets.len() == generated + 1 {
-                    match plan
-                        .engine
-                        .hash_bytes(&bytes, &offsets, &mut plan.successor_fp)
-                    {
-                        Ok(true) => hashed = true,
-                        Ok(false) => hashed = false,
-                        Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
-                        Err(_) => {
-                            plan.report.trapped += 1;
-                            return Ok(false);
-                        }
-                    }
-                }
-            }
-            if !hashed {
-                plan.successor_fp.clear();
-                plan.successor_fp.reserve(generated);
-                for index in 0..generated {
-                    let row = &plan.out[index * slots..(index + 1) * slots];
-                    let fingerprint = plan
-                        .layout
-                        .fingerprint(&self.checker.tool.fp64, row)
-                        .unwrap_or_else(|error| {
-                            panic!("the flat engine produced a bad state: {error}")
-                        });
-                    plan.successor_fp.push(fingerprint);
-                }
-            }
-            if let Err(error) = plan
-                .engine
-                .filter_new(&plan.successor_fp, &mut plan.successor_new)
-            {
-                match error {
-                    Trap::Hang { limit_ms } => return self.metal_hang(limit_ms),
-                    _ => {
-                        plan.report.trapped += 1;
-                        return Ok(false);
-                    }
-                }
-            }
-        } else {
-            plan.successor_fp.clear();
-            plan.successor_new.clear();
-        }
-        plan.report.flat_states += count as u64;
-        let mut by_parent: Vec<Vec<usize>> = vec![Vec::new(); plan.parent_meta.len()];
-        for (index, parent) in plan.parents.iter().enumerate() {
-            by_parent[*parent as usize].push(index);
-        }
-        for parent in 0..plan.parent_meta.len() {
-            let (loc, fingerprint, level) = plan.parent_meta[parent];
-            plan.row.clear();
-            plan.row
-                .extend_from_slice(&plan.frontier[parent * slots..(parent + 1) * slots]);
-            let values = plan
-                .layout
-                .decode(&plan.row)
-                .unwrap_or_else(|error| panic!("the flat frontier holds a bad row: {error}"));
-            self.current = Entry {
-                state: Arc::new(StateMut::from_values(values)),
-                loc,
-                fingerprint,
-                level,
-            };
-            plan.row_live = true;
-            self.checker.unseen_successors = 0;
-            for &index in &by_parent[parent] {
-                self.checker.generated += 1;
-                if let Err(error) = self.guard(|this| this.flat_successor(plan, index, slots)) {
-                    for rest in (parent + 1)..plan.parent_meta.len() {
-                        let (loc, fingerprint, level) = plan.parent_meta[rest];
-                        let row = &plan.frontier[rest * slots..(rest + 1) * slots];
-                        self.checker
-                            .queue
-                            .enqueue_slots(loc, fingerprint, level, row);
-                    }
-                    return Err(error);
-                }
-            }
-            self.checker
-                .outdegree
-                .add_sample(self.checker.unseen_successors);
-            self.checker.unseen_successors = 0;
-            if by_parent[parent].is_empty() && self.checker.check_deadlock {
-                if let Err(error) = self.checker.do_next_set_err(
-                    &self.current,
-                    None,
-                    ec::TLC_DEADLOCK_REACHED,
-                    None,
-                ) {
-                    panic!("the deadlock trace could not be rebuilt: {}", error.message);
-                }
-                for rest in (parent + 1)..plan.parent_meta.len() {
-                    let (loc, fingerprint, level) = plan.parent_meta[rest];
-                    let row = &plan.frontier[rest * slots..(rest + 1) * slots];
-                    self.checker
-                        .queue
-                        .enqueue_slots(loc, fingerprint, level, row);
-                }
-                return Ok(true);
-            }
-        }
-        Ok(true)
-    }
-
-
-    fn metal_hang(&self, limit_ms: u64) -> VResult<bool> {
+    pub(super) fn metal_hang(&self, limit_ms: u64) -> VResult<bool> {
         sink::eprintln(&format!(
             "Error: tlc-rs stopped: a Metal expand level did not finish within {limit_ms} ms."
         ));
@@ -276,6 +32,8 @@ impl NextAdapter<'_> {
     }
 
     fn flat_run(&mut self, plan: &mut FlatPlan) -> VResult<bool> {
+        plan.successor_fp.clear();
+        plan.successor_new.clear();
         let slots = plan.layout.slots();
         let Some(count) = self.flat_successors(plan, slots) else {
             plan.report.interpreted_states += 1;
@@ -324,7 +82,12 @@ impl NextAdapter<'_> {
         }
     }
 
-    fn flat_in_model(&mut self, plan: &mut FlatPlan, count: usize, slots: usize) -> bool {
+    pub(super) fn flat_in_model(
+        &mut self,
+        plan: &mut FlatPlan,
+        count: usize,
+        slots: usize,
+    ) -> bool {
         plan.model.clear();
         let base = self.checker.invariants.len();
         for index in 0..count {
@@ -345,11 +108,16 @@ impl NextAdapter<'_> {
         true
     }
 
-    fn flat_successor(&mut self, plan: &mut FlatPlan, index: usize, slots: usize) -> VResult<()> {
+    pub(super) fn flat_successor(
+        &mut self,
+        plan: &mut FlatPlan,
+        index: usize,
+        slots: usize,
+    ) -> VResult<()> {
         plan.scratch.clear();
         plan.scratch
             .extend_from_slice(&plan.out[index * slots..(index + 1) * slots]);
-        if !plan.model[index] {
+        if plan.constraints > 0 && !plan.model[index] {
             self.checker.publish();
             return if self.flat_invariants_fail(plan)? {
                 Err(ValueError::stop())
@@ -364,13 +132,17 @@ impl NextAdapter<'_> {
                 .fingerprint(&self.checker.tool.fp64, &plan.scratch)
                 .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"))
         };
-        if plan.engine.owns_visited() {
-            if index < plan.successor_new.len() && !plan.successor_new[index] {
-                return Ok(());
-            }
-            let _ = self.checker.fps.put(fingerprint);
-        } else if self.checker.fps.put(fingerprint) {
+        if plan.engine.owns_visited()
+            && index < plan.successor_new.len()
+            && !plan.successor_new[index]
+        {
             return Ok(());
+        }
+        if self.checker.fps.put(fingerprint) {
+            return Ok(());
+        }
+        if plan.engine.owns_visited() && plan.successor_new.is_empty() {
+            let _ = plan.engine.seed_visited(&[fingerprint]);
         }
         let parent = self.current.loc;
         let location = self.checker.trace.write_successor(parent, fingerprint);
@@ -423,7 +195,7 @@ impl NextAdapter<'_> {
         Ok(found)
     }
 
-    fn real_entry(&self, plan: &FlatPlan) -> Entry {
+    pub(super) fn real_entry(&self, plan: &FlatPlan) -> Entry {
         let mut entry = self.current.clone();
         if plan.row_live {
             let values = plan

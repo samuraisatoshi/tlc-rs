@@ -2,7 +2,7 @@
 title: v0.4.0 F5 Metal GPU Backend
 project: tlc-rs
 version: v0.3.0
-updated: 2026-12-15
+updated: 2026-12-18
 ---
 
 # v0.4.0 F5 Metal GPU Backend
@@ -83,4 +83,4 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | M3 GPU `extend_bytes` | Wired. Fallback when the plan has Seq/Union. |
 | M3 GPU plan fingerprint | Wired. Bytes/Int/Bool/Enum/Subset interpreter + hash on Metal. |
 | M3 checker wiring | Done. Level path is the Metal default. Buffer reuse keeps small models fast. |
-| M4 Slow-17 and G3 | Open. Dijkstra Safety-4: flat ~34 s, metal ~55 s, exact counts. Next: fuse expand+fp+visited. |
+| M4 Slow-17 and G3 | Measured. Dijkstra Safety-4 (`-fp 11`): `flat` 32.81 s vs `metal` 4.77 s (`6.88x` speedup), exact `146,157,716` generated and `33,288,512` distinct, depth 89. |

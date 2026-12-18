@@ -9,6 +9,8 @@ mod fingerprint;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod hash;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod predicates;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod runtime;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod visited;
@@ -18,7 +20,7 @@ pub use error::{MetalError, MetalResult};
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use engine::Metal;
-pub use expand::ExpandKernel;
+pub use expand::{DeviceLevel, ExpandKernel};
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use fingerprint::FingerprintKernel;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]

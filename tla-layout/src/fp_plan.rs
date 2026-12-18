@@ -302,6 +302,9 @@ pub(crate) const GPU_OP_INT: u32 = 2;
 pub(crate) const GPU_OP_BOOL: u32 = 3;
 pub(crate) const GPU_OP_ENUM: u32 = 4;
 pub(crate) const GPU_OP_SUBSET: u32 = 5;
+pub(crate) const GPU_OP_UNION: u32 = 6;
+pub(crate) const GPU_OP_SEQ: u32 = 7;
+const GPU_MAX_DEPTH: usize = 8;
 
 pub(crate) struct GpuProgram {
     pub ops: Vec<u32>,
@@ -317,7 +320,7 @@ impl Plan {
     pub(crate) fn to_gpu(&self) -> Option<GpuProgram> {
         let mut ops = Vec::new();
         let mut blob = Vec::new();
-        self.encode_gpu(&mut ops, &mut blob)?;
+        self.encode_gpu(&mut ops, &mut blob, 0)?;
         ops.push(GPU_OP_END);
         Some(GpuProgram {
             ops,
@@ -326,7 +329,7 @@ impl Plan {
         })
     }
 
-    fn encode_gpu(&self, ops: &mut Vec<u32>, blob: &mut Vec<u8>) -> Option<()> {
+    fn encode_gpu(&self, ops: &mut Vec<u32>, blob: &mut Vec<u8>, depth: usize) -> Option<()> {
         for op in &self.ops {
             match op {
                 Op::Bytes(chunk) => {
@@ -380,7 +383,37 @@ impl Plan {
                         index_off,
                     ]);
                 }
-                Op::Seq { .. } | Op::Union { .. } => return None,
+                Op::Seq {
+                    at,
+                    cap,
+                    width,
+                    elem,
+                } => {
+                    if depth >= GPU_MAX_DEPTH {
+                        return None;
+                    }
+                    ops.extend_from_slice(&[GPU_OP_SEQ, *at as u32, *cap as u32, *width as u32]);
+                    let slot = ops.len();
+                    ops.extend_from_slice(&[0, 0]);
+                    ops[slot] = ops.len() as u32;
+                    elem.encode_gpu(ops, blob, depth + 1)?;
+                    ops.push(GPU_OP_END);
+                    ops[slot + 1] = ops.len() as u32;
+                }
+                Op::Union { at, variants } => {
+                    if depth >= GPU_MAX_DEPTH {
+                        return None;
+                    }
+                    ops.extend_from_slice(&[GPU_OP_UNION, *at as u32, variants.len() as u32]);
+                    let table = ops.len();
+                    ops.resize(table + variants.len() + 1, 0);
+                    for (index, variant) in variants.iter().enumerate() {
+                        ops[table + index] = ops.len() as u32;
+                        variant.encode_gpu(ops, blob, depth + 1)?;
+                        ops.push(GPU_OP_END);
+                    }
+                    ops[table + variants.len()] = ops.len() as u32;
+                }
             }
         }
         Some(())

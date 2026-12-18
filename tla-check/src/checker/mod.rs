@@ -10,6 +10,7 @@ mod entry_queue;
 mod errors;
 mod fault;
 mod flat;
+mod flat_level;
 mod flat_plan;
 mod init;
 mod liveness;
@@ -389,6 +390,7 @@ impl Checker {
             }
             self.adopt_flat_rows();
             self.search();
+            self.sync_flat_visited();
         }
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();

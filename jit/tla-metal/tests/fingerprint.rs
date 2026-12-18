@@ -82,6 +82,62 @@ fn metal_fingerprint_matches_host_union_and_seq() {
 }
 
 #[test]
+fn metal_fingerprint_matches_host_composite_subset_of_records() {
+    if !available() {
+        return;
+    }
+    let floor = tla_intern::intern("floor");
+    let direction = tla_intern::intern("direction");
+    let calls = Value::SetOfRcds(std::sync::Arc::new(
+        tla_value::lazy::SetOfRcds::new(
+            vec![floor, direction],
+            vec![
+                Value::interval(1, 3),
+                Value::set(vec![Value::string("Up"), Value::string("Down")], false),
+            ],
+            false,
+        )
+        .expect("set_of_rcds"),
+    ));
+    let subset_ty = tla_layout::FiniteType::from_set(&Value::subset(calls)).expect("subset");
+    let layout = StateLayout::new(vec![(tla_intern::intern("calls"), subset_ty)]).expect("layout");
+    let (ops, blob, max_bytes) = layout.gpu_fp_program().expect("gpu program");
+    let fp64 = Fp64::from_index(0).expect("poly");
+    let mut kernel = FingerprintKernel::new(&fp64, &ops, &blob, max_bytes, layout.slots() as u32)
+        .expect("kernel");
+    let call = |n: i32, d: &str| {
+        Value::record(
+            vec![floor, direction],
+            vec![Value::Int(n), Value::string(d)],
+            false,
+        )
+    };
+    let sets = [
+        Value::set(vec![], true),
+        Value::set(vec![call(1, "Up")], true),
+        Value::set(vec![call(3, "Up"), call(1, "Down")], false),
+        Value::set(vec![call(1, "Up"), call(2, "Down"), call(3, "Up")], false),
+    ];
+    let mut states = Vec::new();
+    let mut expected = Vec::new();
+    for set in &sets {
+        let mut row = vec![0u64; layout.slots()];
+        layout
+            .encode(std::slice::from_ref(set), &mut row)
+            .expect("encode");
+        expected.push(
+            layout
+                .fingerprint_reference(&fp64, &row)
+                .expect("reference fp"),
+        );
+        states.extend_from_slice(&row);
+    }
+    let mut got = Vec::new();
+    kernel.fingerprint(&states, &mut got).expect("gpu fp");
+    assert_eq!(got, expected);
+}
+
+#[test]
 fn the_expand_program_still_builds() {
     let mut next = Program::new(1);
     next.regs = 2;

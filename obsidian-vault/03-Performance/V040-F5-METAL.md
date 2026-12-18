@@ -83,4 +83,16 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | M3 GPU `extend_bytes` | Wired. Fallback when the plan has Seq/Union. |
 | M3 GPU plan fingerprint | Wired. Bytes/Int/Bool/Enum/Subset interpreter + hash on Metal. |
 | M3 checker wiring | Done. Level path is the Metal default. Buffer reuse keeps small models fast. |
-| M4 Slow-17 and G3 | Measured. Dijkstra Safety-4 (`-fp 11`): `flat` 32.81 s vs `metal` 4.77 s (`6.88x` speedup), exact `146,157,716` generated and `33,288,512` distinct, depth 89. |
+| M4 Slow-17 and G3 | Passed. All 4 eligible Slow-17 models beat `flat-jit` (`1.71x` to `9.54x`) with exact parity and `trapped=0`. The remaining 13 models refuse cleanly before search starts (`exit=2`). |
+
+### Slow-17 Gate G3 Results (`-workers 1 -fp 0 -seed 1`)
+
+| Model | `flat-jit` Wall | `flat-metal` Wall | Speedup | Generated States | Distinct States | Depth |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `KeyValueStore::MCKVSSafetySmall` | `10.68 s` | `1.12 s` | `9.54x` | `56,349,379` | `3,409,605` | `23` |
+| `dijkstra-mutex::MC` | `32.71 s` | `4.44 s` | `7.37x` | `146,157,716` | `33,288,512` | `89` |
+| `MultiCarElevator::ElevatorSafetyMedium` | `43.47 s` | `25.46 s` | `1.71x` | `120,792,180` | `17,997,111` | `54` |
+| `MultiCarElevator::ElevatorSafetyLarge` | `164.72 s` | `76.83 s` | `2.14x` | `545,537,067` | `59,007,145` | `44` |
+
+Total wall time across all 4 models drops from `251.58 s` (`flat-jit`) to `107.85 s` (`flat-metal`).
+All 4 runs match Java TLC `1.7.4` state counts and `flat-jit` depth with `0` traps and `0` hangs.

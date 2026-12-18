@@ -4,6 +4,7 @@ use std::sync::Arc;
 use tla_value::{kind, Value};
 
 use crate::error::LayoutError;
+use crate::fp_value::value_bytes;
 use crate::state::VarLayout;
 use crate::types::{Domain, FiniteType, Kind};
 
@@ -155,7 +156,7 @@ impl<'a> Builder<'a> {
         let mut rows: Vec<Chunk> = Vec::new();
         for value in values {
             let mut bytes = Vec::new();
-            scalar_bytes(&value?, &mut bytes)?;
+            value_bytes(&value?, &mut bytes)?;
             self.budget.bytes += bytes.len();
             if self.budget.bytes > MAX_BYTES {
                 return None;
@@ -197,7 +198,7 @@ impl<'a> Builder<'a> {
                         }
                         Domain::Keys(universe) => {
                             let mut bytes = Vec::new();
-                            scalar_bytes(universe.value_at(position)?, &mut bytes)?;
+                            value_bytes(universe.value_at(position)?, &mut bytes)?;
                             self.put(&bytes)?;
                         }
                     }
@@ -210,7 +211,7 @@ impl<'a> Builder<'a> {
                 let mut offset = at;
                 for field in fields {
                     let mut bytes = Vec::new();
-                    scalar_bytes(&Value::Str(field.name), &mut bytes)?;
+                    value_bytes(&Value::Str(field.name), &mut bytes)?;
                     self.put(&bytes)?;
                     self.emit(&field.ty, offset)?;
                     offset += field.ty.slots();
@@ -254,32 +255,6 @@ impl<'a> Builder<'a> {
             }
         }
     }
-}
-
-fn scalar_bytes(value: &Value, out: &mut Vec<u8>) -> Option<()> {
-    match value {
-        Value::Bool(flag) => {
-            out.push(kind::BOOLVALUE);
-            out.push(if *flag { b't' } else { b'f' });
-        }
-        Value::Int(number) => {
-            out.push(kind::INTVALUE);
-            out.extend_from_slice(&number.to_le_bytes());
-        }
-        Value::Str(tok) => {
-            tla_intern::with_text(*tok, |text| {
-                out.push(kind::STRINGVALUE);
-                out.extend_from_slice(&(text.encode_utf16().count() as i32).to_le_bytes());
-                out.extend(text.encode_utf16().map(|unit| unit as u8));
-            })?;
-        }
-        Value::Model(model) => {
-            out.push(kind::MODELVALUE);
-            out.extend_from_slice(&(model.val.get() as i32).to_le_bytes());
-        }
-        _ => return None,
-    }
-    Some(())
 }
 
 impl Op {

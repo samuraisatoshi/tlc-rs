@@ -193,8 +193,31 @@ fn check_op_ref(
         return false;
     }
     match tool.sema.kind(op) {
-        FORMAL_PARAM_KIND | CONSTANT_DECL_KIND | VARIABLE_DECL_KIND => tool.sema.arity(op) == 0,
-        BUILT_IN_KIND => true,
+        FORMAL_PARAM_KIND | VARIABLE_DECL_KIND => tool.sema.arity(op) == 0,
+        CONSTANT_DECL_KIND => {
+            if tool.sema.arity(op) != 0 {
+                return false;
+            }
+            if let Some((module, name)) = std_method_of(tool, op) {
+                return pure_method(&module, &name);
+            }
+            match tool.lookup(op, &Context::empty(), false) {
+                Obj::Value(val) => {
+                    MethodValue::of(&val).is_none()
+                        && !matches!(val, Value::Ext(_) | Value::Undef | Value::Null)
+                }
+                Obj::Node(target) if target != op => {
+                    !substituted.contains(&target)
+                        && tool.sema.kind(target) == USER_DEFINED_OP_KIND
+                        && {
+                            callees.push(target);
+                            true
+                        }
+                }
+                Obj::Node(_) => true,
+            }
+        }
+        BUILT_IN_KIND => !is_impure_opcode(tool.op_code_of(op)),
         USER_DEFINED_OP_KIND => {
             if let Some((module, name)) = std_method_of(tool, op) {
                 return pure_method(&module, &name);
@@ -417,6 +440,23 @@ Next == x' = x
         let _ = std::fs::remove_dir_all(&dir);
         let purity2 = FoldPurity::build(&tool2, &HashSet::new());
         assert!(!expr_is_pure(&tool2, &purity2, "Call"));
+
+        let const_spec = r#"---- MODULE FoldConstOv ----
+EXTENDS Naturals, TLC
+CONSTANT C, D
+VARIABLE x
+Imp0 == PrintT(1)
+UseC == C
+UseD == D
+Init == x = 0
+Next == x' = x
+====
+"#;
+        let const_cfg = "INIT Init\nNEXT Next\nCONSTANT C <- JavaTime\nCONSTANT D <- Imp0\n";
+        let tool3 = load("FoldConstOv", const_spec, const_cfg);
+        let purity3 = FoldPurity::build(&tool3, &HashSet::new());
+        assert!(!expr_is_pure(&tool3, &purity3, "UseC"));
+        assert!(!expr_is_pure(&tool3, &purity3, "UseD"));
     }
 
     #[test]

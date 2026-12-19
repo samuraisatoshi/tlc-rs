@@ -1,0 +1,138 @@
+const BUG_SKIP_CACHED_BODY: Bool;
+const BUG_SKIP_OP_ARG_SUBST: Bool;
+const BUG_SKIP_CONST_OVERRIDE: Bool;
+const BUG_BLOCK_CHOOSE: Bool;
+
+type Kind =
+    | PureConst
+    | PureRecursive
+    | PureChoose
+    | ImpureOp
+    | HigherOrderParam
+    | OpArgImpure
+    | SubstInImpure
+    | OverrideImpure
+    | CachedImpureBody
+    | ConstDeclOverrideImpure
+    | BuiltInImpureOpArg;
+
+struct State {
+    inspected: Bool,
+    selected: Kind,
+    classified_pure: Bool,
+    folded: Bool,
+    choose_blocked: Bool,
+    scc_parent_pure: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            inspected: false,
+            selected: PureConst,
+            classified_pure: false,
+            folded: false,
+            choose_blocked: false,
+            scc_parent_pure: false,
+        }
+    }
+
+    action classify(self, k: Kind) -> State {
+        require !self.inspected;
+        let is_pure = match k {
+            PureConst => true,
+            PureRecursive => true,
+            PureChoose => !BUG_BLOCK_CHOOSE,
+            ImpureOp => false,
+            HigherOrderParam => false,
+            OpArgImpure => BUG_SKIP_OP_ARG_SUBST,
+            SubstInImpure => BUG_SKIP_OP_ARG_SUBST,
+            OverrideImpure => false,
+            CachedImpureBody => BUG_SKIP_CACHED_BODY,
+            ConstDeclOverrideImpure => BUG_SKIP_CONST_OVERRIDE,
+            BuiltInImpureOpArg => BUG_SKIP_OP_ARG_SUBST,
+        };
+        let blocked = k == PureChoose && !is_pure;
+        State {
+            inspected: true,
+            selected: k,
+            classified_pure: is_pure,
+            folded: is_pure,
+            choose_blocked: blocked,
+            scc_parent_pure: is_pure,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.classify(PureConst),
+            self.classify(PureRecursive),
+            self.classify(PureChoose),
+            self.classify(ImpureOp),
+            self.classify(HigherOrderParam),
+            self.classify(OpArgImpure),
+            self.classify(SubstInImpure),
+            self.classify(OverrideImpure),
+            self.classify(CachedImpureBody),
+            self.classify(ConstDeclOverrideImpure),
+            self.classify(BuiltInImpureOpArg),
+        }
+    }
+
+    fn is_actually_pure(self) -> Bool {
+        self.selected == PureConst
+            || self.selected == PureRecursive
+            || self.selected == PureChoose
+    }
+
+    fn purity_inductive(self) -> Bool {
+        if !self.inspected {
+            !self.folded && !self.choose_blocked && !self.scc_parent_pure
+        } else {
+            self.classified_pure == self.is_actually_pure()
+                && self.folded == self.classified_pure
+                && self.scc_parent_pure == self.classified_pure
+                && !self.choose_blocked
+        }
+    }
+
+    fn no_impure_fold(self) -> Bool {
+        !self.folded || self.is_actually_pure()
+    }
+
+    fn choose_and_recursive_foldable(self) -> Bool {
+        !self.choose_blocked && (
+            !self.inspected
+            || !(self.selected == PureRecursive || self.selected == PureChoose)
+            || self.folded
+        )
+    }
+
+    fn scc_monotone(self) -> Bool {
+        !self.scc_parent_pure || self.is_actually_pure()
+    }
+}
+
+model bug_ad_hoc_fold_purity {
+    const BUG_SKIP_CACHED_BODY = true;
+    const BUG_SKIP_OP_ARG_SUBST = true;
+    const BUG_SKIP_CONST_OVERRIDE = true;
+    const BUG_BLOCK_CHOOSE = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_impure_fold, State::choose_and_recursive_foldable, State::scc_monotone];
+    deadlock = false;
+    expect = invariant(State::choose_and_recursive_foldable);
+}
+
+model fixed_flat_fold_purity {
+    const BUG_SKIP_CACHED_BODY = false;
+    const BUG_SKIP_OP_ARG_SUBST = false;
+    const BUG_SKIP_CONST_OVERRIDE = false;
+    const BUG_BLOCK_CHOOSE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::purity_inductive, State::no_impure_fold, State::choose_and_recursive_foldable, State::scc_monotone];
+    deadlock = false;
+    expect = ok;
+}

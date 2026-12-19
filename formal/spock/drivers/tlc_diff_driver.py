@@ -10,7 +10,9 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-TLC_RS = str(ROOT / "target" / "debug" / "tlc-rs")
+TLC_RS_RELEASE = ROOT / "target" / "release" / "tlc-rs"
+TLC_RS_DEBUG = ROOT / "target" / "debug" / "tlc-rs"
+TLC_RS = str(TLC_RS_RELEASE if TLC_RS_RELEASE.exists() else TLC_RS_DEBUG)
 JAR_180 = str(ROOT / ".refs" / "tla2tools-1.8.0.jar")
 SYM_DIR = ROOT / ".refs" / "tlaplus-v1.8.0" / "tlatools" / "org.lamport.tlatools" / "test-model" / "symmetry"
 
@@ -79,6 +81,81 @@ CASES = {
         "jar": JAR_180,
         "defs": "P(x, y, z) == <<z, y, x>> = <<>>\nInv == P(f[99], f[50], f[70])\n",
         "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\n",
+    },
+}
+
+FLAT_CASES = {
+    0: {
+        "name": "flat_choose_noval",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals
+VARIABLE x
+NoVal == CHOOSE v : v \\notin {1, 2}
+Init == x = 0
+Next == x < 2 /\\ x' = x + 1
+Inv == x \\in {0, 1, 2} /\\ x # NoVal
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    1: {
+        "name": "flat_recursive_and_map",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals, TLC
+VARIABLE x
+RECURSIVE SumTo(_)
+SumTo(n) == IF n = 0 THEN 0 ELSE n + SumTo(n - 1)
+PureMap == (1 :> 2) @@ (3 :> 4)
+Init == x = 0
+Next == x < 3 /\\ x' = x + 1
+Inv == SumTo(3) = 6 /\\ PureMap[3] = 4 /\\ x <= 3
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    2: {
+        "name": "flat_soundness_bug1",
+        "engine": "auto",
+        "expect_flat_refusal": "takes operator arguments",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals
+VARIABLES x, y
+RECURSIVE Zero(_)
+Zero(n) == IF n = 0 THEN 0 ELSE Zero(n - 1)
+PrimeArg(z) == z'
+HO(F(_)) == LET Inner(v) == F(v) + Zero(1) IN Inner(x)
+Init == x = 0 /\\ y = 0
+Next == x = 0 /\\ x' = 1 /\\ y' = HO(PrimeArg)
+Inv == y = 0
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    3: {
+        "name": "flat_selectseq_impure_op_arg",
+        "engine": "auto",
+        "expect_flat_refusal": "Sequences!SelectSeq",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals, Sequences, TLC
+VARIABLE x
+Init == x = 0
+Next == x < 1 /\\ x' = x + 1
+Inv == (x = 0) \\/ (SelectSeq(<<1, 2>>, PrintT) = <<1, 2>>)
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    4: {
+        "name": "flat_action_except_div_mod",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Integers
+VARIABLE f
+Init == f = [k \\in 1..3 |-> k]
+Next == \\E i \\in 1..3 : f[i] < 4 /\\ f' = [f EXCEPT ![i] = @ + 1]
+Inv == (\\A k \\in 1..3 : f[k] \\in 1..4) /\\ (((-7) \\div 3) = -3) /\\ (((-7) % 3) = 2)
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
     },
 }
 
@@ -316,12 +393,48 @@ def run_pair(case_id: int) -> tuple[bool, str]:
     return True, ""
 
 
+def run_flat_pair(case_id: int) -> tuple[bool, str]:
+    spec = FLAT_CASES[case_id % len(FLAT_CASES)]
+    env = clean_env()
+    engine = spec.get("engine", "flat")
+    with tempfile.TemporaryDirectory(prefix="spock-tlc-flat-") as d:
+        p = pathlib.Path(d)
+        (p / "FlatSpec.tla").write_text(spec["spec"])
+        (p / "FlatSpec.cfg").write_text(spec["cfg"])
+        if "expect_flat_refusal" in spec:
+            flat_env = dict(env, TLCRS_ENGINE="flat")
+            ref = subprocess.run(
+                [TLC_RS, "-workers", "1", "-fp", "0", "-seed", "1", "-config", "FlatSpec.cfg", "FlatSpec.tla"],
+                cwd=d, env=flat_env, capture_output=True, text=True,
+            )
+            if ref.returncode != 2 or spec["expect_flat_refusal"] not in (ref.stdout + ref.stderr):
+                return False, f"flat_expected_refusal_{spec['name']}_rc={ref.returncode}"
+        run_env = dict(env, TLCRS_ENGINE=engine)
+        rs = subprocess.run(
+            [TLC_RS, "-workers", "1", "-fp", "0", "-seed", "1", "-config", "FlatSpec.cfg", "FlatSpec.tla"],
+            cwd=d, env=run_env, capture_output=True, text=True,
+        )
+        jv = subprocess.run(
+            ["java", "-cp", JAR_180, "tlc2.TLC", "-noTE", "-workers", "1", "-fp", "0", "-seed", "1", "-cleanup",
+             "-config", "FlatSpec.cfg", "FlatSpec.tla"],
+            cwd=d, capture_output=True, text=True,
+        )
+    s_rs = parse_summary(rs.returncode, rs.stdout, rs.stderr)
+    s_jv = parse_summary(jv.returncode, jv.stdout, jv.stderr)
+    if s_rs["verdict"] != s_jv["verdict"]:
+        return False, f"flat_verdict_{spec['name']}_rs={s_rs['verdict']}_jv={s_jv['verdict']}"
+    if s_rs["distinct"] != s_jv["distinct"] and s_rs["verdict"] != "error":
+        return False, f"flat_distinct_{spec['name']}_rs={s_rs['distinct']}_jv={s_jv['distinct']}"
+    return True, ""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--include-strict-probe", action="store_true")
     parser.add_argument("--random-ast", action="store_true")
+    parser.add_argument("--compiled-flat", action="store_true")
     args = parser.parse_args()
-    max_case = 9 if (args.include_strict_probe or args.random_ast) else 6
+    max_case = len(FLAT_CASES) - 1 if args.compiled_flat else (9 if (args.include_strict_probe or args.random_ast) else 6)
 
     state = {"last_case": -1, "checked": 0, "diverged": False, "mismatch_case": -1}
     reset_count = 0
@@ -348,7 +461,12 @@ def main() -> None:
                     sys.stdout.write(json.dumps({"outcome": "unsupported", "state": state}) + "\n")
                     sys.stdout.flush()
                     continue
-                if args.random_ast:
+                if args.compiled_flat:
+                    ok, reason = run_flat_pair(cid)
+                    if not ok:
+                        sys.stderr.write(f"[flat-mismatch] {reason}\n")
+                        sys.stderr.flush()
+                elif args.random_ast:
                     step_seed = current_seed * 10007 + state["checked"] * 97 + cid
                     ok, reason, tla_src = run_random_pair(step_seed, cid)
                     if not ok:

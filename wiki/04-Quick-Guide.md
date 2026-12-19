@@ -152,7 +152,7 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | Parameter | Syntax | Behavior |
 | :--- | :--- | :--- |
 | `-config` | `-config <File.cfg>` | Override default `<Spec>.cfg` configuration file. |
-| `-workers` | `-workers <N\|auto>` | Set BFS worker threads (`TLARS_WORKERS`, `-workers-min`, `-workers-max`). |
+| `-workers` | `-workers <N\|auto>` | Set BFS worker threads (`TLARS_WORKERS`, `-workers-min`, `-workers-max`). The search runs at most the machine thread cap: non-efficiency cores on macOS, available CPUs elsewhere. |
 | `-deadlock` | `-deadlock` | Disable deadlock checking when terminal states are expected. |
 | `-coverage` | `-coverage <minutes>` | Print action state-generation counts (detects dead vacuous actions). |
 | `-dfid` | `-dfid <max_depth>` | Run depth-first iterative deepening (`1` worker, safety properties only). |
@@ -161,6 +161,8 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | `-dump` | `-dump [dot,colorize,actionlabels] <file>` | Export reachable state graph (`tlc-rs-mermaid <file>.dot > graph.mmd`). |
 | `-difftrace` / `-terse` / `-view` | Flags | Show only changed variables in traces, keep lazy sets unexpanded, or print `VIEW`. |
 | `-noGenerateSpecTE` | Flag | Disable `-generateSpecTE` (TLC `1.8` compatibility; `tlc-rs` writes no `SpecTE` pair by default). |
+| `-noTE` | Flag | Disable `-generateSpecTE`, as `-noGenerateSpecTE` does. TLC `1.8` reads it in any letter case. |
+| `-noGenerateSpecTEBin` / `-noTEBin` | Flags | Accept and ignore (TLC `1.8` compatibility). `tlc-rs` writes no binary trace file. |
 | `POSTCONDITION` | `.cfg` directive | Evaluate boolean operator (with `TLCGet("stats")`) once after full search (`exit 10` on failure). |
 
 ---

@@ -18,6 +18,7 @@ mod pcal_crc;
 mod pcal_gen;
 mod robust_check;
 mod syntax;
+mod tlc18;
 
 use crate::domain::dump::DumpKind;
 use crate::domain::errors::Result;
@@ -123,11 +124,19 @@ Comandos:
                  primeiras specs com -workers 4, comparando veredito e totais
   doctor         diz o que falta para as réguas rodarem (java, jar pinado com o SHA-256, os dois
                  corpus e o binário), com o comando exato que resolve cada falta; só diagnostica,
-                 não baixa nada
+                 não baixa nada; o jar do TLC 1.8.0 é só um aviso e não muda o código de saída
   fetch-oracle   obtém o jar pinado da release oficial e os dois corpus nos commits fixados: o
                  do tlaplus no 5a47802 (clone raso, só tlatools/org.lamport.tlatools) em .refs e o
                  de tlaplus/Examples no 334c398 em benchmark/tlaplus-examples; confere o SHA-256 e
-                 o HEAD antes de renomear e não baixa de novo o que já está no lugar
+                 o HEAD antes de renomear e não baixa de novo o que já está no lugar; com
+                 --with-tlc18 obtém também o jar do TLC 1.8.0 (tla2tools-1.8.0.jar) com o mesmo
+                 rito
+  tlc18-oracle   roda o jar do TLC 1.8.0 duas vezes em cada caso de xtask/tlc18-fixtures/cases.tsv
+                 e grava expected/<id>.out; recusa um caso cujas duas saídas diferem
+  tlc18-check    roda o tlc-rs nos mesmos casos e compara com expected/; cada caso fica equal,
+                 known (em known.tsv, com o sha256 do texto do tlc-rs), changed (em known.tsv, com
+                 outro texto), new (diferença fora de known.tsv) ou stale (em known.tsv e igual
+                 agora); changed, new, stale, um tempo esgotado ou um sinal reprovam a régua
   help           mostra esta ajuda
 
 Opções de oracle-run:
@@ -250,10 +259,13 @@ Opções de doctor:
   --corpus <pasta>      corpus de specs (o mesmo padrão de oracle-run)
   --bench-corpus <pasta>   segundo corpus (padrão: benchmark/tlaplus-examples)
   --binary <caminho>    o binário novo (padrão: target/release/tlc-rs); ausente só avisa
+  o jar do TLC 1.8.0 é sempre conferido em .refs/tla2tools-1.8.0.jar (só aviso; --jar não o muda)
 
 Opções de fetch-oracle:
   --into <pasta>        onde gravar o jar e o primeiro corpus (padrão: .refs)
   --bench-into <pasta>  onde gravar o segundo corpus (padrão: benchmark/tlaplus-examples)
+  --with-tlc18          obtém também o jar pinado do TLC 1.8.0 em <into>/tla2tools-1.8.0.jar
+                        (sem valor; sem ela, só o jar 1.7.4)
 
 Opções de help-seal e help-check:
   --texts <arquivo>     os textos da ajuda (padrão: tla-cli/src/help/agent-help.txt)
@@ -268,6 +280,17 @@ Opções de cli-usage-oracle:
   --fixtures <pasta>    fixtures e cases.tsv (padrão: xtask/cli-fixtures)
   --work <pasta>        pasta de trabalho, que precisa ser nova (padrão: .oracle-out/cli-usage)
   --out <pasta>         onde gravar usage-corpus.tsv e expected/ (padrão: xtask/cli-fixtures)
+  --timeout-secs <n>    prazo por execução (padrão: 60)
+
+Opções de tlc18-oracle e tlc18-check:
+  --jar <caminho>       só tlc18-oracle: tla2tools-1.8.0.jar (obrigatório; confere o SHA-256 do 1.8)
+  --java <comando>      só tlc18-oracle: o executável Java (padrão: java)
+  --binary <caminho>    só tlc18-check: o tlc-rs medido (obrigatório)
+  --fixtures <pasta>    specs, cases.tsv, known.tsv e expected/ (padrão: xtask/tlc18-fixtures)
+  --work <pasta>        pasta de trabalho, que precisa ser nova (padrão: .oracle-out/tlc18-oracle
+                        ou .oracle-out/tlc18-check)
+  --out <pasta>         só tlc18-oracle: onde gravar expected/ (padrão: a pasta de --fixtures)
+  --outputs <pasta>     só tlc18-check: grava também o texto mascarado do tlc-rs de cada caso
   --timeout-secs <n>    prazo por execução (padrão: 60)
 
 Opções de lexer-check, config-check, parser-check e sema-check (o gabarito é --dumps ou --manifest, nunca os dois):
@@ -395,6 +418,10 @@ pub fn run(args: Vec<String>) -> Result<()> {
         Some("cli-usage-oracle") => {
             command_line::cli_usage_oracle(&Options::parse(args, command_line::USAGE_ORACLE_FLAGS)?)
         }
+        Some("tlc18-oracle") => {
+            tlc18::tlc18_oracle(&Options::parse(args, tlc18::TLC18_ORACLE_FLAGS)?)
+        }
+        Some("tlc18-check") => tlc18::tlc18_check(&Options::parse(args, tlc18::TLC18_CHECK_FLAGS)?),
         Some("eval-run") => {
             let tla = args
                 .next()
@@ -423,9 +450,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
             layout_check::LAYOUT_PROBE_FLAGS,
         )?),
         Some("doctor") => doctor::doctor(&Options::parse(args, doctor::DOCTOR_FLAGS)?),
-        Some("fetch-oracle") => {
-            fetch_oracle::fetch_oracle(&Options::parse(args, fetch_oracle::FETCH_ORACLE_FLAGS)?)
-        }
+        Some("fetch-oracle") => fetch_oracle::fetch_oracle(args),
         Some("help" | "--help" | "-h") => {
             println!("{USAGE}");
             Ok(())
@@ -487,8 +512,32 @@ mod tests {
             "intern-check",
             "value-oracle",
             "value-check",
+            "tlc18-oracle",
+            "tlc18-check",
         ] {
             assert!(USAGE.contains(command), "{command}");
         }
+    }
+
+    #[test]
+    fn the_usage_text_documents_each_flag_of_the_tlc18_commands() {
+        let block = USAGE
+            .split("Opções de tlc18-oracle e tlc18-check:\n")
+            .nth(1)
+            .and_then(|rest| rest.split("\n\n").next())
+            .expect("the tlc18 options block");
+        for flag in tlc18::TLC18_ORACLE_FLAGS
+            .iter()
+            .chain(tlc18::TLC18_CHECK_FLAGS)
+        {
+            assert!(block.contains(&format!("  --{flag} ")), "--{flag}");
+        }
+    }
+
+    #[test]
+    fn the_usage_text_documents_the_tlc18_switch_of_fetch_oracle() {
+        assert!(USAGE.contains(fetch_oracle::TLC18_SWITCH));
+        assert!(USAGE.contains("tla2tools-1.8.0.jar"));
+        assert!(USAGE.contains(".refs/tla2tools-1.8.0.jar (só aviso"));
     }
 }

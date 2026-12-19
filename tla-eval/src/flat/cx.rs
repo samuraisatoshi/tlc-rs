@@ -457,23 +457,25 @@ impl<'a> Cx<'a> {
         out
     }
 
+    pub fn with_path_flag<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let scoped = self.in_action;
+        if scoped {
+            let flag = self.b.reg();
+            self.b.push(Op::Const {
+                dst: flag,
+                value: 0,
+            });
+            self.flags.push(flag);
+        }
+        let out = body(self);
+        if scoped {
+            self.flags.pop();
+        }
+        out
+    }
+
     pub fn capture_path<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<(Vec<Op>, T)> {
-        self.capture_into(|cx| {
-            let scoped = cx.in_action;
-            if scoped {
-                let flag = cx.b.reg();
-                cx.b.push(Op::Const {
-                    dst: flag,
-                    value: 0,
-                });
-                cx.flags.push(flag);
-            }
-            let out = body(cx);
-            if scoped {
-                cx.flags.pop();
-            }
-            out
-        })
+        self.capture_into(|cx| cx.with_path_flag(body))
     }
 
     pub fn check_flags(&mut self) {

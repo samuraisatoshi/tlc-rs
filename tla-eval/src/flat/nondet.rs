@@ -36,16 +36,18 @@ impl Cx<'_> {
         let slots = dst.ty.slots() as u32;
         self.each(&bound, |cx, sv, bit| {
             cx.assigned = saved;
-            match table {
-                Some(base) => cx.b.copy(
-                    dst.addr(),
-                    Addr::indexed(Region::Const, base, bit, slots),
-                    slots,
-                ),
-                None => cx.store_sv(&dst, &sv)?,
-            }
-            cx.assigned |= 1u64 << index;
-            cx.run(work)
+            cx.with_path_flag(|cx| {
+                match table {
+                    Some(base) => cx.b.copy(
+                        dst.addr(),
+                        Addr::indexed(Region::Const, base, bit, slots),
+                        slots,
+                    ),
+                    None => cx.store_sv(&dst, &sv)?,
+                }
+                cx.assigned |= 1u64 << index;
+                cx.run(work)
+            })
         })?;
         self.assigned = saved;
         Ok(())

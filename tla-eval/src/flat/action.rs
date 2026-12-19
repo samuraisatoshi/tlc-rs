@@ -98,7 +98,7 @@ impl Cx<'_> {
                             }
                         }
                         0 if args.is_empty() => {
-                            if tool.sema.node(node).lvl.level <= tla_sema::ast::VARIABLE_LEVEL {
+                            if self.is_state_level(node, &env) {
                                 self.guard(node, &env)?;
                             } else {
                                 match self.resolve(appl.operator, &env, false)? {
@@ -112,7 +112,7 @@ impl Cx<'_> {
                         }
                         0 if self.std_method(appl.operator).is_some() => self.guard(node, &env)?,
                         0 => {
-                            if tool.sema.node(node).lvl.level <= tla_sema::ast::VARIABLE_LEVEL {
+                            if self.is_state_level(node, &env) {
                                 self.guard(node, &env)?;
                             } else {
                                 let (body, callee) =
@@ -289,9 +289,31 @@ impl Cx<'_> {
         let saved = self.assigned;
         self.looped(&bound, sym, env, |cx, inner, _| {
             cx.assigned = saved;
-            cx.exists(pairs, at + 1, body, work.clone(), inner)
+            cx.with_path_flag(|cx| cx.exists(pairs, at + 1, body, work.clone(), inner))
         })?;
         self.assigned = saved;
         Ok(())
+    }
+
+    fn is_state_level(&self, node: Nid, env: &Env) -> bool {
+        self.is_state_level_rec(node, env, 0)
+    }
+
+    fn is_state_level_rec(&self, node: Nid, env: &Env, depth: usize) -> bool {
+        if depth > 64 {
+            return false;
+        }
+        let lvl = &self.tool.sema.node(node).lvl;
+        if lvl.level > tla_sema::ast::VARIABLE_LEVEL {
+            return false;
+        }
+        for &param in &lvl.params {
+            if let Some((arg, scope)) = env.lazy(param) {
+                if !self.is_state_level_rec(arg, &scope, depth + 1) {
+                    return false;
+                }
+            }
+        }
+        true
     }
 }

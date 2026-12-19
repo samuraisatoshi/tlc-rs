@@ -150,18 +150,20 @@ impl Cx<'_> {
 
     fn seq_concat(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
         let first = self.seq_arg(args[0], env, want)?;
-        let second = self.seq_arg(args[1], env, Some(&first.place.ty))?;
+        let second = self.seq_arg(args[1], env, want.or(Some(&first.place.ty)))?;
         if !first.elem.same_as(&second.elem) {
             return Err("sequences with different element types".to_string());
         }
         let target_ty = match want {
             Some(ty) if seq_shape(ty).is_some_and(|(e, _)| e.same_as(&first.elem)) => ty.clone(),
-            _ => first.place.ty.clone(),
+            _ => FiniteType::seq(first.elem.clone(), first.cap + second.cap)
+                .map_err(|err| err.to_string())?,
         };
         let target_cap = seq_shape(&target_ty)
             .map(|(_, cap)| cap)
             .unwrap_or(first.cap);
         let dst = self.scratch_place(&target_ty);
+        self.zeroed(&dst, 0, target_ty.slots());
         let left = self.b.load(slot_at(&first.place, 0));
         let right = self.b.load(slot_at(&second.place, 0));
         let total = self.b.bin(BinOp::AddW, left, right);

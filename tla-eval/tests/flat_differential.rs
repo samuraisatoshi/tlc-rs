@@ -398,3 +398,75 @@ fn out_of_layout_guard_traps_instead_of_dropping() {
         "{report:?}"
     );
 }
+
+const SEQ_CONCAT_ZERO: &str = r#"---- MODULE SeqConcatZero ----
+EXTENDS Integers, Sequences
+VARIABLES a, b, c, hit
+TypeOK == hit \in BOOLEAN
+Init == a \in {<<1>>, <<1, 1>>} /\ b \in {<<>>, <<1>>} /\ c = <<1, 1>> /\ hit = FALSE
+Shrink == /\ (Len(a) + Len(b) <= 2)
+          /\ c' = (a \o b)
+          /\ hit' = ((a \o b) = <<1>>)
+          /\ UNCHANGED <<a, b>>
+Keep == /\ (Len(a) + Len(b) > 2)
+        /\ c' = (b \o <<>>)
+        /\ hit' = ((a \o b) = <<1, 1, 1>>)
+        /\ UNCHANGED <<a, b>>
+Next == Shrink \/ Keep
+Spec == Init /\ [][Next]_<<a, b, c, hit>>
+====
+"#;
+
+const LOOP_FLAGS_ENABLED: &str = r#"---- MODULE LoopFlagsEnabled ----
+EXTENDS Integers
+VARIABLES x
+TypeOK == x \in 0..1
+Init == x = 0
+Step == \E i \in 0..2 : x' = 2 - i /\ i > 0
+Live == ENABLED Step
+Next == Step
+Spec == Init /\ [][Next]_<<x>>
+====
+"#;
+
+const FORMAL_ACTION_PARAM: &str = r#"---- MODULE FormalActionParam ----
+EXTENDS Integers
+VARIABLES x, y
+TypeOK == x \in 0..1 /\ y \in 0..1
+Init == x = 0 /\ y = 0
+Wrap(p) == p /\ y' = 1
+Next == Wrap(x' = 1) \/ Wrap(x' = 0)
+Spec == Init /\ [][Next]_<<x, y>>
+====
+"#;
+
+#[test]
+fn seq_concat_zeroes_trailing_scratch_slots_across_calls() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    assert_checked_min(probe("SeqConcatZero", SEQ_CONCAT_ZERO, cfg, 5000), 1, false);
+}
+
+#[test]
+fn action_loop_isolates_soft_violation_flags_and_enabled_in_invariant() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK Live\n";
+    let LayoutProbe::Checked { states, flat, .. } =
+        probe("LoopFlagsEnabled", LOOP_FLAGS_ENABLED, cfg, 0)
+    else {
+        panic!("probe did not check");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert_eq!(report.skipped, 0);
+    assert_eq!(report.compared, states);
+}
+
+#[test]
+fn formal_param_bound_to_action_is_not_routed_to_guard() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    assert_checked_min(
+        probe("FormalActionParam", FORMAL_ACTION_PARAM, cfg, 0),
+        1,
+        false,
+    );
+}

@@ -168,4 +168,4 @@ jobs:
         with:
           command: check
           manifest-path: jit/Cargo.toml
-          arguments: --config jit/deny.toml
+          arguments: --all-features --locked --config jit/deny.toml

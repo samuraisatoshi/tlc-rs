@@ -113,6 +113,18 @@ fn a_recursive_operator_whose_body_has_a_prime_is_impure() {
 }
 
 #[test]
+fn an_operator_whose_body_has_action_composition_is_impure() {
+    let _gate = tla_intern::exclusive();
+    let defs = "Comp(a) == (a = 1) \\cdot (a = 2)\nUser(a) == Comp(a) /\\ a = 1";
+    let tool = build("CdotOp", &module("CdotOp", defs));
+    let purity = OpPurity::build(&tool);
+    for name in ["Comp", "User"] {
+        assert!(!purity.is_pure(op(&tool, name)), "{name}");
+        assert!(!strict(&tool, name), "{name}");
+    }
+}
+
+#[test]
 fn a_caller_of_a_recursive_pure_operator_gets_strict_params() {
     let _gate = tla_intern::exclusive();
     let defs = "RECURSIVE Sum(_, _)\nSum(s, i) == IF i = 0 THEN 0 ELSE s + Sum(s, i - 1)\nTotal(k) == Sum(k, 3) + k";

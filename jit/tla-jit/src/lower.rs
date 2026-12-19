@@ -43,8 +43,13 @@ impl<'a, 'f> Lower<'a, 'f> {
             b.append_block_param(trap_exit, types::I64);
         }
         let done = b.create_block();
+        let zero = b.ins().iconst(types::I64, 0);
         let vars: Vec<Variable> = (0..program.regs)
-            .map(|_| b.declare_var(types::I64))
+            .map(|_| {
+                let var = b.declare_var(types::I64);
+                b.def_var(var, zero);
+                var
+            })
             .collect();
         let load = |b: &mut FunctionBuilder<'f>, at: i32| {
             b.ins().load(ptr, MemFlagsData::trusted(), ctx, at)
@@ -138,19 +143,27 @@ impl<'a, 'f> Lower<'a, 'f> {
         let id = region_id(addr.region);
         let base = self.bases[id];
         let Some((reg, stride)) = addr.index else {
-            return (base, (u64::from(addr.base) * 8) as i32);
+            let byte_off = i64::from(addr.base) * 8;
+            if let Ok(small) = i32::try_from(byte_off) {
+                return (base, small);
+            }
+            return (self.b.ins().iadd_imm_s(base, byte_off), 0);
         };
         let index = self.get(reg);
-        let scaled = self.b.ins().imul_imm_s(index, i64::from(stride));
-        let slot = self.b.ins().iadd_imm_s(scaled, i64::from(addr.base));
+        let stride_val = self.b.ins().iconst(types::I64, i64::from(stride));
+        let (scaled, mul_ovf) = self.b.ins().smul_overflow(index, stride_val);
+        let kind = self.b.ins().iconst(types::I64, BAD_ADDRESS);
+        let region = self.b.ins().iconst(types::I64, id as i64);
+        self.trap_args(mul_ovf, [kind, index, region]);
+        let base_val = self.b.ins().iconst(types::I64, i64::from(addr.base));
+        let (slot, add_ovf) = self.b.ins().sadd_overflow(scaled, base_val);
+        self.trap_args(add_ovf, [kind, scaled, region]);
         match self.sizes[id].checked_sub(u64::from(len)) {
             Some(limit) => {
                 let beyond =
                     self.b
                         .ins()
                         .icmp_imm_s(IntCC::UnsignedGreaterThan, slot, limit as i64);
-                let kind = self.b.ins().iconst(types::I64, BAD_ADDRESS);
-                let region = self.b.ins().iconst(types::I64, id as i64);
                 self.trap_args(beyond, [kind, slot, region]);
             }
             None => self.trap_now(BAD_ADDRESS, slot, id as i64),
@@ -170,16 +183,24 @@ impl<'a, 'f> Lower<'a, 'f> {
         let (from, from_at) = self.place(src, len);
         let (to, to_at) = self.place(dst, len);
         if len <= UNROLL {
+            let from = if from_at == 0 {
+                from
+            } else {
+                self.b.ins().iadd_imm_s(from, i64::from(from_at))
+            };
+            let to = if to_at == 0 {
+                to
+            } else {
+                self.b.ins().iadd_imm_s(to, i64::from(to_at))
+            };
             for step in 0..len as i32 {
-                let word = self.b.ins().load(
-                    types::I64,
-                    MemFlagsData::trusted(),
-                    from,
-                    from_at + step * 8,
-                );
+                let word = self
+                    .b
+                    .ins()
+                    .load(types::I64, MemFlagsData::trusted(), from, step * 8);
                 self.b
                     .ins()
-                    .store(MemFlagsData::trusted(), word, to, to_at + step * 8);
+                    .store(MemFlagsData::trusted(), word, to, step * 8);
             }
             return;
         }
@@ -336,21 +357,28 @@ impl<'a, 'f> Lower<'a, 'f> {
         let at = self.b.declare_var(types::I64);
         let end = self.b.declare_var(types::I64);
         let (from, to) = (self.get(low), self.get(high));
+        let enter = self.b.create_block();
+        let header = self.b.create_block();
+        let latch = self.b.create_block();
+        let exit = self.b.create_block();
+        let has_any = self.b.ins().icmp(IntCC::SignedLessThanOrEqual, from, to);
+        self.b.ins().brif(has_any, enter, &[], exit, &[]);
+        self.b.switch_to_block(enter);
         self.b.def_var(at, from);
         self.b.def_var(end, to);
-        let (header, work, latch, exit) = self.loop_blocks();
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
-        let (now, last) = (self.b.use_var(at), self.b.use_var(end));
-        let more = self.b.ins().icmp(IntCC::SignedLessThanOrEqual, now, last);
-        self.b.ins().brif(more, work, &[], exit, &[]);
-        self.b.switch_to_block(work);
+        let now = self.b.use_var(at);
         self.set(var, now);
-        let next = self.b.ins().iadd_imm_s(now, 1);
-        self.b.def_var(at, next);
         self.ops(body, latch, Some(exit))?;
         self.b.ins().jump(latch, &[]);
-        self.close_loop(header, latch, exit);
+        self.b.switch_to_block(latch);
+        let (cur, last) = (self.b.use_var(at), self.b.use_var(end));
+        let more = self.b.ins().icmp(IntCC::SignedLessThan, cur, last);
+        let next = self.b.ins().iadd_imm_s(cur, 1);
+        self.b.def_var(at, next);
+        self.b.ins().brif(more, header, &[], exit, &[]);
+        self.b.switch_to_block(exit);
         Ok(())
     }
 

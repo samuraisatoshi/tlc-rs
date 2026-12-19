@@ -97,20 +97,31 @@ impl Cx<'_> {
                                 self.keep(index)?;
                             }
                         }
-                        0 if args.is_empty() => match self.resolve(appl.operator, &env, false)? {
-                            Resolved::Body(body, inner) => work.push(Pend {
-                                node: body,
-                                env: inner,
-                            }),
-                            Resolved::Value(_) => self.guard(node, &env)?,
-                        },
+                        0 if args.is_empty() => {
+                            if tool.sema.node(node).lvl.level <= tla_sema::ast::VARIABLE_LEVEL {
+                                self.guard(node, &env)?;
+                            } else {
+                                match self.resolve(appl.operator, &env, false)? {
+                                    Resolved::Body(body, inner) => work.push(Pend {
+                                        node: body,
+                                        env: inner,
+                                    }),
+                                    Resolved::Value(_) => self.guard(node, &env)?,
+                                }
+                            }
+                        }
                         0 if self.std_method(appl.operator).is_some() => self.guard(node, &env)?,
                         0 => {
-                            let (body, callee) = self.user_op_body(appl.operator, args, &env)?;
-                            work.push(Pend {
-                                node: body,
-                                env: callee,
-                            });
+                            if tool.sema.node(node).lvl.level <= tla_sema::ast::VARIABLE_LEVEL {
+                                self.guard(node, &env)?;
+                            } else {
+                                let (body, callee) =
+                                    self.user_op_body(appl.operator, args, &env)?;
+                                work.push(Pend {
+                                    node: body,
+                                    env: callee,
+                                });
+                            }
                         }
                         _ => self.guard(node, &env)?,
                     }
@@ -128,12 +139,13 @@ impl Cx<'_> {
     }
 
     fn guard(&mut self, node: Nid, env: &Env) -> Res<()> {
-        let cond = self.boolean(node, env)?;
+        let cond = self.capture_flag(|cx| cx.boolean(node, env))?;
         self.b.push(Op::Skip { cond });
         Ok(())
     }
 
     fn finish(&mut self) -> Res<()> {
+        self.check_flags();
         if let Some((found, _)) = self.sink {
             let one = self.b.konst(1);
             self.b.assign(found, one);
@@ -146,7 +158,6 @@ impl Cx<'_> {
                 .collect();
             return Err(format!("a path leaves {} unassigned", missing.join(", ")));
         }
-        self.check_flags();
         self.b.push(Op::Emit);
         Ok(())
     }
@@ -237,7 +248,7 @@ impl Cx<'_> {
     }
 
     fn split(&mut self, args: &[Nid], work: Vec<Pend>, env: &Env) -> Res<()> {
-        let cond = self.boolean(args[0], env)?;
+        let cond = self.capture_flag(|cx| cx.boolean(args[0], env))?;
         let saved = self.assigned;
         let mut arms = Vec::new();
         for &arm in &args[1..] {

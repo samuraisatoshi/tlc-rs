@@ -90,7 +90,10 @@ impl Cx<'_> {
                     _ => return Err("an EXCEPT selector that leaves the stored value".to_string()),
                 }
             }
-            let inner = env.bind(AT, Sv::Place(place.clone()));
+            let snapshot = self.scratch_place(&place.ty);
+            self.b
+                .copy(snapshot.addr(), place.addr(), place.ty.slots() as u32);
+            let inner = env.bind(AT, Sv::Place(snapshot));
             self.write_into(operands[1], &inner, &place)?;
         }
         Ok(())

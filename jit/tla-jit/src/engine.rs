@@ -142,11 +142,10 @@ impl Engine for Jit {
 
     fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, Trap> {
         check(&self.next, state)?;
-        let before = out.len();
         let unit = &mut self.next;
         unit.frame.next.copy_from_slice(state);
-        invoke(unit.entry, &mut unit.frame, state, out)?;
-        Ok((out.len() - before) / self.slots.max(1))
+        let (_, emitted) = invoke(unit.entry, &mut unit.frame, state, out)?;
+        Ok(emitted)
     }
 
     fn holds(&mut self, predicate: usize, state: &[u64]) -> Result<bool, Trap> {
@@ -158,7 +157,7 @@ impl Engine for Jit {
         };
         check(unit, state)?;
         let mut sink = Vec::new();
-        let result = invoke(unit.entry, &mut unit.frame, state, &mut sink)?;
+        let (result, _) = invoke(unit.entry, &mut unit.frame, state, &mut sink)?;
         Ok(unit.result && result != 0)
     }
 }

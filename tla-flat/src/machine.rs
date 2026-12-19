@@ -43,6 +43,7 @@ impl Machine {
                 slot: state.len() as i64,
             });
         }
+        self.regs.fill(0);
         self.next.copy_from_slice(state);
         let mut run = Run {
             state,
@@ -57,6 +58,13 @@ impl Machine {
     }
 
     pub fn evaluate(&mut self, state: &[u64]) -> Result<i64, Trap> {
+        if state.len() != self.program.state_slots as usize {
+            return Err(Trap::BadAddress {
+                region: "state",
+                slot: state.len() as i64,
+            });
+        }
+        self.regs.fill(0);
         let mut sink = Vec::new();
         let mut run = Run {
             state,
@@ -67,22 +75,34 @@ impl Machine {
         let result = self.exec(&body, &mut run);
         self.program.body = body;
         result?;
-        let reg = self.program.result.unwrap_or(0);
-        Ok(self.regs.get(reg as usize).copied().unwrap_or(0))
+        match self.program.result {
+            Some(reg) => Ok(self.regs.get(reg as usize).copied().unwrap_or(0)),
+            None => Ok(0),
+        }
     }
 
     fn slot(&self, addr: &Addr, len: u32) -> Result<(Region, usize), Trap> {
-        let offset = match addr.index {
-            Some((reg, stride)) => self.regs[reg as usize].wrapping_mul(i64::from(stride)),
-            None => 0,
-        };
-        let slot = i64::from(addr.base).wrapping_add(offset);
         let (size, name) = match addr.region {
             Region::State => (self.program.state_slots as usize, "state"),
             Region::Next => (self.next.len(), "next"),
             Region::Scratch => (self.scratch.len(), "scratch"),
             Region::Const => (self.program.consts.len(), "const"),
         };
+        let offset = match addr.index {
+            Some((reg, stride)) => self.regs[reg as usize]
+                .checked_mul(i64::from(stride))
+                .ok_or(Trap::BadAddress {
+                    region: name,
+                    slot: self.regs[reg as usize],
+                })?,
+            None => 0,
+        };
+        let slot = i64::from(addr.base)
+            .checked_add(offset)
+            .ok_or(Trap::BadAddress {
+                region: name,
+                slot: offset,
+            })?;
         if slot < 0 || (slot as usize).saturating_add(len as usize) > size {
             return Err(Trap::BadAddress { region: name, slot });
         }
@@ -218,11 +238,13 @@ impl Machine {
                     body,
                 } => {
                     let (mut at, end) = (self.regs[*low as usize], self.regs[*high as usize]);
-                    while at <= end {
-                        self.regs[*var as usize] = at;
-                        at += 1;
-                        if self.exec(body, run)? == Flow::Break {
-                            break;
+                    if at <= end {
+                        loop {
+                            self.regs[*var as usize] = at;
+                            if self.exec(body, run)? == Flow::Break || at == end {
+                                break;
+                            }
+                            at += 1;
                         }
                     }
                 }

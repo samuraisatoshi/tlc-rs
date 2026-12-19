@@ -364,3 +364,133 @@ fn an_invalid_program_is_refused_before_compilation() {
     });
     assert!(refused.is_err());
 }
+
+#[test]
+fn uninitialized_register_starts_at_zero_on_repeated_calls() {
+    let program = single(
+        vec![
+            Op::Store {
+                addr: Addr::at(Region::Next, 0),
+                src: 0,
+            },
+            Op::Emit,
+            Op::Const { dst: 0, value: 42 },
+        ],
+        1,
+    );
+    let mut machine = Machine::new(program.clone());
+    let mut jit = Jit::new(Compiled {
+        next: program,
+        predicates: Vec::new(),
+    })
+    .expect("compile");
+    for _ in 0..2 {
+        let (mut want, mut got) = (Vec::new(), Vec::new());
+        assert_eq!(machine.successors(&[7, 9], &mut want), Ok(1));
+        assert_eq!(jit.successors(&[7, 9], &mut got), Ok(1));
+        assert_eq!(want, vec![0, 9]);
+        assert_eq!(got, vec![0, 9]);
+    }
+}
+
+#[test]
+fn zero_slot_state_emits_exact_count() {
+    let mut program = Program::new(0);
+    program.body = vec![Op::Emit];
+    let mut machine = Machine::new(program.clone());
+    let mut jit = Jit::new(Compiled {
+        next: program,
+        predicates: Vec::new(),
+    })
+    .expect("compile");
+    let (mut want, mut got) = (Vec::new(), Vec::new());
+    assert_eq!(machine.successors(&[], &mut want), Ok(1));
+    assert_eq!(jit.successors(&[], &mut got), Ok(1));
+    assert!(want.is_empty());
+    assert!(got.is_empty());
+}
+
+#[test]
+fn for_range_handles_i64_max_without_hanging() {
+    let program = single(
+        vec![
+            Op::Const {
+                dst: 0,
+                value: i64::MAX - 1,
+            },
+            Op::Const {
+                dst: 1,
+                value: i64::MAX,
+            },
+            Op::ForRange {
+                var: 2,
+                low: 0,
+                high: 1,
+                body: vec![
+                    Op::Store {
+                        addr: Addr::at(Region::Next, 0),
+                        src: 2,
+                    },
+                    Op::Emit,
+                ],
+            },
+        ],
+        3,
+    );
+    let mut machine = Machine::new(program.clone());
+    let mut jit = Jit::new(Compiled {
+        next: program,
+        predicates: Vec::new(),
+    })
+    .expect("compile");
+    let (mut want, mut got) = (Vec::new(), Vec::new());
+    assert_eq!(machine.successors(&[0, 5], &mut want), Ok(2));
+    assert_eq!(jit.successors(&[0, 5], &mut got), Ok(2));
+    let expected = vec![(i64::MAX - 1) as u64, 5, i64::MAX as u64, 5];
+    assert_eq!(want, expected);
+    assert_eq!(got, expected);
+}
+
+#[test]
+fn dynamic_addr_overflow_traps_bad_address() {
+    let program = single(
+        vec![
+            Op::Const {
+                dst: 0,
+                value: i64::MIN,
+            },
+            Op::Load {
+                dst: 1,
+                addr: Addr::indexed(Region::State, 0, 0, 2),
+            },
+        ],
+        2,
+    );
+    let mut machine = Machine::new(program.clone());
+    let mut jit = Jit::new(Compiled {
+        next: program,
+        predicates: Vec::new(),
+    })
+    .expect("compile");
+    let (mut want, mut got) = (Vec::new(), Vec::new());
+    let expected = Err(Trap::BadAddress {
+        region: "state",
+        slot: i64::MIN,
+    });
+    assert_eq!(machine.successors(&[1, 2], &mut want), expected);
+    assert_eq!(jit.successors(&[1, 2], &mut got), expected);
+}
+
+#[test]
+fn machine_evaluate_checks_state_len_and_none_result() {
+    let program = single(vec![Op::Emit], 1);
+    let mut machine = Machine::new(program);
+    assert_eq!(
+        machine.evaluate(&[1]),
+        Err(Trap::BadAddress {
+            region: "state",
+            slot: 1
+        })
+    );
+    assert_eq!(machine.evaluate(&[1, 2]), Ok(0));
+}

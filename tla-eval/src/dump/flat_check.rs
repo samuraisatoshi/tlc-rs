@@ -142,6 +142,19 @@ impl FlatCheck {
             return;
         }
         if !self.valid {
+            let mut from = vec![0u64; layout.slots()];
+            if layout.encode(current, &mut from).is_ok() {
+                let mut out = Vec::new();
+                if let Ok(count) = engine.successors(&from, &mut out) {
+                    note(
+                        &mut self.report,
+                        format!(
+                            "layout exit missed: flat emitted {count} where interpreter left layout"
+                        ),
+                    );
+                    return;
+                }
+            }
             self.report.skipped += 1;
             return;
         }
@@ -174,6 +187,18 @@ impl FlatCheck {
             }
             Ok(count) => {
                 self.report.successors += count;
+                if width == 0 {
+                    if count != self.expected.len() {
+                        note(
+                            &mut self.report,
+                            format!(
+                                "successors differ: flat {count} interpreter {} on zero-slot state",
+                                self.expected.len(),
+                            ),
+                        );
+                    }
+                    return;
+                }
                 let got: Vec<&[u64]> = out.chunks(width).collect();
                 let same = got.len() == self.expected.len()
                     && got

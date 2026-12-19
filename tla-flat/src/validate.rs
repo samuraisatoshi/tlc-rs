@@ -49,7 +49,8 @@ fn addr_ok(program: &Program, addr: &Addr, len: u32, write: bool) -> Result<(), 
         Region::State => program.state_slots,
         Region::Next => program.next_slots,
         Region::Scratch => program.scratch_slots,
-        Region::Const => program.consts.len() as u32,
+        Region::Const => u32::try_from(program.consts.len())
+            .map_err(|_| Invalid("the const region exceeds u32::MAX slots".to_string()))?,
     };
     if u64::from(addr.base) + u64::from(len) > u64::from(size) {
         return Err(Invalid(format!(

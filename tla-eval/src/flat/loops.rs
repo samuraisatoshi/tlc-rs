@@ -93,7 +93,7 @@ impl Cx<'_> {
                     self.b.konst(i64::from(*high)),
                 );
                 let sv = Sv::Reg(var, FiniteType::int(*low, *high));
-                let (ops, ()) = self.capture_path(|cx| {
+                let (ops, ()) = self.capture_into(|cx| {
                     let shift = cx.b.konst(-i64::from(*low));
                     let bit = cx.b.bin(BinOp::AddW, var, shift);
                     body(cx, sv, bit)
@@ -110,7 +110,7 @@ impl Cx<'_> {
                 let var = self.b.reg();
                 let (lo, hi) = (self.b.konst(0), self.b.konst(*count as i64 - 1));
                 let sv = Sv::Reg(var, ty.clone());
-                let (ops, ()) = self.capture_path(|cx| body(cx, sv, var))?;
+                let (ops, ()) = self.capture_into(|cx| body(cx, sv, var))?;
                 self.b.push(Op::ForRange {
                     var,
                     low: lo,
@@ -123,7 +123,7 @@ impl Cx<'_> {
                 let var = self.b.reg();
                 let (lo, hi) = (self.b.konst(0), self.b.konst(members.len() as i64 - 1));
                 let sv = Sv::Reg(var, FiniteType::int(0, members.len() as i32 - 1));
-                let (ops, ()) = self.capture_path(|cx| body(cx, sv, var))?;
+                let (ops, ()) = self.capture_into(|cx| body(cx, sv, var))?;
                 self.b.push(Op::ForRange {
                     var,
                     low: lo,
@@ -136,7 +136,7 @@ impl Cx<'_> {
                 let (elem, members) = Self::subset_members(ty)?;
                 let var = self.b.reg();
                 let (ops, ()) = match bit_to_elem(&elem, &members) {
-                    Some(conv) => self.capture_path(|cx| {
+                    Some(conv) => self.capture_into(|cx| {
                         let value = match conv {
                             Conv::Id => var,
                             other => cx.convert(var, other),
@@ -150,7 +150,7 @@ impl Cx<'_> {
                         }
                         let base = self.b.table(&words);
                         let place = self.scratch_place(&elem);
-                        self.capture_path(|cx| {
+                        self.capture_into(|cx| {
                             let src = Addr::indexed(Region::Const, base, var, elem.slots() as u32);
                             cx.b.copy(place.addr(), src, elem.slots() as u32);
                             body(cx, Sv::Place(place.clone()), var)

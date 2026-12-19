@@ -147,8 +147,10 @@ pub(super) fn measure(
             out.clear();
             let _ = engine.successors(&item.slots, &mut out);
             let started = Instant::now();
-            for successor in out.chunks(width) {
-                let _ = layout.fingerprint(&tool.fp64, successor);
+            if width > 0 {
+                for successor in out.chunks(width) {
+                    let _ = layout.fingerprint(&tool.fp64, successor);
+                }
             }
             spent += started.elapsed().as_nanos();
         }

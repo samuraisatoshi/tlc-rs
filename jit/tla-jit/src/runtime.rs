@@ -17,6 +17,7 @@ pub(crate) struct Ctx {
     pub consts: *const u64,
     pub out: *mut Vec<u64>,
     pub slots: usize,
+    pub emitted: usize,
     pub kind: i64,
     pub a: i64,
     pub b: i64,
@@ -41,6 +42,7 @@ pub(crate) extern "C" fn emit(ctx: *mut Ctx) {
     let ctx = unsafe { &mut *ctx };
     let words = unsafe { std::slice::from_raw_parts(ctx.next, ctx.slots) };
     unsafe { &mut *ctx.out }.extend_from_slice(words);
+    ctx.emitted += 1;
 }
 
 pub(crate) type Entry = unsafe extern "C" fn(*mut Ctx) -> i64;
@@ -65,7 +67,7 @@ pub(crate) fn invoke(
     frame: &mut Frame,
     state: &[u64],
     out: &mut Vec<u64>,
-) -> Result<i64, Trap> {
+) -> Result<(i64, usize), Trap> {
     let mut ctx = Ctx {
         state: state.as_ptr(),
         next: frame.next.as_mut_ptr(),
@@ -73,6 +75,7 @@ pub(crate) fn invoke(
         consts: frame.consts.as_ptr(),
         out: out as *mut Vec<u64>,
         slots: frame.next.len(),
+        emitted: 0,
         kind: 0,
         a: 0,
         b: 0,
@@ -80,7 +83,7 @@ pub(crate) fn invoke(
     };
     let status = unsafe { entry(&mut ctx) };
     if status == 0 {
-        return Ok(ctx.result);
+        return Ok((ctx.result, ctx.emitted));
     }
     Err(match status {
         OVERFLOW => Trap::Overflow,

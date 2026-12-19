@@ -39,7 +39,9 @@ impl Cx<'_> {
         if let Some(known) = self.purity.get(&operator) {
             return *known;
         }
-        self.purity.insert(operator, false);
+        if !self.visiting.insert(operator) {
+            return false;
+        }
         let verdict = match self.std_method(operator) {
             Some((module, name)) => !pure_method(&module, &name),
             None => {
@@ -49,7 +51,10 @@ impl Cx<'_> {
                 }
             }
         };
-        self.purity.insert(operator, verdict);
+        self.visiting.remove(&operator);
+        if self.visiting.is_empty() || verdict {
+            self.purity.insert(operator, verdict);
+        }
         verdict
     }
 }

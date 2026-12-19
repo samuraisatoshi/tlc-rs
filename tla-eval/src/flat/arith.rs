@@ -6,7 +6,6 @@ use tla_value::Value;
 use super::convert::Conv;
 use super::cx::Cx;
 use super::value::{Env, Res, Sv};
-use crate::context::Context;
 use crate::obj::Obj;
 use crate::values::MethodValue;
 
@@ -35,7 +34,7 @@ fn clamp(value: i64) -> i32 {
 
 impl Cx<'_> {
     pub fn std_method(&self, op: Nid) -> Option<(String, String)> {
-        let Obj::Value(value) = self.tool.lookup(op, &Context::empty(), false) else {
+        let Obj::Value(value) = self.tool.lookup(op, &self.con, false) else {
             return None;
         };
         let method = MethodValue::of(&value)?;

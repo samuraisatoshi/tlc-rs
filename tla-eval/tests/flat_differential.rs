@@ -187,7 +187,7 @@ fn assert_equal(probe: LayoutProbe) {
     assert_checked(probe, 2);
 }
 
-fn assert_checked(probe: LayoutProbe, invariants: usize) {
+fn assert_checked_min(probe: LayoutProbe, invariants: usize, strict: bool) {
     let LayoutProbe::Checked { states, flat, .. } = probe else {
         panic!("probe did not check: {probe:?}");
     };
@@ -195,8 +195,16 @@ fn assert_checked(probe: LayoutProbe, invariants: usize) {
     assert!(report.compiled, "{:?}", report.refusals);
     assert!(report.diffs.is_empty(), "{:?}", report.diffs);
     assert_eq!(report.compared, states);
-    assert!(report.successors > states);
+    if strict {
+        assert!(report.successors > states);
+    } else {
+        assert!(report.successors >= states);
+    }
     assert_eq!(report.holds, invariants * states);
+}
+
+fn assert_checked(probe: LayoutProbe, invariants: usize) {
+    assert_checked_min(probe, invariants, true);
 }
 
 #[test]
@@ -271,4 +279,122 @@ fn the_flat_engine_matches_the_interpreter_on_sequences() {
 fn the_flat_engine_matches_the_interpreter_on_union_values() {
     let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK Linked Pending\n";
     assert_checked(probe("Unions", UNIONS, cfg, 5000), 3);
+}
+
+const EXCEPT_ALIAS: &str = r#"---- MODULE ExceptAlias ----
+EXTENDS Integers
+VARIABLES f
+TypeOK == f \in [1..2 -> [1..2 -> {10, 20}]]
+Init == f = [i \in 1..2 |-> [k \in 1..2 |-> IF k = 1 THEN 10 ELSE 20]]
+Swap == f' = [f EXCEPT ![1] = [k \in 1..2 |-> @[3 - k]]]
+Next == Swap
+Spec == Init /\ [][Next]_<<f>>
+====
+"#;
+
+const SHORT_CIRCUIT: &str = r#"---- MODULE ShortCircuit ----
+EXTENDS Integers
+VARIABLES x
+TypeOK == x \in 0..2
+Either(a) == a = 0 \/ (1 \div a >= 0)
+Init == x = 0
+Step == Either(x) /\ x' = IF x < 2 THEN x + 1 ELSE 0
+Next == Step
+Spec == Init /\ [][Next]_<<x>>
+====
+"#;
+
+const CROSS_SEQ: &str = r#"---- MODULE CrossSeq ----
+EXTENDS Integers, Sequences
+VARIABLES a, b, hit
+TypeOK == hit \in BOOLEAN
+Init == a = <<>> /\ b = <<>> /\ hit = FALSE
+GrowA == /\ Len(a) < 2
+         /\ \E v \in 0..1 : a' = Append(a, v)
+         /\ UNCHANGED <<b, hit>>
+GrowB == /\ Len(b) < 3
+         /\ \E v \in 0..1 : b' = Append(b, v)
+         /\ UNCHANGED <<a, hit>>
+Match == /\ hit' = (a = b)
+         /\ UNCHANGED <<a, b>>
+CatMatch == /\ Len(a) < 2
+            /\ hit' = ((a \o <<0>>) = b)
+            /\ UNCHANGED <<a, b>>
+Next == GrowA \/ GrowB \/ Match \/ CatMatch
+Spec == Init /\ [][Next]_<<a, b, hit>>
+====
+"#;
+
+const OUT_OF_LAYOUT_SET: &str = r#"---- MODULE OutSet ----
+EXTENDS Integers
+VARIABLES s, x
+TypeOK == s \in SUBSET {0, 1} /\ x \in 0..2
+Init == s = {} /\ x = 0
+Step == IF x < 2
+        THEN /\ x' = x + 1
+             /\ s' = {x + i : i \in 0..1}
+        ELSE UNCHANGED <<s, x>>
+Next == Step
+Spec == Init /\ [][Next]_<<s, x>>
+====
+"#;
+
+const OUT_OF_LAYOUT_GUARD: &str = r#"---- MODULE OutGuard ----
+EXTENDS Integers
+VARIABLES s, x
+TypeOK == s \in SUBSET {0, 1} /\ x \in 0..2
+Init == s = {} /\ x = 0
+Step == IF x < 2
+        THEN /\ x' = x + 1
+             /\ UNCHANGED s
+        ELSE IF s = {x}
+             THEN /\ s' = s /\ x' = 2
+             ELSE /\ s' = s /\ x' = 1
+Next == Step
+Spec == Init /\ [][Next]_<<s, x>>
+====
+"#;
+
+#[test]
+fn except_at_alias_in_nested_function_matches_interpreter() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    assert_checked_min(probe("ExceptAlias", EXCEPT_ALIAS, cfg, 0), 1, false);
+}
+
+#[test]
+fn short_circuit_user_operator_in_state_level_guard_matches_interpreter() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    assert_checked_min(probe("ShortCircuit", SHORT_CIRCUIT, cfg, 0), 1, false);
+}
+
+#[test]
+fn cross_capacity_sequence_equality_and_concat_match_interpreter() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    assert_checked(probe("CrossSeq", CROSS_SEQ, cfg, 5000), 1);
+}
+
+#[test]
+fn out_of_layout_set_comprehension_traps_instead_of_emitting() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    let LayoutProbe::Checked { flat, .. } = probe("OutSet", OUT_OF_LAYOUT_SET, cfg, 0) else {
+        panic!("probe did not check");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert!(report.skipped >= 1, "{report:?}");
+}
+
+#[test]
+fn out_of_layout_guard_traps_instead_of_dropping() {
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    let LayoutProbe::Checked { flat, .. } = probe("OutGuard", OUT_OF_LAYOUT_GUARD, cfg, 0) else {
+        panic!("probe did not check");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(
+        report.diffs.iter().any(|d| d.contains("trap:")),
+        "{report:?}"
+    );
 }

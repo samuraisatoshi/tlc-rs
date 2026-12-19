@@ -39,6 +39,7 @@ pub(super) struct Cx<'a> {
     pub sink: Option<(Reg, u32)>,
     pub label: String,
     pub purity: std::collections::HashMap<Nid, bool>,
+    pub visiting: HashSet<Nid>,
 }
 
 impl<'a> Cx<'a> {
@@ -63,6 +64,7 @@ impl<'a> Cx<'a> {
             sink: None,
             label: String::new(),
             purity: std::collections::HashMap::new(),
+            visiting: HashSet::new(),
         }
     }
 
@@ -302,15 +304,12 @@ impl<'a> Cx<'a> {
                     .load(tla_flat::Addr::indexed(Region::Const, base, index, 1))
             }
             Conv::Range(low, high) => {
-                if let Some(&flag) = self.flags.last() {
-                    let lo = self.b.konst(i64::from(low));
-                    let below = self.b.bin(BinOp::Lt, reg, lo);
-                    let hi = self.b.konst(i64::from(high));
-                    let above = self.b.bin(BinOp::Gt, reg, hi);
-                    let either = self.b.bin(BinOp::Or, below, above);
-                    let marked = self.b.bin(BinOp::Or, flag, either);
-                    self.b.assign(flag, marked);
-                }
+                let lo = self.b.konst(i64::from(low));
+                let below = self.b.bin(BinOp::Lt, reg, lo);
+                let hi = self.b.konst(i64::from(high));
+                let above = self.b.bin(BinOp::Gt, reg, hi);
+                let either = self.b.bin(BinOp::Or, below, above);
+                self.soft_violation(either);
                 reg
             }
         }
@@ -434,6 +433,28 @@ impl<'a> Cx<'a> {
 
     pub fn not(&mut self, reg: Reg) -> Reg {
         self.b.un(UnOp::Not, reg)
+    }
+
+    pub fn capture_flag<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let scoped = self.in_action;
+        if scoped {
+            let flag = self.b.reg();
+            self.b.push(Op::Const {
+                dst: flag,
+                value: 0,
+            });
+            self.flags.push(flag);
+        }
+        let out = body(self);
+        if scoped {
+            if let Some(flag) = self.flags.pop() {
+                if out.is_ok() {
+                    let message = format!("a value left the state layout in {}", self.label);
+                    self.b.trap_if(flag, &message);
+                }
+            }
+        }
+        out
     }
 
     pub fn capture_path<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<(Vec<Op>, T)> {

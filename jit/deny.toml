@@ -27,6 +27,7 @@ private = { ignore = true }
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true
 allow = [
     "tla-intern", "tla-msg", "tla-value", "tla-syntax", "tla-sema", "tla-eval",
     "tla-check", "tla-seal", "tla-pcal", "tla-cli", "tla-flat", "tla-layout", "tla-jit", "jit-check", "tla-metal", "tlc-rs-jit",

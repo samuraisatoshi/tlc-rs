@@ -48,7 +48,7 @@ The flat path runs only when all conditions hold.
 | Expand | `engine.successors` writes slot rows. A `Trap` sends the state to the interpreter. |
 | Fingerprint | `StateLayout::fingerprint`. The value equals the `Value` fingerprint. |
 | Invariant | `engine.holds`. A false result or a trap runs the interpreter check on a decoded state. |
-| Disagreement | Flat says violated, interpreter says valid. The checker panics. It never hides the defect. |
+| Disagreement | Flat says violated, interpreter says valid. The checker panics. It does not hide the defect. |
 | Trace | Rebuilt by the interpreter from the fingerprint log. `materialize` makes a real state for `print_trace`. |
 
 ## 6. Fingerprint Plan

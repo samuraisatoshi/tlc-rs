@@ -15,7 +15,7 @@ impl Cx<'_> {
         work: Vec<Pend>,
         env: &Env,
     ) -> Res<()> {
-        let bound = self.bound_of(range, env)?;
+        let bound = self.capture_flag(|cx| cx.bound_of(range, env))?;
         let saved = self.assigned;
         let kept = self.mult;
         let dst = self.var_place(index, true);

@@ -8,6 +8,7 @@ mod engine;
 pub mod exit_status;
 pub mod liveness;
 pub mod mermaid_dump;
+mod options;
 pub mod probability;
 mod replay;
 mod report;

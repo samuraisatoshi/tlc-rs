@@ -306,7 +306,7 @@ impl Cx<'_> {
             return self.run(next);
         }
         let (sym, range) = pairs[at];
-        let bound = self.bound_of(range, env)?;
+        let bound = self.capture_flag(|cx| cx.bound_of(range, env))?;
         let saved = self.assigned;
         let kept = self.mult;
         self.looped(&bound, sym, env, |cx, inner, _| {

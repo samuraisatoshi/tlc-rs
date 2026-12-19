@@ -1,3 +1,5 @@
+#![cfg(all(target_os = "macos", target_arch = "aarch64"))]
+
 use tla_flat::{Addr, BinOp, Compiled, Engine, Op, Program, Reference, Region};
 use tla_metal::{available, ExpandKernel};
 

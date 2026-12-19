@@ -32,7 +32,7 @@ F5 adds an opt-in Metal backend on macOS aarch64. Gate G3 decides if it ships in
 | Fingerprint plan | Host already has byte emission. GPU uses the same layout words. |
 | Visited table | Power-of-two slots in unified memory. Insert uses two 32-bit CAS words. |
 | Frontier pair | Current and next level buffers of packed slot rows. |
-| Level timeout | A hang becomes a structured limit stop. Never wait forever. |
+| Level timeout | A hang becomes a structured limit stop. Do not wait forever. |
 
 ## 4. Eligibility
 

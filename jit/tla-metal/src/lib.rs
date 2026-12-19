@@ -3,6 +3,7 @@ mod error;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod engine;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod expand;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod fingerprint;
@@ -15,11 +16,12 @@ mod runtime;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod visited;
 
-pub use emit::emit_program;
+pub use emit::{emit_predicate, emit_program};
 pub use error::{MetalError, MetalResult};
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use engine::Metal;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use expand::{DeviceLevel, ExpandKernel};
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub use fingerprint::FingerprintKernel;

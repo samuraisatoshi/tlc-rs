@@ -123,9 +123,7 @@ impl Checker {
                     }
                     adapter.cause.take()
                 };
-                if !handled {
-                    // fall through to one-state expand with the interpreter for the front state
-                } else {
+                if handled {
                     match outcome {
                         Ok(()) => {}
                         Err(error) => {
@@ -138,14 +136,7 @@ impl Checker {
                             let _ = self.worker_failed(&current, cause, error);
                         }
                     }
-                    if self.done {
-                        return;
-                    }
-                    if tla_eval::modules::stop_requested() {
-                        self.done = true;
-                        return;
-                    }
-                    if self.queue.is_empty() {
+                    if self.done || tla_eval::modules::stop_requested() || self.queue.is_empty() {
                         self.done = true;
                         return;
                     }

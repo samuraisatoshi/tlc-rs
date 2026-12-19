@@ -4,6 +4,7 @@ use tla_eval::state::StateMut;
 use tla_flat::{Compiled, Engine, Reference};
 use tla_layout::StateLayout;
 
+use super::flat_trace::MetalTrace;
 use super::Checker;
 use crate::engine::{self, EngineChoice, EngineFactory, EngineKind, EngineReport};
 use crate::store::{FingerprintSet, PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT};
@@ -34,6 +35,7 @@ pub(crate) struct FlatPlan {
     pub compiled: Compiled,
     pub factory: Option<EngineFactory>,
     pub report: EngineReport,
+    pub trace: Option<MetalTrace>,
 }
 
 impl Checker {
@@ -100,6 +102,7 @@ impl Checker {
             compiled,
             factory: choice.factory,
             report,
+            trace: MetalTrace::from_env(),
         })
     }
 

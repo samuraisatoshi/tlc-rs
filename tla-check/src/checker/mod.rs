@@ -12,6 +12,7 @@ mod fault;
 mod flat;
 mod flat_level;
 mod flat_plan;
+mod flat_trace;
 mod init;
 mod liveness;
 mod parallel;

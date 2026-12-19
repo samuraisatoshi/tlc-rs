@@ -128,6 +128,13 @@ impl NextAdapter<'_> {
         if count == 0 {
             return Ok(false);
         }
+        if let Some(trace) = plan.trace.as_mut() {
+            trace.emit_init(
+                count,
+                self.checker.total_generated(),
+                self.checker.trace.len(),
+            );
+        }
         if encode_failed && plan.frontier.is_empty() {
             plan.report.outside_layout += 1;
             return Ok(false);
@@ -150,7 +157,7 @@ impl NextAdapter<'_> {
                 &mut plan.parent_counts,
             ) {
                 Ok(value) => value,
-                Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
+                Err(Trap::Hang { limit_ms }) => return self.hang_with_trace(plan, 0, limit_ms),
                 Err(_) => {
                     plan.report.trapped += 1;
                     self.requeue_parents(plan, 0, slots);
@@ -253,9 +260,35 @@ impl NextAdapter<'_> {
         Ok(true)
     }
 
+    fn trace_level(&self, plan: &mut FlatPlan, m: (u32, usize, u64, usize, usize)) {
+        if let Some(trace) = plan.trace.as_mut() {
+            let gen = self.checker.total_generated();
+            let dist = self.checker.fps.len();
+            trace.emit_level(m.0, m.1, m.2, m.3, gen, m.4, dist, plan.report.trapped);
+        }
+    }
+
+    fn hang_with_trace(&self, plan: &mut FlatPlan, next: usize, limit_ms: u64) -> VResult<bool> {
+        if let Some(trace) = plan.trace.as_mut() {
+            let depth = plan
+                .parent_meta
+                .first()
+                .map_or(0, |m| m.2.saturating_sub(1));
+            trace.emit_timeout(
+                depth,
+                plan.parent_meta.len(),
+                next,
+                self.checker.total_generated(),
+                self.checker.trace.len(),
+                plan.report.trapped,
+            );
+        }
+        self.metal_hang(limit_ms)
+    }
+
     fn handle_trap(&self, plan: &mut FlatPlan, error: Trap) -> VResult<bool> {
         match error {
-            Trap::Hang { limit_ms } => self.metal_hang(limit_ms).map(|_| false),
+            Trap::Hang { limit_ms } => self.hang_with_trace(plan, 0, limit_ms).map(|_| false),
             _ => {
                 plan.report.trapped += 1;
                 Ok(false)
@@ -276,6 +309,8 @@ impl NextAdapter<'_> {
         assert_eq!(plan.successor_fp.len(), kept);
         assert_eq!(plan.parent_counts.len(), parent_n);
         let total_generated: u64 = plan.parent_counts.iter().map(|&c| u64::from(c)).sum();
+        let depth = plan.parent_meta[0].2.saturating_sub(1);
+        let distinct_before = self.checker.fps.len();
         self.checker.generated += total_generated;
         plan.report.flat_states += count as u64;
         if kept > 0 {
@@ -317,6 +352,7 @@ impl NextAdapter<'_> {
                 self.checker.outdegree.add_sample(0);
             }
         }
+        self.trace_level(plan, (depth, count, total_generated, kept, distinct_before));
         self.checker.publish();
         Ok(true)
     }
@@ -339,6 +375,9 @@ impl NextAdapter<'_> {
             return Ok(false);
         }
         plan.report.flat_states += count as u64;
+        let depth = plan.parent_meta[0].2.saturating_sub(1);
+        let distinct_before = self.checker.fps.len();
+        let total_generated: u64 = plan.parent_counts.iter().map(|&c| u64::from(c)).sum();
         let parent_n = plan.parent_meta.len();
         plan.parent_offsets.resize(parent_n + 1, 0);
         plan.parent_offsets.fill(0);
@@ -413,6 +452,10 @@ impl NextAdapter<'_> {
                 .add_sample(self.checker.unseen_successors);
             self.checker.unseen_successors = 0;
         }
+        if plan.engine.owns_visited() {
+            let kept = self.checker.fps.len().saturating_sub(distinct_before);
+            self.trace_level(plan, (depth, count, total_generated, kept, distinct_before));
+        }
         Ok(true)
     }
 
@@ -456,7 +499,7 @@ impl NextAdapter<'_> {
                 {
                     Ok(true) => hashed = true,
                     Ok(false) => hashed = false,
-                    Err(Trap::Hang { limit_ms }) => return self.metal_hang(limit_ms),
+                    Err(Trap::Hang { limit_ms }) => return self.hang_with_trace(plan, 0, limit_ms),
                     Err(_) => {
                         plan.report.trapped += 1;
                         return Ok(false);

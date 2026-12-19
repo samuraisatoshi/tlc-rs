@@ -139,10 +139,10 @@ fn compact_matches_be_graph_for_tableau_free_and_partial_checks() {
     be.add_init_node(n0);
     be.node_mut(n0).set_checks(&[false]);
     be.node_mut(n0).add_instance(20, -1, Vec::new(), Vec::new());
-    be.node_mut(n0).set_done();
+    be.set_done(n0);
     be.node_mut(n1).set_checks(&[true]);
     be.node_mut(n1).add_instance(10, -1, Vec::new(), Vec::new());
-    be.node_mut(n1).set_done();
+    be.set_done(n1);
 
     assert_eq!(
         worker.check_compact_solution(0, &compact, true),
@@ -174,14 +174,14 @@ fn compact_matches_be_graph_for_tableau_promises_and_revisited_nodes() {
     be.node_mut(s0)
         .add_instance(200, -1, vec![false], all_consistent.clone());
     be.node_mut(s0).set_generation_order(vec![0]);
-    be.node_mut(s0).set_done();
+    be.set_done(s0);
     be.node_mut(s1).set_checks(&[true]);
     be.node_mut(s1)
         .add_instance(100, -1, vec![true], all_consistent.clone());
     be.node_mut(s1)
         .add_instance(200, -1, vec![false], all_consistent.clone());
     be.node_mut(s1).set_generation_order(vec![1, 0]);
-    be.node_mut(s1).set_done();
+    be.set_done(s1);
 
     let mut compact = CompactBehaviorGraph::from_solutions(&solutions, false);
     compact.add_init(100, &[CheckBits::from_bools(&[false])]);
@@ -231,7 +231,7 @@ fn compact_handles_large_scc_and_duplicate_back_edges() {
         let node = be.find_or_add(fp, -1);
         be.node_mut(node)
             .add_instance(next_fp, -1, vec![act], Vec::new());
-        be.node_mut(node).set_done();
+        be.set_done(node);
         if idx == 0 {
             be.add_init_node(node);
             compact.add_init(fp, &[CheckBits::empty()]);
@@ -287,12 +287,12 @@ fn compact_per_edge_tableau_preserves_distinct_symmetry_edges() {
     be.node_mut(s0)
         .add_instance(20, -1, Vec::new(), only_second.clone());
     be.node_mut(s0).set_generation_order(vec![0, 1]);
-    be.node_mut(s0).set_done();
+    be.set_done(s0);
     be.node_mut(s1).set_checks(&[true]);
     be.node_mut(s1)
         .add_instance(20, -1, Vec::new(), only_second.clone());
     be.node_mut(s1).set_generation_order(vec![0]);
-    be.node_mut(s1).set_done();
+    be.set_done(s1);
 
     let mut compact = CompactBehaviorGraph::from_solutions(&solutions, true);
     compact.add_init(10, &[CheckBits::from_bools(&[false])]);
@@ -322,4 +322,39 @@ fn compact_per_edge_tableau_preserves_distinct_symmetry_edges() {
         worker.check_compact_solution(0, &compact, true),
         worker.check_solution(0, &be, true)
     );
+}
+
+#[test]
+fn compact_reexpanded_node_preserves_old_and_shifted_generation_positions() {
+    let formula = LiveExpr::Even(Box::new(state(1)));
+    let solutions = process_liveness(&formula).expect("valid tableau solution");
+    let tab_len = solutions[0].tableau().expect("has tableau").len();
+    let cons = CheckBits::from_bools(&vec![true; tab_len]);
+
+    let mut compact = CompactBehaviorGraph::from_solutions(&solutions, true);
+    compact.add_init(10, &[CheckBits::from_bools(&[false])]);
+    compact.record_step(CompactStep {
+        current_fp: 10,
+        state_bits: &[CheckBits::from_bools(&[false])],
+        target_fps: &[20, 30],
+        per_solution_actions: &[Vec::new()],
+        per_solution_consistent: &[vec![cons.clone(), cons.clone()]],
+        generation: &[1, 0],
+        has_dup_fp: false,
+    });
+    compact.record_step(CompactStep {
+        current_fp: 10,
+        state_bits: &[CheckBits::from_bools(&[false])],
+        target_fps: &[40, 50],
+        per_solution_actions: &[Vec::new()],
+        per_solution_consistent: &[vec![cons.clone(), cons]],
+        generation: &[0, 1],
+        has_dup_fp: false,
+    });
+
+    assert!(compact.has_dup_edges());
+    assert_eq!(compact.edge_range(0).1, 4);
+    let mut positions = Vec::new();
+    compact.for_each_generation_pos(0, |pos| positions.push(pos));
+    assert_eq!(positions, vec![1, 0, 2, 3]);
 }

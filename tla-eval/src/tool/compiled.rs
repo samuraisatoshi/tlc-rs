@@ -394,8 +394,10 @@ impl ToolInner {
         } else {
             0
         };
+        let lazy_cache = s1.is_some() && !crate::opcode::eval_control::is_enabled(control);
         for (k, &arg) in args.iter().enumerate() {
-            if (strict_mask & (1u8 << k)) == 0 && !pure_argument(self, arg, c) {
+            let eager = (strict_mask & (1u8 << k)) != 0 && self.caches_lazy_arg(arg, s1, control);
+            if !eager && !pure_argument(self, arg, c, lazy_cache) {
                 if stats {
                     ir_stats::miss(op, ir_stats::MISS_IMPURE_ARG);
                 }
@@ -470,7 +472,7 @@ fn pure_s0_pred_arg(tool: &ToolInner, node: Nid, c: &Context) -> bool {
     }
 }
 
-fn pure_argument(tool: &ToolInner, node: Nid, c: &Context) -> bool {
+fn pure_argument(tool: &ToolInner, node: Nid, c: &Context, lazy_cache: bool) -> bool {
     if tool.info(node).and_then(|i| i.literal.as_ref()).is_some() {
         return true;
     }
@@ -486,7 +488,7 @@ fn pure_argument(tool: &ToolInner, node: Nid, c: &Context) -> bool {
                     Obj::Value(val) => LazyValue::of(val),
                     _ => None,
                 }) {
-                    Some(lazy) => lazy.has_cached_value(),
+                    Some(lazy) => lazy_cache && lazy.has_cached_value(),
                     None => true,
                 };
             }
@@ -499,7 +501,7 @@ fn pure_argument(tool: &ToolInner, node: Nid, c: &Context) -> bool {
                         return true;
                     }
                     if let Some(lazy) = LazyValue::of(val) {
-                        return lazy.has_cached_value();
+                        return lazy_cache && lazy.has_cached_value();
                     }
                 }
             }

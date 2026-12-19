@@ -127,6 +127,7 @@ impl Resolved {
         let collect_stats = crate::tool::ir_stats::requested();
         let substituted_ops = super::const_fold::collect_substituted_ops(&tool.sema);
         let mut stat_ops: Vec<(u32, String, bool)> = Vec::new();
+        let purity = super::op_purity::OpPurity::build(tool);
         for index in 0..tool.sema.node_count() {
             let node = Nid(index as u32);
             let kind = tool.sema.kind(node);
@@ -235,7 +236,7 @@ impl Resolved {
             };
             let has_at = may_use_at(&tool.sema, node);
             let strict_params = if kind == USER_DEFINED_OP_KIND {
-                super::strict_analysis::detect_strict_params(tool, node)
+                super::strict_analysis::detect_strict_params(tool, &purity, node)
             } else {
                 None
             };

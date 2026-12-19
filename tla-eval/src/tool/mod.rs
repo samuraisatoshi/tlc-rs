@@ -33,6 +33,9 @@ mod next_appl;
 mod next_arms;
 mod next_tail;
 mod next_unchanged;
+mod op_purity;
+#[cfg(test)]
+mod op_purity_tests;
 pub(crate) mod pred_cache;
 mod quant_cache;
 mod range_plan;

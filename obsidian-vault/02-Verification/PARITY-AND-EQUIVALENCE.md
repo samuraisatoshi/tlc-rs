@@ -95,7 +95,7 @@ TLC `1.8` is the target reference. The `tlc18-check` ruler measures the distance
 
 | Item | Value |
 |---|---|
-| Cases | `xtask/tlc18-fixtures/cases.tsv` (`id`, `spec`, `cfg`, `args`), `20` cases |
+| Cases | `xtask/tlc18-fixtures/cases.tsv` (`id`, `spec`, `cfg`, `args`), `21` cases |
 | Default arguments | `-workers 1 -fp 0 -seed 1 -noTE`, unless the case tests these options |
 | Expected text | `xtask/tlc18-fixtures/expected/<id>.out`: the `1.8` stdout, stderr, and `status exit:N` |
 | Ledger | `xtask/tlc18-fixtures/known.tsv` (`id`, short reason, SHA-256 of the masked `tlc-rs` text) |

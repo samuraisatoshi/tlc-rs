@@ -152,7 +152,7 @@ fn expand_user_operator(
         let Some(formal) = formals.get(index) else {
             return Ok(None);
         };
-        let value = tool.eval(*arg, con, &empty, None, eval_control::CLEAR)?;
+        let value = tool.eval(*arg, con, &empty, Some(&empty), eval_control::CLEAR)?;
         con1.push(*formal, Obj::Value(value));
     }
     let result = ast_to_live(tool, tool.sema.op_def(def).body, &con1)?;
@@ -217,7 +217,7 @@ fn ast_to_live_level(tool: &ToolInner, node: Nid, con: &Context, level: i32) -> 
     match level {
         0 => {
             let empty = tool.empty_state();
-            match tool.eval(node, con, &empty, None, eval_control::CLEAR)? {
+            match tool.eval(node, con, &empty, Some(&empty), eval_control::CLEAR)? {
                 Value::Bool(value) => Ok(LiveExpr::Bool(value)),
                 _ => fail_params(
                     ec::TLC_EXPECTED_VALUE,

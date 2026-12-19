@@ -149,7 +149,7 @@ Fetch the pinned TLC `v1.8.0` jar beside the `v1.7.4` jar only when you need it:
 
 ### 4.1 Additive TLC `v1.8.0` Fixture Ruler (`tlc18-check`)
 
-The `tlc18-check` ruler compares `tlc-rs` with TLC `v1.8.0` on `20` small cases in `xtask/tlc18-fixtures/`. It does not change the `v1.7.4` rulers or their golden files.
+The `tlc18-check` ruler compares `tlc-rs` with TLC `v1.8.0` on `21` small cases in `xtask/tlc18-fixtures/`. It does not change the `v1.7.4` rulers or their golden files.
 
 | Item | Location | Content |
 |---|---|---|

@@ -57,11 +57,11 @@ test adversarial_core_parity {
     expect = ok;
 }
 
-test adversarial_strict_probe_on_next {
+test adversarial_strict_parity {
     ..adversarial_core_parity;
     args = ["--include-strict-probe"];
     seeds = 5;
     steps = 6;
     shrink = true;
-    expect = invariant(State::no_divergence);
+    expect = ok;
 }

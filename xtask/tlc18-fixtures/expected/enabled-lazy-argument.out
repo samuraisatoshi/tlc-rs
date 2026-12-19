@@ -1,0 +1,25 @@
+TLC2 Version <VERSION>
+Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
+Parsing file <SPECDIR>/EnabledLazyArg.tla
+Parsing file <STDLIB>/Naturals.tla (jar:file:<JAR>!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <STDLIB>/TLC.tla (jar:file:<JAR>!/tla2sany/StandardModules/TLC.tla)
+Parsing file <STDLIB>/Sequences.tla (jar:file:<JAR>!/tla2sany/StandardModules/Sequences.tla)
+Parsing file <STDLIB>/FiniteSets.tla (jar:file:<JAR>!/tla2sany/StandardModules/FiniteSets.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module EnabledLazyArg
+Linting of module EnabledLazyArg
+Starting... (<DATETIME>)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at <DATETIME>.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 5.4E-20
+2 states generated, 1 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 1.
+The average outdegree of the complete state graph is 0 (minimum is 0, the maximum 0 and the 95th percentile is 0).
+Finished in <DURATION> at (<DATETIME>)
+status exit:0

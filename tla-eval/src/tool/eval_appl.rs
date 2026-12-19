@@ -117,7 +117,9 @@ impl ToolInner {
                             {
                                 let mut c1 = c.clone();
                                 for (k, &arg_nid) in args.iter().enumerate() {
-                                    let obj = if (strict_mask & (1u8 << k)) != 0 {
+                                    let obj = if (strict_mask & (1u8 << k)) != 0
+                                        && self.caches_lazy_arg(arg_nid, s1, control)
+                                    {
                                         Obj::Value(self.eval(arg_nid, c, s0, s1, control)?)
                                     } else if let Some(borrowed) =
                                         self.try_borrow_arg(arg_nid, c, s0, s1, control)
@@ -182,6 +184,19 @@ impl ToolInner {
             }
         }
         self.eval_builtin(opcode, expr, c, s0, s1, control)
+    }
+
+    #[inline]
+    pub(super) fn caches_lazy_arg(&self, arg: Nid, s1: Option<&State>, control: i32) -> bool {
+        if s1.is_none() || eval_control::is_enabled(control) {
+            return false;
+        }
+        let level = self.sema.node(arg).lvl.level;
+        if eval_control::is_init(control) {
+            level <= CONSTANT_LEVEL
+        } else {
+            level <= VARIABLE_LEVEL
+        }
     }
 
     #[inline]

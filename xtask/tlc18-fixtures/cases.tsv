@@ -19,3 +19,4 @@ generate-then-no-generate-spec-te	Counter.tla	Small.cfg	-workers 1 -fp 0 -seed 1
 unknown-option	Ok.tla		-bogus
 workers-zero	Ok.tla	Ok.cfg	-workers 0 -fp 0 -seed 1 -noTE
 spec-missing	Nope.tla	Ok.cfg	-workers 1 -fp 0 -seed 1 -noTE
+enabled-lazy-argument	EnabledLazyArg.tla	EnabledLazyArg.cfg	-workers 1 -fp 0 -seed 1 -noTE

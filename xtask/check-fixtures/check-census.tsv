@@ -23,13 +23,17 @@ InvariantLater	compare
 ManyActions	compare	
 MultiInit	compare	
 NoInvariant	compare	
+OpEnabledLetCount	compare	
 PrintInInit	compare	
 PrintInNext	compare	
 RandomNext	compare	
 RecOpArgError	compare	
+RecOpCallerCount	compare	
+RecOpEnabledCount	compare	
 RecOpError	compare	
 RecOpNextError	compare	
 RecOpPrimed	compare	
+RecOpPrimedCount	compare	
 RecOpPrintPair	compare	
 SelfLoop	compare	
 SharedSuccessor	compare	

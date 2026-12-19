@@ -19,3 +19,4 @@ generate-then-no-generate-spec-te	1.8 adds the jar URL to standard-module parse 
 unknown-option	1.8 adds [-help] to the usage line	9d85bea7baabc8a0f4a66c18eb356c08bfe97d345ecd8abe26de8f626de7b7dd
 workers-zero	1.8 adds [-help] to the usage line	828b1adac814b9373fed3e3c626c4e9f2a1a1d8b082e0992e7070d92fbab91fc
 spec-missing	1.8 reports a missing module as a parse error, not as an abort; 1.8 keeps ./ in the missing path and lists other search directories	833eda1c5ee5c12638c4a3ce4f595bfa8415dab3d50ac4c34645d1093fbcd94b
+enabled-lazy-argument	1.8 adds the jar URL to standard-module parse lines; 1.8 prints Linting of module lines; 1.8 evaluates an operator argument one time under ENABLED, 1.7.4 and tlc-rs evaluate it at each reference, so 1.8 finds no violation	12b4fc690c1428e06c0f5b4f9a37e44c5a640c07ca9f78c38823727507dfef1f

@@ -40,7 +40,34 @@ The depth limit `28` applies only to the walk of one body. The Tarjan pass has n
 6. `try_borrow_arg` keeps fallible arguments lazy.
 7. `scan_infallible_prefix_u64` does not change.
 
-## 4. Evidence
+## 4. Eager arguments
+
+TLC binds each operator argument to a `LazyValue`. `eval_lazy` keeps the first value only in these conditions:
+
+| Condition | Value |
+| :--- | :--- |
+| `s1` | Not null. Inside a prime, `s1` is null. |
+| `ENABLED` | Not set in `control`. |
+| Argument level, `Init` | `<= CONSTANT_LEVEL` |
+| Argument level, other modes | `<= VARIABLE_LEVEL` |
+
+In other conditions, TLC evaluates the argument again at each reference. An argument with `Print`, `TLCSet` or `TLCGet` then has its effect more than one time.
+
+1. `caches_lazy_arg` (`eval_appl.rs`) checks the four conditions.
+2. The strict path in `eval_appl` evaluates a strict argument eagerly only when `caches_lazy_arg` is true. Otherwise it binds the argument lazily.
+3. `eval_compiled` accepts a strict argument without `pure_argument` only when `caches_lazy_arg` is true.
+4. `pure_argument` accepts a cached `LazyValue` only when `s1` is not null and `ENABLED` is not set.
+
+| Golden | Shape |
+| :--- | :--- |
+| `RecOpPrimedCount` | `Sum(e)'`, where `e` calls `TLCSet` |
+| `RecOpCallerCount` | `Wrap(e)'`, where `Wrap` calls a recursive operator |
+| `RecOpEnabledCount` | `ENABLED (x' = Sum(e))` |
+| `OpEnabledLetCount` | `ENABLED (x' = Dbl(a))`, where the `LET` value `a` is cached |
+
+TLC `1.8.0` evaluates the argument one time under `ENABLED`. The `tlc18-check` case `enabled-lazy-argument` records this difference.
+
+## 5. Evidence
 
 | Check | Result |
 | :--- | :--- |
@@ -48,5 +75,5 @@ The depth limit `28` applies only to the walk of one body. The Tarjan pass has n
 | Operators with strict parameters, TLC test corpus | `12976` before, `12983` after (`267` specs) |
 | Operators with strict parameters, `xtask/eval-fixtures` | `3837` before, `3846` after (`63` specs) |
 | Micro-benchmark, `Sum(x, 24)` invariant, `200000` evaluations | `4.2` us before, `2.7` us after, for each evaluation |
-| Goldens (TLC `1.7.4`) | `RecOpError`, `RecOpArgError`, `RecOpNextError`, `RecOpPrintPair`, `RecOpPrimed` |
+| Goldens (TLC `1.7.4`) | `RecOpError`, `RecOpArgError`, `RecOpNextError`, `RecOpPrintPair`, `RecOpPrimed`, `RecOpPrimedCount`, `RecOpCallerCount`, `RecOpEnabledCount`, `OpEnabledLetCount` |
 | Micro-benchmark | `bench_a_recursive_sum_in_an_invariant` (`#[ignore]`) |

@@ -43,7 +43,7 @@ HOW_MUCH=tla_case_states=10800,tla_case_vars=37,tla_case_invariants=12,tla_case_
 
 | Command | Input | Pass Criterion |
 | :--- | :--- | :--- |
-| `xtask tlc18-check --binary target/release/tlc-rs` | `20` cases in `xtask/tlc18-fixtures/cases.tsv`, `expected/<id>.out`, `known.tsv` | `changed=0`, `new=0`, and `stale=0` |
+| `xtask tlc18-check --binary target/release/tlc-rs` | `21` cases in `xtask/tlc18-fixtures/cases.tsv`, `expected/<id>.out`, `known.tsv` | `changed=0`, `new=0`, and `stale=0` |
 | `xtask tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>]` | The same cases, two runs each | Every case stable. Manual regeneration only. |
 
 ```text

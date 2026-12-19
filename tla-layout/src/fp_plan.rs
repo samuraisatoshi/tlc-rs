@@ -295,65 +295,75 @@ impl Plan {
     pub(crate) fn to_gpu(&self) -> Option<GpuProgram> {
         let mut ops = Vec::new();
         let mut blob = Vec::new();
-        self.encode_gpu(&mut ops, &mut blob, 0)?;
+        let mut tables = HashMap::new();
+        self.encode_gpu(&mut ops, &mut blob, &mut tables, 0)?;
         ops.push(GPU_OP_END);
         Some(GpuProgram {
             ops,
             blob,
-            max_bytes: self.max as u32,
+            max_bytes: u32::try_from(self.max).ok()?,
         })
     }
 
-    fn encode_gpu(&self, ops: &mut Vec<u32>, blob: &mut Vec<u8>, depth: usize) -> Option<()> {
+    fn emit_table_gpu(
+        table: &Table,
+        blob: &mut Vec<u8>,
+        seen: &mut HashMap<usize, (u32, u32)>,
+    ) -> Option<(u32, u32)> {
+        let key = Arc::as_ptr(table) as *const () as usize;
+        if let Some(&offsets) = seen.get(&key) {
+            return Some(offsets);
+        }
+        let mut ends = Vec::with_capacity(table.len());
+        let base = u32::try_from(blob.len()).ok()?;
+        for row in table.iter() {
+            blob.extend_from_slice(&row.data[..row.len]);
+            ends.push(u32::try_from(blob.len()).ok()?);
+        }
+        while !blob.len().is_multiple_of(4) {
+            blob.push(0);
+        }
+        let index_off = u32::try_from(blob.len()).ok()?;
+        for end in &ends {
+            blob.extend_from_slice(&end.to_le_bytes());
+        }
+        seen.insert(key, (base, index_off));
+        Some((base, index_off))
+    }
+
+    fn encode_gpu(
+        &self,
+        ops: &mut Vec<u32>,
+        blob: &mut Vec<u8>,
+        seen: &mut HashMap<usize, (u32, u32)>,
+        depth: usize,
+    ) -> Option<()> {
         for op in &self.ops {
             match op {
                 Op::Bytes(chunk) => {
-                    let off = blob.len() as u32;
+                    let off = u32::try_from(blob.len()).ok()?;
                     blob.extend_from_slice(&chunk.data[..chunk.len]);
-                    ops.extend_from_slice(&[GPU_OP_BYTES, off, chunk.len as u32]);
+                    let len = u32::try_from(chunk.len).ok()?;
+                    ops.extend_from_slice(&[GPU_OP_BYTES, off, len]);
                 }
-                Op::Int(at) => ops.extend_from_slice(&[GPU_OP_INT, *at as u32]),
-                Op::Bool(at) => ops.extend_from_slice(&[GPU_OP_BOOL, *at as u32]),
+                Op::Int(at) => ops.extend_from_slice(&[GPU_OP_INT, u32::try_from(*at).ok()?]),
+                Op::Bool(at) => ops.extend_from_slice(&[GPU_OP_BOOL, u32::try_from(*at).ok()?]),
                 Op::Enum(at, table) => {
-                    let mut ends = Vec::with_capacity(table.len());
-                    let base = blob.len() as u32;
-                    for row in table.iter() {
-                        blob.extend_from_slice(&row.data[..row.len]);
-                        ends.push(blob.len() as u32);
-                    }
-                    while !blob.len().is_multiple_of(4) {
-                        blob.push(0);
-                    }
-                    let index_off = blob.len() as u32;
-                    for end in &ends {
-                        blob.extend_from_slice(&end.to_le_bytes());
-                    }
+                    let (base, index_off) = Self::emit_table_gpu(table, blob, seen)?;
                     ops.extend_from_slice(&[
                         GPU_OP_ENUM,
-                        *at as u32,
+                        u32::try_from(*at).ok()?,
                         base,
-                        table.len() as u32,
+                        u32::try_from(table.len()).ok()?,
                         index_off,
                     ]);
                 }
                 Op::Subset { at, members } => {
-                    let mut ends = Vec::with_capacity(members.len());
-                    let base = blob.len() as u32;
-                    for row in members.iter() {
-                        blob.extend_from_slice(&row.data[..row.len]);
-                        ends.push(blob.len() as u32);
-                    }
-                    while !blob.len().is_multiple_of(4) {
-                        blob.push(0);
-                    }
-                    let index_off = blob.len() as u32;
-                    for end in &ends {
-                        blob.extend_from_slice(&end.to_le_bytes());
-                    }
+                    let (base, index_off) = Self::emit_table_gpu(members, blob, seen)?;
                     ops.extend_from_slice(&[
                         GPU_OP_SUBSET,
-                        *at as u32,
-                        members.len() as u32,
+                        u32::try_from(*at).ok()?,
+                        u32::try_from(members.len()).ok()?,
                         base,
                         index_off,
                     ]);
@@ -367,27 +377,36 @@ impl Plan {
                     if depth >= GPU_MAX_DEPTH {
                         return None;
                     }
-                    ops.extend_from_slice(&[GPU_OP_SEQ, *at as u32, *cap as u32, *width as u32]);
+                    ops.extend_from_slice(&[
+                        GPU_OP_SEQ,
+                        u32::try_from(*at).ok()?,
+                        u32::try_from(*cap).ok()?,
+                        u32::try_from(*width).ok()?,
+                    ]);
                     let slot = ops.len();
                     ops.extend_from_slice(&[0, 0]);
-                    ops[slot] = ops.len() as u32;
-                    elem.encode_gpu(ops, blob, depth + 1)?;
+                    ops[slot] = u32::try_from(ops.len()).ok()?;
+                    elem.encode_gpu(ops, blob, seen, depth + 1)?;
                     ops.push(GPU_OP_END);
-                    ops[slot + 1] = ops.len() as u32;
+                    ops[slot + 1] = u32::try_from(ops.len()).ok()?;
                 }
                 Op::Union { at, variants } => {
                     if depth >= GPU_MAX_DEPTH {
                         return None;
                     }
-                    ops.extend_from_slice(&[GPU_OP_UNION, *at as u32, variants.len() as u32]);
+                    ops.extend_from_slice(&[
+                        GPU_OP_UNION,
+                        u32::try_from(*at).ok()?,
+                        u32::try_from(variants.len()).ok()?,
+                    ]);
                     let table = ops.len();
                     ops.resize(table + variants.len() + 1, 0);
                     for (index, variant) in variants.iter().enumerate() {
-                        ops[table + index] = ops.len() as u32;
-                        variant.encode_gpu(ops, blob, depth + 1)?;
+                        ops[table + index] = u32::try_from(ops.len()).ok()?;
+                        variant.encode_gpu(ops, blob, seen, depth + 1)?;
                         ops.push(GPU_OP_END);
                     }
-                    ops[table + variants.len()] = ops.len() as u32;
+                    ops[table + variants.len()] = u32::try_from(ops.len()).ok()?;
                 }
             }
         }

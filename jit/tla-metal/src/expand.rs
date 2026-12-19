@@ -78,6 +78,11 @@ impl ExpandKernel {
         queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
         compiled: &Compiled,
     ) -> MetalResult<ExpandKernel> {
+        if compiled.next.state_slots == 0 {
+            return Err(MetalError::Unsupported(
+                "Metal requires at least one state slot".into(),
+            ));
+        }
         if compiled.next.state_slots > MAX_SLOTS || compiled.next.scratch_slots > MAX_SCRATCH {
             return Err(MetalError::Emit(
                 "the Metal expand kernel caps state at 64 slots and scratch at 256".into(),
@@ -121,13 +126,19 @@ impl ExpandKernel {
         })
     }
 
-    pub fn expand_device(&mut self, states: &[u64], out_cap: usize) -> MetalResult<DeviceLevel> {
+    pub(crate) fn expand_device(
+        &mut self,
+        states: &[u64],
+        out_cap: usize,
+    ) -> MetalResult<DeviceLevel> {
+        self.device.check_alive()?;
         if !states.len().is_multiple_of(self.slots as usize) {
             return Err(MetalError::Device(
                 "the state buffer length is not a multiple of the slot count".into(),
             ));
         }
-        let n = (states.len() / self.slots as usize) as u32;
+        let n = u32::try_from(states.len() / self.slots as usize)
+            .map_err(|_| MetalError::Device("too many frontier states for Metal".into()))?;
         if n == 0 {
             let empty = self.buffer_bytes(16)?;
             return Ok(DeviceLevel {
@@ -138,7 +149,8 @@ impl ExpandKernel {
                 parent_counts: empty,
             });
         }
-        let out_cap = out_cap.max(1) as u32;
+        let out_cap = u32::try_from(out_cap.max(1))
+            .map_err(|_| MetalError::Device("the successor capacity exceeds u32".into()))?;
         let next_words = (out_cap as usize)
             .checked_mul(self.slots as usize)
             .ok_or_else(|| MetalError::Device("the successor buffer is too large".into()))?;
@@ -194,7 +206,7 @@ impl ExpandKernel {
         );
         encoder.endEncoding();
         command.commit();
-        wait_level(&command, level_timeout_ms())?;
+        wait_level(&self.device, &command, level_timeout_ms())?;
         let error_bits = read_u32_at(&buffers.errors, 0);
         if (error_bits & 2) != 0 {
             return Err(MetalError::Overflow);
@@ -217,7 +229,7 @@ impl ExpandKernel {
         })
     }
 
-    pub fn compact_new(
+    pub(crate) fn compact_new(
         &self,
         level: &DeviceLevel,
         flags_buf: &ProtocolObject<dyn MTLBuffer>,
@@ -225,6 +237,7 @@ impl ExpandKernel {
         dedup: bool,
         target: CompactTarget<'_>,
     ) -> MetalResult<usize> {
+        self.device.check_alive()?;
         target.parent_counts.clear();
         if level.parent_n > 0 {
             let counts_ptr = level.parent_counts.contents().as_ptr() as *const u32;
@@ -344,15 +357,18 @@ kernel void expand_level(
     thread ulong next_local[next_STATE > 0u ? next_STATE : 1u];
     thread ulong scratch_local[next_SCRATCH > 0u ? next_SCRATCH : 1u];
     for (uint i = 0; i < args.slots; i++) {
-        state_local[i] = states[gid * args.slots + i];
+        state_local[i] = states[(ulong)gid * (ulong)args.slots + (ulong)i];
         next_local[i] = state_local[i];
     }
     for (uint i = 0; i < args.scratch; i++) scratch_local[i] = 0ul;
     uint emitted = 0;
     ulong status = next_run(state_local, next_local, scratch_local, next, parents, counts, gid, &emitted, args.out_cap);
+    if ((status & 0x40000000ul) != 0ul) {
+        atomic_fetch_or_explicit(errors, 2u, memory_order_relaxed);
+        return;
+    }
     if ((status & 0x80000000ul) != 0ul) {
-        uint bits = (uint)(status & 0x7fffffffu);
-        atomic_fetch_or_explicit(errors, bits == 0u ? 1u : bits, memory_order_relaxed);
+        atomic_fetch_or_explicit(errors, 1u, memory_order_relaxed);
         return;
     }
     parent_counts[gid] = emitted;

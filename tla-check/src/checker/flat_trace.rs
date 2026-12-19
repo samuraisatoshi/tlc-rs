@@ -1,5 +1,6 @@
 use std::fs::File;
 use std::io::{BufWriter, Write};
+use std::path::Path;
 
 pub(crate) struct MetalTrace {
     out: BufWriter<File>,
@@ -7,9 +8,8 @@ pub(crate) struct MetalTrace {
 }
 
 impl MetalTrace {
-    pub(crate) fn from_env() -> Option<Self> {
-        let path = std::env::var_os("TLCRS_METAL_TRACE").filter(|p| !p.is_empty())?;
-        let file = File::create(path).ok()?;
+    pub(crate) fn open(path: Option<&Path>) -> Option<Self> {
+        let file = File::create(path?).ok()?;
         Some(Self {
             out: BufWriter::new(file),
             started: false,
@@ -111,10 +111,14 @@ impl MetalTrace {
             || r#"{"state":"#.into(),
             |a| format!(r#"{{"action":"{a}","state":"#),
         );
-        let _ = writeln!(
-            self.out,
-            r#"{pfx}{{"phase":"{phase}","depth":{depth},"curr_frontier":{curr},"next_frontier":{next},"generated":{generated},"distinct":{distinct},"trapped":{trapped},"in_model_ok":true}}}}"#
+        let line = format!(
+            r#"{pfx}{{"phase":"{phase}","depth":{depth},"curr_frontier":{curr},"next_frontier":{next},"generated":{generated},"distinct":{distinct},"trapped":{trapped},"in_model_ok":true}}}}
+"#
         );
+        if !tla_msg::limits::state().admit_disk(line.len() as u64) {
+            return;
+        }
+        let _ = self.out.write_all(line.as_bytes());
         let _ = self.out.flush();
     }
 }

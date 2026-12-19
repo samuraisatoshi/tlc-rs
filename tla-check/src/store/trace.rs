@@ -245,6 +245,27 @@ impl TraceLog {
         buckets
     }
 
+    pub(crate) fn fingerprints_since(&self, start: usize) -> Vec<u64> {
+        let total = self.len();
+        if start >= total {
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(total - start);
+        let mut idx = start;
+        while idx < total {
+            let page_idx = idx >> PAGE_BITS;
+            let offset = idx & PAGE_MASK;
+            let take = (PAGE_LEN - offset).min(total - idx);
+            if let Some(page) = self.pages[page_idx].get() {
+                for slot in offset..offset + take {
+                    out.push(page.fps[slot].load(Ordering::Relaxed));
+                }
+            }
+            idx += take;
+        }
+        out
+    }
+
     pub fn restore(records: Vec<TraceRecord>) -> TraceLog {
         let log = TraceLog::new();
         let count = records.len();

@@ -14,6 +14,7 @@ fn emit_inner(name: &str, program: &Program, is_pred: bool) -> MetalResult<Strin
     if !is_ident(name) {
         return Err(MetalError::Emit(format!("bad program name '{name}'")));
     }
+    tla_flat::validate(program).map_err(|error| MetalError::Emit(error.to_string()))?;
     let mut out = String::new();
     out.push_str(&format!(
         "constant uint {name}_STATE = {};\n",
@@ -92,6 +93,31 @@ fn emit_loop_tail(out: &mut String, pad: &str) {
     out.push_str(&format!("{pad}}}\n"));
 }
 
+fn region_limit(program: &Program, region: Region) -> usize {
+    match region {
+        Region::State | Region::Next => program.state_slots as usize,
+        Region::Scratch => program.scratch_slots as usize,
+        Region::Const => program.consts.len(),
+    }
+}
+
+fn emit_checked_slot(
+    out: &mut String,
+    pad: &str,
+    program: &Program,
+    addr: &Addr,
+    len: u32,
+    slot_var: &str,
+) -> Option<String> {
+    let (reg, stride) = addr.index?;
+    let limit = region_limit(program, addr.region);
+    out.push_str(&format!(
+        "{pad}ulong {slot_var} = 0ul;\n{pad}if (!tlcrs_addr_ok({}u, regs[{reg}], {stride}u, {len}u, {limit}u, &{slot_var})) return 0xa0000000ul;\n",
+        addr.base
+    ));
+    Some(slot_var.to_string())
+}
+
 fn emit_op(
     out: &mut String,
     name: &str,
@@ -102,30 +128,65 @@ fn emit_op(
 ) -> MetalResult<()> {
     let pad = "    ".repeat(indent);
     match op {
-        Op::Const { dst, value } => out.push_str(&format!("{pad}regs[{dst}] = {value}ll;\n")),
+        Op::Const { dst, value } => {
+            if *value == i64::MIN {
+                out.push_str(&format!(
+                    "{pad}regs[{dst}] = (-9223372036854775807l - 1l);\n"
+                ));
+            } else {
+                out.push_str(&format!("{pad}regs[{dst}] = {value}l;\n"));
+            }
+        }
         Op::Load { dst, addr } => {
-            let src = load_expr(name, addr, is_pred)?;
-            out.push_str(&format!("{pad}regs[{dst}] = (long)({src});\n"));
+            let base = region_ptr(name, addr.region, false, is_pred)?;
+            out.push_str(&format!("{pad}{{\n"));
+            let inner = format!("{pad}    ");
+            match emit_checked_slot(out, &inner, program, addr, 1, "__slot") {
+                Some(slot) => {
+                    out.push_str(&format!("{inner}regs[{dst}] = (long)({base}[{slot}]);\n"));
+                }
+                None => {
+                    out.push_str(&format!(
+                        "{inner}regs[{dst}] = (long)({base}[{}u]);\n",
+                        addr.base
+                    ));
+                }
+            }
+            out.push_str(&format!("{pad}}}\n"));
         }
         Op::Store { addr, src } => {
-            let dst = store_lvalue(name, addr, is_pred)?;
-            out.push_str(&format!("{pad}{dst} = (ulong)regs[{src}];\n"));
+            let base = region_ptr(name, addr.region, true, is_pred)?;
+            out.push_str(&format!("{pad}{{\n"));
+            let inner = format!("{pad}    ");
+            match emit_checked_slot(out, &inner, program, addr, 1, "__slot") {
+                Some(slot) => {
+                    out.push_str(&format!("{inner}{base}[{slot}] = (ulong)regs[{src}];\n"));
+                }
+                None => {
+                    out.push_str(&format!(
+                        "{inner}{base}[{}u] = (ulong)regs[{src}];\n",
+                        addr.base
+                    ));
+                }
+            }
+            out.push_str(&format!("{pad}}}\n"));
         }
         Op::Copy { dst, src, len } => {
             let from = region_ptr(name, src.region, false, is_pred)?;
             let to = region_ptr(name, dst.region, true, is_pred)?;
-            let from_index = index_expr(src);
-            let to_index = index_expr(dst);
+            out.push_str(&format!("{pad}{{\n"));
+            let inner = format!("{pad}    ");
+            let from_slot = emit_checked_slot(out, &inner, program, src, *len, "__from")
+                .unwrap_or_else(|| format!("{}u", src.base));
+            let to_slot = emit_checked_slot(out, &inner, program, dst, *len, "__to")
+                .unwrap_or_else(|| format!("{}u", dst.base));
             out.push_str(&format!(
-                "{pad}for (uint i = 0; i < {len}u; i++) {to}[{to_index} + i] = {from}[{from_index} + i];\n"
+                "{inner}for (uint i = 0; i < {len}u; i++) {to}[{to_slot} + i] = {from}[{from_slot} + i];\n"
             ));
+            out.push_str(&format!("{pad}}}\n"));
         }
-        Op::Bin { op, dst, a, b } => {
-            out.push_str(&format!("{pad}regs[{dst}] = {};\n", bin_expr(*op, *a, *b)));
-        }
-        Op::Un { op, dst, src } => {
-            out.push_str(&format!("{pad}regs[{dst}] = {};\n", un_expr(*op, *src)));
-        }
+        Op::Bin { op, dst, a, b } => emit_bin(out, &pad, *op, *dst, *a, *b),
+        Op::Un { op, dst, src } => emit_un(out, &pad, *op, *dst, *src),
         Op::Select {
             dst,
             cond,
@@ -142,10 +203,12 @@ fn emit_op(
         Op::Break { cond } => out.push_str(&format!(
             "{pad}if (regs[{cond}] != 0) {{ __flow = 2; break; }}\n"
         )),
-        Op::Trap { code } => out.push_str(&format!("{pad}return 0x80000000ul | {code}ul;\n")),
+        Op::Trap { code } => out.push_str(&format!(
+            "{pad}return 0x80000000ul | ({code}ul & 0x1ffffffful);\n"
+        )),
         Op::TrapIf { cond, code } => {
             out.push_str(&format!(
-                "{pad}if (regs[{cond}] != 0) return 0x80000000ul | {code}ul;\n"
+                "{pad}if (regs[{cond}] != 0) return 0x80000000ul | ({code}ul & 0x1ffffffful);\n"
             ));
         }
         Op::If { cond, then, els } => {
@@ -178,15 +241,20 @@ fn emit_op(
             return Err(MetalError::Emit("predicates cannot emit states".into()))
         }
         Op::Emit => {
+            out.push_str(&format!("{pad}{{\n"));
+            let inner = format!("{pad}    ");
             out.push_str(&format!(
-                "{pad}uint __at = atomic_fetch_add_explicit(counts, 1u, memory_order_relaxed);\n"
+                "{inner}uint __at = atomic_fetch_add_explicit(counts, 1u, memory_order_relaxed);\n"
             ));
             out.push_str(&format!(
-                "{pad}if (__at >= out_cap) return 0x80000000ul | 2ul;\n"
+                "{inner}if (__at >= out_cap) return 0xc0000000ul;\n"
             ));
-            out.push_str(&format!("{pad}parents[__at] = gid;\n"));
-            out.push_str(&format!("{pad}for (uint i = 0; i < {name}_STATE; i++) out[__at * {name}_STATE + i] = next[i];\n"));
-            out.push_str(&format!("{pad}(*emitted)++;\n"));
+            out.push_str(&format!("{inner}parents[__at] = gid;\n"));
+            out.push_str(&format!(
+                "{inner}for (uint i = 0; i < {name}_STATE; i++) out[(ulong)__at * (ulong){name}_STATE + (ulong)i] = next[i];\n"
+            ));
+            out.push_str(&format!("{inner}(*emitted)++;\n"));
+            out.push_str(&format!("{pad}}}\n"));
         }
     }
     Ok(())
@@ -206,29 +274,12 @@ fn emit_for_range(
 ) -> MetalResult<()> {
     let pad = "    ".repeat(indent);
     out.push_str(&format!(
-        "{pad}for (long __i = regs[{low}]; __i <= regs[{high}]; __i++) {{\n"
+        "{pad}for (long __i = regs[{low}], __end = regs[{high}], __step = 0l; __i <= __end && __step == 0l; __step = (__i == __end) ? 1l : 0l, __i = (long)((ulong)__i + 1ul)) {{\n"
     ));
     out.push_str(&format!("{pad}    regs[{var}] = __i;\n"));
     emit_body(out, name, program, body, indent + 1, is_pred)?;
     emit_loop_tail(out, &pad);
     Ok(())
-}
-
-fn load_expr(name: &str, addr: &Addr, is_pred: bool) -> MetalResult<String> {
-    let base = region_ptr(name, addr.region, false, is_pred)?;
-    Ok(format!("{base}[{}]", index_expr(addr)))
-}
-
-fn store_lvalue(name: &str, addr: &Addr, is_pred: bool) -> MetalResult<String> {
-    let base = region_ptr(name, addr.region, true, is_pred)?;
-    Ok(format!("{base}[{}]", index_expr(addr)))
-}
-
-fn index_expr(addr: &Addr) -> String {
-    match addr.index {
-        None => format!("{}", addr.base),
-        Some((reg, stride)) => format!("{} + regs[{reg}] * {stride}", addr.base),
-    }
 }
 
 fn region_ptr(name: &str, region: Region, store: bool, is_pred: bool) -> MetalResult<String> {
@@ -243,37 +294,55 @@ fn region_ptr(name: &str, region: Region, store: bool, is_pred: bool) -> MetalRe
     }
 }
 
-fn bin_expr(op: BinOp, a: u32, b: u32) -> String {
-    match op {
-        BinOp::AddI32 => format!("(long)((int)regs[{a}] + (int)regs[{b}])"),
-        BinOp::SubI32 => format!("(long)((int)regs[{a}] - (int)regs[{b}])"),
-        BinOp::MulI32 => format!("(long)((int)regs[{a}] * (int)regs[{b}])"),
-        BinOp::DivFloorI32 => format!("tlcrs_div_floor((int)regs[{a}], (int)regs[{b}])"),
-        BinOp::ModPosI32 => format!("tlcrs_mod_pos((int)regs[{a}], (int)regs[{b}])"),
-        BinOp::AddW => format!("regs[{a}] + regs[{b}]"),
-        BinOp::MulW => format!("regs[{a}] * regs[{b}]"),
+fn emit_bin(out: &mut String, pad: &str, op: BinOp, dst: u32, a: u32, b: u32) {
+    let checked = match op {
+        BinOp::AddI32 => Some("tlcrs_add_i32"),
+        BinOp::SubI32 => Some("tlcrs_sub_i32"),
+        BinOp::MulI32 => Some("tlcrs_mul_i32"),
+        BinOp::DivFloorI32 => Some("tlcrs_div_floor"),
+        BinOp::ModPosI32 => Some("tlcrs_mod_pos"),
+        BinOp::Shl => Some("tlcrs_shl"),
+        BinOp::Shr => Some("tlcrs_shr"),
+        _ => None,
+    };
+    if let Some(helper) = checked {
+        out.push_str(&format!(
+            "{pad}if (!{helper}(regs[{a}], regs[{b}], &regs[{dst}])) return 0xa0000000ul;\n"
+        ));
+        return;
+    }
+    let expr = match op {
+        BinOp::AddW => format!("(long)((ulong)regs[{a}] + (ulong)regs[{b}])"),
+        BinOp::MulW => format!("(long)((ulong)regs[{a}] * (ulong)regs[{b}])"),
         BinOp::And => format!("regs[{a}] & regs[{b}]"),
         BinOp::Or => format!("regs[{a}] | regs[{b}]"),
         BinOp::Xor => format!("regs[{a}] ^ regs[{b}]"),
-        BinOp::Shl => format!("regs[{a}] << regs[{b}]"),
-        BinOp::Shr => format!("(long)((ulong)regs[{a}] >> regs[{b}])"),
         BinOp::Eq => format!("(long)(regs[{a}] == regs[{b}])"),
         BinOp::Ne => format!("(long)(regs[{a}] != regs[{b}])"),
         BinOp::Lt => format!("(long)(regs[{a}] < regs[{b}])"),
         BinOp::Le => format!("(long)(regs[{a}] <= regs[{b}])"),
         BinOp::Gt => format!("(long)(regs[{a}] > regs[{b}])"),
         BinOp::Ge => format!("(long)(regs[{a}] >= regs[{b}])"),
-    }
+        _ => unreachable!(),
+    };
+    out.push_str(&format!("{pad}regs[{dst}] = {expr};\n"));
 }
 
-fn un_expr(op: UnOp, src: u32) -> String {
-    match op {
+fn emit_un(out: &mut String, pad: &str, op: UnOp, dst: u32, src: u32) {
+    if matches!(op, UnOp::NegI32) {
+        out.push_str(&format!(
+            "{pad}if (!tlcrs_neg_i32(regs[{src}], &regs[{dst}])) return 0xa0000000ul;\n"
+        ));
+        return;
+    }
+    let expr = match op {
         UnOp::Not => format!("(long)(regs[{src}] == 0)"),
         UnOp::BitNot => format!("~regs[{src}]"),
-        UnOp::NegI32 => format!("(long)(-(int)regs[{src}])"),
         UnOp::Popcnt => format!("(long)popcount((ulong)regs[{src}])"),
         UnOp::Ctz => format!("(long)ctz((ulong)regs[{src}])"),
-    }
+        UnOp::NegI32 => unreachable!(),
+    };
+    out.push_str(&format!("{pad}regs[{dst}] = {expr};\n"));
 }
 
 fn is_ident(text: &str) -> bool {
@@ -307,5 +376,6 @@ mod tests {
         assert!(source.contains("demo_run"));
         assert!(source.contains("(*emitted)++"));
         assert!(source.contains("__flow"));
+        assert!(source.contains("0xc0000000ul"));
     }
 }

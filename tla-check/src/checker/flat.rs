@@ -141,9 +141,6 @@ impl NextAdapter<'_> {
         if self.checker.fps.put(fingerprint) {
             return Ok(());
         }
-        if plan.engine.owns_visited() && plan.successor_new.is_empty() {
-            let _ = plan.engine.seed_visited(&[fingerprint]);
-        }
         let parent = self.current.loc;
         let location = self.checker.trace.write_successor(parent, fingerprint);
         let level = self.checker.trace.level(location);

@@ -42,3 +42,17 @@ fn the_visited_table_handles_large_parallel_batches_with_duplicates() {
     kept.sort_unstable();
     assert_eq!(kept, (1u64..=128).collect::<Vec<_>>());
 }
+
+#[test]
+fn the_visited_table_distinguishes_zero_and_u64_max() {
+    if !available() {
+        return;
+    }
+    let mut table = VisitedTable::new(1 << 8).expect("table");
+    let mut flags = Vec::new();
+    table
+        .insert_batch(&[0u64, u64::MAX, 0u64, u64::MAX], &mut flags)
+        .expect("insert extremes");
+    assert_eq!(flags, vec![true, true, false, false]);
+    assert_eq!(table.len(), 2);
+}

@@ -59,6 +59,10 @@ impl Checker {
             && self.dfid.is_none()
             && !self.continuation
             && !tla_msg::sink::has_user_output()
+            && !self
+                .flat
+                .as_ref()
+                .is_some_and(|plan| plan.engine.prefers_level())
     }
 
     fn search_loop(&mut self) {
@@ -101,7 +105,7 @@ impl Checker {
                 let mut handled = false;
                 let mut outcome: Result<(), Thrown> = Ok(());
                 let dummy = Arc::clone(&self.flat.as_ref().expect("flat plan").dummy);
-                let cause = {
+                let (cause, mut failed_entry) = {
                     let mut adapter = NextAdapter {
                         checker: &mut *self,
                         current: Entry {
@@ -121,21 +125,19 @@ impl Checker {
                             outcome = Err(error);
                         }
                     }
-                    adapter.cause.take()
+                    (adapter.cause.take(), adapter.current.clone())
                 };
                 if handled {
-                    match outcome {
-                        Ok(()) => {}
-                        Err(error) => {
-                            let current = Entry {
-                                state: Arc::clone(&dummy),
-                                loc: 0,
-                                fingerprint: 0,
-                                level: 0,
-                            };
-                            let _ = self.worker_failed(&current, cause, error);
-                        }
+                    if let Err(error) = outcome {
+                        self.materialize(&mut failed_entry);
+                        let _ = self.worker_failed(&failed_entry, cause, error);
                     }
+                    progress.maybe_report(
+                        self.depth_for_reporting(),
+                        self.total_generated(),
+                        self.fps.len() as u64,
+                        self.queue.len() as u64,
+                    );
                     if self.done || tla_eval::modules::stop_requested() || self.queue.is_empty() {
                         self.done = true;
                         return;

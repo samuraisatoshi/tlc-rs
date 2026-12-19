@@ -1,6 +1,6 @@
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
+use objc2_metal::{MTLBuffer, MTLCommandBuffer, MTLCommandQueue};
 use tla_flat::{Compiled, Engine, FilteredLevel, Machine, Trap};
 use tla_value::Fp64;
 
@@ -57,7 +57,10 @@ impl Metal {
 
     fn expand_with_retry(&mut self, states: &[u64], n: usize) -> Result<DeviceLevel, Trap> {
         loop {
-            let cap = (n * self.cap_per_parent).max(4096);
+            let cap = n
+                .checked_mul(self.cap_per_parent)
+                .map(|c| c.max(4096))
+                .ok_or_else(|| metal_trap(MetalError::Overflow))?;
             match self.expand.expand_device(states, cap) {
                 Ok(level) => return Ok(level),
                 Err(MetalError::Overflow) if self.cap_per_parent < MAX_CAP_PER_PARENT => {
@@ -108,7 +111,10 @@ impl Engine for Metal {
             return Ok(());
         }
         let fp64 = Fp64::from_poly(irred);
-        self.hash = Some(HashKernel::new(&fp64).map_err(metal_trap)?);
+        self.hash = Some(
+            HashKernel::with_device(self.device.clone(), self.queue.clone(), &fp64)
+                .map_err(metal_trap)?,
+        );
         Ok(())
     }
 
@@ -168,9 +174,14 @@ impl Engine for Metal {
                 slot: state.len() as i64,
             });
         }
-        let level = self.expand.expand(state, 1024).map_err(metal_trap)?;
-        let count = level.successors.len() / self.slots.max(1);
-        out.extend_from_slice(&level.successors);
+        let level = self.expand_with_retry(state, 1)?;
+        let count = level.count;
+        let words = count * self.slots;
+        if words > 0 {
+            let ptr = level.next.contents().as_ptr() as *const u64;
+            let slice = unsafe { std::slice::from_raw_parts(ptr, words) };
+            out.extend_from_slice(slice);
+        }
         Ok(count)
     }
 
@@ -187,13 +198,20 @@ impl Engine for Metal {
             });
         }
         let n = states.len() / self.slots.max(1);
-        let cap = (n * self.cap_per_parent).max(4096);
-        let level = self.expand.expand(states, cap).map_err(metal_trap)?;
-        let count = level.successors.len() / self.slots.max(1);
-        assert_eq!(level.parents.len(), count);
-        out.extend_from_slice(&level.successors);
+        let level = self.expand_with_retry(states, n)?;
+        let count = level.count;
+        let words = count * self.slots;
+        if words > 0 {
+            let ptr = level.next.contents().as_ptr() as *const u64;
+            let slice = unsafe { std::slice::from_raw_parts(ptr, words) };
+            out.extend_from_slice(slice);
+        }
         parents.clear();
-        parents.extend_from_slice(&level.parents);
+        if count > 0 {
+            let p_ptr = level.parents.contents().as_ptr() as *const u32;
+            let p_slice = unsafe { std::slice::from_raw_parts(p_ptr, count) };
+            parents.extend_from_slice(p_slice);
+        }
         Ok(count)
     }
 
@@ -248,8 +266,13 @@ impl Engine for Metal {
                 .map_err(metal_trap)?;
         }
         command.commit();
-        wait_level(&command, level_timeout_ms()).map_err(metal_trap)?;
-        let dirty = self.visited.check_status().map_err(metal_trap)?;
+        wait_level(&self.device, &command, level_timeout_ms()).map_err(metal_trap)?;
+        self.fingerprint
+            .as_ref()
+            .expect("fingerprint prepared")
+            .check_errors()
+            .map_err(metal_trap)?;
+        let (dirty, physical) = self.visited.check_status().map_err(metal_trap)?;
         let kept = self
             .expand
             .compact_new(
@@ -265,7 +288,7 @@ impl Engine for Metal {
                 },
             )
             .map_err(metal_trap)?;
-        self.visited.add_len(kept as u64);
+        self.visited.add_len(physical);
         let invariants_ok = match &self.predicates_gpu {
             Some(pred) => pred.passed(),
             None => self.predicates.is_empty(),

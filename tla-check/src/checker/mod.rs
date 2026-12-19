@@ -155,6 +155,7 @@ pub struct Checker {
     pub(crate) flat_request: crate::engine::EngineKind,
     pub(crate) flat_refusals: Vec<String>,
     pub(crate) flat_refused: Option<String>,
+    pub(crate) metal_trace_path: Option<std::path::PathBuf>,
 }
 
 impl Checker {
@@ -226,6 +227,7 @@ impl Checker {
             flat_request: options.engine.kind,
             flat_refusals: Vec::new(),
             flat_refused: None,
+            metal_trace_path: options.metal_trace,
         };
         checker.publish();
         Ok(checker)

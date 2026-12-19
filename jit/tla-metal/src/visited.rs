@@ -10,6 +10,7 @@ use crate::error::{MetalError, MetalResult};
 use crate::runtime::{level_timeout_ms, prelude, threadgroup_width, wait_level, Device};
 
 const MIN_CAPACITY: usize = 1 << 16;
+const MAX_CAPACITY: usize = 1 << 28;
 const WORDS_PER_SLOT: usize = 3;
 
 #[repr(C)]
@@ -47,7 +48,7 @@ impl VisitedTable {
         let capacity = capacity_hint
             .checked_next_power_of_two()
             .unwrap_or(MIN_CAPACITY)
-            .max(MIN_CAPACITY);
+            .clamp(MIN_CAPACITY, MAX_CAPACITY);
         let mut source = String::from(prelude());
         source.push_str(INSERT_SOURCE);
         let library = device.compile(&source)?;
@@ -63,7 +64,7 @@ impl VisitedTable {
         write_zeros_u32(&table, capacity * WORDS_PER_SLOT);
         let args_buf = buffer_u32(&device, 4)?;
         let overflow = buffer_u32(&device, 4)?;
-        write_u32s(&overflow, &[0u32]);
+        write_u32s(&overflow, &[0u32, 0u32]);
         Ok(VisitedTable {
             device,
             queue,
@@ -95,6 +96,7 @@ impl VisitedTable {
         fingerprints: &[u64],
         is_new: &mut Vec<bool>,
     ) -> MetalResult<()> {
+        self.device.check_alive()?;
         is_new.clear();
         if fingerprints.is_empty() {
             return Ok(());
@@ -108,13 +110,14 @@ impl VisitedTable {
         self.insert_device(&fps_buf, fingerprints.len(), is_new, None)
     }
 
-    pub fn insert_device(
+    pub(crate) fn insert_device(
         &mut self,
         fps: &ProtocolObject<dyn MTLBuffer>,
         n: usize,
         is_new: &mut Vec<bool>,
         out_fps: Option<&mut Vec<u64>>,
     ) -> MetalResult<()> {
+        self.device.check_alive()?;
         is_new.clear();
         if n == 0 {
             if let Some(out) = out_fps {
@@ -129,27 +132,24 @@ impl VisitedTable {
             .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
         self.encode_device(&command, fps, &flags_buf, n)?;
         command.commit();
-        wait_level(&command, level_timeout_ms())?;
+        wait_level(&self.device, &command, level_timeout_ms())?;
         if (read_u32_at(&self.overflow, 0) & 1) != 0 {
             return Err(MetalError::Device(
                 "the Metal visited table overflowed during insert".into(),
             ));
         }
+        let physical = u64::from(read_u32_at(&self.overflow, 1));
         let fp_slice =
             unsafe { std::slice::from_raw_parts(fps.contents().as_ptr() as *const u64, n) };
         let flag_slice =
             unsafe { std::slice::from_raw_parts(flags_buf.contents().as_ptr() as *const u32, n) };
         let mut seen = std::collections::HashSet::new();
         is_new.reserve(n);
-        let mut added = 0u64;
         for index in 0..n {
             let fresh = flag_slice[index] != 0 && seen.insert(fp_slice[index]);
-            if fresh {
-                added += 1;
-            }
             is_new.push(fresh);
         }
-        self.len += added;
+        self.len += physical;
         if let Some(out) = out_fps {
             out.clear();
             out.extend_from_slice(fp_slice);
@@ -161,16 +161,19 @@ impl VisitedTable {
         &mut self,
         n: usize,
     ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        self.device.check_alive()?;
         if self.len as usize + n > self.capacity * 7 / 10 {
             self.grow(n)?;
         }
         self.ensure_io(n)?;
         let (flags_buf, _) = self.flags_buf.as_ref().expect("flags buf");
         write_zeros_u32(flags_buf, n);
-        write_u32s(&self.overflow, &[0u32]);
+        write_u32s(&self.overflow, &[0u32, 0u32]);
         let args = InsertArgs {
-            n: n as u32,
-            mask: (self.capacity as u32).wrapping_sub(1),
+            n: u32::try_from(n)
+                .map_err(|_| MetalError::Device("too many fingerprints for Metal".into()))?,
+            mask: u32::try_from(self.capacity - 1)
+                .map_err(|_| MetalError::Device("visited table capacity overflow".into()))?,
         };
         write_u32s(&self.args_buf, &[args.n, args.mask]);
         Ok(flags_buf.clone())
@@ -214,14 +217,15 @@ impl VisitedTable {
         Ok(())
     }
 
-    pub(crate) fn check_status(&self) -> MetalResult<bool> {
+    pub(crate) fn check_status(&self) -> MetalResult<(bool, u64)> {
+        self.device.check_alive()?;
         let status = read_u32_at(&self.overflow, 0);
         if (status & 1) != 0 {
             return Err(MetalError::Device(
                 "the Metal visited table overflowed during insert".into(),
             ));
         }
-        Ok((status & 2) != 0)
+        Ok(((status & 2) != 0, u64::from(read_u32_at(&self.overflow, 1))))
     }
 
     pub(crate) fn add_len(&mut self, added: u64) {
@@ -229,14 +233,20 @@ impl VisitedTable {
     }
 
     fn grow(&mut self, extra: usize) -> MetalResult<()> {
+        self.device.check_alive()?;
         let needed = (self.len as usize + extra)
             .saturating_mul(2)
             .max(MIN_CAPACITY);
         let new_cap = self
             .capacity
             .saturating_mul(2)
-            .max(needed.checked_next_power_of_two().unwrap_or(MIN_CAPACITY))
+            .max(needed.checked_next_power_of_two().unwrap_or(MAX_CAPACITY))
             .max(MIN_CAPACITY);
+        if new_cap > MAX_CAPACITY {
+            return Err(MetalError::Device(
+                "the Metal visited table reached maximum capacity".into(),
+            ));
+        }
         let table = buffer_u32(&self.device, new_cap * WORDS_PER_SLOT)?;
         write_zeros_u32(&table, new_cap * WORDS_PER_SLOT);
         let old = unsafe {
@@ -368,47 +378,48 @@ kernel void insert_fps(
     uint gid [[thread_position_in_grid]]
 ) {
     if (gid >= args.n) return;
-    ulong key = fps[gid] == 0ul ? ~0ul : fps[gid];
+    ulong key = fps[gid];
     uint klo = (uint)(key & 0xfffffffful);
     uint khi = (uint)(key >> 32);
     uint slot = (uint)(key & (ulong)args.mask);
     uint cap = args.mask + 1u;
     for (uint i = 0u; i < cap; i++) {
         uint at = (slot + i) & args.mask;
-        uint base = at * 3u;
-        uint stamp = atomic_load_explicit(&table[base + 2u], memory_order_relaxed);
+        ulong base = (ulong)at * 3ul;
+        uint stamp = atomic_load_explicit(&table[base + 2ul], memory_order_relaxed);
         while (stamp == 0u) {
             uint expected = 0u;
             bool won = atomic_compare_exchange_weak_explicit(
-                &table[base + 2u], &expected, 1u, memory_order_relaxed, memory_order_relaxed);
+                &table[base + 2ul], &expected, 1u, memory_order_relaxed, memory_order_relaxed);
             if (won) {
                 atomic_store_explicit(&table[base], klo, memory_order_relaxed);
-                atomic_store_explicit(&table[base + 1u], khi, memory_order_relaxed);
+                atomic_store_explicit(&table[base + 1ul], khi, memory_order_relaxed);
                 atomic_thread_fence(mem_flags::mem_device, memory_order_seq_cst, thread_scope_device);
-                atomic_store_explicit(&table[base + 2u], 2u, memory_order_relaxed);
+                atomic_store_explicit(&table[base + 2ul], 2u, memory_order_relaxed);
+                atomic_fetch_add_explicit(&overflow[1], 1u, memory_order_relaxed);
                 flags[gid] = 1u;
                 return;
             }
             stamp = expected;
         }
         uint spins = 0u;
-        while (stamp == 1u && spins < 128u) {
-            stamp = atomic_load_explicit(&table[base + 2u], memory_order_relaxed);
+        while (stamp == 1u && spins < 1024u) {
+            stamp = atomic_load_explicit(&table[base + 2ul], memory_order_relaxed);
             spins += 1u;
         }
         if (stamp == 2u) {
             atomic_thread_fence(mem_flags::mem_device, memory_order_seq_cst, thread_scope_device);
             uint glo = atomic_load_explicit(&table[base], memory_order_relaxed);
-            uint ghi = atomic_load_explicit(&table[base + 1u], memory_order_relaxed);
+            uint ghi = atomic_load_explicit(&table[base + 1ul], memory_order_relaxed);
             if (glo == klo && ghi == khi) {
                 flags[gid] = 0u;
                 return;
             }
         } else if (stamp == 1u) {
-            atomic_fetch_or_explicit(overflow, 2u, memory_order_relaxed);
+            atomic_fetch_or_explicit(&overflow[0], 2u, memory_order_relaxed);
         }
     }
-    atomic_fetch_or_explicit(overflow, 1u, memory_order_relaxed);
+    atomic_fetch_or_explicit(&overflow[0], 1u, memory_order_relaxed);
     flags[gid] = 0u;
 }
 "#;

@@ -36,6 +36,14 @@ impl HashKernel {
     pub fn new(fp64: &Fp64) -> MetalResult<HashKernel> {
         let device = Device::system()?;
         let queue = device.queue()?;
+        Self::with_device(device, queue, fp64)
+    }
+
+    pub(crate) fn with_device(
+        device: Device,
+        queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+        fp64: &Fp64,
+    ) -> MetalResult<HashKernel> {
         let mut source = String::from(prelude());
         source.push_str(HASH_SOURCE);
         let library = device.compile(&source)?;
@@ -70,19 +78,32 @@ impl HashKernel {
         offsets: &[u32],
         out: &mut Vec<u64>,
     ) -> MetalResult<()> {
+        self.device.check_alive()?;
         out.clear();
         if offsets.len() < 2 {
             return Ok(());
         }
+        if offsets[0] != 0 {
+            return Err(MetalError::Device("hash offsets must start at zero".into()));
+        }
+        let max_len = u32::try_from(bytes.len()).map_err(|_| MetalError::Overflow)?;
+        for pair in offsets.windows(2) {
+            if pair[0] > pair[1] || pair[1] > max_len {
+                return Err(MetalError::Device("hash offsets are invalid".into()));
+            }
+        }
         let n = offsets.len() - 1;
+        let n32 = u32::try_from(n).map_err(|_| MetalError::Overflow)?;
         self.ensure(bytes.len(), offsets.len(), n)?;
         let (bytes_buf, _) = self.bytes_buf.as_ref().expect("bytes");
         let (offsets_buf, _) = self.offsets_buf.as_ref().expect("offsets");
         let (out_buf, _) = self.out_buf.as_ref().expect("out");
-        write_bytes(bytes_buf, bytes);
+        if !bytes.is_empty() {
+            write_bytes(bytes_buf, bytes);
+        }
         write_u32s(offsets_buf, offsets);
         let args = HashArgs {
-            n: n as u32,
+            n: n32,
             seed: 0,
             _pad0: 0,
             _pad1: 0,
@@ -119,7 +140,7 @@ impl HashKernel {
         );
         encoder.endEncoding();
         command.commit();
-        wait_level(&command, level_timeout_ms())?;
+        wait_level(&self.device, &command, level_timeout_ms())?;
         out.extend_from_slice(&read_words(out_buf, n));
         Ok(())
     }

@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +20,7 @@ const SLEEP_US: u64 = 50;
 #[derive(Clone)]
 pub struct Device {
     raw: Retained<ProtocolObject<dyn MTLDevice>>,
+    poisoned: Arc<AtomicBool>,
 }
 
 impl Device {
@@ -25,7 +28,10 @@ impl Device {
         let Some(raw) = MTLCreateSystemDefaultDevice() else {
             return Err(MetalError::Device("no Metal device".into()));
         };
-        Ok(Device { raw })
+        Ok(Device {
+            raw,
+            poisoned: Arc::new(AtomicBool::new(false)),
+        })
     }
 
     pub fn name(&self) -> String {
@@ -34,6 +40,19 @@ impl Device {
 
     pub fn raw(&self) -> &ProtocolObject<dyn MTLDevice> {
         &self.raw
+    }
+
+    pub(crate) fn check_alive(&self) -> MetalResult<()> {
+        if self.poisoned.load(Ordering::Acquire) {
+            return Err(MetalError::Device(
+                "Metal device poisoned after a previous command timeout".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn poison(&self) {
+        self.poisoned.store(true, Ordering::Release);
     }
 
     pub fn queue(&self) -> MetalResult<Retained<ProtocolObject<dyn MTLCommandQueue>>> {
@@ -78,6 +97,7 @@ pub(crate) fn threadgroup_width(
 }
 
 pub(crate) fn wait_level(
+    device: &Device,
     command: &ProtocolObject<dyn MTLCommandBuffer>,
     limit_ms: u64,
 ) -> MetalResult<()> {
@@ -96,6 +116,7 @@ pub(crate) fn wait_level(
             }
             _ => {
                 if Instant::now() >= deadline {
+                    device.poison();
                     return Err(MetalError::Hang { limit_ms });
                 }
                 spins = spins.saturating_add(1);
@@ -113,19 +134,84 @@ pub fn prelude() -> &'static str {
     r#"#include <metal_stdlib>
 using namespace metal;
 
-inline long tlcrs_div_floor(int a, int b) {
-    if (b == 0) return 0x7fffffff;
-    long q = (long)a / (long)b;
-    long r = (long)a % (long)b;
-    if (r != 0 && ((r < 0) != (b < 0))) q -= 1;
-    return q;
+inline bool tlcrs_i32_ok(long v) {
+    return v >= -2147483648l && v <= 2147483647l;
 }
 
-inline long tlcrs_mod_pos(int a, int b) {
-    if (b <= 0) return 0x7fffffff;
-    long r = (long)a % (long)b;
-    if (r < 0) r += b;
-    return r;
+inline bool tlcrs_add_i32(long a, long b, thread long* out) {
+    if (!tlcrs_i32_ok(a) || !tlcrs_i32_ok(b)) return false;
+    long r = a + b;
+    if (!tlcrs_i32_ok(r)) return false;
+    *out = r;
+    return true;
+}
+
+inline bool tlcrs_sub_i32(long a, long b, thread long* out) {
+    if (!tlcrs_i32_ok(a) || !tlcrs_i32_ok(b)) return false;
+    long r = a - b;
+    if (!tlcrs_i32_ok(r)) return false;
+    *out = r;
+    return true;
+}
+
+inline bool tlcrs_mul_i32(long a, long b, thread long* out) {
+    if (!tlcrs_i32_ok(a) || !tlcrs_i32_ok(b)) return false;
+    long r = a * b;
+    if (!tlcrs_i32_ok(r)) return false;
+    *out = r;
+    return true;
+}
+
+inline bool tlcrs_neg_i32(long a, thread long* out) {
+    if (!tlcrs_i32_ok(a) || a == -2147483648l) return false;
+    *out = -a;
+    return true;
+}
+
+inline bool tlcrs_div_floor(long a, long b, thread long* out) {
+    if (!tlcrs_i32_ok(a) || !tlcrs_i32_ok(b) || b == 0l) return false;
+    if (a == -2147483648l && b == -1l) return false;
+    long q = a / b;
+    long r = a % b;
+    if (r != 0l && ((r < 0l) != (b < 0l))) q -= 1l;
+    *out = q;
+    return true;
+}
+
+inline bool tlcrs_mod_pos(long a, long b, thread long* out) {
+    if (!tlcrs_i32_ok(a) || !tlcrs_i32_ok(b) || b <= 0l) return false;
+    long r = a % b;
+    if (r < 0l) r += b;
+    *out = r;
+    return true;
+}
+
+inline bool tlcrs_shl(long a, long b, thread long* out) {
+    if ((ulong)b >= 64ul) return false;
+    *out = (long)(((ulong)a) << ((ulong)b));
+    return true;
+}
+
+inline bool tlcrs_shr(long a, long b, thread long* out) {
+    if ((ulong)b >= 64ul) return false;
+    *out = (long)(((ulong)a) >> ((ulong)b));
+    return true;
+}
+
+inline bool tlcrs_addr_ok(uint base, long idx, uint stride, uint len, uint limit, thread ulong* out) {
+    if (idx < 0l) return false;
+    ulong u_idx = (ulong)idx;
+    ulong u_stride = (ulong)stride;
+    if (u_stride != 0ul && u_idx > (0xfffffffffffffffful / u_stride)) return false;
+    ulong scaled = u_idx * u_stride;
+    ulong u_base = (ulong)base;
+    if (scaled > (0xfffffffffffffffful - u_base)) return false;
+    ulong slot = u_base + scaled;
+    ulong u_len = (ulong)len;
+    if (slot > (0xfffffffffffffffful - u_len)) return false;
+    if (slot + u_len > (ulong)limit) return false;
+    *out = slot;
+    return true;
 }
 "#
 }

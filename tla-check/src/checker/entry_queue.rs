@@ -113,6 +113,39 @@ impl EntryQueue {
         rows.slots.extend(row.iter().copied());
     }
 
+    #[inline]
+    pub(crate) fn push_front_slots(
+        &mut self,
+        loc: usize,
+        fingerprint: u64,
+        level: u32,
+        row: &[u64],
+    ) {
+        let rows = self.rows.as_mut().expect("the flat rows are adopted");
+        debug_assert_eq!(row.len(), rows.width);
+        rows.meta.push_front(RowMeta {
+            loc,
+            fingerprint,
+            level,
+            slots: true,
+        });
+        for &word in row.iter().rev() {
+            rows.slots.push_front(word);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn push_front_state(&mut self, entry: Entry) {
+        let rows = self.rows.as_mut().expect("the flat rows are adopted");
+        rows.meta.push_front(RowMeta {
+            loc: entry.loc,
+            fingerprint: entry.fingerprint,
+            level: entry.level,
+            slots: false,
+        });
+        rows.states.push_front(entry.state);
+    }
+
     pub(crate) fn enqueue_slots_batch(
         &mut self,
         base_loc: usize,
@@ -190,7 +223,7 @@ impl EntryQueue {
                     let start = frontier.len();
                     if !encode(&entry, frontier) {
                         frontier.truncate(start);
-                        self.enqueue(entry);
+                        self.push_front_state(entry);
                         break;
                     }
                     parents.push((entry.loc, entry.fingerprint, entry.level));

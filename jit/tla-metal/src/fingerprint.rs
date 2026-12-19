@@ -29,6 +29,7 @@ pub struct FingerprintKernel {
     blob: Retained<ProtocolObject<dyn MTLBuffer>>,
     states_buf: Option<(Retained<ProtocolObject<dyn MTLBuffer>>, usize)>,
     out_buf: Option<(Retained<ProtocolObject<dyn MTLBuffer>>, usize)>,
+    errors_buf: Retained<ProtocolObject<dyn MTLBuffer>>,
     args_buf: Retained<ProtocolObject<dyn MTLBuffer>>,
     slots: u32,
     max_bytes: u32,
@@ -77,6 +78,8 @@ impl FingerprintKernel {
         if !blob.is_empty() {
             write_bytes(&blob_buf, blob);
         }
+        let errors_buf = buffer_bytes(&device, 16)?;
+        write_u32s(&errors_buf, &[0]);
         let args_buf = buffer_bytes(&device, std::mem::size_of::<FpArgs>())?;
         Ok(FingerprintKernel {
             device,
@@ -87,6 +90,7 @@ impl FingerprintKernel {
             blob: blob_buf,
             states_buf: None,
             out_buf: None,
+            errors_buf,
             args_buf,
             slots,
             max_bytes,
@@ -95,11 +99,12 @@ impl FingerprintKernel {
     }
 
     pub fn fingerprint(&mut self, states: &[u64], out: &mut Vec<u64>) -> MetalResult<()> {
+        self.device.check_alive()?;
         out.clear();
         if states.is_empty() {
             return Ok(());
         }
-        if !states.len().is_multiple_of(self.slots as usize) {
+        if self.slots == 0 || !states.len().is_multiple_of(self.slots as usize) {
             return Err(MetalError::Device(
                 "fingerprint state length is not a multiple of the slot count".into(),
             ));
@@ -109,21 +114,40 @@ impl FingerprintKernel {
         let states_buf = self.states_buf.as_ref().expect("states").0.clone();
         write_words(&states_buf, states);
         let out_buf = self.dispatch(&states_buf, n)?;
+        self.check_errors()?;
         out.extend_from_slice(&read_words(&out_buf, n));
         Ok(())
     }
 
-    pub fn fingerprint_device(
+    pub(crate) fn check_errors(&self) -> MetalResult<()> {
+        let ptr = self.errors_buf.contents().as_ptr() as *const u32;
+        let code = unsafe { *ptr };
+        if code != 0 {
+            return Err(MetalError::Device(format!(
+                "fingerprint kernel trapped with error mask {code:#x}"
+            )));
+        }
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn fingerprint_device(
         &mut self,
         states: &ProtocolObject<dyn MTLBuffer>,
         n: usize,
     ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
+        self.device.check_alive()?;
         if n == 0 {
             self.ensure(1, 1)?;
             return Ok(self.out_buf.as_ref().expect("out").0.clone());
         }
-        self.ensure(n * self.slots as usize, n)?;
-        self.dispatch(states, n)
+        let words = n
+            .checked_mul(self.slots as usize)
+            .ok_or(MetalError::Overflow)?;
+        self.ensure(words, n)?;
+        let out_buf = self.dispatch(states, n)?;
+        self.check_errors()?;
+        Ok(out_buf)
     }
 
     pub(crate) fn encode_device(
@@ -132,13 +156,20 @@ impl FingerprintKernel {
         states: &ProtocolObject<dyn MTLBuffer>,
         n: usize,
     ) -> MetalResult<Retained<ProtocolObject<dyn MTLBuffer>>> {
-        self.ensure(n.max(1) * self.slots as usize, n.max(1))?;
+        self.device.check_alive()?;
+        let n32 = u32::try_from(n).map_err(|_| MetalError::Overflow)?;
+        let words = n
+            .max(1)
+            .checked_mul(self.slots as usize)
+            .ok_or(MetalError::Overflow)?;
+        self.ensure(words, n.max(1))?;
         let out_buf = self.out_buf.as_ref().expect("out").0.clone();
+        write_u32s(&self.errors_buf, &[0]);
         if n == 0 {
             return Ok(out_buf);
         }
         let args = FpArgs {
-            n: n as u32,
+            n: n32,
             slots: self.slots,
             max_bytes: self.max_bytes,
             _pad: 0,
@@ -156,6 +187,7 @@ impl FingerprintKernel {
             encoder.setBuffer_offset_atIndex(Some(&self.blob), 0, 3);
             encoder.setBuffer_offset_atIndex(Some(&self.tables), 0, 4);
             encoder.setBuffer_offset_atIndex(Some(&self.args_buf), 0, 5);
+            encoder.setBuffer_offset_atIndex(Some(&self.errors_buf), 0, 6);
         }
         let tg = threadgroup_width(&self.pipeline, n);
         encoder.dispatchThreads_threadsPerThreadgroup(
@@ -185,7 +217,7 @@ impl FingerprintKernel {
             .ok_or_else(|| MetalError::Device("Metal refused a command buffer".into()))?;
         let out_buf = self.encode_device(&command, states, n)?;
         command.commit();
-        wait_level(&command, level_timeout_ms())?;
+        wait_level(&self.device, &command, level_timeout_ms())?;
         Ok(out_buf)
     }
 
@@ -344,6 +376,7 @@ kernel void fingerprint_level(
     device const uchar* blob [[buffer(3)]],
     device const ulong* tables [[buffer(4)]],
     constant FpArgs& args [[buffer(5)]],
+    device atomic_uint* errors [[buffer(6)]],
     uint gid [[thread_position_in_grid]]
 ) {
     if (gid >= args.n) return;
@@ -360,7 +393,7 @@ kernel void fingerprint_level(
     uint seq_stride[8];
     uint seq_base[8];
     uint seq_body[8];
-    device const ulong* row = states + gid * args.slots;
+    device const ulong* row = states + (ulong)gid * (ulong)args.slots;
     while (true) {
         uint code = ops[cursor];
         cursor += 1u;
@@ -400,6 +433,7 @@ kernel void fingerprint_level(
             cursor += 4u;
             uint index = (uint)row[base + at];
             if (index >= count) {
+                atomic_fetch_or_explicit(errors, 1u, memory_order_relaxed);
                 out[gid] = 0ul;
                 return;
             }
@@ -432,6 +466,7 @@ kernel void fingerprint_level(
             uint after = ops[table + count];
             uint tag = (uint)row[base + at];
             if (tag >= count || sp >= 8u) {
+                atomic_fetch_or_explicit(errors, 2u, memory_order_relaxed);
                 out[gid] = 0ul;
                 return;
             }
@@ -449,6 +484,7 @@ kernel void fingerprint_level(
             uint after = ops[cursor + 4u];
             uint len = (uint)row[base + at];
             if (len > cap || sp >= 8u) {
+                atomic_fetch_or_explicit(errors, 4u, memory_order_relaxed);
                 out[gid] = 0ul;
                 return;
             }
@@ -469,6 +505,7 @@ kernel void fingerprint_level(
                 cursor = body;
             }
         } else {
+            atomic_fetch_or_explicit(errors, 8u, memory_order_relaxed);
             out[gid] = 0ul;
             return;
         }

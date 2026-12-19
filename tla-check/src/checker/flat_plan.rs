@@ -25,7 +25,7 @@ pub(crate) struct FlatPlan {
     pub parent_meta: Vec<(usize, u64, u32)>,
     pub successor_fp: Vec<u64>,
     pub successor_new: Vec<bool>,
-    pub visited_seeded: bool,
+    pub visited_synced_to: usize,
     pub visited_unsynced: bool,
     pub parent_counts: Vec<u32>,
     pub parent_offsets: Vec<u32>,
@@ -36,6 +36,21 @@ pub(crate) struct FlatPlan {
     pub factory: Option<EngineFactory>,
     pub report: EngineReport,
     pub trace: Option<MetalTrace>,
+}
+
+impl FlatPlan {
+    pub(crate) fn sync_visited(
+        &mut self,
+        fps: &mut FingerprintSet,
+        trace: &crate::store::TraceLog,
+    ) {
+        if !self.visited_unsynced {
+            return;
+        }
+        let shards = trace.collect_fp_shards(PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT);
+        *fps = FingerprintSet::from_unsorted_shards(shards, trace.len());
+        self.visited_unsynced = false;
+    }
 }
 
 impl Checker {
@@ -92,7 +107,7 @@ impl Checker {
             parent_meta: Vec::new(),
             successor_fp: Vec::new(),
             successor_new: Vec::new(),
-            visited_seeded: false,
+            visited_synced_to: 0,
             visited_unsynced: false,
             parent_counts: Vec::new(),
             parent_offsets: Vec::new(),
@@ -102,7 +117,7 @@ impl Checker {
             compiled,
             factory: choice.factory,
             report,
-            trace: MetalTrace::from_env(),
+            trace: MetalTrace::open(self.metal_trace_path.as_deref()),
         })
     }
 
@@ -163,14 +178,7 @@ impl Checker {
         let Some(plan) = self.flat.as_mut() else {
             return;
         };
-        if !plan.visited_unsynced {
-            return;
-        }
-        let shards = self
-            .trace
-            .collect_fp_shards(PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT);
-        self.fps = FingerprintSet::from_unsorted_shards(shards, self.trace.len());
-        plan.visited_unsynced = false;
+        plan.sync_visited(&mut self.fps, &self.trace);
     }
 
     pub(crate) fn finish_flat(&mut self) {

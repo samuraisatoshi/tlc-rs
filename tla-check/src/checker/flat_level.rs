@@ -4,8 +4,6 @@ use tla_flat::Trap;
 use tla_msg::ec;
 use tla_value::error::VResult;
 
-use crate::store::{FingerprintSet, PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT};
-
 use super::flat_plan::FlatPlan;
 use super::worker::NextAdapter;
 use super::Entry;
@@ -17,31 +15,19 @@ impl NextAdapter<'_> {
         };
         let result = self.flat_level(&mut plan);
         if matches!(result, Ok(false)) && plan.visited_unsynced {
-            self.sync_visited_from_trace(&mut plan);
+            plan.sync_visited(&mut self.checker.fps, &self.checker.trace);
         }
         self.checker.flat = Some(plan);
         result
     }
 
-    fn sync_visited_from_trace(&mut self, plan: &mut FlatPlan) {
-        if !plan.visited_unsynced {
-            return;
-        }
-        let shards = self
-            .checker
-            .trace
-            .collect_fp_shards(PARALLEL_FP_SHARDS, PARALLEL_FP_SHIFT);
-        self.checker.fps = FingerprintSet::from_unsorted_shards(shards, self.checker.trace.len());
-        plan.visited_unsynced = false;
-    }
-
     fn requeue_parents(&mut self, plan: &FlatPlan, start: usize, slots: usize) {
-        for index in start..plan.parent_meta.len() {
+        for index in (start..plan.parent_meta.len()).rev() {
             let (loc, fingerprint, level) = plan.parent_meta[index];
             let row = &plan.frontier[index * slots..(index + 1) * slots];
             self.checker
                 .queue
-                .enqueue_slots(loc, fingerprint, level, row);
+                .push_front_slots(loc, fingerprint, level, row);
         }
     }
 
@@ -49,13 +35,18 @@ impl NextAdapter<'_> {
         if !plan.engine.owns_visited() {
             return Ok(true);
         }
-        if !plan.visited_seeded {
-            self.sync_visited_from_trace(plan);
-            let seed = self.checker.fps.fingerprints();
-            if let Err(Trap::Hang { limit_ms }) = plan.engine.seed_visited(&seed) {
-                return self.metal_hang(limit_ms);
+        if plan.visited_synced_to < self.checker.trace.len() {
+            plan.sync_visited(&mut self.checker.fps, &self.checker.trace);
+            let seed = self
+                .checker
+                .trace
+                .fingerprints_since(plan.visited_synced_to);
+            if !seed.is_empty() {
+                if let Err(error) = plan.engine.seed_visited(&seed) {
+                    return self.handle_trap(plan, error);
+                }
+                plan.visited_synced_to = self.checker.trace.len();
             }
-            plan.visited_seeded = true;
         }
         if !plan.fp_prepared {
             let tables: Vec<u64> = self
@@ -315,6 +306,7 @@ impl NextAdapter<'_> {
         plan.report.flat_states += count as u64;
         if kept > 0 {
             let next_level = plan.parent_meta[0].2 + 1;
+            let synced = plan.visited_synced_to == self.checker.trace.len();
             let base_loc = self.checker.trace.reserve_batch(kept);
             plan.parent_offsets.resize(parent_n, 0);
             plan.parent_offsets.fill(0);
@@ -333,6 +325,9 @@ impl NextAdapter<'_> {
                     next_level,
                 );
                 plan.parent_offsets[p] += 1;
+            }
+            if synced {
+                plan.visited_synced_to = self.checker.trace.len();
             }
             self.checker.trace.note_max_level(next_level);
             self.checker.run_max_level = self.checker.run_max_level.max(next_level);
@@ -365,7 +360,7 @@ impl NextAdapter<'_> {
         generated: usize,
         filtered: bool,
     ) -> VResult<bool> {
-        self.sync_visited_from_trace(plan);
+        plan.sync_visited(&mut self.checker.fps, &self.checker.trace);
         assert_eq!(plan.parents.len(), generated);
         assert_eq!(plan.out.len(), generated * slots);
         assert_eq!(plan.parent_counts.len(), plan.parent_meta.len());
@@ -396,6 +391,10 @@ impl NextAdapter<'_> {
             cursors[p] += 1;
         }
         for parent in 0..parent_n {
+            if parent & 63 == 0 && tla_msg::limits::stopped() {
+                self.requeue_parents(plan, parent, slots);
+                return Err(tla_value::ValueError::limit());
+            }
             let (loc, fingerprint, level) = plan.parent_meta[parent];
             let parent_total = plan.parent_counts[parent];
             let start = plan.parent_offsets[parent] as usize;

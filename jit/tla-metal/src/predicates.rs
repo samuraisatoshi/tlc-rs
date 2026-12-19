@@ -84,7 +84,8 @@ impl PredicateKernel {
         }
         write_u32(&self.failed, 0);
         let args = PredArgs {
-            n: n as u32,
+            n: u32::try_from(n)
+                .map_err(|_| MetalError::Device("too many states for invariant kernel".into()))?,
             slots: self.slots,
             scratch: self.scratch,
             _pad: 0,
@@ -153,7 +154,7 @@ kernel void check_invariants(
     thread ulong state_local[{state_len}];
     thread ulong scratch_local[{scratch_len}];
     for (uint i = 0; i < args.slots; i++) {{
-        state_local[i] = states[gid * args.slots + i];
+        state_local[i] = states[(ulong)gid * (ulong)args.slots + (ulong)i];
     }}
 "#
     ));

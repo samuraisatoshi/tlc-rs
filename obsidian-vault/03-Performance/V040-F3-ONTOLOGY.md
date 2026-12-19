@@ -40,7 +40,7 @@ Update this note in the same commit that changes the compiler.
 | `ENABLED` | Inline guard, primes to `Scratch` | None | `Arith` action `Stuck` | `M4` |
 | Constant function | Table in `Const` region | Trap outside the domain | `Elevator` differential | `M4` |
 | Record, tuple | Slot copy by field | None | `Elevator` differential | `M4` |
-| Impure operator | Never folded | None | `Elevator` `RandomElement` | `M4` |
+| Impure operator | Not folded | None | `Elevator` `RandomElement` | `M4` |
 | `x' \in S` | `ForRange`, `ForBits` or a `Const` table, then the rest of the action | Refusal if a member lies outside the layout | `NonDet` differential | `M4` |
 | `=` and `#` on composite values | `ForRange` slot compare | Refusal if the types differ | `Seqs` differential | `M4` |
 | `Seq` type | `1 + cap * elem` slots, zero padding | Guard when a length exceeds `cap` | `tests_seq` | `M4` |

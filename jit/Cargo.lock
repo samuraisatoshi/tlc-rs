@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "jit-check"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-eval",
  "tla-flat",
@@ -428,7 +428,7 @@ checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
 name = "tla-eval"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-flat",
  "tla-intern",
@@ -441,15 +441,15 @@ dependencies = [
 
 [[package]]
 name = "tla-flat"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "tla-intern"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "tla-jit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -461,7 +461,7 @@ dependencies = [
 
 [[package]]
 name = "tla-layout"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-intern",
  "tla-value",
@@ -469,15 +469,15 @@ dependencies = [
 
 [[package]]
 name = "tla-msg"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "tla-pcal"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "tla-sema"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-intern",
  "tla-msg",
@@ -487,14 +487,14 @@ dependencies = [
 
 [[package]]
 name = "tla-syntax"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-intern",
 ]
 
 [[package]]
 name = "tla-value"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tla-intern",
  "tla-msg",

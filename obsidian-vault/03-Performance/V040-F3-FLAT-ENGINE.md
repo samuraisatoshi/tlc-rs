@@ -21,7 +21,7 @@ A JIT needs a typed program over flat `u64` slots. F2 gives the slot layout.
 | Core `tla-eval` | Compiler from the semantic graph and the layout to the flat IR. | `0` |
 | `jit/` workspace | `tla-jit`: Cranelift lowering of the flat IR. | Allowlist only |
 
-1. The core never depends on `tla-jit`.
+1. The core does not depend on `tla-jit`.
 2. `tlc-rs-jit` composes the core and `tla-jit`.
 3. A model outside the compiled subset gets a refusal with the exact reason before the run starts.
 
@@ -95,8 +95,8 @@ The construct map is in `V040-F3-ONTOLOGY.md`.
 
 | Rule | Effect |
 | :--- | :--- |
-| `LET` definitions and operator arguments are lazy. | An unused `1 \div 0` never traps, as in TLC. |
-| Impure operators are never folded. | `Print`, `Assert`, `TLCGet`, `RandomElement` run at the right time. |
+| `LET` definitions and operator arguments are lazy. | An unused `1 \div 0` does not trap, as in TLC. |
+| Impure operators are not folded. | `Print`, `Assert`, `TLCGet`, `RandomElement` run at the right time. |
 | `ENABLED` compiles inline with primes redirected to `Scratch`. | No side effect on the next state. |
 | A value outside the Int range sets a per-path flag. | The action traps before `Emit` only when that path emits. |
 | `DivFloorI32` traps on zero. `ModPosI32` traps on a divisor `<= 0`. | Same errors as TLC. |

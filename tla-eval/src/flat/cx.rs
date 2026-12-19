@@ -39,8 +39,7 @@ pub(super) struct Cx<'a> {
     pub in_action: bool,
     pub sink: Option<(Reg, u32)>,
     pub label: String,
-    pub purity: std::collections::HashMap<Nid, bool>,
-    pub visiting: HashSet<Nid>,
+    pub purity: super::purity::FoldPurity,
 }
 
 impl<'a> Cx<'a> {
@@ -50,6 +49,7 @@ impl<'a> Cx<'a> {
         vars: Vec<Nid>,
         substituted: HashSet<Nid>,
     ) -> Cx<'a> {
+        let purity = super::purity::FoldPurity::build(tool, &substituted);
         Cx {
             tool,
             layout,
@@ -65,8 +65,7 @@ impl<'a> Cx<'a> {
             in_action: false,
             sink: None,
             label: String::new(),
-            purity: std::collections::HashMap::new(),
-            visiting: HashSet::new(),
+            purity,
         }
     }
 
@@ -115,7 +114,7 @@ impl<'a> Cx<'a> {
         if node.is_null() || self.tool.sema.node(node).lvl.level != CONSTANT_LEVEL {
             return None;
         }
-        if self.impure(node, 0) {
+        if self.impure(node) {
             return None;
         }
         let runtime = env.runtime();

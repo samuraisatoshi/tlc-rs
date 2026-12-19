@@ -26,6 +26,11 @@ NoInvariant	compare
 PrintInInit	compare	
 PrintInNext	compare	
 RandomNext	compare	
+RecOpArgError	compare	
+RecOpError	compare	
+RecOpNextError	compare	
+RecOpPrimed	compare	
+RecOpPrintPair	compare	
 SelfLoop	compare	
 SharedSuccessor	compare	
 SpecFormula	compare	

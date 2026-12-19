@@ -7,9 +7,14 @@ use crate::obj::Obj;
 use crate::opcode::*;
 use crate::values::MethodValue;
 
+use super::op_purity::OpPurity;
 use super::ToolInner;
 
-pub(super) fn detect_strict_params(tool: &ToolInner, op_def: Nid) -> Option<(u8, [Nid; 8], u8)> {
+pub(super) fn detect_strict_params(
+    tool: &ToolInner,
+    purity: &OpPurity,
+    op_def: Nid,
+) -> Option<(u8, [Nid; 8], u8)> {
     let def = tool.sema.op_def(op_def);
     let params = def.params.as_deref()?;
     if params.is_empty() || params.len() > 8 {
@@ -18,7 +23,7 @@ pub(super) fn detect_strict_params(tool: &ToolInner, op_def: Nid) -> Option<(u8,
     if params.iter().any(|&p| tool.sema.arity(p) != 0) {
         return None;
     }
-    if !is_pure_s0_expr(tool, def.body, &[], 0, 0) {
+    if !is_pure_s0_expr(tool, def.body, &[], 0, 0, &mut |op, _| purity.is_pure(op)) {
         return None;
     }
     let mut arr = [Nid::NULL; 8];
@@ -45,7 +50,9 @@ pub(super) fn detect_let_masks(tool: &ToolInner, let_node: Nid) -> (u64, u64) {
             let body = tool.sema.op_def(op_def).body;
             if !body.is_null()
                 && tool.sema.node(body).lvl.level <= VARIABLE_LEVEL
-                && is_pure_s0_expr(tool, body, &defs[..idx], pure_mask, 0)
+                && is_pure_s0_expr(tool, body, &defs[..idx], pure_mask, 0, &mut |op, depth| {
+                    callee_body_is_pure(tool, op, depth)
+                })
             {
                 pure_mask |= 1u64 << idx;
             }
@@ -78,12 +85,20 @@ pub(super) fn is_pure_method_sig(sig: &str) -> bool {
     matches!(module, "Naturals" | "Integers" | "FiniteSets" | "Sequences")
 }
 
-fn is_pure_s0_expr(
+fn callee_body_is_pure(tool: &ToolInner, op: Nid, depth: usize) -> bool {
+    let body = tool.sema.op_def(op).body;
+    is_pure_s0_expr(tool, body, &[], 0, depth + 1, &mut |callee, at| {
+        callee_body_is_pure(tool, callee, at)
+    })
+}
+
+pub(super) fn is_pure_s0_expr(
     tool: &ToolInner,
     node: Nid,
     prior_lets: &[Nid],
     pure_mask: u64,
     depth: usize,
+    callee: &mut dyn FnMut(Nid, usize) -> bool,
 ) -> bool {
     if node.is_null() || depth > 28 {
         return false;
@@ -96,6 +111,7 @@ fn is_pure_s0_expr(
             prior_lets,
             pure_mask,
             depth + 1,
+            callee,
         ),
         LET_IN_KIND => match &tool.sema.node(node).data {
             Data::LetIn(let_in) => {
@@ -108,15 +124,27 @@ fn is_pure_s0_expr(
                         return false;
                     }
                     let d_body = tool.sema.op_def(d).body;
-                    if !is_pure_s0_expr(tool, d_body, &let_in.op_defs[..i], inner_mask, depth + 1)
-                        && !is_pure_s0_expr(tool, d_body, prior_lets, pure_mask, depth + 1)
+                    if !is_pure_s0_expr(
+                        tool,
+                        d_body,
+                        &let_in.op_defs[..i],
+                        inner_mask,
+                        depth + 1,
+                        callee,
+                    ) && !is_pure_s0_expr(tool, d_body, prior_lets, pure_mask, depth + 1, callee)
                     {
                         return false;
                     }
                     inner_mask |= 1u64 << i;
                 }
-                is_pure_s0_expr(tool, let_in.body, &let_in.op_defs, inner_mask, depth + 1)
-                    || is_pure_s0_expr(tool, let_in.body, prior_lets, pure_mask, depth + 1)
+                is_pure_s0_expr(
+                    tool,
+                    let_in.body,
+                    &let_in.op_defs,
+                    inner_mask,
+                    depth + 1,
+                    callee,
+                ) || is_pure_s0_expr(tool, let_in.body, prior_lets, pure_mask, depth + 1, callee)
             }
             _ => false,
         },
@@ -125,8 +153,9 @@ fn is_pure_s0_expr(
             let opcode = tool.op_code_of(appl.operator);
             match opcode {
                 OPCODE_PRIME | OPCODE_UNCHANGED | OPCODE_ENABLED | OPCODE_AA | OPCODE_SA
-                | OPCODE_SF | OPCODE_WF | OPCODE_TE | OPCODE_TF | OPCODE_LEADTO | OPCODE_ARROW
-                | OPCODE_BOX | OPCODE_DIAMOND | OPCODE_UC | OPCODE_UE | OPCODE_UF => return false,
+                | OPCODE_CDOT | OPCODE_SF | OPCODE_WF | OPCODE_TE | OPCODE_TF | OPCODE_LEADTO
+                | OPCODE_ARROW | OPCODE_BOX | OPCODE_DIAMOND | OPCODE_UC | OPCODE_UE
+                | OPCODE_UF => return false,
                 OPCODE_CASE => {
                     for &pair_node in &appl.operands {
                         if tool.sema.kind(pair_node) != OP_APPL_KIND {
@@ -143,11 +172,19 @@ fn is_pure_s0_expr(
                                 prior_lets,
                                 pure_mask,
                                 depth + 1,
+                                callee,
                             )
                         {
                             return false;
                         }
-                        if !is_pure_s0_expr(tool, pair_args[1], prior_lets, pure_mask, depth + 1) {
+                        if !is_pure_s0_expr(
+                            tool,
+                            pair_args[1],
+                            prior_lets,
+                            pure_mask,
+                            depth + 1,
+                            callee,
+                        ) {
                             return false;
                         }
                     }
@@ -173,8 +210,7 @@ fn is_pure_s0_expr(
                             }
                             Obj::Node(n) if n == appl.operator => {
                                 if op_kind == USER_DEFINED_OP_KIND {
-                                    let body = tool.sema.op_def(appl.operator).body;
-                                    if !is_pure_s0_expr(tool, body, &[], 0, depth + 1) {
+                                    if !callee(appl.operator, depth) {
                                         return false;
                                     }
                                 } else if !matches!(
@@ -195,11 +231,11 @@ fn is_pure_s0_expr(
             }
             appl.ranges
                 .iter()
-                .all(|&r| is_pure_s0_expr(tool, r, prior_lets, pure_mask, depth + 1))
+                .all(|&r| is_pure_s0_expr(tool, r, prior_lets, pure_mask, depth + 1, callee))
                 && appl
                     .operands
                     .iter()
-                    .all(|&o| is_pure_s0_expr(tool, o, prior_lets, pure_mask, depth + 1))
+                    .all(|&o| is_pure_s0_expr(tool, o, prior_lets, pure_mask, depth + 1, callee))
         }
         _ => false,
     }

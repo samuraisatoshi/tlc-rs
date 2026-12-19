@@ -60,6 +60,7 @@ pub struct CheckOutcome {
     pub queue: usize,
     /// O contraexemplo de liveness que a busca achou, se achou (a saída e o traço vêm do L3.5).
     pub liveness: Option<Counterexample>,
+    pub refused: Option<String>,
 }
 
 pub struct Checker {
@@ -148,8 +149,10 @@ pub struct Checker {
     /// checagem periódica depois de `startWorkers`, não na construção do checker.
     pub(crate) periodic_started: std::time::Instant,
     pub(crate) flat: Option<flat_plan::FlatPlan>,
+    pub(crate) flat_choice: crate::engine::EngineChoice,
     pub(crate) flat_request: crate::engine::EngineKind,
     pub(crate) flat_refusals: Vec<String>,
+    pub(crate) flat_refused: Option<String>,
 }
 
 impl Checker {
@@ -217,8 +220,10 @@ impl Checker {
             search_started: std::time::Instant::now(),
             periodic_started: std::time::Instant::now(),
             flat: None,
-            flat_request: crate::engine::EngineKind::Interp,
+            flat_choice: options.engine,
+            flat_request: options.engine.kind,
             flat_refusals: Vec::new(),
+            flat_refused: None,
         };
         checker.publish();
         Ok(checker)
@@ -281,6 +286,7 @@ impl Checker {
             distinct: self.fps.len(),
             queue: self.reporting_queue(),
             liveness: self.live_counterexample.take(),
+            refused: self.flat_refused.take(),
         }
     }
 
@@ -293,6 +299,10 @@ impl Checker {
     fn model_check_impl(&mut self) -> i32 {
         // `TLC.isBFS()`: com `-dfid` o jar constrói o `DFIDModelChecker`, e o caminho é outro.
         if let Some(max) = self.dfid {
+            if let Err(msg) = self.arm_flat() {
+                self.flat_refused = Some(msg);
+                return ec::NO_ERROR;
+            }
             tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Dfid);
             return self.dfid_model_check(max);
         }
@@ -300,6 +310,10 @@ impl Checker {
         // `boolean recovered = this.recover(); if (!recovered) { ... }`: a retomada pula as
         // suposições, a geração dos estados iniciais e as mensagens dela.
         if self.recover.is_some() {
+            if let Err(msg) = self.arm_flat() {
+                self.flat_refused = Some(msg);
+                return ec::NO_ERROR;
+            }
             if let Err(code) = self.recover_states() {
                 return code;
             }
@@ -364,6 +378,15 @@ impl Checker {
             // `startWorkers` e só então o `wait(3000)` da periódica: o relógio dela começa aqui.
             self.periodic_started = std::time::Instant::now();
             tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Bfs);
+            if !self.queue.is_empty() {
+                if let Err(msg) = self.arm_flat() {
+                    self.flat_refused = Some(msg);
+                    return ec::NO_ERROR;
+                }
+                if tla_msg::limits::stopped() {
+                    return self.stopped_by_limit_now();
+                }
+            }
             self.adopt_flat_rows();
             self.search();
         }

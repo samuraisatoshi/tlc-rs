@@ -104,7 +104,11 @@ impl<'a> Builder<'a> {
 
     fn finish(mut self) -> Option<Plan> {
         self.flush()?;
-        let max = self.ops.iter().map(Op::max).sum::<usize>();
+        let max = self
+            .ops
+            .iter()
+            .map(Op::max)
+            .fold(0usize, usize::saturating_add);
         (max <= MAX_BYTES).then_some(Plan { ops: self.ops, max })
     }
 

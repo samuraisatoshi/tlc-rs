@@ -101,7 +101,7 @@ impl Cx<'_> {
                             }
                         }
                         0 if args.is_empty() => {
-                            if self.is_state_level(node, &env) {
+                            if self.is_state_level(node, &env) && !env.has(appl.operator) {
                                 self.guard(node, &env)?;
                             } else {
                                 match self.resolve(appl.operator, &env, false)? {

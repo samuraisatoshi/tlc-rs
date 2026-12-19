@@ -30,6 +30,9 @@ impl NextAdapter<'_> {
         }
         plan.report.flat_states += 1;
         for index in 0..count {
+            if index & 63 == 0 && tla_msg::limits::stopped() {
+                return Err(ValueError::limit());
+            }
             self.checker.generated += 1;
             self.guard(|this| this.flat_successor(plan, index, slots))?;
         }
@@ -52,7 +55,7 @@ impl NextAdapter<'_> {
         match plan.engine.successors(&plan.row, &mut plan.out) {
             Ok(count) => {
                 assert!(
-                    slots > 0 && plan.out.len() == count * slots,
+                    plan.out.len() == count * slots,
                     "the flat engine returned a successor buffer of the wrong size"
                 );
                 Some(count)

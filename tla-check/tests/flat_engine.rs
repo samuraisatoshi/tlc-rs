@@ -214,3 +214,142 @@ fn the_parallel_search_finds_the_same_violation() {
         );
     }
 }
+
+fn run_inline(name: &str, spec: &str, cfg: &str, options: ProcessOptions) -> Run {
+    let dir = std::env::temp_dir().join(format!("tla-flat-chk-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create dir");
+    let tla = dir.join(format!("{name}.tla"));
+    let cfg_path = dir.join(format!("{name}.cfg"));
+    std::fs::write(&tla, spec).expect("write tla");
+    std::fs::write(&cfg_path, cfg).expect("write cfg");
+    tla_msg::sink::reset();
+    let outcome = process(&ProcessRequest {
+        tla,
+        cfg: cfg_path,
+        cfg_display: format!("{name}.cfg"),
+        standard_modules: None,
+        options,
+    });
+    let lines = tla_msg::sink::take()
+        .iter()
+        .flat_map(|text| text.lines().map(str::to_string))
+        .filter(|line| {
+            !line.starts_with("Starting... (")
+                && !line.contains(" generated at 20")
+                && !line.starts_with("Finished computing initial states")
+        })
+        .collect();
+    let report = last_report().unwrap_or_default();
+    Run {
+        outcome,
+        lines,
+        flat_states: report.flat_states,
+        interpreted_states: report.interpreted_states,
+        trapped: report.trapped,
+        refusals: report.refusals,
+    }
+}
+
+#[test]
+fn witness_count_overflow_traps_instead_of_wrapping() {
+    let dir = std::env::temp_dir().join(format!("tla-flat-ovf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create dir");
+    let spec = r#"---- MODULE MultOverflow ----
+EXTENDS Integers
+VARIABLE x
+TypeOK == x \in 0..1
+Init == x = 0
+Next == (\A a \in 1..32 : \E b \in 1..2 : TRUE) /\ x' = IF x = 0 THEN 1 ELSE 0
+====
+"#;
+    std::fs::write(dir.join("MultOverflow.tla"), spec).expect("write tla");
+    let source = tla_eval::spec::SpecSource {
+        spec_dir: dir,
+        root_name: "MultOverflow".to_string(),
+        config_text: "INIT Init\nNEXT Next\nINVARIANT TypeOK\n".to_string(),
+        standard_modules: None,
+    };
+    let tool = tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp"))
+        .expect("construct");
+    let layout = tool.flat_layout(16).expect("layout");
+    let compiled = tool.compile_flat(&layout).expect("compile");
+    let mut engine = tla_flat::Reference::new(compiled);
+    let mut out = Vec::new();
+    let result = tla_flat::Engine::successors(&mut engine, &vec![0; layout.slots()], &mut out);
+    assert!(
+        matches!(result, Err(tla_flat::Trap::Overflow)),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn zero_slot_state_runs_in_flat_sequential_and_parallel_modes() {
+    let spec = r#"---- MODULE ZeroSlot ----
+EXTENDS Sequences
+VARIABLE x
+Init == x = <<>>
+Next == x' = x
+====
+"#;
+    let cfg = "INIT Init\nNEXT Next\n";
+    for pool in [1, 2] {
+        let opts = ProcessOptions {
+            engine: EngineChoice {
+                kind: EngineKind::Flat,
+                factory: None,
+            },
+            pool,
+            workers: pool,
+            pool_explicit: pool > 1,
+            ..ProcessOptions::default()
+        };
+        let flat = run_inline("ZeroSlot", spec, cfg, opts);
+        assert_eq!(flat.outcome, Outcome::Finished(0));
+        assert!(flat.flat_states > 0, "pool {pool}");
+    }
+}
+
+#[test]
+fn assume_false_and_empty_init_are_not_refused_by_flat_engine() {
+    let assume_spec = "---- MODULE AssumeFalse ----\nVARIABLE x\nASSUME FALSE\nInit == x = 0\nNext == x' = x\n====\n";
+    let empty_spec =
+        "---- MODULE EmptyInit ----\nVARIABLE x\nInit == x \\in {}\nNext == x' = x\n====\n";
+    let cfg = "INIT Init\nNEXT Next\n";
+    for (name, spec) in [("AssumeFalse", assume_spec), ("EmptyInit", empty_spec)] {
+        let ref_run = run_inline(name, spec, cfg, ProcessOptions::default());
+        let flat_opts = ProcessOptions {
+            engine: EngineChoice {
+                kind: EngineKind::Flat,
+                factory: None,
+            },
+            ..ProcessOptions::default()
+        };
+        let flat_run = run_inline(name, spec, cfg, flat_opts);
+        assert_eq!(ref_run.outcome, flat_run.outcome, "{name}");
+        assert!(
+            matches!(flat_run.outcome, Outcome::Finished(_)),
+            "{name}: {:?}",
+            flat_run.outcome
+        );
+    }
+}
+
+#[test]
+fn simulate_mode_refuses_flat_and_clears_stale_engine_report() {
+    let spec = "---- MODULE SimFlat ----\nVARIABLE x\nInit == x = 0\nNext == x' = x\n====\n";
+    let cfg = "INIT Init\nNEXT Next\n";
+    let opts = ProcessOptions {
+        mode: tla_check::Mode::Simulate {
+            trace_num: Some(1),
+            trace_file: None,
+        },
+        engine: EngineChoice {
+            kind: EngineKind::Flat,
+            factory: None,
+        },
+        ..ProcessOptions::default()
+    };
+    let sim = run_inline("SimFlat", spec, cfg, opts);
+    assert!(matches!(sim.outcome, Outcome::Refused(ref msg) if msg.contains("-simulate")));
+    assert!(last_report().is_none());
+}

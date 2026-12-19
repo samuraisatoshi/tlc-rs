@@ -282,12 +282,15 @@ impl Adapter<'_> {
             }
             unseen = !seen;
         }
-        if unseen && self.check_invariants()? {
-            self.drop_last_pending = true;
+        let pushed = in_model && unseen;
+        if unseen && self.check_invariants(pushed)? {
+            if pushed {
+                self.drop_last_pending = true;
+            }
             return Err(ValueError::stop());
         }
-        if self.check_implied(current, in_model && unseen)? {
-            if in_model && unseen {
+        if self.check_implied(current, pushed)? {
+            if pushed {
                 self.drop_last_pending = true;
             }
             return Err(ValueError::stop());
@@ -296,7 +299,7 @@ impl Adapter<'_> {
         Ok(())
     }
 
-    fn check_invariants(&mut self) -> VResult<bool> {
+    fn check_invariants(&mut self, pushed: bool) -> VResult<bool> {
         let tool = self.tool;
         for (idx, (action, name)) in self.invariants.iter().enumerate() {
             self.stage = EvalStage::Invariant(idx);
@@ -316,7 +319,9 @@ impl Adapter<'_> {
                 }
                 Err(err) => {
                     self.failed = true;
-                    self.drop_last_pending = true;
+                    if pushed {
+                        self.drop_last_pending = true;
+                    }
                     let thrown = Thrown::Error(err);
                     let is_lim = thrown::is_limit(&thrown);
                     record_check_error(

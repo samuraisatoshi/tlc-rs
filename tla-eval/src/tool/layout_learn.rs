@@ -95,7 +95,12 @@ impl ToolInner {
         if let Some(layout) = inferred.layout {
             return Ok(layout);
         }
-        tla_msg::sink::silenced(|| self.learn_layout(sample)).map_err(|reason| {
+        crate::modules::with_isolated_checker_view(|| {
+            crate::modules::with_saved_random(|| {
+                tla_msg::sink::silenced(|| self.learn_layout(sample))
+            })
+        })
+        .map_err(|reason| {
             let mut reasons: Vec<String> = inferred
                 .refusals
                 .iter()

@@ -80,7 +80,8 @@ impl Checker {
         })
     }
 
-    pub(crate) fn arm_flat(&mut self, choice: EngineChoice) -> Result<(), String> {
+    pub(crate) fn arm_flat(&mut self) -> Result<(), String> {
+        let choice = self.flat_choice;
         engine::clear_report();
         self.flat_request = choice.kind;
         if choice.kind == EngineKind::Interp {
@@ -91,6 +92,7 @@ impl Checker {
                 self.flat = Some(plan);
                 Ok(())
             }
+            Err(_) if tla_msg::limits::stopped() => Ok(()),
             Err(reasons) if choice.kind == EngineKind::Flat => Err(format!(
                 "Error: the flat engine cannot check this model: {}.",
                 reasons.join("; ")

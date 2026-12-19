@@ -13,7 +13,7 @@ impl Cx<'_> {
         self.b.push(Op::Skip { cond: live });
         if multi {
             self.mult = Some(match self.mult {
-                Some(old) => self.b.bin(BinOp::MulW, old, count),
+                Some(old) => self.b.bin(BinOp::MulI32, old, count),
                 None => count,
             });
         }
@@ -74,7 +74,7 @@ impl Cx<'_> {
             let gate = self.b.bin(BinOp::Ne, out, zero);
             let (ops, inner) = self.capture_into(|cx| {
                 let (count, inner) = cx.ways(arg, env)?;
-                let product = cx.b.bin(BinOp::MulW, out, count);
+                let product = cx.b.bin(BinOp::MulI32, out, count);
                 cx.b.assign(out, product);
                 Ok(inner)
             })?;
@@ -86,12 +86,14 @@ impl Cx<'_> {
 
     fn ways_any(&mut self, args: &[Nid], env: &Env) -> Res<(Reg, bool)> {
         let out = self.b.konst(0);
+        let mut multi = args.len() > 1;
         for &arg in args {
-            let (count, _) = self.ways(arg, env)?;
-            let total = self.b.bin(BinOp::AddW, out, count);
+            let (count, inner) = self.ways(arg, env)?;
+            multi |= inner;
+            let total = self.b.bin(BinOp::AddI32, out, count);
             self.b.assign(out, total);
         }
-        Ok((out, args.len() > 1))
+        Ok((out, multi))
     }
 
     fn ways_implies(&mut self, args: &[Nid], env: &Env) -> Res<(Reg, bool)> {
@@ -144,7 +146,7 @@ impl Cx<'_> {
         if at == pairs.len() {
             let (count, inner) = self.ways(body, env)?;
             *multi |= inner;
-            let op = if forall { BinOp::MulW } else { BinOp::AddW };
+            let op = if forall { BinOp::MulI32 } else { BinOp::AddI32 };
             let next = self.b.bin(op, out, count);
             self.b.assign(out, next);
             return Ok(());

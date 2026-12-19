@@ -116,6 +116,7 @@ fn run(request: &CheckRequest) -> CheckRun {
 /// por ele, mesmo que a busca tenha terminado por outro caminho: a mensagem do limite sai e o
 /// resultado é `Stopped`.
 pub fn process(request: &ProcessRequest) -> Outcome {
+    crate::engine::clear_report();
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {
         tla_intern::reset();
@@ -222,6 +223,11 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                 trace_file,
             } = &request.options.mode
             {
+                if request.options.engine.kind == crate::engine::EngineKind::Flat {
+                    return Outcome::Refused(
+                        "Error: the flat engine cannot check this model: -simulate.".to_string(),
+                    );
+                }
                 let liveness = match crate::checker::Liveness::new(&tool) {
                     Ok(liveness) => liveness,
                     Err(error) => return Outcome::Finished(report::escaped(&error)),
@@ -260,15 +266,14 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                         }
                         None => {}
                     }
-                    if let Err(message) = checker.arm_flat(request.options.engine) {
-                        tla_eval::modules::remove_checker();
-                        return Outcome::Refused(message);
-                    }
                     checker.run()
                 }
                 // Um erro de forma da fórmula temporal é erro do modelo, não defeito interno.
                 Err(error) => return Outcome::Finished(report::escaped(&error)),
             };
+            if let Some(message) = outcome.refused {
+                return Outcome::Refused(message);
+            }
             match outcome.limit {
                 Some(hit) => Outcome::Stopped(hit),
                 None if request.options.generate_spec_te

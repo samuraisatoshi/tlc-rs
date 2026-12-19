@@ -41,7 +41,8 @@ pub(crate) fn engine_line(report: &tla_check::EngineReport) -> String {
         report.trapped
     );
     if !report.refusals.is_empty() {
-        line.push_str(&format!(" refused: {}", report.refusals.join("; ")));
+        let joined = report.refusals.join("; ").replace(['\r', '\n'], " ");
+        line.push_str(&format!(" refused: {joined}"));
     }
     line
 }

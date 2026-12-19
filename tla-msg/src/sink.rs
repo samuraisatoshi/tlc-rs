@@ -392,7 +392,10 @@ pub fn print_state(code: i32, parameters: &[String]) {
 /// `MP.printWarning(errorCode, parameters)`: imprime o aviso, se ainda não foi impresso.
 pub fn print_warning(code: i32, parameters: &[String]) {
     debug_enter(MessageClass::Warning, code);
-    if OUTPUT.with(|out| out.borrow().warnings_off) {
+    if OUTPUT.with(|out| {
+        let state = out.borrow();
+        state.warnings_off || state.silenced
+    }) {
         debug_leave(MessageClass::Warning);
         return;
     }

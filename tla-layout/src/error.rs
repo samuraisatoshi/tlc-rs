@@ -44,11 +44,18 @@ thread_local! {
     static PROBING: Cell<u32> = const { Cell::new(0) };
 }
 
+struct ProbeGuard;
+
+impl Drop for ProbeGuard {
+    fn drop(&mut self) {
+        PROBING.with(|depth| depth.set(depth.get() - 1));
+    }
+}
+
 pub(crate) fn probing<R>(run: impl FnOnce() -> R) -> R {
     PROBING.with(|depth| depth.set(depth.get() + 1));
-    let result = run();
-    PROBING.with(|depth| depth.set(depth.get() - 1));
-    result
+    let _guard = ProbeGuard;
+    run()
 }
 
 fn is_probing() -> bool {

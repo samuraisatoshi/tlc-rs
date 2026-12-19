@@ -115,7 +115,7 @@ impl FlatWorker {
             }
         };
         assert!(
-            slots > 0 && self.out.len() == count * slots,
+            self.out.len() == count * slots,
             "the flat engine returned a successor buffer of the wrong size"
         );
         if !self.in_model(count, slots) {
@@ -177,6 +177,9 @@ pub(super) fn successors(
 ) -> VResult<()> {
     let slots = worker.layout.slots();
     for index in 0..count {
+        if index & 63 == 0 && tla_msg::limits::stopped() {
+            return Err(ValueError::limit());
+        }
         adapter.added += 1;
         adapter.stage = EvalStage::Next;
         worker.scratch.clear();
@@ -223,11 +226,14 @@ fn successor(worker: &mut FlatWorker, adapter: &mut Adapter<'_>, inside: bool) -
     if unseen {
         let (violated, doubtful) = worker.invariants_fail();
         if violated || doubtful {
+            let pushed = inside && unseen;
             let state = decoded.unwrap_or_else(|| worker.decode());
             adapter.last_succ = Some(State::Mut(state));
-            let found = adapter.check_invariants()?;
+            let found = adapter.check_invariants(pushed)?;
             if found {
-                adapter.drop_last_pending = true;
+                if pushed {
+                    adapter.drop_last_pending = true;
+                }
                 return Err(ValueError::stop());
             }
             assert!(

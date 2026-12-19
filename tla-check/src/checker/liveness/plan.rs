@@ -418,13 +418,15 @@ impl EvalPlan {
             }
         }
         let atom = &self.subscripts[sub_id];
+        let empty = tool.empty_state();
         if ctx.memoize {
             let mut s0_impure = false;
             let first = match &ctx.s0_subs[sub_id] {
                 Some(cached) => cached.clone(),
                 None => {
                     clear_impure();
-                    let val = tool.eval(atom.sub, &atom.con, s0, None, eval_control::CLEAR)?;
+                    let val =
+                        tool.eval(atom.sub, &atom.con, s0, Some(&empty), eval_control::CLEAR)?;
                     if take_impure() {
                         s0_impure = true;
                     } else {
@@ -443,7 +445,7 @@ impl EvalPlan {
             }
             Ok((changed, impure))
         } else {
-            let first = tool.eval(atom.sub, &atom.con, s0, None, eval_control::CLEAR)?;
+            let first = tool.eval(atom.sub, &atom.con, s0, Some(&empty), eval_control::CLEAR)?;
             let second = tool.eval(atom.sub, &atom.con, s1, None, eval_control::CLEAR)?;
             Ok((!first.equals(&second)?, true))
         }

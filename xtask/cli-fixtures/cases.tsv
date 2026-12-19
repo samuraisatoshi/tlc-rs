@@ -99,3 +99,6 @@ dfid-continue	same	-dfid 10 -continue -fp 0 -seed 1 -config {dir}/ContinueTrace.
 dfid-tool	same	-dfid 10 -tool -fp 0 -seed 1 -config {dir}/Ok.cfg Ok.tla	
 tool-invariant-violation	same	-tool -fp 0 -seed 1 -config {dir}/Violation.cfg Violation.tla	
 debug-invariant-violation	same	-debug -fp 0 -seed 1 -config {dir}/Violation.cfg Violation.tla	
+liveness-constant-lazy-argument	same	-seed 1 -config {dir}/LiveConstLazyArg.cfg LiveConstLazyArg.tla	
+liveness-operator-lazy-argument	same	-seed 1 -config {dir}/LiveOpLazyArg.cfg LiveOpLazyArg.tla	
+liveness-subscript-lazy-argument	same	-seed 1 -config {dir}/LiveSubLazyArg.cfg LiveSubLazyArg.tla	

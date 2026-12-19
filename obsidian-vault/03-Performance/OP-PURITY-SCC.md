@@ -67,6 +67,26 @@ In other conditions, TLC evaluates the argument again at each reference. An argu
 
 TLC `1.8.0` evaluates the argument one time under `ENABLED`. The `tlc18-check` case `enabled-lazy-argument` records this difference.
 
+### Liveness translation
+
+TLC `1.7.4` gives `TLCState.Empty` as `s1` in three liveness calls. `TLCState.Empty` is not null, so TLC caches lazy arguments there.
+
+| Call | TLC `1.7.4` | tlc-rs |
+| :--- | :--- | :--- |
+| Constant-level part of a property | `Liveness.java:41` | `ast_to_live_level`, level `0` |
+| Argument of an expanded user operator | `Liveness.java:113` | `expand_user_operator` |
+| First subscript value of `<<A>>_v` and `[A]_v` | `LNAction.java:64` | `eval_sub_changed` (`plan.rs`) |
+
+tlc-rs gives `Some(&empty)` as `s1` in these calls. With `None`, `caches_lazy_arg` is false. The strict argument then has its effect at each reference.
+
+| Golden (`cli-check`, TLC `1.7.4`) | Shape |
+| :--- | :--- |
+| `liveness-constant-lazy-argument` | `Two(e)` in a constant-level part of a property |
+| `liveness-operator-lazy-argument` | `Ev(Two(e))`, where `Ev` is a temporal operator |
+| `liveness-subscript-lazy-argument` | `<<Next>>_(Two(e) \in Diag)` |
+
+Each `e` calls `PrintT` or `RandomElement`. Without the change, the output or the verdict differs from TLC `1.7.4`.
+
 ## 5. Evidence
 
 | Check | Result |

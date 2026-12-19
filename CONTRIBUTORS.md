@@ -12,7 +12,7 @@ This file lists the maintainer and community contributors to `tlc-rs`.
 
 | Name | GitHub | Contributions |
 | :--- | :--- | :--- |
-| **Staszek Paśko** | [`@p88h`](https://github.com/p88h) | `#68` (`POSTCONDITION`, `TLCGet("stats")`, `-noGenerateSpecTE`), `#72` (lazy strict-path argument binding), `#73` (machine-derived search thread cap), `#74` (`LET`-recursive function leak fix) |
+| **Staszek Paśko** | [`@p88h`](https://github.com/p88h) | `#68` (`POSTCONDITION`, `TLCGet("stats")`, `-noGenerateSpecTE`), `#70` (TLC `1.8.0` oracle pin), `#72` (lazy strict-path argument binding), `#73` (machine-derived search thread cap), `#74` (`LET`-recursive function leak fix), `#75` (liveness expansion-order merge) |
 
 ## Upstream Reference
 

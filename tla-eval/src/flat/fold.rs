@@ -11,6 +11,25 @@ use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::{eval_control, OPCODE_EXC};
 use crate::tool::ToolInner;
+use crate::values::SetPredValue;
+
+const MAX_FOLD_SET_PRED: usize = 4096;
+
+pub(super) fn materialize_foldable(value: Value) -> Option<Value> {
+    let Some(sp) = SetPredValue::of(&value) else {
+        return Some(value);
+    };
+    let base = sp.base_set();
+    if !base.is_enumerable() {
+        return None;
+    }
+    let size = catch_throwable(|| base.size()).ok()?;
+    if size < 0 || size as usize > MAX_FOLD_SET_PRED {
+        return None;
+    }
+    let materialized = catch_throwable(|| value.to_set_enum()).ok()??;
+    Some(materialized)
+}
 
 pub(super) fn is_foldable_value(root: &Value) -> bool {
     let mut work = vec![root.clone()];
@@ -181,6 +200,7 @@ impl<'a> Cx<'a> {
         let value =
             catch_throwable(|| tool.eval(node, &ctx, &empty, Some(&empty), eval_control::CLEAR))
                 .ok()?;
+        let value = materialize_foldable(value)?;
         if !is_foldable_value(&value) {
             return None;
         }

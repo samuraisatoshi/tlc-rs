@@ -1,11 +1,11 @@
 use tla_flat::{BinOp, Reg, Region, UnOp};
-use tla_layout::{FiniteType, Kind};
+use tla_layout::{Domain, FiniteType, Kind};
 use tla_sema::graph::{Data, Nid};
 use tla_value::Value;
 
 use super::convert::{const_mask, encode_one, int_lookup, plan, Conv};
-use super::cx::Cx;
-use super::value::{Env, Res, Sv};
+use super::cx::{Cx, Index};
+use super::value::{Env, Place, Res, Sv};
 use crate::opcode::*;
 
 pub(super) fn type_of(sv: &Sv) -> Option<FiniteType> {
@@ -143,12 +143,94 @@ impl Cx<'_> {
             return Ok(out);
         }
         let ss = self.val(set, env, None)?;
+        if let Sv::Const(set_val) = &ss {
+            return self.member_const(sx, set_val);
+        }
         let ss = self.pick(&ss, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
         let (mask, ty) = self.reg_of(&ss)?;
         let (_, members) = Self::subset_members(&ty)?;
         match self.bit_of(sx, &members)? {
             Some(bit) => Ok(self.bit_test(mask, bit)),
             None => Ok(self.flag(false)),
+        }
+    }
+
+    fn domain_matches(domain: &Domain, set: &Value) -> bool {
+        let Ok(elems) = tla_layout::enumerate(set) else {
+            return false;
+        };
+        if elems.len() != domain.len() {
+            return false;
+        }
+        match domain {
+            Domain::Interval { low, high } => elems
+                .iter()
+                .zip(*low..=*high)
+                .all(|(elem, num)| elem.equals(&Value::Int(num)).unwrap_or(false)),
+            Domain::Keys(universe) => elems
+                .iter()
+                .zip(universe.elems())
+                .all(|(elem, key)| elem.equals(key).unwrap_or(false)),
+        }
+    }
+
+    fn member_structural(&mut self, place: &Place, set: &Value) -> Res<Option<Reg>> {
+        match (place.ty.kind(), set) {
+            (Kind::Fcn { domain, range }, Value::SetOfFcns(lazy)) => {
+                if !Self::domain_matches(domain, &lazy.domain) {
+                    return Ok(Some(self.flag(false)));
+                }
+                let stride = range.slots();
+                let mut acc = self.flag(true);
+                for index in 0..domain.len() {
+                    let elem =
+                        self.place_at(place, Index::Static(index), stride, (**range).clone());
+                    let ok = self.member_const(&Sv::Place(elem), &lazy.range)?;
+                    acc = self.b.bin(BinOp::And, acc, ok);
+                }
+                Ok(Some(acc))
+            }
+            (Kind::Record(fields), Value::SetOfRcds(lazy)) => {
+                let names = lazy.names.to_vec();
+                if fields.len() != names.len() {
+                    return Ok(Some(self.flag(false)));
+                }
+                let mut pairs: Vec<_> = names.into_iter().zip(lazy.values.iter()).collect();
+                pairs.sort_by_key(|(name, _)| name.get());
+                if !fields
+                    .iter()
+                    .zip(&pairs)
+                    .all(|(field, (name, _))| field.name == *name)
+                {
+                    return Ok(Some(self.flag(false)));
+                }
+                let mut cursor = 0usize;
+                let mut acc = self.flag(true);
+                for (field, (_, member_set)) in fields.iter().zip(pairs) {
+                    let stride = field.ty.slots();
+                    let child = self.place_at(place, Index::Static(cursor), 1, field.ty.clone());
+                    let ok = self.member_const(&Sv::Place(child), member_set)?;
+                    acc = self.b.bin(BinOp::And, acc, ok);
+                    cursor += stride;
+                }
+                Ok(Some(acc))
+            }
+            (Kind::Tuple(elems), Value::SetOfTuples(lazy)) => {
+                if elems.len() != lazy.sets.len() {
+                    return Ok(Some(self.flag(false)));
+                }
+                let mut cursor = 0usize;
+                let mut acc = self.flag(true);
+                for (elem_ty, member_set) in elems.iter().zip(lazy.sets.iter()) {
+                    let stride = elem_ty.slots();
+                    let child = self.place_at(place, Index::Static(cursor), 1, elem_ty.clone());
+                    let ok = self.member_const(&Sv::Place(child), member_set)?;
+                    acc = self.b.bin(BinOp::And, acc, ok);
+                    cursor += stride;
+                }
+                Ok(Some(acc))
+            }
+            _ => Ok(None),
         }
     }
 
@@ -179,6 +261,9 @@ impl Cx<'_> {
             }
         }
         if let Sv::Place(place) = sx {
+            if let Some(hit) = self.member_structural(place, set)? {
+                return Ok(hit);
+            }
             if place.ty.slots() > 1 {
                 return self.composite_in(place, set);
             }

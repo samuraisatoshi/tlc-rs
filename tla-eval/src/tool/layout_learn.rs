@@ -67,6 +67,25 @@ impl NextStateFunctor for Sampler<'_> {
     }
 }
 
+pub fn merge_partial_layout(
+    partial: &[(tla_intern::Tok, Option<tla_layout::FiniteType>)],
+    learned: StateLayout,
+) -> StateLayout {
+    if partial.len() != learned.vars().len() || partial.iter().all(|(_, ty)| ty.is_none()) {
+        return learned;
+    }
+    let merged: Vec<(tla_intern::Tok, tla_layout::FiniteType)> = learned
+        .vars()
+        .iter()
+        .zip(partial)
+        .map(|(var, (tok, inferred))| {
+            let ty = inferred.clone().unwrap_or_else(|| var.ty.clone());
+            (*tok, ty)
+        })
+        .collect();
+    StateLayout::new(merged).unwrap_or(learned)
+}
+
 impl ToolInner {
     pub fn flat_blockers(&self) -> Vec<String> {
         let spec = crate::lock::lock(&self.spec);
@@ -100,6 +119,7 @@ impl ToolInner {
                 tla_msg::sink::silenced(|| self.learn_layout(sample))
             })
         })
+        .map(|learned| merge_partial_layout(&inferred.partial, learned))
         .map_err(|reason| {
             let mut reasons: Vec<String> = inferred
                 .refusals

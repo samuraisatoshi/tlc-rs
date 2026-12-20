@@ -64,6 +64,9 @@ pub(super) struct RfsBinding {
     pub vals_base: u32,
     pub val_ty: Option<FiniteType>,
     pub ready: Reg,
+    pub needed: Reg,
+    pub changed: Reg,
+    pub assumed_int: std::cell::Cell<bool>,
     pub base_loop_depth: usize,
 }
 

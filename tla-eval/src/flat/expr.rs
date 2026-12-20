@@ -218,7 +218,9 @@ impl Cx<'_> {
         };
         let opcode = self.tool.op_code_of(shape.operator);
         if opcode == OPCODE_RFS {
-            return self.rfs_call(def, &def_env, arg, env, want).map(Some);
+            return self
+                .rfs_call(def, head.operator, &def_env, arg, env, want)
+                .map(Some);
         }
         if opcode != OPCODE_NRFS {
             return Ok(None);
@@ -487,6 +489,23 @@ pub(super) fn join_ty(
             elems.extend(y.elems().iter().cloned());
             let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
             Ok(FiniteType::enumeration(universe))
+        }
+        (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) => {
+            let mut merged = a.as_ref().clone();
+            for value in b.iter() {
+                if !merged
+                    .iter()
+                    .any(|known| known.equals(value).unwrap_or(false))
+                {
+                    merged.push(value.clone());
+                }
+            }
+            if merged.len() <= 64 {
+                let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
+                FiniteType::subset(elem, merged).map_err(|error| error.to_string())
+            } else {
+                Ok(want.cloned().unwrap_or_else(|| left.clone()))
+            }
         }
         _ if left.same_as(right) => Ok(left.clone()),
         _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),

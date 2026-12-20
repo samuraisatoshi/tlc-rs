@@ -146,9 +146,13 @@ impl<'a> Cx<'a> {
         }
         match self.tool.lookup(op, &Context::empty(), false) {
             Obj::Value(value) => {
-                if let Some(value) = materialize_foldable(value) {
-                    if is_foldable_value(&value) {
-                        return Ok(Resolved::Value(Sv::Const(value)));
+                let impure_sp =
+                    crate::values::SetPredValue::of(&value).is_some() && !self.purity.is_pure(op);
+                if !impure_sp {
+                    if let Some(value) = materialize_foldable(value) {
+                        if is_foldable_value(&value) {
+                            return Ok(Resolved::Value(Sv::Const(value)));
+                        }
                     }
                 }
                 Err(format!(
@@ -256,7 +260,8 @@ impl<'a> Cx<'a> {
                 match plan(&from, ty) {
                     Some(conv) => Ok(Some(self.convert(reg, conv))),
                     None if matches!(from.kind(), Kind::Subset { .. })
-                        && matches!(ty.kind(), Kind::Subset { .. }) =>
+                        && matches!(ty.kind(), Kind::Subset { .. })
+                        && (Self::subset_fits(&from, ty) || !self.flags.is_empty()) =>
                     {
                         Ok(Some(self.remap_mask(reg, &from, ty)?))
                     }

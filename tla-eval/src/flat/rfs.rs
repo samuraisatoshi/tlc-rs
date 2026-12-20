@@ -75,7 +75,12 @@ impl Cx<'_> {
                         let (reg, arg_ty) = self.reg_of(other)?;
                         match plan(&arg_ty, ty) {
                             Some(Conv::Id) => reg,
-                            _ => self.remap_mask(reg, &arg_ty, ty)?,
+                            _ => {
+                                let saved = std::mem::take(&mut self.flags);
+                                let remapped = self.remap_mask(reg, &arg_ty, ty);
+                                self.flags = saved;
+                                remapped?
+                            }
                         }
                     }
                 };
@@ -187,6 +192,7 @@ impl Cx<'_> {
     pub fn rfs_call(
         &mut self,
         def: Nid,
+        op_sym: Nid,
         def_env: &Env,
         arg: Nid,
         caller_env: &Env,
@@ -226,24 +232,37 @@ impl Cx<'_> {
         self.with_scratch_scope(|cx| {
             let vals_base = cx.b.scratch(count);
             let ready = cx.b.konst(0);
+            let needed = cx.rfs_bit_of(target_idx);
+            let changed = cx.b.konst(0);
             let pass = cx.b.reg();
             let idx = cx.b.reg();
             let zero = cx.b.konst(0);
             let high = cx.b.konst(count as i64 - 1);
+            let high_pass = cx.b.konst((2 * count) as i64 - 1);
+            cx.loop_depth += 1;
             let binding = Rc::new(RfsBinding {
                 domain: domain.clone(),
                 vals_base,
                 val_ty: seeded_ty.clone(),
                 ready,
+                needed,
+                changed,
+                assumed_int: std::cell::Cell::new(false),
                 base_loop_depth: cx.loop_depth,
             });
-            let rec_env = def_env.bind_rfs(fname, Rc::clone(&binding));
+            let mut rec_env = def_env.bind_rfs(fname, Rc::clone(&binding));
+            if op_sym != fname {
+                rec_env = rec_env.bind_rfs(op_sym, Rc::clone(&binding));
+            }
             let mut inferred_ty = seeded_ty;
-            let (outer_ops, ()) = cx.capture_into(|cx| {
-                let changed = cx.b.konst(0);
+            let outer_out = cx.capture_into(|cx| {
+                cx.b.assign(changed, zero);
                 let (inner_ops, ()) = cx.capture_into(|cx| {
                     let (branch_ops, ()) = cx.capture_into(|cx| {
                         let bit = cx.rfs_bit_of(idx);
+                        let is_needed = cx.b.bin(BinOp::And, needed, bit);
+                        let need_it = cx.b.bin(BinOp::Ne, is_needed, zero);
+                        cx.b.push(Op::Skip { cond: need_it });
                         let is_ready = cx.b.bin(BinOp::And, ready, bit);
                         let not_ready = cx.b.bin(BinOp::Eq, is_ready, zero);
                         cx.b.push(Op::Skip { cond: not_ready });
@@ -261,6 +280,9 @@ impl Cx<'_> {
                         cx.flags.pop();
                         let res_sv = res_out?;
                         let res_ty = Self::rfs_val_ty(&res_sv)?;
+                        if binding.assumed_int.get() && !matches!(res_ty.kind(), Kind::Int { .. }) {
+                            return Err("recursive function result type mismatch".to_string());
+                        }
                         let same_ty = |a: &FiniteType, b: &FiniteType| {
                             a.same_as(b)
                                 || matches!(
@@ -275,7 +297,12 @@ impl Cx<'_> {
                             None => inferred_ty = Some(res_ty),
                             _ => {}
                         }
-                        let (res_reg, _) = cx.reg_of(&res_sv)?;
+                        let target_ty = inferred_ty
+                            .as_ref()
+                            .ok_or_else(|| "recursive function has no result type".to_string())?;
+                        let res_reg = cx.reg_in(&res_sv, target_ty)?.ok_or_else(|| {
+                            "recursive function result lies outside its type".to_string()
+                        })?;
                         cx.b.store(Addr::indexed(Region::Scratch, vals_base, idx, 1), res_reg);
                         let next_ready = cx.b.bin(BinOp::Or, ready, bit);
                         cx.b.assign(ready, next_ready);
@@ -300,11 +327,13 @@ impl Cx<'_> {
                 let done = cx.b.bin(BinOp::Or, target_ready, stalled);
                 cx.b.push(Op::Break { cond: done });
                 Ok(())
-            })?;
+            });
+            cx.loop_depth -= 1;
+            let (outer_ops, ()) = outer_out?;
             cx.b.push(Op::ForRange {
                 var: pass,
                 low: zero,
-                high,
+                high: high_pass,
                 body: outer_ops,
             });
             let target_bit = cx.rfs_bit_of(target_idx);
@@ -330,8 +359,14 @@ impl Cx<'_> {
         let dep_sv = self.val(arg, env, arg_want.as_ref())?;
         let dep_idx = self.rfs_index(&binding.domain, &dep_sv)?;
         let bit = self.rfs_bit_of(dep_idx);
-        let hit = self.b.bin(BinOp::And, binding.ready, bit);
         let zero = self.b.konst(0);
+        let need_hit = self.b.bin(BinOp::And, binding.needed, bit);
+        let fresh = self.b.bin(BinOp::Eq, need_hit, zero);
+        let next_needed = self.b.bin(BinOp::Or, binding.needed, bit);
+        self.b.assign(binding.needed, next_needed);
+        let next_changed = self.b.bin(BinOp::Or, binding.changed, fresh);
+        self.b.assign(binding.changed, next_changed);
+        let hit = self.b.bin(BinOp::And, binding.ready, bit);
         let dep_ready = self.b.bin(BinOp::Ne, hit, zero);
         self.b.push(Op::Skip { cond: dep_ready });
         let value = self.b.load(Addr::indexed(
@@ -340,10 +375,13 @@ impl Cx<'_> {
             dep_idx,
             1,
         ));
-        let val_ty = binding
-            .val_ty
-            .clone()
-            .unwrap_or_else(|| FiniteType::int(i32::MIN, i32::MAX));
+        let val_ty = match &binding.val_ty {
+            Some(ty) => ty.clone(),
+            None => {
+                binding.assumed_int.set(true);
+                FiniteType::int(i32::MIN, i32::MAX)
+            }
+        };
         Ok(Sv::Reg(value, val_ty))
     }
 }

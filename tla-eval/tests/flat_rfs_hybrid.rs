@@ -216,6 +216,7 @@ fn rfs_range_forward_and_reverse_match_interpreter() {
 
 #[test]
 fn rfs_cycle_traps_without_divergence() {
+    let _gate = tla_intern::exclusive();
     let (_tmp, tla_path, cfg_path) = write_spec(
         "rfs_cycle",
         "RfsCycleFlat",
@@ -247,6 +248,7 @@ fn rfs_cycle_traps_without_divergence() {
 
 #[test]
 fn unbounded_set_pred_does_not_oom() {
+    let _gate = tla_intern::exclusive();
     let spec = r#"---- MODULE UnboundedSetPred ----
 EXTENDS Integers, FiniteSets
 VARIABLES s, ok
@@ -322,7 +324,7 @@ fn hybrid_layout_preserves_inferred_union_and_learns_pc() {
         HYBRID_LAYOUT_SPEC,
         "SPECIFICATION Spec\nINVARIANT TypeOK\n",
         50,
-        50,
+        3,
     );
 }
 

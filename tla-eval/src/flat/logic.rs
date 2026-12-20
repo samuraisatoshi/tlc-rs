@@ -155,29 +155,42 @@ impl Cx<'_> {
         }
     }
 
-    fn domain_matches(domain: &Domain, set: &Value) -> bool {
-        let Ok(elems) = tla_layout::enumerate(set) else {
-            return false;
-        };
+    fn domain_matches(domain: &Domain, set: &Value) -> Res<bool> {
+        let budget = domain.len().max(4096);
+        if super::fold::bounded_set_size(set, budget).is_none() {
+            return Err("domain set is too large or not enumerable".to_string());
+        }
+        let elems = tla_layout::enumerate(set).map_err(|e| e.to_string())?;
         if elems.len() != domain.len() {
-            return false;
+            return Ok(false);
         }
         match domain {
-            Domain::Interval { low, high } => elems
-                .iter()
-                .zip(*low..=*high)
-                .all(|(elem, num)| elem.equals(&Value::Int(num)).unwrap_or(false)),
-            Domain::Keys(universe) => elems
-                .iter()
-                .zip(universe.elems())
-                .all(|(elem, key)| elem.equals(key).unwrap_or(false)),
+            Domain::Interval { low, high } => {
+                for (elem, num) in elems.iter().zip(*low..=*high) {
+                    if !elem
+                        .equals(&Value::Int(num))
+                        .map_err(|e| e.message.clone())?
+                    {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            Domain::Keys(universe) => {
+                for (elem, key) in elems.iter().zip(universe.elems()) {
+                    if !elem.equals(key).map_err(|e| e.message.clone())? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
         }
     }
 
     fn member_structural(&mut self, place: &Place, set: &Value) -> Res<Option<Reg>> {
         match (place.ty.kind(), set) {
             (Kind::Fcn { domain, range }, Value::SetOfFcns(lazy)) => {
-                if !Self::domain_matches(domain, &lazy.domain) {
+                if !Self::domain_matches(domain, &lazy.domain)? {
                     return Ok(Some(self.flag(false)));
                 }
                 let stride = range.slots();
@@ -239,9 +252,11 @@ impl Cx<'_> {
             let hit = set.member(value).map_err(|e| e.message.clone())?;
             return Ok(self.flag(hit));
         }
-        if let (Some(ty), Ok(from)) = (type_of(sx), FiniteType::from_set(set)) {
-            if from.same_as(&ty) {
-                return Ok(self.flag(true));
+        if super::fold::safe_for_from_set(set) {
+            if let (Some(ty), Ok(from)) = (type_of(sx), FiniteType::from_set(set)) {
+                if from.same_as(&ty) {
+                    return Ok(self.flag(true));
+                }
             }
         }
         if let (Some(ty), Value::Subset(inner)) = (type_of(sx), set) {

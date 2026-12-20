@@ -24,7 +24,6 @@ struct State {
     active_temp_slot: Int,
     slot0_val: Int,
     slot1_val: Int,
-    slot2_val: Int,
     oob_access: Bool,
     outer_clobbered: Bool,
     invalid_domain_read: Bool,
@@ -45,7 +44,6 @@ impl State {
             active_temp_slot: -1,
             slot0_val: 9,
             slot1_val: 9,
-            slot2_val: 9,
             oob_access: false,
             outer_clobbered: false,
             invalid_domain_read: false,
@@ -122,12 +120,10 @@ impl State {
         let written = if BUG_ZERO_ON_SOFT_VIOLATION { 0 } else { 1 };
         let next_s0 = if self.active_temp_slot == 0 { written } else { self.slot0_val };
         let next_s1 = if self.active_temp_slot == 1 { written } else { self.slot1_val };
-        let next_s2 = if self.active_temp_slot == 2 { written } else { self.slot2_val };
         Self {
             ..self,
             slot0_val: next_s0,
             slot1_val: next_s1,
-            slot2_val: next_s2,
         }
     }
 
@@ -135,10 +131,8 @@ impl State {
         require self.branch_phase >= 1 && self.active_temp_slot >= 0;
         let v = if self.active_temp_slot == 0 {
             self.slot0_val
-        } else if self.active_temp_slot == 1 {
-            self.slot1_val
         } else {
-            self.slot2_val
+            self.slot1_val
         };
         Self {
             ..self,
@@ -164,7 +158,6 @@ impl State {
         };
         let next_s0 = if restored == 0 { 2 } else { self.slot0_val };
         let next_s1 = if restored == 1 { 2 } else { self.slot1_val };
-        let next_s2 = if restored == 2 { 2 } else { self.slot2_val };
         let clobbered = self.outer_clobbered || restored < self.live_outer_hi;
         Self {
             ..self,
@@ -176,7 +169,6 @@ impl State {
             active_temp_slot: restored,
             slot0_val: next_s0,
             slot1_val: next_s1,
-            slot2_val: next_s2,
             outer_clobbered: clobbered,
         }
     }
@@ -243,7 +235,7 @@ impl State {
             && 0 <= self.branch_base
             && self.branch_base <= 1
             && -1 <= self.active_temp_slot
-            && self.active_temp_slot <= 2
+            && self.active_temp_slot <= 1
             && (self.depth != 0 || (self.mark1 == 0 && self.live_outer_hi == 0))
             && (self.depth != 1 || self.mark1 == 0)
             && (self.live_outer_hi == 0 || (self.depth == 1 && self.slot0_val == 2))
@@ -255,7 +247,6 @@ impl State {
             && (self.branch_phase != 2 || (self.cursor == self.active_temp_slot + 1 && self.cursor >= self.branch_base + 1))
             && (self.active_temp_slot != 0 || in_int_1_2(self.slot0_val))
             && (self.active_temp_slot != 1 || in_int_1_2(self.slot1_val))
-            && (self.active_temp_slot != 2 || in_int_1_2(self.slot2_val))
             && self.allocated_hi <= self.reported_max
             && self.cursor <= self.allocated_hi
     }

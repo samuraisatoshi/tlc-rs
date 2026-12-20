@@ -122,7 +122,7 @@ Init ==
     /\ out = [x |-> 1, y |-> 1]
 Step ==
     \E v \in s :
-        \/ /\ out' = [x |-> ([f EXCEPT ![([r EXCEPT !.a = 99]).a] = 2])[1], y |-> 1]
+        \/ /\ out' = [x |-> ([f EXCEPT ![([r EXCEPT !.a = r.a - 1]).a] = 2])[1], y |-> 1]
            /\ FALSE
            /\ UNCHANGED <<s, f, r>>
         \/ /\ out' = v
@@ -135,17 +135,49 @@ Safe == out.y = 1
 
 const DEAD_BRANCH_COMPOSITE_LOOKUP_SPEC: &str = r#"---- MODULE DeadBranchLookup ----
 EXTENDS Integers
-VARIABLES r, b
-TypeOK == r \in [a : 5..6, b : 5..6] /\ b \in BOOLEAN
-Init == r = [a |-> 5, b |-> 5] /\ b = FALSE
+VARIABLES f, r, b
+Rec == [a : 5..6, b : 5..6]
+TypeOK ==
+    /\ f \in [1..1 -> Rec]
+    /\ r \in Rec
+    /\ b \in BOOLEAN
+Init ==
+    /\ f = [i \in 1..1 |-> [a |-> 5, b |-> 5]]
+    /\ r = [a |-> 5, b |-> 5]
+    /\ b = FALSE
 Step ==
-    \/ /\ b' = (([r EXCEPT !.a = 99]) \in {[a |-> 5, b |-> 5]})
+    \/ /\ b' = (([f EXCEPT ![1] = [a |-> 99, b |-> r.b]][1]) \in {[a |-> 5, b |-> 5]})
        /\ FALSE
-       /\ UNCHANGED r
+       /\ UNCHANGED <<f, r>>
     \/ /\ b' = ~b
-       /\ UNCHANGED r
+       /\ UNCHANGED <<f, r>>
 Next == Step
-Spec == Init /\ [][Next]_<<r, b>>
+Spec == Init /\ [][Next]_<<f, r, b>>
+====
+"#;
+
+const PARTIAL_ENUM_AND_SUBSET_SPEC: &str = r#"---- MODULE PartialSubset ----
+EXTENDS Integers
+VARIABLES e, r, s2, b
+TypeOK ==
+    /\ e \in {1, 3}
+    /\ r \in [a : 1..2, b : 1..2]
+    /\ s2 \in SUBSET (1..65)
+    /\ b \in BOOLEAN
+Init ==
+    /\ e = 1
+    /\ r = [a |-> 1, b |-> 1]
+    /\ s2 = {}
+    /\ b = FALSE
+Step ==
+    \/ /\ e' = r.b + 1
+       /\ s2' = {999}
+       /\ FALSE
+       /\ UNCHANGED <<r, b>>
+    \/ /\ b' = ~b
+       /\ UNCHANGED <<e, r, s2>>
+Next == Step
+Spec == Init /\ [][Next]_<<e, r, s2, b>>
 ====
 "#;
 
@@ -262,6 +294,34 @@ fn dead_branch_composite_lookup_soft_violation_does_not_trap() {
         "dead_lookup",
         "DeadBranchLookup",
         DEAD_BRANCH_COMPOSITE_LOOKUP_SPEC,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+    );
+    let out = layout_probe(LayoutProbeRequest {
+        tla,
+        cfg,
+        max_states: 20,
+        learn: 0,
+        flat: true,
+        engine: Some(capture_engine),
+        bench: 0,
+    });
+    let LayoutProbe::Checked { flat, .. } = out else {
+        panic!("probe did not check: {out:?}");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert!(report.compared >= 1, "{report:?}");
+}
+
+#[test]
+fn dead_branch_partial_enum_and_multiword_subset_soft_violations() {
+    let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let (_tmp, tla, cfg) = write_spec(
+        "partial_subset",
+        "PartialSubset",
+        PARTIAL_ENUM_AND_SUBSET_SPEC,
         "SPECIFICATION Spec\nINVARIANT TypeOK\n",
     );
     let out = layout_probe(LayoutProbeRequest {

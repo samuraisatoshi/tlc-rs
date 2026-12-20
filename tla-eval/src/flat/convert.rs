@@ -196,9 +196,9 @@ pub(super) fn domain_matches(domain: &Domain, set: &Value) -> bool {
 
 pub(super) fn canonical_words(ty: &FiniteType) -> Vec<u64> {
     let out = match ty.kind() {
-        Kind::Bool | Kind::Enum(_) | Kind::Subset { .. } => vec![0u64],
+        Kind::Bool | Kind::Enum(_) => vec![0u64],
         Kind::Int { low, .. } => vec![i64::from(*low) as u64],
-        Kind::Seq { .. } => vec![0u64; ty.slots()],
+        Kind::Subset { .. } | Kind::Seq { .. } => vec![0u64; ty.slots()],
         Kind::Record(fields) => {
             let mut words = Vec::with_capacity(ty.slots());
             for field in fields {

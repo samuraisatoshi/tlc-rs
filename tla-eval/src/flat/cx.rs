@@ -376,6 +376,9 @@ impl<'a> Cx<'a> {
 
     pub fn write_canonical(&mut self, dst: &Place) {
         let words = canonical_words(&dst.ty);
+        if words.is_empty() {
+            return;
+        }
         if let [word] = words[..] {
             let reg = self.b.konst(word as i64);
             self.b.store(dst.addr(), reg);

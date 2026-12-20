@@ -64,6 +64,7 @@ impl Checker {
             slab_budget,
             slab_side,
             inflight: CachePadded(AtomicUsize::new(0)),
+            activity: CachePadded(AtomicU64::new(0)),
             waiting: CachePadded(AtomicUsize::new(0)),
             wait_lock: Mutex::new(()),
             available: std::sync::Condvar::new(),

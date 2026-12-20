@@ -234,3 +234,124 @@ fn from_flat_queues_sorts_by_front_level_and_preserves_enqueue() {
     ));
     assert_eq!(row, vec![2, 3]);
 }
+
+#[test]
+fn mid_level_enqueue_keeps_front_level_equal_to_min_level() {
+    for width in [0usize, 2usize] {
+        let mut q = FlatRowQueue::new(width);
+        let r3: Vec<u64> = (0..width as u64).map(|i| 30 + i).collect();
+        let r4: Vec<u64> = (0..width as u64).map(|i| 40 + i).collect();
+        let r5: Vec<u64> = (0..width as u64).map(|i| 50 + i).collect();
+
+        let mut b35 = FlatBatch::new(width);
+        b35.push_row(3, 300, 3, &r3);
+        b35.push_row(5, 500, 5, &r5);
+        q.enqueue_batch(b35);
+        assert_eq!(q.front_level(), Some(3));
+
+        let mut b4 = FlatBatch::new(width);
+        b4.push_row(4, 400, 4, &r4);
+        b4.push_state(entry(41, 401, 4, 41));
+        q.enqueue_batch(b4);
+        assert_eq!(q.front_level(), Some(3));
+        assert_eq!(q.len(), 4);
+
+        let p3 = q.pop_batch(10, 5);
+        assert_eq!(p3.len(), 1);
+        assert_eq!(q.front_level(), Some(4));
+
+        let p4 = q.pop_batch(10, 5);
+        assert_eq!(p4.len(), 2);
+        let mut c4 = p4.into_cursor();
+        let mut buf = Vec::new();
+        assert!(matches!(
+            c4.next_into(&mut buf),
+            Some(PoppedItem::Row {
+                loc: 4,
+                level: 4,
+                ..
+            })
+        ));
+        assert_eq!(buf, r4);
+        match c4.next_into(&mut buf) {
+            Some(PoppedItem::State(e)) => {
+                assert_eq!((e.loc, e.level), (41, 4));
+                assert_eq!(state_tag(&e), 41);
+            }
+            _ => panic!("expected state 41"),
+        }
+        assert_eq!(q.front_level(), Some(5));
+
+        let p5 = q.pop_batch(10, 5);
+        assert_eq!(p5.len(), 1);
+        let mut c5 = p5.into_cursor();
+        assert!(matches!(
+            c5.next_into(&mut buf),
+            Some(PoppedItem::Row {
+                loc: 5,
+                level: 5,
+                ..
+            })
+        ));
+        assert_eq!(buf, r5);
+        assert!(q.is_empty());
+        assert_eq!(q.front_level(), None);
+    }
+}
+
+#[test]
+fn from_flat_queues_merges_interleaved_levels_in_ascending_order() {
+    let mut q0 = FlatRowQueue::new(2);
+    let mut b0 = FlatBatch::new(2);
+    b0.push_row(2, 20, 2, &[2, 20]);
+    b0.push_row(4, 40, 4, &[4, 40]);
+    q0.enqueue_batch(b0);
+
+    let mut q1 = FlatRowQueue::new(2);
+    let mut b1 = FlatBatch::new(2);
+    b1.push_row(3, 30, 3, &[3, 30]);
+    b1.push_state(entry(31, 31, 3, 99));
+    q1.enqueue_batch(b1);
+
+    let mut eq = EntryQueue::from_flat_queues(2, vec![q0, q1]);
+    assert_eq!(eq.len(), 4);
+    assert_eq!(eq.front_level(), Some(2));
+    assert_eq!(eq.collect_locs(), vec![2, 3, 31, 4]);
+
+    let mut row = Vec::new();
+    assert!(matches!(
+        eq.dequeue_row(&mut row),
+        Some(crate::checker::entry_queue::Taken::Row {
+            loc: 2,
+            level: 2,
+            ..
+        })
+    ));
+    assert_eq!(row, vec![2, 20]);
+    assert!(matches!(
+        eq.dequeue_row(&mut row),
+        Some(crate::checker::entry_queue::Taken::Row {
+            loc: 3,
+            level: 3,
+            ..
+        })
+    ));
+    assert_eq!(row, vec![3, 30]);
+    match eq.dequeue_row(&mut row) {
+        Some(crate::checker::entry_queue::Taken::State(e)) => {
+            assert_eq!((e.loc, e.level), (31, 3));
+            assert_eq!(state_tag(&e), 99);
+        }
+        _ => panic!("expected state 31"),
+    }
+    assert!(matches!(
+        eq.dequeue_row(&mut row),
+        Some(crate::checker::entry_queue::Taken::Row {
+            loc: 4,
+            level: 4,
+            ..
+        })
+    ));
+    assert_eq!(row, vec![4, 40]);
+    assert!(eq.is_empty());
+}

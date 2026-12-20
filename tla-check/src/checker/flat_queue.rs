@@ -201,42 +201,30 @@ impl FlatBatchCursor {
     }
 }
 
-pub(crate) struct FlatRowQueue {
-    width: usize,
+struct LevelBucket {
+    level: u32,
     meta: VecDeque<RowMeta>,
     slots: VecDeque<u64>,
     states: VecDeque<Arc<StateMut>>,
 }
 
-impl FlatRowQueue {
-    pub(crate) fn new(width: usize) -> FlatRowQueue {
-        FlatRowQueue {
-            width,
+impl LevelBucket {
+    fn new(level: u32) -> LevelBucket {
+        LevelBucket {
+            level,
             meta: VecDeque::new(),
             slots: VecDeque::new(),
             states: VecDeque::new(),
         }
     }
 
-    #[cfg(test)]
     #[inline]
-    pub(crate) fn len(&self) -> usize {
-        self.meta.len()
-    }
-
-    #[cfg(test)]
-    #[inline]
-    pub(crate) fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool {
         self.meta.is_empty()
     }
 
     #[inline]
-    pub(crate) fn front_level(&self) -> Option<u32> {
-        self.meta.front().map(|m| m.level)
-    }
-
-    #[inline]
-    pub(crate) fn enqueue_state(&mut self, entry: Entry) {
+    fn push_back_state(&mut self, entry: Entry) {
         self.meta.push_back(RowMeta {
             loc: entry.loc,
             fingerprint: entry.fingerprint,
@@ -246,22 +234,33 @@ impl FlatRowQueue {
         self.states.push_back(entry.state);
     }
 
-    pub(crate) fn enqueue_batch(&mut self, batch: FlatBatch) {
-        assert_eq!(batch.width, self.width);
-        let Some(first) = batch.first_level() else {
-            return;
-        };
-        if self.front_level().is_some_and(|cur| first < cur) {
-            self.push_front_batch(batch);
-            return;
+    #[inline]
+    fn push_back_row(&mut self, meta: RowMeta, row: &[u64]) {
+        self.meta.push_back(meta);
+        self.slots.extend(row.iter().copied());
+    }
+
+    #[inline]
+    fn push_front_state(&mut self, meta: RowMeta, state: Arc<StateMut>) {
+        self.meta.push_front(meta);
+        self.states.push_front(state);
+    }
+
+    #[inline]
+    fn push_front_row(&mut self, meta: RowMeta, row: &[u64]) {
+        self.meta.push_front(meta);
+        for &word in row.iter().rev() {
+            self.slots.push_front(word);
         }
+    }
+
+    fn extend_batch(&mut self, batch: FlatBatch) {
         self.meta.extend(batch.meta);
         self.slots.extend(batch.slots);
         self.states.extend(batch.states);
     }
 
-    pub(crate) fn push_front_batch(&mut self, batch: FlatBatch) {
-        assert_eq!(batch.width, self.width);
+    fn push_front_batch(&mut self, batch: FlatBatch) {
         for meta in batch.meta.into_iter().rev() {
             self.meta.push_front(meta);
         }
@@ -273,20 +272,13 @@ impl FlatRowQueue {
         }
     }
 
-    pub(crate) fn pop_batch(&mut self, max: usize, max_lvl: u32) -> FlatBatch {
-        let mut out = FlatBatch::new(self.width);
-        let Some(first) = self.meta.front() else {
-            return out;
-        };
-        if first.level > max_lvl {
-            return out;
-        }
-        let target_lvl = first.level;
+    fn pop_batch(&mut self, width: usize, max: usize) -> FlatBatch {
+        let mut out = FlatBatch::new(width);
         let mut take_meta = 0usize;
         let mut take_slot_rows = 0usize;
         let mut take_states = 0usize;
         for meta in &self.meta {
-            if take_meta >= max || meta.level != target_lvl {
+            if take_meta >= max {
                 break;
             }
             if meta.is_slots {
@@ -297,7 +289,7 @@ impl FlatRowQueue {
             take_meta += 1;
         }
         out.meta.extend(self.meta.drain(..take_meta));
-        let words = take_slot_rows * self.width;
+        let words = take_slot_rows * width;
         if words > 0 {
             out.slots.reserve(words);
             let (head, tail) = self.slots.as_slices();
@@ -313,9 +305,163 @@ impl FlatRowQueue {
         }
         out
     }
+}
 
-    pub(crate) fn into_parts(self) -> (VecDeque<RowMeta>, VecDeque<u64>, VecDeque<Arc<StateMut>>) {
-        (self.meta, self.slots, self.states)
+pub(crate) type FlatLevelPart = (
+    u32,
+    VecDeque<RowMeta>,
+    VecDeque<u64>,
+    VecDeque<Arc<StateMut>>,
+);
+
+pub(crate) struct FlatRowQueue {
+    width: usize,
+    buckets: VecDeque<LevelBucket>,
+    total_len: usize,
+}
+
+impl FlatRowQueue {
+    pub(crate) fn new(width: usize) -> FlatRowQueue {
+        FlatRowQueue {
+            width,
+            buckets: VecDeque::new(),
+            total_len: 0,
+        }
+    }
+
+    #[cfg(test)]
+    #[inline]
+    pub(crate) fn len(&self) -> usize {
+        self.total_len
+    }
+
+    #[cfg(test)]
+    #[inline]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.total_len == 0
+    }
+
+    #[inline]
+    pub(crate) fn front_level(&self) -> Option<u32> {
+        self.buckets.front().map(|b| b.level)
+    }
+
+    fn bucket_mut(&mut self, level: u32) -> &mut LevelBucket {
+        if self.buckets.is_empty() {
+            self.buckets.push_back(LevelBucket::new(level));
+            return self.buckets.back_mut().expect("pushed bucket");
+        }
+        let back_lvl = self.buckets.back().expect("non-empty").level;
+        if level > back_lvl {
+            self.buckets.push_back(LevelBucket::new(level));
+            return self.buckets.back_mut().expect("pushed bucket");
+        }
+        if level == back_lvl {
+            return self.buckets.back_mut().expect("non-empty");
+        }
+        let front_lvl = self.buckets.front().expect("non-empty").level;
+        if level < front_lvl {
+            self.buckets.push_front(LevelBucket::new(level));
+            return self.buckets.front_mut().expect("pushed bucket");
+        }
+        if level == front_lvl {
+            return self.buckets.front_mut().expect("non-empty");
+        }
+        match self.buckets.binary_search_by_key(&level, |b| b.level) {
+            Ok(idx) => &mut self.buckets[idx],
+            Err(idx) => {
+                self.buckets.insert(idx, LevelBucket::new(level));
+                &mut self.buckets[idx]
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn enqueue_state(&mut self, entry: Entry) {
+        let level = entry.level;
+        self.bucket_mut(level).push_back_state(entry);
+        self.total_len += 1;
+    }
+
+    pub(crate) fn enqueue_batch(&mut self, batch: FlatBatch) {
+        assert_eq!(batch.width, self.width);
+        let Some(first) = batch.first_level() else {
+            return;
+        };
+        self.total_len += batch.len();
+        if batch.meta.iter().all(|m| m.level == first) {
+            self.bucket_mut(first).extend_batch(batch);
+            return;
+        }
+        let width = self.width;
+        let mut slot_pos = 0usize;
+        let mut state_pos = 0usize;
+        for meta in batch.meta {
+            if meta.is_slots {
+                let end = slot_pos + width;
+                let row = &batch.slots[slot_pos..end];
+                self.bucket_mut(meta.level).push_back_row(meta, row);
+                slot_pos = end;
+            } else {
+                let state = Arc::clone(&batch.states[state_pos]);
+                state_pos += 1;
+                self.bucket_mut(meta.level).push_back_state(Entry {
+                    state,
+                    loc: meta.loc,
+                    fingerprint: meta.fingerprint,
+                    level: meta.level,
+                });
+            }
+        }
+    }
+
+    pub(crate) fn push_front_batch(&mut self, batch: FlatBatch) {
+        assert_eq!(batch.width, self.width);
+        let Some(first) = batch.first_level() else {
+            return;
+        };
+        self.total_len += batch.len();
+        if batch.meta.iter().all(|m| m.level == first) {
+            self.bucket_mut(first).push_front_batch(batch);
+            return;
+        }
+        let width = self.width;
+        let mut slot_end = batch.slots.len();
+        let mut state_end = batch.states.len();
+        for meta in batch.meta.into_iter().rev() {
+            if meta.is_slots {
+                let start = slot_end - width;
+                let row = &batch.slots[start..slot_end];
+                self.bucket_mut(meta.level).push_front_row(meta, row);
+                slot_end = start;
+            } else {
+                state_end -= 1;
+                let state = Arc::clone(&batch.states[state_end]);
+                self.bucket_mut(meta.level).push_front_state(meta, state);
+            }
+        }
+    }
+
+    pub(crate) fn pop_batch(&mut self, max: usize, max_lvl: u32) -> FlatBatch {
+        let Some(front) = self.buckets.front_mut() else {
+            return FlatBatch::new(self.width);
+        };
+        if front.level > max_lvl {
+            return FlatBatch::new(self.width);
+        }
+        let out = front.pop_batch(self.width, max);
+        self.total_len -= out.len();
+        if front.is_empty() {
+            let _ = self.buckets.pop_front();
+        }
+        out
+    }
+
+    pub(crate) fn into_level_parts(self) -> Vec<FlatLevelPart> {
+        self.buckets
+            .into_iter()
+            .map(|b| (b.level, b.meta, b.slots, b.states))
+            .collect()
     }
 }
 
@@ -336,7 +482,7 @@ impl FlatWorkerQueue {
     #[inline]
     pub(super) fn refresh_state(&self, q: &FlatRowQueue) {
         let lvl = q.front_level().unwrap_or(u32::MAX);
-        self.front_level.store(lvl, Ordering::Release);
+        self.front_level.store(lvl, Ordering::SeqCst);
     }
 }
 

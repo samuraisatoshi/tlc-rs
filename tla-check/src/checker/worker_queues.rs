@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crate::store::{
@@ -124,6 +124,12 @@ impl PoppedBatch {
     }
 }
 
+pub(super) struct QueueCounters<'a> {
+    pub(super) inflight: &'a AtomicUsize,
+    pub(super) activity: &'a AtomicU64,
+    pub(super) queue_len: &'a AtomicUsize,
+}
+
 pub(super) enum WorkerQueues {
     Slab(Vec<WorkerQueue>),
     Flat {
@@ -209,14 +215,20 @@ impl WorkerQueues {
         (lvl != u32::MAX).then_some(lvl)
     }
 
+    pub(super) fn empty_batch(&self) -> PoppedBatch {
+        match self {
+            WorkerQueues::Slab(_) => PoppedBatch::Entries(Vec::new()),
+            WorkerQueues::Flat { width, .. } => PoppedBatch::Flat(FlatBatch::new(*width)),
+        }
+    }
+
     pub(super) fn try_pop_work_from(
         &self,
         idx: usize,
         n: usize,
         max_lvl: u32,
         unshare_direct: bool,
-        inflight: &AtomicUsize,
-        queue_len: &AtomicUsize,
+        counters: &QueueCounters<'_>,
     ) -> PoppedBatch {
         match self {
             WorkerQueues::Slab(queues) => {
@@ -232,8 +244,9 @@ impl WorkerQueues {
                     PoppedWork::Slab(s, _) => s.count,
                 };
                 if count > 0 {
-                    inflight.fetch_add(count, Ordering::SeqCst);
-                    queue_len.fetch_sub(count, Ordering::Relaxed);
+                    counters.inflight.fetch_add(count, Ordering::SeqCst);
+                    counters.activity.fetch_add(1, Ordering::SeqCst);
+                    counters.queue_len.fetch_sub(count, Ordering::SeqCst);
                 }
                 wq.refresh_state(&q);
                 drop(q);
@@ -253,8 +266,9 @@ impl WorkerQueues {
                 let batch = q.pop_batch(n, max_lvl);
                 let count = batch.len();
                 if count > 0 {
-                    inflight.fetch_add(count, Ordering::SeqCst);
-                    queue_len.fetch_sub(count, Ordering::Relaxed);
+                    counters.inflight.fetch_add(count, Ordering::SeqCst);
+                    counters.activity.fetch_add(1, Ordering::SeqCst);
+                    counters.queue_len.fetch_sub(count, Ordering::SeqCst);
                 }
                 wq.refresh_state(&q);
                 drop(q);
@@ -268,6 +282,7 @@ impl WorkerQueues {
         worker_id: usize,
         pending: PendingWork,
         side: &Arc<SideTable>,
+        activity: &AtomicU64,
         queue_len: &AtomicUsize,
     ) -> usize {
         let count = pending.len();
@@ -288,12 +303,14 @@ impl WorkerQueues {
                     drop(raw_items);
                     let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                     q.enqueue_pre_encoded(first_lvl, count, encoded);
-                    queue_len.fetch_add(count, Ordering::Relaxed);
+                    queue_len.fetch_add(count, Ordering::SeqCst);
+                    activity.fetch_add(1, Ordering::SeqCst);
                     wq.refresh_state(&q);
                 } else {
                     let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                     q.enqueue_batch(raw_items);
-                    queue_len.fetch_add(count, Ordering::Relaxed);
+                    queue_len.fetch_add(count, Ordering::SeqCst);
+                    activity.fetch_add(1, Ordering::SeqCst);
                     wq.refresh_state(&q);
                 }
             }
@@ -301,7 +318,8 @@ impl WorkerQueues {
                 let wq = &queues[worker_id];
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.enqueue_batch(batch);
-                queue_len.fetch_add(count, Ordering::Relaxed);
+                queue_len.fetch_add(count, Ordering::SeqCst);
+                activity.fetch_add(1, Ordering::SeqCst);
                 wq.refresh_state(&q);
             }
             _ => panic!("mismatched worker queue and pending work"),
@@ -313,6 +331,7 @@ impl WorkerQueues {
         &self,
         worker_id: usize,
         leftover: PendingWork,
+        activity: &AtomicU64,
         queue_len: &AtomicUsize,
     ) -> usize {
         let count = leftover.len();
@@ -325,14 +344,16 @@ impl WorkerQueues {
                 let wq = &queues[worker_id];
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.push_front_batch(raw_items);
-                queue_len.fetch_add(count, Ordering::Relaxed);
+                queue_len.fetch_add(count, Ordering::SeqCst);
+                activity.fetch_add(1, Ordering::SeqCst);
                 wq.refresh_state(&q);
             }
             (WorkerQueues::Flat { queues, .. }, PendingWork::Flat(batch)) => {
                 let wq = &queues[worker_id];
                 let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.push_front_batch(batch);
-                queue_len.fetch_add(count, Ordering::Relaxed);
+                queue_len.fetch_add(count, Ordering::SeqCst);
+                activity.fetch_add(1, Ordering::SeqCst);
                 wq.refresh_state(&q);
             }
             _ => panic!("mismatched worker queue and leftover work"),

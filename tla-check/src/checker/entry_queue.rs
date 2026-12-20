@@ -75,13 +75,16 @@ impl EntryQueue {
         }
     }
 
-    pub(crate) fn from_flat_queues(width: usize, mut queues: Vec<FlatRowQueue>) -> EntryQueue {
-        queues.sort_by_key(|q| q.front_level().unwrap_or(u32::MAX));
+    pub(crate) fn from_flat_queues(width: usize, queues: Vec<FlatRowQueue>) -> EntryQueue {
+        let mut parts = Vec::new();
+        for q in queues {
+            parts.extend(q.into_level_parts());
+        }
+        parts.sort_by_key(|(level, _, _, _)| *level);
         let mut meta = VecDeque::new();
         let mut slots = VecDeque::new();
         let mut states = VecDeque::new();
-        for q in queues {
-            let (qm, qs, qst) = q.into_parts();
+        for (_, qm, qs, qst) in parts {
             meta.extend(qm);
             slots.extend(qs);
             states.extend(qst);

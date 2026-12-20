@@ -10,7 +10,7 @@ use crate::store::{
 
 use super::fault::Fault;
 use super::liveness::{EvalPlan, Liveness, PreparedLiveStep};
-use super::worker_queues::{PendingWork, PoppedBatch, WorkerQueues};
+use super::worker_queues::{PendingWork, PoppedBatch, QueueCounters, WorkerQueues};
 use super::Checker;
 
 pub(super) fn flush_worker_lines(
@@ -57,7 +57,7 @@ impl WorkerQueue {
         let lvl = q.front_level().unwrap_or(u32::MAX);
         self.prefer_encoded
             .store(q.prefers_encoded(), Ordering::Relaxed);
-        self.front_level.store(lvl, Ordering::Release);
+        self.front_level.store(lvl, Ordering::SeqCst);
     }
 }
 
@@ -74,6 +74,7 @@ pub(super) struct Shared {
     pub(super) slab_budget: Arc<RamSlabBudget>,
     pub(super) slab_side: Arc<SideTable>,
     pub(super) inflight: CachePadded<AtomicUsize>,
+    pub(super) activity: CachePadded<AtomicU64>,
     pub(super) waiting: CachePadded<AtomicUsize>,
     pub(super) wait_lock: Mutex<()>,
     pub(super) available: std::sync::Condvar,
@@ -134,36 +135,26 @@ impl Shared {
         let count = self.queues.len();
         loop {
             if self.stop.load(Ordering::Acquire) {
-                return match &self.queues {
-                    WorkerQueues::Slab(_) => PoppedBatch::Entries(Vec::new()),
-                    WorkerQueues::Flat { width, .. } => {
-                        PoppedBatch::Flat(super::flat_queue::FlatBatch::new(*width))
-                    }
-                };
+                return self.queues.empty_batch();
             }
             let min_lvl = self.queues.min_front_level(Ordering::Acquire);
             if min_lvl < u32::MAX {
-                let own = self.queues.try_pop_work_from(
-                    worker_id,
-                    n,
-                    min_lvl,
-                    false,
-                    &self.inflight,
-                    &self.queue_len,
-                );
+                let counters = QueueCounters {
+                    inflight: &self.inflight,
+                    activity: &self.activity,
+                    queue_len: &self.queue_len,
+                };
+                let own = self
+                    .queues
+                    .try_pop_work_from(worker_id, n, min_lvl, false, &counters);
                 if !own.is_empty() {
                     return own;
                 }
                 for offset in 1..count {
                     let peer = (worker_id + offset) % count;
-                    let stolen = self.queues.try_pop_work_from(
-                        peer,
-                        n,
-                        min_lvl,
-                        true,
-                        &self.inflight,
-                        &self.queue_len,
-                    );
+                    let stolen = self
+                        .queues
+                        .try_pop_work_from(peer, n, min_lvl, true, &counters);
                     if !stolen.is_empty() {
                         return stolen;
                     }
@@ -171,32 +162,23 @@ impl Shared {
             }
             let mut guard = self.wait_lock.lock().unwrap_or_else(|e| e.into_inner());
             if self.stop.load(Ordering::SeqCst) {
-                return match &self.queues {
-                    WorkerQueues::Slab(_) => PoppedBatch::Entries(Vec::new()),
-                    WorkerQueues::Flat { width, .. } => {
-                        PoppedBatch::Flat(super::flat_queue::FlatBatch::new(*width))
-                    }
-                };
+                return self.queues.empty_batch();
             }
             self.waiting.fetch_add(1, Ordering::SeqCst);
+            let e1 = self.activity.load(Ordering::SeqCst);
             if self.queues.any_ready(Ordering::SeqCst) {
                 self.waiting.fetch_sub(1, Ordering::SeqCst);
                 continue;
             }
-            if self.inflight.load(Ordering::SeqCst) == 0 {
-                if self.queues.any_ready(Ordering::Acquire) {
-                    self.waiting.fetch_sub(1, Ordering::SeqCst);
-                    continue;
-                }
+            if self.inflight.load(Ordering::SeqCst) == 0
+                && self.queue_len.load(Ordering::SeqCst) == 0
+                && !self.queues.any_ready(Ordering::SeqCst)
+                && self.activity.load(Ordering::SeqCst) == e1
+            {
                 self.waiting.fetch_sub(1, Ordering::SeqCst);
                 self.stop.store(true, Ordering::SeqCst);
                 self.available.notify_all();
-                return match &self.queues {
-                    WorkerQueues::Slab(_) => PoppedBatch::Entries(Vec::new()),
-                    WorkerQueues::Flat { width, .. } => {
-                        PoppedBatch::Flat(super::flat_queue::FlatBatch::new(*width))
-                    }
-                };
+                return self.queues.empty_batch();
             }
             guard = self
                 .available
@@ -246,9 +228,13 @@ impl Shared {
                 pending.pop_last();
             }
         }
-        let count =
-            self.queues
-                .enqueue_committed(worker_id, pending, &self.slab_side, &self.queue_len);
+        let count = self.queues.enqueue_committed(
+            worker_id,
+            pending,
+            &self.slab_side,
+            &self.activity,
+            &self.queue_len,
+        );
         let prev_inflight = if done > 0 {
             self.inflight.fetch_sub(done, Ordering::SeqCst)
         } else {
@@ -262,9 +248,9 @@ impl Shared {
     }
 
     pub(super) fn requeue_unexpanded(&self, worker_id: usize, leftover: PendingWork) {
-        let count = self
-            .queues
-            .requeue_unexpanded(worker_id, leftover, &self.queue_len);
+        let count =
+            self.queues
+                .requeue_unexpanded(worker_id, leftover, &self.activity, &self.queue_len);
         if count == 0 {
             return;
         }

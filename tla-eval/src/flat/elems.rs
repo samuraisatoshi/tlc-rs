@@ -197,13 +197,18 @@ impl Cx<'_> {
 
     pub fn composite_in(&mut self, place: &Place, set: &Value) -> Res<Reg> {
         let mut failure: Option<String> = None;
-        let reg = self.place_lookup(place, 0, &mut |value| match set.member(value) {
-            Ok(hit) => u64::from(hit),
-            Err(error) => {
-                failure = Some(error.message.clone());
-                0
-            }
-        })?;
+        let reg =
+            self.place_lookup(
+                place,
+                0,
+                &mut |value| match super::cmp_guard::checked_set_member(set, value) {
+                    Ok(hit) => u64::from(hit),
+                    Err(error) => {
+                        failure = Some(error);
+                        0
+                    }
+                },
+            )?;
         match failure {
             Some(reason) => Err(reason),
             None => Ok(reg),

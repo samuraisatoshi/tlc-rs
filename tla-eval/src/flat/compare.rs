@@ -47,6 +47,7 @@ impl Cx<'_> {
         let right = match other {
             Sv::Const(value) => match encode_opt(&left.ty, value)? {
                 Some(words) => {
+                    super::cmp_guard::check_encoded_subsets_comparable(&left.ty, value)?;
                     let base = self.b.table(&words);
                     Place::new(Region::Const, base, left.ty.clone())
                 }

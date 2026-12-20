@@ -3,6 +3,7 @@ use tla_layout::{Domain, FiniteType, Kind};
 use tla_sema::graph::Nid;
 use tla_value::Value;
 
+use super::cmp_guard::{check_encoded_subsets_comparable, checked_set_member};
 use super::convert::{const_mask, encode_one, int_lookup, plan, Conv};
 use super::cx::{Cx, Index};
 use super::value::{Env, Place, Res, Sv};
@@ -107,6 +108,7 @@ impl Cx<'_> {
                 let (reg, ty) = self.reg_of(other)?;
                 match encode_one(&ty, c)? {
                     Some(word) => {
+                        check_encoded_subsets_comparable(&ty, c)?;
                         let rhs = self.b.konst(word as i64);
                         Ok(self.b.bin(op, reg, rhs))
                     }
@@ -327,7 +329,7 @@ impl Cx<'_> {
 
     fn member_const(&mut self, sx: &Sv, set: &Value) -> Res<Reg> {
         if let Sv::Const(value) = sx {
-            let hit = set.member(value).map_err(|e| e.message.clone())?;
+            let hit = checked_set_member(set, value)?;
             return Ok(self.flag(hit));
         }
         if Self::is_exact_carrier(set) && super::fold::safe_for_from_set(set) {
@@ -348,7 +350,7 @@ impl Cx<'_> {
                 let (_, members) = Self::subset_members(&ty)?;
                 let mut allow = 0u64;
                 for (i, member) in members.iter().enumerate() {
-                    if inner.set.member(member).map_err(|e| e.message.clone())? {
+                    if checked_set_member(&inner.set, member)? {
                         allow |= 1u64 << i;
                     }
                 }
@@ -371,27 +373,21 @@ impl Cx<'_> {
             Kind::Enum(universe) => {
                 let mut words = Vec::with_capacity(universe.len());
                 for value in universe.elems() {
-                    words.push(u64::from(set.member(value).map_err(|e| e.message.clone())?));
+                    words.push(u64::from(checked_set_member(set, value)?));
                 }
                 (reg, words)
             }
             Kind::Bool => {
                 let mut words = Vec::new();
                 for flag in [false, true] {
-                    words.push(u64::from(
-                        set.member(&Value::Bool(flag))
-                            .map_err(|e| e.message.clone())?,
-                    ));
+                    words.push(u64::from(checked_set_member(set, &Value::Bool(flag))?));
                 }
                 (reg, words)
             }
             Kind::Int { low, high } if i64::from(*high) - i64::from(*low) < 65536 => {
                 let mut words = Vec::new();
                 for number in *low..=*high {
-                    words.push(u64::from(
-                        set.member(&Value::Int(number))
-                            .map_err(|e| e.message.clone())?,
-                    ));
+                    words.push(u64::from(checked_set_member(set, &Value::Int(number))?));
                 }
                 let shift = self.b.konst(-i64::from(*low));
                 (self.b.bin(BinOp::AddW, reg, shift), words)

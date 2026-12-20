@@ -48,6 +48,7 @@ impl Cx<'_> {
             if elems.is_empty() {
                 return Ok(Bound::Empty);
             }
+            super::cmp_guard::check_slice_self_comparable(&elems)?;
             let count = elems.len();
             if !elems.iter().all(scalar) {
                 return Ok(Bound::Table { members: elems });

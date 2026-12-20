@@ -1,7 +1,7 @@
 use tla_layout::{enumerate, Domain, FiniteType, Kind};
 use tla_value::Value;
 
-use super::convert::{const_words, domain_matches};
+use super::convert::const_words;
 use super::set_lit::is_set_value;
 use super::value::{Place, Res, Sv};
 
@@ -31,7 +31,7 @@ fn value_kind_tag(value: &Value) -> u8 {
     }
 }
 
-fn slice_samples(items: &[Value]) -> Vec<Value> {
+pub(super) fn slice_samples(items: &[Value]) -> Vec<Value> {
     let mut seen = [false; 9];
     let mut out = Vec::new();
     for elem in items {
@@ -106,10 +106,16 @@ pub(super) fn type_samples(ty: &FiniteType) -> Res<Vec<Value>> {
                 Domain::Keys(u) => {
                     tla_value::fcn_rcd::FcnRcd::from_domain(u.elems().to_vec(), values, true)
                 }
-                Domain::Interval { low, high } => tla_value::fcn_rcd::FcnRcd::from_interval(
-                    tla_value::interval::Interval::new(*low, *high),
-                    values,
-                ),
+                Domain::Interval { low, high } if low <= high => {
+                    tla_value::fcn_rcd::FcnRcd::with_shared_domain(
+                        tla_value::fcn_rcd::FcnRcd::interval_domain_list(*low, *high),
+                        values,
+                        true,
+                    )
+                }
+                Domain::Interval { .. } => {
+                    tla_value::fcn_rcd::FcnRcd::from_domain(Vec::new(), Vec::new(), true)
+                }
             };
             Ok(vec![Value::Fcn(std::sync::Arc::new(fcn))])
         }
@@ -138,25 +144,16 @@ fn domain_key_at(domain: &Domain, idx: usize) -> Value {
     }
 }
 
-fn domains_equal(a: &Domain, b: &Domain) -> Res<bool> {
-    if a.len() != b.len() {
-        return Ok(false);
-    }
-    let b_keys: Vec<Value> = (0..b.len()).map(|i| domain_key_at(b, i)).collect();
-    for i in 0..a.len() {
-        let ka = domain_key_at(a, i);
-        let mut found = false;
-        for kb in &b_keys {
-            values_comparable(&ka, kb)?;
-            if ka.equals(kb).map_err(|e| e.message.clone())? {
-                found = true;
-            }
-        }
-        if !found {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+pub(super) fn fcn_normalized_kv(fcn: &tla_value::fcn_rcd::FcnRcd) -> Res<(Vec<Value>, Vec<Value>)> {
+    let (dom, vals) = fcn.normalized_parts().map_err(|e| e.message.clone())?;
+    let keys = match dom {
+        Some(slice) => slice.to_vec(),
+        None => match fcn.intv {
+            Some(iv) => (iv.low..=iv.high).map(Value::Int).collect(),
+            None => Vec::new(),
+        },
+    };
+    Ok((keys, vals.to_vec()))
 }
 
 pub(super) fn values_comparable(a: &Value, b: &Value) -> Res<()> {
@@ -172,41 +169,31 @@ pub(super) fn values_comparable(a: &Value, b: &Value) -> Res<()> {
         (Value::Record(ra), Value::Record(rb)) => {
             let (na, va) = ra.normalized_parts().map_err(|e| e.message.clone())?;
             let (nb, vb) = rb.normalized_parts().map_err(|e| e.message.clone())?;
-            if na == nb {
-                for (ea, eb) in va.iter().zip(vb.iter()) {
+            if na.len() == nb.len() {
+                for ((ka, kb), (ea, eb)) in na.iter().zip(nb.iter()).zip(va.iter().zip(vb.iter())) {
+                    if ka != kb {
+                        break;
+                    }
                     values_comparable(ea, eb)?;
                 }
             }
             Ok(())
         }
         (Value::Fcn(fa), Value::Fcn(fb)) => {
-            let da = fa.domain_vec();
-            let db = fb.domain_vec();
-            for ka in &da {
-                for kb in &db {
+            let (da, va) = fcn_normalized_kv(fa)?;
+            let (db, vb) = fcn_normalized_kv(fb)?;
+            for ka in &slice_samples(&da) {
+                for kb in &slice_samples(&db) {
                     values_comparable(ka, kb)?;
                 }
             }
             if da.len() == db.len() {
-                let mut matched = true;
-                for ka in &da {
-                    if fb
-                        .select_domain(ka)
-                        .map_err(|e| e.message.clone())?
-                        .is_none()
-                    {
-                        matched = false;
+                for ((ka, kb), (ea, eb)) in da.iter().zip(db.iter()).zip(va.iter().zip(vb.iter())) {
+                    values_comparable(ka, kb)?;
+                    if !ka.equals(kb).map_err(|e| e.message.clone())? {
                         break;
                     }
-                }
-                if matched {
-                    for ka in &da {
-                        let va = fa.select_domain(ka).map_err(|e| e.message.clone())?;
-                        let vb = fb.select_domain(ka).map_err(|e| e.message.clone())?;
-                        if let (Some(ea), Some(eb)) = (va, vb) {
-                            values_comparable(&ea, &eb)?;
-                        }
-                    }
+                    values_comparable(ea, eb)?;
                 }
             }
             Ok(())
@@ -255,12 +242,13 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
         Kind::Record(fields) => match value {
             Value::Record(rcd) => {
                 let (names, vals) = rcd.normalized_parts().map_err(|e| e.message.clone())?;
-                if names.len() != fields.len()
-                    || !fields.iter().zip(names).all(|(f, n)| f.name == *n)
-                {
+                if names.len() != fields.len() {
                     return Ok(());
                 }
-                for (field, val) in fields.iter().zip(vals) {
+                for ((field, name), val) in fields.iter().zip(names).zip(vals) {
+                    if field.name != *name {
+                        break;
+                    }
                     const_comparable(&field.ty, val)?;
                 }
                 Ok(())
@@ -281,20 +269,20 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
         },
         Kind::Fcn { domain, range } => match value {
             Value::Fcn(fcn) => {
-                let dom_vec = fcn.domain_vec();
+                let (dom_vec, vals) = fcn_normalized_kv(fcn)?;
                 for sample_key in domain_key_samples(domain) {
-                    for key in &dom_vec {
+                    for key in &slice_samples(&dom_vec) {
                         values_comparable(&sample_key, key)?;
                     }
                 }
-                let dom_val = Value::set(dom_vec, false);
-                if !domain_matches(domain, &dom_val) {
-                    return Ok(());
-                }
-                for i in 0..domain.len() {
-                    let key = domain_key_at(domain, i);
-                    if let Some(entry) = fcn.select_domain(&key).map_err(|e| e.message.clone())? {
-                        const_comparable(range, &entry)?;
+                if dom_vec.len() == domain.len() {
+                    for i in 0..domain.len() {
+                        let key = domain_key_at(domain, i);
+                        values_comparable(&key, &dom_vec[i])?;
+                        if !key.equals(&dom_vec[i]).map_err(|e| e.message.clone())? {
+                            break;
+                        }
+                        const_comparable(range, &vals[i])?;
                     }
                 }
                 Ok(())
@@ -358,8 +346,11 @@ pub(super) fn types_comparable(a: &FiniteType, b: &FiniteType) -> Res<()> {
             Ok(())
         }
         (Kind::Record(fa), Kind::Record(fb)) => {
-            if fa.len() == fb.len() && fa.iter().zip(fb.iter()).all(|(x, y)| x.name == y.name) {
+            if fa.len() == fb.len() {
                 for (x, y) in fa.iter().zip(fb.iter()) {
+                    if x.name != y.name {
+                        break;
+                    }
                     types_comparable(&x.ty, &y.ty)?;
                 }
             }
@@ -380,8 +371,16 @@ pub(super) fn types_comparable(a: &FiniteType, b: &FiniteType) -> Res<()> {
                     values_comparable(&ka, &kb)?;
                 }
             }
-            if domains_equal(da, db)? {
-                types_comparable(ra, rb)?;
+            if da.len() == db.len() {
+                for i in 0..da.len() {
+                    let ka = domain_key_at(da, i);
+                    let kb = domain_key_at(db, i);
+                    values_comparable(&ka, &kb)?;
+                    if !ka.equals(&kb).map_err(|e| e.message.clone())? {
+                        break;
+                    }
+                    types_comparable(ra, rb)?;
+                }
             }
             Ok(())
         }
@@ -432,50 +431,4 @@ pub(super) fn check_elems_comparable(elems: &[Sv]) -> Res<()> {
         }
     }
     Ok(())
-}
-
-fn check_slice_self_comparable(items: &[Value]) -> Res<()> {
-    let samples = slice_samples(items);
-    for i in 0..samples.len() {
-        for j in (i + 1)..samples.len() {
-            values_comparable(&samples[i], &samples[j])?;
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn validate_type_self_comparable(ty: &FiniteType) -> Res<()> {
-    match ty.kind() {
-        Kind::Bool | Kind::Int { .. } => Ok(()),
-        Kind::Enum(u) => check_slice_self_comparable(u.elems()),
-        Kind::Subset { elem, members } => {
-            validate_type_self_comparable(elem)?;
-            check_slice_self_comparable(members)
-        }
-        Kind::Record(fields) => {
-            for field in fields {
-                validate_type_self_comparable(&field.ty)?;
-            }
-            Ok(())
-        }
-        Kind::Tuple(elems) => {
-            for elem in elems {
-                validate_type_self_comparable(elem)?;
-            }
-            Ok(())
-        }
-        Kind::Seq { elem, .. } => validate_type_self_comparable(elem),
-        Kind::Fcn { domain, range } => {
-            if let Domain::Keys(u) = domain {
-                check_slice_self_comparable(u.elems())?;
-            }
-            validate_type_self_comparable(range)
-        }
-        Kind::Union(variants) => {
-            for variant in variants {
-                validate_type_self_comparable(variant)?;
-            }
-            Ok(())
-        }
-    }
 }

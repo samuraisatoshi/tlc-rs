@@ -11,8 +11,12 @@ fn infer(sv: &Sv) -> Res<FiniteType> {
     match sv {
         Sv::Reg(_, ty) => Ok(ty.clone()),
         Sv::Place(place) => Ok(place.ty.clone()),
-        Sv::Const(value) => FiniteType::from_set(&Value::set(vec![value.clone()], true))
-            .map_err(|error| error.to_string()),
+        Sv::Const(value) => {
+            let ty = FiniteType::from_set(&Value::set(vec![value.clone()], true))
+                .map_err(|error| error.to_string())?;
+            super::cmp_guard::validate_type_self_comparable(&ty)?;
+            Ok(ty)
+        }
     }
 }
 

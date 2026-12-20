@@ -270,7 +270,7 @@ impl Cx<'_> {
             (Sv::Const(a), Sv::Const(b)) => {
                 let elems = tla_layout::enumerate(a).map_err(|e| e.to_string())?;
                 for elem in &elems {
-                    if !b.member(elem).map_err(|e| e.message.clone())? {
+                    if !super::cmp_guard::checked_set_member(b, elem)? {
                         return Ok(self.b.konst(0));
                     }
                 }
@@ -295,7 +295,7 @@ impl Cx<'_> {
                 let (_, members_a) = Self::subset_members_any(&ta)?;
                 let mut disallow = vec![!0u64; ta.slots()];
                 for (i, member) in members_a.iter().enumerate() {
-                    if b.member(member).map_err(|e| e.message.clone())? {
+                    if super::cmp_guard::checked_set_member(b, member)? {
                         disallow[i / 64] &= !(1u64 << (i % 64));
                     }
                 }
@@ -421,6 +421,7 @@ pub(super) fn join_ty(
         return Ok(left.clone());
     }
     if left.same_as(right) {
+        super::cmp_guard::validate_type_self_comparable(left)?;
         return Ok(left.clone());
     }
     if let (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) =

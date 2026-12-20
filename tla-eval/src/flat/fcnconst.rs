@@ -65,12 +65,14 @@ impl Cx<'_> {
         if keys.is_empty() || keys.len() > MAX_KEYS {
             return Err("a constant function with no keys or too many".to_string());
         }
+        super::cmp_guard::check_slice_self_comparable(&keys)?;
         let mut values = Vec::with_capacity(keys.len());
         for key in &keys {
             values.push(fcn.apply(key).map_err(|e| e.message.clone())?);
         }
         let ty = FiniteType::from_set(&Value::set(values.clone(), true))
             .map_err(|error| error.to_string())?;
+        super::cmp_guard::validate_type_self_comparable(&ty)?;
         let mut words = Vec::with_capacity(values.len());
         for value in &values {
             words.push(

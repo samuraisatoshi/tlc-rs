@@ -4,6 +4,7 @@ mod bitset;
 mod bitset_ops;
 mod builder;
 mod cmp_check;
+mod cmp_guard;
 mod compare;
 mod compose;
 mod convert;
@@ -59,7 +60,7 @@ impl ToolInner {
             )]);
         }
         for var in layout.vars() {
-            if let Err(reason) = cmp_check::validate_type_self_comparable(&var.ty) {
+            if let Err(reason) = cmp_guard::validate_type_self_comparable(&var.ty) {
                 return Err(vec![refuse("layout", reason)]);
             }
         }

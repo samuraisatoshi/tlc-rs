@@ -147,7 +147,7 @@ impl Cx<'_> {
         let (_, members) = Self::subset_members_any(&place.ty)?;
         let mut disallow = vec![!0u64; place.ty.slots()];
         for (i, member) in members.iter().enumerate() {
-            if inner_set.member(member).map_err(|e| e.message.clone())? {
+            if super::cmp_guard::checked_set_member(inner_set, member)? {
                 disallow[i / 64] &= !(1u64 << (i % 64));
             }
         }

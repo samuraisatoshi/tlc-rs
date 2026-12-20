@@ -218,3 +218,118 @@ Spec == Init /\ [][Next]_<<s, ok>>
         );
     }
 }
+
+#[test]
+fn round8_const_synth_shared_prefix_and_asym_member_refuse() {
+    const CONST_SYNTH_TM: &str = r#"---- MODULE R8ConstSynthTypedModel ----
+EXTENDS Integers
+CONSTANTS A, B
+VARIABLES c, ok
+F == [k \in {0, 1} |-> IF k = 0 THEN A ELSE B]
+TypeOK == c \in BOOLEAN /\ ok \in BOOLEAN
+Init == c = TRUE /\ ok = TRUE
+Next ==
+    /\ c' = ~c
+    /\ ok' = ((\E x \in {A, B} : c /\ (x = B)) \/ ((IF c THEN F ELSE F)[1] = A))
+Spec == Init /\ [][Next]_<<c, ok>>
+====
+"#;
+    const FCN_SHARED_PFX: &str = r#"---- MODULE R8FcnSharedPrefix ----
+EXTENDS Integers
+VARIABLES f, ok
+TypeOK == f \in [{"a", "b"} -> SUBSET (0..143)] /\ ok \in BOOLEAN
+Init == f = [k \in {"a", "b"} |-> {0}] /\ ok = TRUE
+Next == f' = f /\ ok' = (f # [k \in {"a", "c"} |-> 42])
+Spec == Init /\ [][Next]_<<f, ok>>
+====
+"#;
+    const RCD_SHARED_PFX: &str = r#"---- MODULE R8RecordSharedPrefix ----
+EXTENDS Integers
+VARIABLES s, ok
+TypeOK == s \in SUBSET [a : 0..64, b : {1}] /\ ok \in BOOLEAN
+Init == s = { [a |-> 0, b |-> 1] } /\ ok = TRUE
+Next == s' = s /\ ok' = ([a |-> "str", c |-> 1] \in s)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    const ENCODE_SUB_ASYM: &str = r#"---- MODULE R8EncodeSubsetAsym ----
+VARIABLES s, ok
+TypeOK == s \in SUBSET ({"a", "b"} \X {"a", "b"}) /\ ok \in BOOLEAN
+Init == s = { <<"a", "b">> } /\ ok = TRUE
+Next == s' = s /\ ok' = ((({"ab"} \cup {"ab"}) = s))
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    const FOLD_NORM_MEM_ASYM: &str = r#"---- MODULE R8FoldNormMemberAsym ----
+EXTENDS Integers
+VARIABLES s, ok
+TypeOK == s \in SUBSET ((0..64) \X {1}) /\ ok \in BOOLEAN
+Init == s = { <<0, 1>> } /\ ok = TRUE
+Next == s' = s /\ ok' = (s \subseteq {IF TRUE THEN "abc" ELSE "def"})
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    const INTV_FCN_NO_PANIC: &str = r#"---- MODULE R8IntervalFcnNoPanic ----
+EXTENDS Integers
+VARIABLES f, ok
+TypeOK == f \in [1..2 -> SUBSET (0..143)] /\ ok \in BOOLEAN
+Init == f = [i \in 1..2 |-> {0}] /\ ok = TRUE
+Next == f' = f /\ ok' = (f # [i \in 1..3 |-> {0}])
+Spec == Init /\ [][Next]_<<f, ok>>
+====
+"#;
+    compile_expect_err("r8_fcn_pfx", "R8FcnSharedPrefix", FCN_SHARED_PFX);
+    compile_expect_err("r8_rcd_pfx", "R8RecordSharedPrefix", RCD_SHARED_PFX);
+    compile_expect_err("r8_enc_sub_asym", "R8EncodeSubsetAsym", ENCODE_SUB_ASYM);
+    compile_expect_err(
+        "r8_fold_mem_asym",
+        "R8FoldNormMemberAsym",
+        FOLD_NORM_MEM_ASYM,
+    );
+    let _gate = tla_intern::exclusive();
+    {
+        let cfg = "CONSTANT A = a_1\nCONSTANT B = b_1\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r8_const_synth_tm",
+            "R8ConstSynthTypedModel",
+            CONST_SYNTH_TM,
+            cfg,
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R8ConstSynthTypedModel".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R8ConstSynthTypedModel must refuse"
+        );
+    }
+    {
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r8_intv_fcn",
+            "R8IntervalFcnNoPanic",
+            INTV_FCN_NO_PANIC,
+            CFG,
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R8IntervalFcnNoPanic".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_ok(),
+            "R8IntervalFcnNoPanic must compile cleanly without panicking"
+        );
+    }
+}

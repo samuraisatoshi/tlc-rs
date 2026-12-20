@@ -3,19 +3,18 @@ use tla_layout::{FiniteType, Kind};
 use tla_sema::graph::Nid;
 use tla_value::Value;
 
+use super::convert::MAX_COMPREHENSION_BITS;
 use super::cx::{scalar_kind, Cx};
 use super::loops::Bound;
 use super::value::{Env, Res, Sv};
-
-const WORD: usize = 64;
 
 impl Cx<'_> {
     fn set_type(bound: &Bound) -> Res<Option<FiniteType>> {
         let (elem, members): (FiniteType, Vec<Value>) = match bound {
             Bound::Empty => return Ok(None),
             Bound::Range { low, high } => {
-                if i64::from(*high) - i64::from(*low) >= WORD as i64 {
-                    return Err("a set that does not fit one machine word".to_string());
+                if i64::from(*high) - i64::from(*low) >= MAX_COMPREHENSION_BITS as i64 {
+                    return Err("a set that exceeds the supported comprehension limit".to_string());
                 }
                 (
                     FiniteType::int(*low, *high),
@@ -23,13 +22,19 @@ impl Cx<'_> {
                 )
             }
             Bound::Values { ty, count, members } => {
-                if *count > WORD {
-                    return Err("a set that does not fit one machine word".to_string());
+                if *count > MAX_COMPREHENSION_BITS {
+                    return Err("a set that exceeds the supported comprehension limit".to_string());
                 }
                 (ty.clone(), members.clone())
             }
-            Bound::Table { .. } => return Err("a set built over composite constants".to_string()),
-            Bound::Bits { ty, .. } => return Ok(Some(ty.clone())),
+            Bound::Table { members } => {
+                if members.len() > MAX_COMPREHENSION_BITS {
+                    return Err("a set that exceeds the supported comprehension limit".to_string());
+                }
+                let ty = FiniteType::from_values(members).map_err(|e| e.to_string())?;
+                (ty, members.clone())
+            }
+            Bound::Bits { ty, .. } | Bound::WordBits { ty, .. } => return Ok(Some(ty.clone())),
         };
         FiniteType::subset(elem, members)
             .map(Some)
@@ -50,6 +55,15 @@ impl Cx<'_> {
         let Some(ty) = Self::set_type(&bound)? else {
             return Ok(Sv::Const(Value::set(Vec::new(), true)));
         };
+        if ty.slots() > 1 {
+            let dst = self.scratch_place(&ty);
+            self.zeroed(&dst, 0, ty.slots());
+            self.looped(&bound, sym, env, |cx, inner, bit| {
+                let keep = cx.boolean(body, inner)?;
+                cx.bitset_set_bit_if(&dst, bit, keep)
+            })?;
+            return Ok(Sv::Place(dst));
+        }
         let out = self.b.konst(0);
         self.looped(&bound, sym, env, |cx, inner, bit| {
             let keep = cx.boolean(body, inner)?;
@@ -81,7 +95,23 @@ impl Cx<'_> {
                 &natural
             }
         };
-        let (_, members) = Self::subset_members(ty)?;
+        let (_, members) = Self::subset_members_any(ty)?;
+        if ty.slots() > 1 {
+            let dst = self.scratch_place(ty);
+            self.zeroed(&dst, 0, ty.slots());
+            self.looped(&bound, sym, env, |cx, inner, _| {
+                let element = cx.val(body, inner, None)?;
+                match cx.bit_of(&element, &members)? {
+                    Some(bit) => cx.bitset_set_bit(&dst, bit),
+                    None => {
+                        let always = cx.b.konst(1);
+                        cx.soft_violation(always);
+                        Ok(())
+                    }
+                }
+            })?;
+            return Ok(Sv::Place(dst));
+        }
         let out = self.b.konst(0);
         self.looped(&bound, sym, env, |cx, inner, _| {
             let element = cx.val(body, inner, None)?;
@@ -116,10 +146,14 @@ impl Cx<'_> {
             Sv::Const(_) => return Err("a set map without a typed context".to_string()),
         };
         let members: Vec<Value> = match ty.kind() {
-            Kind::Int { low, high } if i64::from(*high) - i64::from(*low) < WORD as i64 => {
+            Kind::Int { low, high }
+                if i64::from(*high) - i64::from(*low) < MAX_COMPREHENSION_BITS as i64 =>
+            {
                 (*low..=*high).map(Value::Int).collect()
             }
-            Kind::Enum(universe) if universe.len() <= WORD => universe.elems().to_vec(),
+            Kind::Enum(universe) if universe.len() <= MAX_COMPREHENSION_BITS => {
+                universe.elems().to_vec()
+            }
             Kind::Bool => vec![Value::Bool(false), Value::Bool(true)],
             _ => return Err("a set map whose elements have no small universe".to_string()),
         };
@@ -137,7 +171,7 @@ impl Cx<'_> {
                 let ty = FiniteType::from_values(members).map_err(|e| e.to_string())?;
                 (ty.slots() > 1 || !scalar_kind(&ty)).then_some(ty)
             }
-            Bound::Bits { ty, .. } => match ty.kind() {
+            Bound::Bits { ty, .. } | Bound::WordBits { ty, .. } => match ty.kind() {
                 Kind::Subset { elem, .. } if elem.slots() > 1 || !scalar_kind(elem) => {
                     Some((**elem).clone())
                 }

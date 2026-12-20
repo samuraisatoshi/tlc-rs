@@ -115,6 +115,11 @@ impl Cx<'_> {
                     return Ok(Some(Sv::Const(Value::Int(value))));
                 }
                 let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+                if let Sv::Place(place) = &sv {
+                    if place.ty.slots() > 1 {
+                        return self.bitset_cardinality(place).map(Some);
+                    }
+                }
                 let (mask, ty) = self.reg_of(&sv)?;
                 let (_, members) = Self::subset_members(&ty)?;
                 let count = self.b.un(UnOp::Popcnt, mask);

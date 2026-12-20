@@ -50,7 +50,7 @@ fn leaves(ty: &FiniteType, at: usize, out: &mut Vec<Leaf>) -> Res<()> {
     Ok(())
 }
 
-fn position_of(members: &[Value], value: &Value) -> u64 {
+pub(super) fn position_of(members: &[Value], value: &Value) -> u64 {
     members
         .iter()
         .position(|member| member.equals(value).unwrap_or(false))
@@ -72,7 +72,7 @@ impl Cx<'_> {
 
     pub fn subset_fits(from: &FiniteType, to: &FiniteType) -> bool {
         let (Ok((_, source)), Ok((_, target))) =
-            (Self::subset_members(from), Self::subset_members(to))
+            (Self::subset_members_any(from), Self::subset_members_any(to))
         else {
             return false;
         };
@@ -112,7 +112,9 @@ impl Cx<'_> {
                 let at = position_of(members, value);
                 Ok((at != ABSENT).then(|| self.b.konst(at as i64)))
             }
-            Sv::Place(place) if place.ty.slots() > 1 => self.composite_bit(place, members),
+            Sv::Place(place) if place.ty.slots() > 1 || !super::cx::scalar_kind(&place.ty) => {
+                self.composite_bit(place, members)
+            }
             other => {
                 let (reg, ty) = self.reg_of(other)?;
                 let (index, words) = match ty.kind() {
@@ -277,19 +279,21 @@ impl Cx<'_> {
     }
 
     pub fn bit_set(&mut self, mask: Reg, bit: Reg) -> Reg {
-        let limit = self.b.konst(ABSENT as i64);
-        let absent = self.b.bin(BinOp::Ge, bit, limit);
+        let zero = self.b.konst(0);
+        let limit = self.b.konst(64);
+        let non_neg = self.b.bin(BinOp::Ge, bit, zero);
+        let below = self.b.bin(BinOp::Lt, bit, limit);
+        let inside = self.b.bin(BinOp::And, non_neg, below);
+        let absent = self.b.un(tla_flat::UnOp::Not, inside);
         self.soft_violation(absent);
         let low = self.b.konst(63);
         let safe = self.b.bin(BinOp::And, bit, low);
         let one = self.b.konst(1);
         let word = self.b.bin(BinOp::Shl, one, safe);
-        let zero = self.b.konst(0);
-        let present = self.b.un(tla_flat::UnOp::Not, absent);
         let kept = self.b.reg();
         self.b.push(tla_flat::Op::Select {
             dst: kept,
-            cond: present,
+            cond: inside,
             then: word,
             els: zero,
         });
@@ -297,8 +301,11 @@ impl Cx<'_> {
     }
 
     pub fn bit_test(&mut self, mask: Reg, bit: Reg) -> Reg {
-        let limit = self.b.konst(ABSENT as i64);
-        let inside = self.b.bin(BinOp::Lt, bit, limit);
+        let zero = self.b.konst(0);
+        let limit = self.b.konst(64);
+        let non_neg = self.b.bin(BinOp::Ge, bit, zero);
+        let below = self.b.bin(BinOp::Lt, bit, limit);
+        let inside = self.b.bin(BinOp::And, non_neg, below);
         let low = self.b.konst(63);
         let safe = self.b.bin(BinOp::And, bit, low);
         let shifted = self.b.bin(BinOp::Shr, mask, safe);

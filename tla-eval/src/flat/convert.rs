@@ -5,7 +5,9 @@ use tla_value::Value;
 
 use super::value::Res;
 
-pub(super) const ABSENT: u64 = 64;
+pub(super) const ABSENT: u64 = 1 << 20;
+pub(super) const MAX_FLAT_SUBSET_BITS: usize = 65536;
+pub(super) const MAX_COMPREHENSION_BITS: usize = 4096;
 const MAX_TABLE: i64 = 65536;
 
 pub(super) enum Conv {
@@ -125,6 +127,33 @@ pub(super) fn subset_parts(ty: &FiniteType) -> Option<(&FiniteType, &Arc<Vec<Val
         Kind::Subset { elem, members } if ty.slots() == 1 => Some((elem, members)),
         _ => None,
     }
+}
+
+pub(super) fn subset_parts_any(ty: &FiniteType) -> Option<(&FiniteType, &Arc<Vec<Value>>)> {
+    match ty.kind() {
+        Kind::Subset { elem, members }
+            if ty.slots() >= 1 && members.len() <= MAX_FLAT_SUBSET_BITS =>
+        {
+            Some((elem, members))
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn const_words(members: &[Value], value: &Value) -> Res<(Vec<u64>, bool)> {
+    let elems = enumerate(value).map_err(|error| error.to_string())?;
+    let mut words = vec![0u64; members.len().div_ceil(64)];
+    let mut hits = 0usize;
+    for (bit, member) in members.iter().enumerate() {
+        let present = elems
+            .iter()
+            .any(|elem| elem.equals(member).unwrap_or(false));
+        if present {
+            words[bit / 64] |= 1u64 << (bit % 64);
+            hits += 1;
+        }
+    }
+    Ok((words, hits == elems.len()))
 }
 
 pub(super) fn const_mask(members: &[Value], value: &Value) -> Res<(u64, bool)> {

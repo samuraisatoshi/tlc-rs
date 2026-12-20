@@ -119,8 +119,9 @@ impl Cx<'_> {
     }
 
     fn key_position(&mut self, sv: &Sv, axis: &[Value]) -> Res<Reg> {
-        if axis.len() >= ABSENT as usize {
-            return Err("a function key axis wider than a machine word".to_string());
+        const MAX_AXIS: usize = 65536;
+        if axis.len() >= MAX_AXIS {
+            return Err("a function key axis wider than allowed".to_string());
         }
         let Some(bit) = self.bit_of(sv, axis)? else {
             let always = self.b.konst(1);

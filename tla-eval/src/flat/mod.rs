@@ -1,5 +1,7 @@
 mod action;
 mod arith;
+mod bitset;
+mod bitset_ops;
 mod builder;
 mod compare;
 mod compose;

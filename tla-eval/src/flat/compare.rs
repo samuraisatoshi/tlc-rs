@@ -24,10 +24,23 @@ impl Cx<'_> {
             _ => return Ok(None),
         };
         if let Sv::Place(right) = other {
+            if matches!(left.ty.kind(), tla_layout::Kind::Subset { .. })
+                && matches!(right.ty.kind(), tla_layout::Kind::Subset { .. })
+                && !left.ty.same_as(&right.ty)
+            {
+                return Ok(Some(self.bitset_eq(sa, sb, negate)?));
+            }
             if let (Some((le, lc)), Some((re, rc))) = (seq_shape(&left.ty), seq_shape(&right.ty)) {
                 if le.same_as(&re) && lc != rc {
                     return Ok(Some(self.seq_eq_cross(left, right, le.slots(), negate)?));
                 }
+            }
+        }
+        if let Sv::Reg(_, right_ty) = other {
+            if matches!(left.ty.kind(), tla_layout::Kind::Subset { .. })
+                && matches!(right_ty.kind(), tla_layout::Kind::Subset { .. })
+            {
+                return Ok(Some(self.bitset_eq(sa, sb, negate)?));
             }
         }
         let right = match other {

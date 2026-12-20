@@ -5,7 +5,7 @@ use tla_value::Value;
 
 use super::convert::{bit_to_elem, encode_all, Conv};
 use super::cx::{scalar_kind, Cx};
-use super::value::{Env, Res, Sv};
+use super::value::{Env, Place, Res, Sv};
 
 pub(super) enum Bound {
     Empty,
@@ -23,6 +23,10 @@ pub(super) enum Bound {
     },
     Bits {
         mask: Reg,
+        ty: FiniteType,
+    },
+    WordBits {
+        place: Place,
         ty: FiniteType,
     },
 }
@@ -58,6 +62,15 @@ impl Cx<'_> {
         }
         let sv = self.val(range, env, None)?;
         let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+        if let Sv::Place(place) = &sv {
+            if place.ty.slots() > 1 {
+                Self::subset_members_any(&place.ty)?;
+                return Ok(Bound::WordBits {
+                    ty: place.ty.clone(),
+                    place: place.clone(),
+                });
+            }
+        }
         let (mask, ty) = self.reg_of(&sv)?;
         Self::subset_members(&ty)?;
         Ok(Bound::Bits { mask, ty })
@@ -236,6 +249,7 @@ impl Cx<'_> {
                 });
                 Ok(())
             }
+            Bound::WordBits { place, ty } => self.bitset_for_each(place, ty, body),
         }
     }
 

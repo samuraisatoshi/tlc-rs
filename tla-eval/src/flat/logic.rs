@@ -147,6 +147,11 @@ impl Cx<'_> {
             return self.member_const(sx, set_val);
         }
         let ss = self.pick(&ss, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+        if let Sv::Place(place) = &ss {
+            if place.ty.slots() > 1 {
+                return self.bitset_member_sv(sx, place);
+            }
+        }
         let (mask, ty) = self.reg_of(&ss)?;
         let (_, members) = Self::subset_members(&ty)?;
         match self.bit_of(sx, &members)? {
@@ -287,6 +292,11 @@ impl Cx<'_> {
             }
         }
         if let (Some(ty), Value::Subset(inner)) = (type_of(sx), set) {
+            if matches!(ty.kind(), Kind::Subset { .. }) && ty.slots() > 1 {
+                if let Sv::Place(place) = sx {
+                    return self.bitset_member_const(place, &inner.set);
+                }
+            }
             if matches!(ty.kind(), Kind::Subset { .. }) && ty.slots() == 1 {
                 let (mask, ty) = self.reg_of(sx)?;
                 let (_, members) = Self::subset_members(&ty)?;
@@ -371,9 +381,24 @@ impl Cx<'_> {
             .ok_or_else(|| "a set operation between constants was not folded".to_string())
     }
 
+    fn subset_needs_multiword(sa: &Sv, sb: &Sv, ty: &FiniteType) -> bool {
+        if ty.slots() > 1 {
+            return true;
+        }
+        match (type_of(sa), type_of(sb)) {
+            (Some(ta), Some(tb)) => ta.slots() > 1 || tb.slots() > 1 || !ta.same_as(&tb),
+            (Some(ta), None) => ta.slots() > 1,
+            (None, Some(tb)) => tb.slots() > 1,
+            (None, None) => false,
+        }
+    }
+
     pub fn subseteq(&mut self, a: Nid, b: Nid, env: &Env) -> Res<Reg> {
         let (sa, sb) = self.pair(a, b, env, true)?;
         let ty = Self::reference_type(&sa, &sb)?;
+        if Self::subset_needs_multiword(&sa, &sb, &ty) {
+            return self.bitset_subseteq(&sa, &sb);
+        }
         let (ma, ea) = self.mask_in(&sa, &ty)?;
         let (mb, _) = self.mask_in(&sb, &ty)?;
         if !ea {
@@ -388,6 +413,9 @@ impl Cx<'_> {
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
         let (sa, sb) = self.pair(a, b, env, true)?;
         let ty = Self::reference_type(&sa, &sb)?;
+        if Self::subset_needs_multiword(&sa, &sb, &ty) {
+            return self.bitset_op(opcode, &sa, &sb);
+        }
         let (ma, ea) = self.mask_in(&sa, &ty)?;
         let (mb, eb) = self.mask_in(&sb, &ty)?;
         let reg = match opcode {
@@ -410,6 +438,9 @@ impl Cx<'_> {
 
     pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
         let ty = want.ok_or_else(|| "a set enumeration without a typed context".to_string())?;
+        if ty.slots() > 1 {
+            return self.bitset_enum(args, env, ty);
+        }
         let (_, members) = Self::subset_members(ty)?;
         let mut mask = self.b.konst(0);
         for &arg in args {

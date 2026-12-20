@@ -256,6 +256,9 @@ impl<'a> Cx<'a> {
         match sv {
             Sv::Const(value) => Ok(encode_one(ty, value)?.map(|word| self.b.konst(word as i64))),
             other => {
+                if let Some(reg) = self.try_bitset_reg_in(other, ty)? {
+                    return Ok(Some(reg));
+                }
                 let (reg, from) = self.reg_of(other)?;
                 match plan(&from, ty) {
                     Some(conv) => Ok(Some(self.convert(reg, conv))),
@@ -378,6 +381,12 @@ impl<'a> Cx<'a> {
             other => {
                 if matches!(dst.ty.kind(), Kind::Union(_)) {
                     return self.store_union(dst, other);
+                }
+                if matches!(dst.ty.kind(), Kind::Subset { .. })
+                    && super::logic::type_of(other)
+                        .is_some_and(|t| matches!(t.kind(), Kind::Subset { .. }))
+                {
+                    return self.bitset_store(dst, other);
                 }
                 if dst.ty.slots() != 1 {
                     return Err("a value of another type cannot fill a composite place".to_string());

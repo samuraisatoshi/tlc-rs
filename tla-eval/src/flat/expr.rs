@@ -312,7 +312,7 @@ impl Cx<'_> {
         let (then_ops, then_sv) = self.capture_into(|cx| cx.val(args[1], env, want))?;
         let (else_ops, else_sv) = self.capture_into(|cx| cx.val(args[2], env, want))?;
         let ty = Self::join_types(want, &then_sv, &else_sv)?;
-        if ty.slots() == 1 {
+        if ty.slots() == 1 && super::cx::scalar_kind(&ty) {
             let out = self.b.reg();
             let mut then_ops = then_ops;
             let mut else_ops = else_ops;
@@ -477,6 +477,19 @@ pub(super) fn join_ty(
     left: &FiniteType,
     right: &FiniteType,
 ) -> Res<FiniteType> {
+    if let (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) =
+        (left.kind(), right.kind())
+    {
+        let mut merged = a.as_ref().clone();
+        merged.extend(b.iter().cloned());
+        let merged =
+            tla_layout::enumerate(&Value::set(merged, false)).map_err(|error| error.to_string())?;
+        if merged.len() <= super::convert::MAX_COMPREHENSION_BITS {
+            let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
+            return FiniteType::subset(elem, merged).map_err(|error| error.to_string());
+        }
+        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
+    }
     if left.slots() != 1 || right.slots() != 1 {
         return Ok(want.cloned().unwrap_or_else(|| left.clone()));
     }
@@ -489,18 +502,6 @@ pub(super) fn join_ty(
             elems.extend(y.elems().iter().cloned());
             let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
             Ok(FiniteType::enumeration(universe))
-        }
-        (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) => {
-            let mut merged = a.as_ref().clone();
-            merged.extend(b.iter().cloned());
-            let merged = tla_layout::enumerate(&Value::set(merged, false))
-                .map_err(|error| error.to_string())?;
-            if merged.len() <= 64 {
-                let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
-                FiniteType::subset(elem, merged).map_err(|error| error.to_string())
-            } else {
-                Ok(want.cloned().unwrap_or_else(|| left.clone()))
-            }
         }
         _ if left.same_as(right) => Ok(left.clone()),
         _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),

@@ -261,7 +261,9 @@ impl Cx<'_> {
                     return false;
                 };
                 match elems.first() {
-                    Some(Value::Bool(_)) => elems.iter().all(|e| matches!(e, Value::Bool(_))),
+                    Some(Value::Bool(_)) => {
+                        elems.len() == 2 && elems.iter().all(|e| matches!(e, Value::Bool(_)))
+                    }
                     Some(Value::Str(_)) | Some(Value::Model(_)) => elems
                         .iter()
                         .all(|e| matches!(e, Value::Str(_) | Value::Model(_))),

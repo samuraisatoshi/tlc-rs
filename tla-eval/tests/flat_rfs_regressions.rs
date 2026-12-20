@@ -452,3 +452,46 @@ Spec == Init /\ [][Next]_<<s, ok>>
         "Cap with huge enumerable set1 must refuse"
     );
 }
+
+#[test]
+fn r3_01_singleton_bool_set_is_not_full_bool_carrier() {
+    let spec = r#"---- MODULE BoolSingReg ----
+EXTENDS Integers
+VARIABLES b, r, ok
+TypeOK == b \in BOOLEAN /\ r \in [a : BOOLEAN] /\ ok \in BOOLEAN
+Init == b = FALSE /\ r = [a |-> FALSE] /\ ok = FALSE
+Next == b' = b /\ r' = r /\ ok' = ((b \in {TRUE}) \/ (r \in [a : {TRUE}]))
+Spec == Init /\ [][Next]_<<b, r, ok>>
+====
+"#;
+    check_inline_or_refused(
+        "r3_01",
+        "BoolSingReg",
+        spec,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+        0,
+    );
+    let _gate = tla_intern::exclusive();
+    let inv_spec = r#"---- MODULE BoolSingInvReg ----
+VARIABLES b
+OnlyTrue == b \in {TRUE}
+Init == b = TRUE
+Next == b' = FALSE
+Spec == Init /\ [][Next]_b
+====
+"#;
+    let (_tmp, compiled) = compile_direct(
+        "r3_01_inv",
+        "BoolSingInvReg",
+        inv_spec,
+        "SPECIFICATION Spec\nINVARIANT OnlyTrue\n",
+    );
+    let compiled = compiled.expect("compile");
+    let mut pred = Reference::new(compiled);
+    assert_eq!(pred.holds(0, &[1]), Ok(true));
+    assert_eq!(pred.holds(0, &[0]), Ok(false));
+    let mut out = Vec::new();
+    let mut parents = Vec::new();
+    assert_eq!(pred.expand_level(&[1], &mut out, &mut parents), Ok(1));
+    assert_eq!(out, vec![0]);
+}

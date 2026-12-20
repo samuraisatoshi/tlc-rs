@@ -40,7 +40,7 @@ impl Cx<'_> {
         let b_enum = self.is_enum_node_env(b, env)?;
         if a_enum && !b_enum {
             let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
-            if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            if reject_union_b && self.is_unnarrowed_union(&sb) {
                 return Err("set operator with union right operand is not compiled".to_string());
             }
             let sb = unwrap(self, sb)?;
@@ -52,13 +52,13 @@ impl Cx<'_> {
             };
             let sa =
                 self.with_lenient_set(sets && !strict_a, |cx| cx.val(a, env, want.as_ref()))?;
-            if reject_union_a && type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            if reject_union_a && self.is_unnarrowed_union(&sa) {
                 return Err("set operator with union left operand is not compiled".to_string());
             }
             Ok((sa, sb))
         } else {
             let sa = self.with_lenient_set(false, |cx| cx.val(a, env, None))?;
-            if reject_union_a && type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            if reject_union_a && self.is_unnarrowed_union(&sa) {
                 return Err("set operator with union left operand is not compiled".to_string());
             }
             let sa = unwrap(self, sa)?;
@@ -70,7 +70,7 @@ impl Cx<'_> {
             };
             let sb =
                 self.with_lenient_set(sets && !strict_b, |cx| cx.val(b, env, want.as_ref()))?;
-            if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            if reject_union_b && self.is_unnarrowed_union(&sb) {
                 return Err("set operator with union right operand is not compiled".to_string());
             }
             let sb = unwrap(self, sb)?;
@@ -464,16 +464,7 @@ impl Cx<'_> {
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
         let strict_a = opcode != OPCODE_CAP;
         let strict_b = opcode == OPCODE_CUP;
-        let (sa, sb) = self.pair_mode(
-            a,
-            b,
-            env,
-            true,
-            strict_a,
-            strict_b,
-            matches!(opcode, OPCODE_CAP | OPCODE_CUP),
-            true,
-        )?;
+        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b, true, true)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_op(opcode, &sa, &sb);

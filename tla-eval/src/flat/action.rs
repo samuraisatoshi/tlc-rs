@@ -306,13 +306,15 @@ impl Cx<'_> {
             return self.run(next);
         }
         let (sym, range) = pairs[at];
-        let bound = self.capture_flag(|cx| cx.bound_of(range, env))?;
+        let (bound, narrowed) = self.capture_flag(|cx| cx.bound_of_narrow(range, env))?;
         let saved = self.assigned;
         let kept = self.mult;
         self.looped(&bound, sym, env, |cx, inner, _| {
             cx.assigned = saved;
             cx.mult = kept;
-            cx.with_path_flag(|cx| cx.exists(pairs, at + 1, body, work.clone(), inner))
+            cx.with_subset_var(narrowed, |cx| {
+                cx.with_path_flag(|cx| cx.exists(pairs, at + 1, body, work.clone(), inner))
+            })
         })?;
         self.assigned = saved;
         self.mult = kept;

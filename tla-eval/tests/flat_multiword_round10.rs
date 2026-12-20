@@ -337,3 +337,120 @@ Spec == Init /\ [][Next]_<<u, v, step, ok>>
         );
     }
 }
+
+#[test]
+fn round12_str_len_slice_samples_and_lazy_union_refuse() {
+    const SUBSET_STR_LEN: &str = r#"---- MODULE R12SubsetSliceSamplesStrLen ----
+CONSTANT A
+VARIABLES s, ok
+Dummy == "z9"
+Target == SUBSET ( {"z9"} \cup ( {"a"} \X {"9"} \X { IF TRUE THEN A ELSE A } ) )
+TypeOK == s \in SUBSET {"z9"} /\ ok \in BOOLEAN
+Init == s = {"z9"} /\ ok = TRUE
+Next ==
+    /\ s' = s
+    /\ ok' = ({ {"z9", "a9b"}, s } \subseteq Target)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    const FCN_STR_LEN: &str = r#"---- MODULE R12SetOfFcnsSliceSamplesStrLen ----
+EXTENDS Integers
+CONSTANT A
+VARIABLES s, ok
+Target == SUBSET ( {"z9"} \cup [1..3 -> {"a", "9", IF TRUE THEN A ELSE A}] )
+TypeOK == s \in SUBSET {"z9"} /\ ok \in BOOLEAN
+Init == s = {"z9"} /\ ok = TRUE
+Next ==
+    /\ s' = s
+    /\ ok' = ({ {"z9", "a9b"}, s } \subseteq Target)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    const LAZY_COMBINED: &str = r#"---- MODULE R12LazyDiffAndSsoUnionSpuriousTrap ----
+EXTENDS Integers
+VARIABLES s, u, ok
+Init == s = {} /\ u = "nil" /\ ok = TRUE
+Next ==
+    /\ s' = (IF u = "nil" THEN {0} ELSE {})
+    /\ u' = (IF u = "nil" THEN {0} ELSE "nil")
+    /\ ok' = ((({} \cap (u \ {0})) = {}) /\ (s \subseteq (u \ {0})) /\ ({} \subseteq {x \in u : x = 0}))
+Spec == Init /\ [][Next]_<<s, u, ok>>
+====
+"#;
+    const LAZY_DIFF: &str = r#"---- MODULE R12LazyDiffUnionSpuriousTrap ----
+EXTENDS Integers
+VARIABLES s, u, ok
+Init == s = {} /\ u = "nil" /\ ok = TRUE
+Next ==
+    /\ s' = (IF u = "nil" THEN {0} ELSE {})
+    /\ u' = (IF u = "nil" THEN {0} ELSE "nil")
+    /\ ok' = (({} \cap (u \ {0})) = {})
+Spec == Init /\ [][Next]_<<s, u, ok>>
+====
+"#;
+    const LAZY_SSO: &str = r#"---- MODULE R12LazySsoUnionSpuriousTrap ----
+EXTENDS Integers
+VARIABLES s, u, ok
+Init == s = {} /\ u = "nil" /\ ok = TRUE
+Next ==
+    /\ s' = (IF u = "nil" THEN {0} ELSE {})
+    /\ u' = (IF u = "nil" THEN {0} ELSE "nil")
+    /\ ok' = ({} \subseteq {x \in u : x = 0})
+Spec == Init /\ [][Next]_<<s, u, ok>>
+====
+"#;
+    let _gate = tla_intern::exclusive();
+    let cfg_const = "CONSTANT A = a_1\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+    for (tag, name, tla) in [
+        (
+            "r12_str_len_tup",
+            "R12SubsetSliceSamplesStrLen",
+            SUBSET_STR_LEN,
+        ),
+        (
+            "r12_str_len_fcn",
+            "R12SetOfFcnsSliceSamplesStrLen",
+            FCN_STR_LEN,
+        ),
+    ] {
+        let (_tmp, tool) = construct_tool(tag, name, tla, cfg_const);
+        let layout = tool.infer_layout().layout.expect("inferred layout");
+        assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
+    }
+    let sub_zero =
+        tla_layout::FiniteType::subset(tla_layout::FiniteType::int(0, 0), vec![tla_value::Value::Int(0)])
+            .expect("sub");
+    let nil_ty = tla_layout::FiniteType::enumeration(
+        tla_layout::Universe::new(vec![tla_value::Value::Str(tla_intern::intern("nil"))])
+            .expect("nil_u"),
+    );
+    let u_ty = tla_layout::FiniteType::union(vec![sub_zero.clone(), nil_ty]).expect("u");
+    let s_tok = tla_intern::intern("s");
+    let u_tok = tla_intern::intern("u");
+    for (tag, name, tla) in [
+        (
+            "r12_lazy_both",
+            "R12LazyDiffAndSsoUnionSpuriousTrap",
+            LAZY_COMBINED,
+        ),
+        ("r12_lazy_diff", "R12LazyDiffUnionSpuriousTrap", LAZY_DIFF),
+        ("r12_lazy_sso", "R12LazySsoUnionSpuriousTrap", LAZY_SSO),
+    ] {
+        let (_tmp, tool) = construct_tool(tag, name, tla, "SPECIFICATION Spec\n");
+        let vars = tool
+            .variable_toks()
+            .into_iter()
+            .map(|tok| {
+                if tok == s_tok {
+                    (tok, sub_zero.clone())
+                } else if tok == u_tok {
+                    (tok, u_ty.clone())
+                } else {
+                    (tok, tla_layout::FiniteType::bool())
+                }
+            })
+            .collect();
+        let layout = tla_layout::StateLayout::new(vars).expect("layout");
+        assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
+    }
+}

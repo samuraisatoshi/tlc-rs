@@ -33,8 +33,18 @@ fn value_kind_tag(value: &Value) -> u8 {
 
 pub(super) fn slice_samples(items: &[Value]) -> Vec<Value> {
     let mut seen = [false; 9];
+    let mut seen_str_len = std::collections::HashSet::new();
     let mut out = Vec::new();
     for elem in items {
+        if let Value::Str(tok) = elem {
+            let keep = tla_intern::text_of(*tok)
+                .map(|s| s.encode_utf16().count())
+                .is_none_or(|n| seen_str_len.insert(n));
+            if keep {
+                out.push(elem.clone());
+            }
+            continue;
+        }
         let tag = value_kind_tag(elem) as usize;
         if matches!(elem, Value::Model(m) if m.ty != 0)
             || matches!(elem, Value::Record(_) | Value::Tuple(_) | Value::Fcn(_))

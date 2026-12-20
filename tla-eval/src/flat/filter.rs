@@ -51,7 +51,7 @@ impl Cx<'_> {
 
     pub fn set_filter(&mut self, node: Nid, env: &Env) -> Res<Sv> {
         let (sym, range, body) = self.single(node)?;
-        let bound = self.bound_of(range, env)?;
+        let bound = self.bound_of_mode(range, env, true)?;
         let Some(ty) = Self::set_type(&bound)? else {
             return Ok(Sv::Const(Value::set(Vec::new(), true)));
         };

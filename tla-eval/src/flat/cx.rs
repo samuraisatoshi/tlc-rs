@@ -43,6 +43,7 @@ pub(super) struct Cx<'a> {
     pub label: String,
     pub loop_depth: usize,
     pub lenient_set: bool,
+    pub subset_vars: u64,
     pub purity: super::purity::FoldPurity,
 }
 
@@ -71,6 +72,7 @@ impl<'a> Cx<'a> {
             label: String::new(),
             loop_depth: 0,
             lenient_set: false,
+            subset_vars: 0,
             purity,
         }
     }

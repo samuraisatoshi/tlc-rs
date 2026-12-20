@@ -13,6 +13,7 @@ use crate::runtime::{level_timeout_ms, prelude, threadgroup_width, wait_level, D
 
 const MAX_SLOTS: u32 = 128;
 const MAX_SCRATCH: u32 = 512;
+const MAX_REGS: u32 = 16384;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -83,9 +84,12 @@ impl ExpandKernel {
                 "Metal requires at least one state slot".into(),
             ));
         }
-        if compiled.next.state_slots > MAX_SLOTS || compiled.next.scratch_slots > MAX_SCRATCH {
+        if compiled.next.state_slots > MAX_SLOTS
+            || compiled.next.scratch_slots > MAX_SCRATCH
+            || compiled.next.regs > MAX_REGS
+        {
             return Err(MetalError::Emit(format!(
-                "the Metal expand kernel caps state at {MAX_SLOTS} slots and scratch at {MAX_SCRATCH}"
+                "the Metal expand kernel caps state at {MAX_SLOTS} slots, scratch at {MAX_SCRATCH}, and regs at {MAX_REGS}"
             )));
         }
         let source = expand_source(&compiled.next)?;

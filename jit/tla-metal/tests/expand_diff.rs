@@ -176,8 +176,8 @@ fn metal_expand_supports_large_state_and_scratch_within_caps() {
     if !available() {
         return;
     }
-    let slots: u32 = 80;
-    let scratch: u32 = 300;
+    let slots: u32 = 128;
+    let scratch: u32 = 512;
     let mut next = Program::new(slots);
     next.regs = 2;
     next.scratch_slots = scratch;
@@ -247,5 +247,16 @@ fn metal_expand_rejects_state_and_scratch_above_caps() {
     })
     .err()
     .expect("over scratch must fail");
+    assert!(matches!(err, tla_metal::MetalError::Emit(_)), "{err:?}");
+
+    let mut over_regs = Program::new(1);
+    over_regs.regs = 16385;
+    over_regs.body = vec![Op::Emit];
+    let err = ExpandKernel::new(&Compiled {
+        next: over_regs,
+        predicates: Vec::new(),
+    })
+    .err()
+    .expect("over regs must fail");
     assert!(matches!(err, tla_metal::MetalError::Emit(_)), "{err:?}");
 }

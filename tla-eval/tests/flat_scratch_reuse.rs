@@ -5,16 +5,27 @@ use tla_eval::dump::{layout_probe, LayoutProbe, LayoutProbeRequest};
 use tla_flat::{Compiled, Engine, Reference};
 
 static SHAPE_LOCK: Mutex<()> = Mutex::new(());
-static LAST_SHAPE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+static LAST_SHAPE: Mutex<Option<(u32, u32, u32)>> = Mutex::new(None);
+
+struct TempDir(PathBuf);
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 fn capture_engine(compiled: Compiled) -> Result<Box<dyn Engine>, String> {
     tla_flat::validate(&compiled.next).map_err(|err| err.to_string())?;
-    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some((compiled.next.state_slots, compiled.next.scratch_slots));
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = Some((
+        compiled.next.state_slots,
+        compiled.next.scratch_slots,
+        compiled.next.regs,
+    ));
     Ok(Box::new(Reference::new(compiled)))
 }
 
-fn write_spec(tag: &str, name: &str, tla: &str, cfg: &str) -> (PathBuf, PathBuf) {
+fn write_spec(tag: &str, name: &str, tla: &str, cfg: &str) -> (TempDir, PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("tlc_rs_scratch_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
@@ -22,7 +33,7 @@ fn write_spec(tag: &str, name: &str, tla: &str, cfg: &str) -> (PathBuf, PathBuf)
     let cfg_path = dir.join(format!("{name}.cfg"));
     std::fs::write(&tla_path, tla).expect("write tla");
     std::fs::write(&cfg_path, cfg).expect("write cfg");
-    (tla_path, cfg_path)
+    (TempDir(dir), tla_path, cfg_path)
 }
 
 const SCRATCH_REUSE_SPEC: &str = r#"---- MODULE ScratchReuse ----
@@ -78,21 +89,63 @@ Safe == IF is_rec THEN u.x \in 0..7 ELSE (u >= 0 /\ u <= 7)
 "#;
 
 const SOFT_VIOLATION_SCRATCH_SPEC: &str = r#"---- MODULE SoftScratch ----
-EXTENDS Integers, Sequences
-VARIABLES s, x
-TypeOK == x \in 0..4 /\ Len(s) <= 2
-Init == s \in {<<>>, <<1, 2>>, <<2, 1>>} /\ x = 0
+EXTENDS Integers
+VARIABLES r, x
+TypeOK == r \in [a : 1..2, b : 1..2] /\ x \in 0..2
+Init == r = [a |-> 1, b |-> 1] /\ x = 0
 Dirty ==
-    /\ x < 3
-    /\ s' = <<2, 1>>
-    /\ x' = x + 1
+    /\ x = 0
+    /\ r' = [r EXCEPT !.a = 2, !.b = 2]
+    /\ x' = 1
 CheckBad ==
-    /\ x = 3
-    /\ s' = <<9, 9>>
-    /\ Len(s') = 2
-    /\ x' = 4
+    /\ x = 1
+    /\ r' = [r EXCEPT !.a = 99]
+    /\ x' = 2
 Next == Dirty \/ CheckBad
-Spec == Init /\ [][Next]_<<s, x>>
+Spec == Init /\ [][Next]_<<r, x>>
+====
+"#;
+
+const DEAD_BRANCH_INT_DOMAIN_SPEC: &str = r#"---- MODULE DeadBranchInt ----
+EXTENDS Integers
+VARIABLES s, f, r, out
+Pair == [x : 1..2, y : 1..2]
+TypeOK ==
+    /\ s \in SUBSET Pair
+    /\ f \in [1..2 -> 1..2]
+    /\ r \in [a : 1..2, b : 1..2]
+    /\ out \in Pair
+Init ==
+    /\ s = {[x |-> 1, y |-> 1]}
+    /\ f = [i \in 1..2 |-> i]
+    /\ r = [a |-> 1, b |-> 1]
+    /\ out = [x |-> 1, y |-> 1]
+Step ==
+    \E v \in s :
+        \/ /\ out' = [x |-> ([f EXCEPT ![([r EXCEPT !.a = 99]).a] = 2])[1], y |-> 1]
+           /\ FALSE
+           /\ UNCHANGED <<s, f, r>>
+        \/ /\ out' = v
+           /\ UNCHANGED <<s, f, r>>
+Next == Step
+Spec == Init /\ [][Next]_<<s, f, r, out>>
+Safe == out.y = 1
+====
+"#;
+
+const DEAD_BRANCH_COMPOSITE_LOOKUP_SPEC: &str = r#"---- MODULE DeadBranchLookup ----
+EXTENDS Integers
+VARIABLES r, b
+TypeOK == r \in [a : 5..6, b : 5..6] /\ b \in BOOLEAN
+Init == r = [a |-> 5, b |-> 5] /\ b = FALSE
+Step ==
+    \/ /\ b' = (([r EXCEPT !.a = 99]) \in {[a |-> 5, b |-> 5]})
+       /\ FALSE
+       /\ UNCHANGED r
+    \/ /\ b' = ~b
+       /\ UNCHANGED r
+Next == Step
+Spec == Init /\ [][Next]_<<r, b>>
 ====
 "#;
 
@@ -100,7 +153,7 @@ Spec == Init /\ [][Next]_<<s, x>>
 fn disjoint_actions_and_except_clauses_reuse_scratch_without_diffs() {
     let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let (tla, cfg) = write_spec(
+    let (_tmp, tla, cfg) = write_spec(
         "reuse",
         "ScratchReuse",
         SCRATCH_REUSE_SPEC,
@@ -121,12 +174,12 @@ fn disjoint_actions_and_except_clauses_reuse_scratch_without_diffs() {
     let report = flat.expect("flat report");
     assert!(report.compiled, "{:?}", report.refusals);
     assert!(report.diffs.is_empty(), "{:?}", report.diffs);
-    let (state_slots, scratch_slots) = LAST_SHAPE
+    let (state_slots, scratch_slots, regs) = LAST_SHAPE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .expect("shape");
     eprintln!(
-        "ScratchReuse: states={states} compared={} skipped={} state_slots={state_slots} scratch_slots={scratch_slots}",
+        "ScratchReuse: states={states} compared={} skipped={} state_slots={state_slots} scratch_slots={scratch_slots} regs={regs}",
         report.compared, report.skipped
     );
     assert!(report.compared >= 100);
@@ -139,7 +192,7 @@ fn disjoint_actions_and_except_clauses_reuse_scratch_without_diffs() {
 fn soft_violation_after_dirty_scratch_traps_cleanly() {
     let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let (tla, cfg) = write_spec(
+    let (_tmp, tla, cfg) = write_spec(
         "soft",
         "SoftScratch",
         SOFT_VIOLATION_SCRATCH_SPEC,
@@ -148,8 +201,8 @@ fn soft_violation_after_dirty_scratch_traps_cleanly() {
     let out = layout_probe(LayoutProbeRequest {
         tla,
         cfg,
-        max_states: 200,
-        learn: 4,
+        max_states: 20,
+        learn: 0,
         flat: true,
         engine: Some(capture_engine),
         bench: 0,
@@ -161,6 +214,72 @@ fn soft_violation_after_dirty_scratch_traps_cleanly() {
     assert!(report.compiled, "{:?}", report.refusals);
     assert!(report.diffs.is_empty(), "{:?}", report.diffs);
     assert!(report.skipped >= 1, "{report:?}");
+    let (_, scratch_slots, _) = LAST_SHAPE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .expect("shape");
+    assert!(scratch_slots > 0, "expected scratch allocation");
+}
+
+#[test]
+fn dead_branch_soft_violation_preserves_live_outer_scratch_int_domain() {
+    let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let (_tmp, tla, cfg) = write_spec(
+        "dead_int",
+        "DeadBranchInt",
+        DEAD_BRANCH_INT_DOMAIN_SPEC,
+        "SPECIFICATION Spec\nINVARIANT TypeOK Safe\n",
+    );
+    let out = layout_probe(LayoutProbeRequest {
+        tla,
+        cfg,
+        max_states: 20,
+        learn: 0,
+        flat: true,
+        engine: Some(capture_engine),
+        bench: 0,
+    });
+    let LayoutProbe::Checked { flat, .. } = out else {
+        panic!("probe did not check: {out:?}");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert!(report.compared >= 1, "{report:?}");
+    let (_, scratch_slots, _) = LAST_SHAPE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .expect("shape");
+    assert!(scratch_slots > 0, "expected scratch allocation");
+}
+
+#[test]
+fn dead_branch_composite_lookup_soft_violation_does_not_trap() {
+    let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let (_tmp, tla, cfg) = write_spec(
+        "dead_lookup",
+        "DeadBranchLookup",
+        DEAD_BRANCH_COMPOSITE_LOOKUP_SPEC,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+    );
+    let out = layout_probe(LayoutProbeRequest {
+        tla,
+        cfg,
+        max_states: 20,
+        learn: 0,
+        flat: true,
+        engine: Some(capture_engine),
+        bench: 0,
+    });
+    let LayoutProbe::Checked { flat, .. } = out else {
+        panic!("probe did not check: {out:?}");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert!(report.compared >= 1, "{report:?}");
 }
 
 #[test]
@@ -185,11 +304,13 @@ fn elevator_medium_and_large_fit_within_metal_caps() {
         let report = flat.expect("flat report");
         assert!(report.compiled, "{cfg_name}: {:?}", report.refusals);
         assert!(report.diffs.is_empty(), "{cfg_name}: {:?}", report.diffs);
-        let (state_slots, scratch_slots) = LAST_SHAPE
+        let (state_slots, scratch_slots, regs) = LAST_SHAPE
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .expect("shape");
-        eprintln!("{cfg_name}: state_slots={state_slots} scratch_slots={scratch_slots}");
+        eprintln!(
+            "{cfg_name}: state_slots={state_slots} scratch_slots={scratch_slots} regs={regs}"
+        );
         assert!(
             state_slots <= 128,
             "{cfg_name}: state_slots={state_slots} > 128"
@@ -198,5 +319,6 @@ fn elevator_medium_and_large_fit_within_metal_caps() {
             scratch_slots <= 512,
             "{cfg_name}: scratch_slots={scratch_slots} > 512"
         );
+        assert!(regs <= 16384, "{cfg_name}: regs={regs} > 16384");
     }
 }

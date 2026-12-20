@@ -74,6 +74,17 @@ impl Builder {
         dst
     }
 
+    pub fn select(&mut self, cond: Reg, then: Reg, els: Reg) -> Reg {
+        let dst = self.reg();
+        self.push(Op::Select {
+            dst,
+            cond,
+            then,
+            els,
+        });
+        dst
+    }
+
     pub fn assign(&mut self, dst: Reg, src: Reg) {
         let zero = self.konst(0);
         self.push(Op::Bin {

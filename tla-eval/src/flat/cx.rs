@@ -301,6 +301,7 @@ impl<'a> Cx<'a> {
                 let words = match encode_opt(&dst.ty, value)? {
                     Some(words) => words,
                     None if !self.flags.is_empty() => {
+                        self.zeroed(dst, 0, dst.ty.slots());
                         let always = self.b.konst(1);
                         self.soft_violation(always);
                         return Ok(());
@@ -372,6 +373,13 @@ impl<'a> Cx<'a> {
     pub fn scratch_place(&mut self, ty: &FiniteType) -> Place {
         let base = self.b.scratch(ty.slots());
         Place::new(Region::Scratch, base, ty.clone())
+    }
+
+    pub fn with_scratch_scope<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let mark = self.b.scratch_mark();
+        let out = body(self);
+        self.b.restore_scratch(mark);
+        out
     }
 
     pub fn not(&mut self, reg: Reg) -> Reg {

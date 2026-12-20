@@ -11,8 +11,8 @@ use crate::emit::emit_predicate;
 use crate::error::{MetalError, MetalResult};
 use crate::runtime::{prelude, threadgroup_width, Device};
 
-const MAX_SLOTS: u32 = 64;
-const MAX_SCRATCH: u32 = 256;
+const MAX_SLOTS: u32 = 128;
+const MAX_SCRATCH: u32 = 512;
 
 #[repr(C)]
 #[derive(Clone, Copy)]

@@ -153,6 +153,9 @@ impl<'a> Cx<'a> {
                     ));
                 }
                 let def = self.tool.sema.op_def(target);
+                if def.let_in_level > 0 && (def.in_recursive || def.in_recursive_section) {
+                    return Err("a recursive LET operator is not compiled yet".to_string());
+                }
                 if def.params.as_ref().is_some_and(|p| !p.is_empty()) || def.body.is_null() {
                     return Err(format!(
                         "the operator {} needs arguments",
@@ -200,6 +203,9 @@ impl<'a> Cx<'a> {
             ));
         }
         let def = self.tool.sema.op_def(op);
+        if def.let_in_level > 0 && (def.in_recursive || def.in_recursive_section) {
+            return Err("a recursive LET operator is not compiled yet".to_string());
+        }
         let params = def.params.clone().unwrap_or_default();
         if params.len() != args.len()
             || def.body.is_null()

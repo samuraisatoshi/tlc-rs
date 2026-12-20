@@ -52,7 +52,7 @@ impl Cx<'_> {
                     env,
                 }),
                 Data::LetIn(let_in) => {
-                    let inner = self.bind_lets(&let_in.op_defs, &env)?;
+                    let inner = self.bind_lets(let_in, &env)?;
                     work.push(Pend {
                         node: let_in.body,
                         env: inner,

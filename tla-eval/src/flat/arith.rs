@@ -91,14 +91,27 @@ impl Cx<'_> {
         Ok(Some(self.arith(kind, &a, &b)))
     }
 
+    fn is_finite_ty(ty: &FiniteType) -> bool {
+        match ty.kind() {
+            Kind::Subset { .. }
+            | Kind::Record(_)
+            | Kind::Tuple(_)
+            | Kind::Fcn { .. }
+            | Kind::Seq { .. } => true,
+            Kind::Union(variants) => variants.iter().all(Self::is_finite_ty),
+            Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => false,
+        }
+    }
+
     fn finite_set_appl(&mut self, name: &str, arg: Nid, env: &Env) -> Res<Option<Sv>> {
         match name {
             "Cardinality" => {
                 let sv = self.val(arg, env, None)?;
                 if let Sv::Const(set) = &sv {
-                    let count = tla_layout::enumerate(set).map_err(|e| e.to_string())?.len();
-                    let value = i32::try_from(count)
-                        .map_err(|_| "set cardinality exceeds i32".to_string())?;
+                    if !set.is_enumerable() {
+                        return Err("set cardinality is not enumerable".to_string());
+                    }
+                    let value = set.size().map_err(|e| e.message.clone())?;
                     return Ok(Some(Sv::Const(Value::Int(value))));
                 }
                 let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
@@ -112,14 +125,19 @@ impl Cx<'_> {
             }
             "IsFiniteSet" => {
                 let sv = self.val(arg, env, None)?;
-                if let Sv::Const(set) = &sv {
-                    tla_layout::enumerate(set).map_err(|e| e.to_string())?;
-                    return Ok(Some(Sv::Const(Value::Bool(true))));
+                match &sv {
+                    Sv::Const(set) => {
+                        let finite = set.is_finite().map_err(|e| e.message.clone())?;
+                        Ok(Some(Sv::Const(Value::Bool(finite))))
+                    }
+                    Sv::Reg(_, ty) if Self::is_finite_ty(ty) => {
+                        Ok(Some(Sv::Const(Value::Bool(true))))
+                    }
+                    Sv::Place(place) if Self::is_finite_ty(&place.ty) => {
+                        Ok(Some(Sv::Const(Value::Bool(true))))
+                    }
+                    _ => Err("IsFiniteSet argument is not a finite set".to_string()),
                 }
-                let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
-                let (_, ty) = self.reg_of(&sv)?;
-                Self::subset_members(&ty)?;
-                Ok(Some(Sv::Const(Value::Bool(true))))
             }
             _ => Err(format!(
                 "the operator FiniteSets!{name} is not compiled yet"

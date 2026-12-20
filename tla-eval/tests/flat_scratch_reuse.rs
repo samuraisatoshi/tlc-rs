@@ -158,26 +158,30 @@ Spec == Init /\ [][Next]_<<f, r, b>>
 
 const PARTIAL_ENUM_AND_SUBSET_SPEC: &str = r#"---- MODULE PartialSubset ----
 EXTENDS Integers
-VARIABLES e, r, s2, b
+VARIABLES er, src, f, s2, b
+Small == {"a", "c"}
+Wide == {"a", "b", "c"}
 TypeOK ==
-    /\ e \in {1, 3}
-    /\ r \in [a : 1..2, b : 1..2]
+    /\ er \in [e : Small, y : 1..2]
+    /\ src \in Wide
+    /\ f \in [Small -> 1..2]
     /\ s2 \in SUBSET (1..65)
     /\ b \in BOOLEAN
 Init ==
-    /\ e = 1
-    /\ r = [a |-> 1, b |-> 1]
+    /\ er = [e |-> "a", y |-> 1]
+    /\ src = "b"
+    /\ f = [k \in Small |-> 1]
     /\ s2 = {}
     /\ b = FALSE
 Step ==
-    \/ /\ e' = r.b + 1
+    \/ /\ b' = (([er EXCEPT !.e = src]) \in {[e |-> "a", y |-> 1]})
        /\ s2' = {999}
        /\ FALSE
-       /\ UNCHANGED <<r, b>>
+       /\ UNCHANGED <<er, src, f>>
     \/ /\ b' = ~b
-       /\ UNCHANGED <<e, r, s2>>
+       /\ UNCHANGED <<er, src, f, s2>>
 Next == Step
-Spec == Init /\ [][Next]_<<e, r, s2, b>>
+Spec == Init /\ [][Next]_<<er, src, f, s2, b>>
 ====
 "#;
 
@@ -340,6 +344,11 @@ fn dead_branch_partial_enum_and_multiword_subset_soft_violations() {
     assert!(report.compiled, "{:?}", report.refusals);
     assert!(report.diffs.is_empty(), "{:?}", report.diffs);
     assert!(report.compared >= 1, "{report:?}");
+    let (_, scratch_slots, _) = LAST_SHAPE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .expect("shape");
+    assert!(scratch_slots > 0, "expected scratch allocation");
 }
 
 #[test]

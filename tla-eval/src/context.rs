@@ -124,6 +124,28 @@ impl Context {
         out
     }
 
+    pub fn collect_symbols_where(
+        &self,
+        mut pred: impl FnMut(&Obj) -> bool,
+    ) -> std::collections::HashSet<Nid> {
+        let mut seen = std::collections::HashSet::new();
+        let mut out = std::collections::HashSet::new();
+        let mut cur = self;
+        while let Some(link) = &cur.0 {
+            if let Some(name) = link.name {
+                if seen.insert(name) {
+                    if let Some(val) = &link.value {
+                        if pred(val) {
+                            out.insert(name);
+                        }
+                    }
+                }
+            }
+            cur = &link.next;
+        }
+        out
+    }
+
     pub fn branch(base: &Context) -> Context {
         Context(Some(alloc_link(None, None, base.clone(), base.mask())))
     }

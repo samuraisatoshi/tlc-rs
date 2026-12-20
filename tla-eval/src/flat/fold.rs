@@ -9,7 +9,7 @@ use super::cx::Cx;
 use super::value::Env;
 use crate::context::Context;
 use crate::obj::Obj;
-use crate::opcode::eval_control;
+use crate::opcode::{eval_control, OPCODE_EXC};
 use crate::tool::ToolInner;
 
 pub(super) fn is_foldable_value(root: &Value) -> bool {
@@ -89,6 +89,7 @@ fn push_op_body(tool: &ToolInner, op: Nid, visited_ops: &mut HashSet<Nid>, work:
 
 pub(super) fn mentions_runtime(tool: &ToolInner, root: Nid, runtime: &HashSet<Nid>) -> bool {
     let mut visited_ops = HashSet::new();
+    let mut bound_excepts = HashSet::new();
     let mut work = vec![root];
     while let Some(node) = work.pop() {
         if node.is_null() {
@@ -96,7 +97,11 @@ pub(super) fn mentions_runtime(tool: &ToolInner, root: Nid, runtime: &HashSet<Ni
         }
         match &tool.sema.node(node).data {
             Data::Numeral(_) | Data::Decimal(_) | Data::Str { .. } => {}
-            Data::At { .. } => return true,
+            Data::At { except_ref, .. } => {
+                if !bound_excepts.contains(except_ref) {
+                    return true;
+                }
+            }
             Data::Label(label) => work.push(label.body),
             Data::LetIn(let_in) => {
                 if !let_in.insts.is_empty() {
@@ -123,6 +128,9 @@ pub(super) fn mentions_runtime(tool: &ToolInner, root: Nid, runtime: &HashSet<Ni
                 if runtime.contains(&appl.operator) {
                     return true;
                 }
+                if tool.op_code_of(appl.operator) == OPCODE_EXC {
+                    bound_excepts.insert(node);
+                }
                 push_op_body(tool, appl.operator, &mut visited_ops, &mut work);
                 work.extend(appl.operands.iter().copied());
                 work.extend(appl.ranges.iter().copied());
@@ -141,12 +149,31 @@ impl<'a> Cx<'a> {
         if self.impure(node) {
             return None;
         }
-        let runtime = env.runtime();
+        let mut runtime = env.runtime();
+        let mut foldable_consts = Vec::new();
+        let mut foldable_env_syms = HashSet::new();
+        for (sym, value) in env.consts() {
+            if is_foldable_value(&value) {
+                foldable_env_syms.insert(sym);
+                foldable_consts.push((sym, value));
+            } else {
+                runtime.insert(sym);
+            }
+        }
+        let non_foldable_con = self.con.collect_symbols_where(|obj| match obj {
+            Obj::Value(val) => !is_foldable_value(val),
+            Obj::Node(_) => true,
+        });
+        for sym in non_foldable_con {
+            if !foldable_env_syms.contains(&sym) {
+                runtime.insert(sym);
+            }
+        }
         if mentions_runtime(self.tool, node, &runtime) {
             return None;
         }
         let mut ctx = self.con.without(&runtime);
-        for (sym, value) in env.consts() {
+        for (sym, value) in foldable_consts {
             ctx = ctx.cons(sym, Obj::Value(value));
         }
         let tool = self.tool;
@@ -304,11 +331,92 @@ Inv == Wrap[1][1] = 0
     }
 
     #[test]
+    fn fold_refuses_non_foldable_ext_binding_in_action_context() {
+        let _gate = tla_intern::exclusive();
+        let spec = r#"---- MODULE FoldR301 ----
+EXTENDS Naturals, TLC
+VARIABLE x
+Act(f) == x' \in {0, 1, 2} /\ (IF x = 0 THEN x' = 1 ELSE x' = f[1])
+Init == x = 0
+Next == Act([y \in {1} |-> TLCGet("distinct")])
+Inv == x # 2
+===="#;
+        let cfg = "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n";
+        let tool = load("FoldR301", spec, cfg);
+        let act = op_id(&tool, "Act");
+        let param_f = find_param(&tool, act, "f");
+        let f_apply = (0..tool.sema.node_count() as u32)
+            .map(Nid)
+            .find(|&n| match &tool.sema.node(n).data {
+                Data::OpAppl(appl) => {
+                    tool.op_code_of(appl.operator) == crate::opcode::OPCODE_FA
+                        && appl.operands.len() == 2
+                        && matches!(&tool.sema.node(appl.operands[0]).data, Data::OpAppl(inner) if inner.operator == param_f)
+                }
+                _ => false,
+            })
+            .expect("f[1] node");
+        let var_x = tla_intern::intern("x");
+        let var_nid = (0..tool.sema.node_count() as u32)
+            .map(Nid)
+            .find(|&n| {
+                tool.sema.kind(n) == tla_sema::ast::VARIABLE_DECL_KIND
+                    && node_name(&tool, n) == Some("x")
+            })
+            .expect("var nid");
+        let layout = StateLayout::new(vec![(var_x, FiniteType::int(0, 2))]).expect("layout");
+        let mut cx = Cx::new(&tool, &layout, vec![var_nid], HashSet::new());
+        fn dummy(_args: &[Value]) -> tla_value::error::VResult<Value> {
+            Ok(Value::Int(2))
+        }
+        let ext = MethodValue::new(dummy, "public static IntValue Test.Dummy(Value)", 0);
+        cx.con = cx.con.cons(param_f, Obj::Value(ext));
+        assert!(cx.fold(f_apply, &Env::default()).is_none());
+    }
+
+    #[test]
+    fn fold_allows_bound_at_in_pure_constant_except() {
+        let _gate = tla_intern::exclusive();
+        let spec = r#"---- MODULE FoldR302 ----
+EXTENDS Naturals
+VARIABLE x
+Base == [a |-> 1]
+Tweaked == [Base EXCEPT !.a = @ + 1]
+Use == Tweaked.a
+Init == x = 0
+Next == x < 2 /\ x' = Use
+Inv == x \in {0, 2}
+===="#;
+        let cfg = "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n";
+        let tool = load("FoldR302", spec, cfg);
+        let use_body = tool.sema.op_def(op_id(&tool, "Use")).body;
+        let var_x = tla_intern::intern("x");
+        let var_nid = (0..tool.sema.node_count() as u32)
+            .map(Nid)
+            .find(|&n| {
+                tool.sema.kind(n) == tla_sema::ast::VARIABLE_DECL_KIND
+                    && node_name(&tool, n) == Some("x")
+            })
+            .expect("var nid");
+        let layout = StateLayout::new(vec![(var_x, FiniteType::int(0, 2))]).expect("layout");
+        let mut cx = Cx::new(&tool, &layout, vec![var_nid], HashSet::new());
+        assert!(!mentions_runtime(&tool, use_body, &HashSet::new()));
+        let folded = cx
+            .fold(use_body, &Env::default())
+            .expect("folded Tweaked.a");
+        assert_eq!(folded.text().expect("text"), "2");
+    }
+
+    #[test]
     fn purity_rejects_unassigned_constant_decl() {
         let _gate = tla_intern::exclusive();
         let spec = r#"---- MODULE FoldR205 ----
 CONSTANT C
 VARIABLE x
+---- MODULE Sub ----
+CONSTANT U
+UseU == U
+====
 UseC == C
 Init == x = 0
 Next == x' = x
@@ -318,6 +426,7 @@ Inv == x = 0
         let tool = load("FoldR205", spec, cfg);
         let purity = FoldPurity::build(&tool, &HashSet::new());
         assert!(purity.is_pure(op_id(&tool, "UseC")));
+        assert!(!purity.is_pure(op_id(&tool, "UseU")));
 
         let c_decl = (0..tool.sema.node_count() as u32)
             .map(Nid)
@@ -326,6 +435,14 @@ Inv == x = 0
         assert!(matches!(
             tool.lookup(c_decl, &Context::empty(), false),
             Obj::Value(Value::Int(1))
+        ));
+        let u_decl = (0..tool.sema.node_count() as u32)
+            .map(Nid)
+            .find(|&n| tool.sema.kind(n) == CONSTANT_DECL_KIND && node_name(&tool, n) == Some("U"))
+            .expect("U decl");
+        assert!(matches!(
+            tool.lookup(u_decl, &Context::empty(), false),
+            Obj::Node(_)
         ));
     }
 }

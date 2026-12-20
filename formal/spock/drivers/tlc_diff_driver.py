@@ -203,6 +203,35 @@ Inv == Wrap[1][1] = 0
 """,
         "cfg": "CONSTANT PureConstOp <- ReadXFcn\nINIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
     },
+    7: {
+        "name": "flat_r3_01_con_ext_impure_closure",
+        "engine": "auto",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals, TLC
+VARIABLE x
+Act(f) == x' \\in {0, 1, 2} /\\ (IF x = 0 THEN x' = 1 ELSE x' = f[1])
+Init == x = 0
+Next == Act([y \\in {1} |-> TLCGet("distinct")])
+Inv == x # 2
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    8: {
+        "name": "flat_r3_02_pure_const_except_at",
+        "engine": "flat",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals
+VARIABLE x
+Base == [a |-> 1]
+Tweaked == [Base EXCEPT !.a = @ + 1]
+Init == x = 0
+Next == x < 2 /\\ x' = Tweaked.a
+Inv == x \\in {0, 2}
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
 }
 
 

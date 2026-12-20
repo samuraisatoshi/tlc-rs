@@ -1,0 +1,303 @@
+const BUG_FORWARD_FCN_DOMAIN: Bool;
+const BUG_SUBSET_MISSING_CARD: Bool;
+const BUG_SUBSET_BIT_ORDER: Bool;
+const BUG_FIXED_SKIP_DISTINCT_SLICES: Bool;
+const BUG_NON_CLOSED_ACCEPT: Bool;
+const BUG_METAL_ACCEPTS_SYMMETRY: Bool;
+
+type Scenario =
+    | FcnCyclePerm
+    | SubsetDiffCard
+    | SubsetSameCard
+    | FixedDistinctSlices
+    | NonClosedPerm
+    | MetalEngine;
+
+fn cyc_fwd(i: Int) -> Int {
+    if i == 0 { 1 } else if i == 1 { 2 } else { 0 }
+}
+
+fn cyc_inv(i: Int) -> Int {
+    if i == 0 { 2 } else if i == 1 { 0 } else { 1 }
+}
+
+fn fcn_at(f0: Int, f1: Int, f2: Int, idx: Int) -> Int {
+    if idx == 0 { f0 } else if idx == 1 { f1 } else { f2 }
+}
+
+fn subset_card(b0: Bool, b1: Bool, b2: Bool) -> Int {
+    (if b0 { 1 } else { 0 }) + (if b1 { 1 } else { 0 }) + (if b2 { 1 } else { 0 })
+}
+
+fn subset_cmp_impl(
+    a0: Bool, a1: Bool, a2: Bool,
+    b0: Bool, b1: Bool, b2: Bool,
+    use_card: Bool,
+    one_is_less: Bool,
+) -> Int {
+    let ca = subset_card(a0, a1, a2);
+    let cb = subset_card(b0, b1, b2);
+    if use_card && ca < cb {
+        -1
+    } else if use_card && ca > cb {
+        1
+    } else if a0 != b0 {
+        if a0 == one_is_less { -1 } else { 1 }
+    } else if a1 != b1 {
+        if a1 == one_is_less { -1 } else { 1 }
+    } else if a2 != b2 {
+        if a2 == one_is_less { -1 } else { 1 }
+    } else {
+        0
+    }
+}
+
+struct State {
+    inspected: Bool,
+    selected: Scenario,
+    built_ok: Bool,
+    metal_accepted: Bool,
+    fcn_domain_ok: Bool,
+    subset_order_ok: Bool,
+    fixed_guard_ok: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            inspected: false,
+            selected: FcnCyclePerm,
+            built_ok: false,
+            metal_accepted: false,
+            fcn_domain_ok: true,
+            subset_order_ok: true,
+            fixed_guard_ok: true,
+        }
+    }
+
+    action check(self, s: Scenario) -> State {
+        require !self.inspected;
+        let built = match s {
+            NonClosedPerm => BUG_NON_CLOSED_ACCEPT,
+            _ => true,
+        };
+        let metal_ok = match s {
+            MetalEngine => BUG_METAL_ACCEPTS_SYMMETRY,
+            _ => false,
+        };
+        let fcn_ok = match s {
+            FcnCyclePerm => {
+                let d0 = if BUG_FORWARD_FCN_DOMAIN { cyc_fwd(0) } else { cyc_inv(0) };
+                let d1 = if BUG_FORWARD_FCN_DOMAIN { cyc_fwd(1) } else { cyc_inv(1) };
+                let d2 = if BUG_FORWARD_FCN_DOMAIN { cyc_fwd(2) } else { cyc_inv(2) };
+                let p0 = cyc_fwd(fcn_at(0, 1, 2, d0));
+                let p1 = cyc_fwd(fcn_at(0, 1, 2, d1));
+                let p2 = cyc_fwd(fcn_at(0, 1, 2, d2));
+                p0 == 0 && p1 == 1 && p2 == 2
+            },
+            _ => true,
+        };
+        let sub_ok = match s {
+            SubsetDiffCard => {
+                let got = subset_cmp_impl(
+                    true, true, false,
+                    false, false, true,
+                    !BUG_SUBSET_MISSING_CARD,
+                    !BUG_SUBSET_BIT_ORDER,
+                );
+                let ref_cmp = subset_cmp_impl(
+                    true, true, false,
+                    false, false, true,
+                    true,
+                    true,
+                );
+                got == ref_cmp
+            },
+            SubsetSameCard => {
+                let got = subset_cmp_impl(
+                    true, false, false,
+                    false, true, false,
+                    !BUG_SUBSET_MISSING_CARD,
+                    !BUG_SUBSET_BIT_ORDER,
+                );
+                let ref_cmp = subset_cmp_impl(
+                    true, false, false,
+                    false, true, false,
+                    true,
+                    true,
+                );
+                got == ref_cmp
+            },
+            _ => true,
+        };
+        let fix_ok = match s {
+            FixedDistinctSlices => {
+                let same_ptr = false;
+                let short_circuit_eq = if BUG_FIXED_SKIP_DISTINCT_SLICES { true } else { same_ptr };
+                !short_circuit_eq
+            },
+            _ => true,
+        };
+        State {
+            inspected: true,
+            selected: s,
+            built_ok: built,
+            metal_accepted: metal_ok,
+            fcn_domain_ok: fcn_ok,
+            subset_order_ok: sub_ok,
+            fixed_guard_ok: fix_ok,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.check(FcnCyclePerm),
+            self.check(SubsetDiffCard),
+            self.check(SubsetSameCard),
+            self.check(FixedDistinctSlices),
+            self.check(NonClosedPerm),
+            self.check(MetalEngine),
+        }
+    }
+
+    fn symmetry_inductive(self) -> Bool {
+        if !self.inspected {
+            !self.built_ok
+                && !self.metal_accepted
+                && self.fcn_domain_ok
+                && self.subset_order_ok
+                && self.fixed_guard_ok
+        } else {
+            self.built_ok == (self.selected != NonClosedPerm)
+                && !self.metal_accepted
+                && self.fcn_domain_ok
+                && self.subset_order_ok
+                && self.fixed_guard_ok
+        }
+    }
+
+    fn orbit_invariant(self) -> Bool {
+        self.fcn_domain_ok
+    }
+
+    fn subset_order_matches_tlc(self) -> Bool {
+        self.subset_order_ok
+    }
+
+    fn fixed_guard_sound(self) -> Bool {
+        self.fixed_guard_ok
+    }
+
+    fn fail_closed_on_invalid_perm(self) -> Bool {
+        !self.inspected || self.selected != NonClosedPerm || !self.built_ok
+    }
+
+    fn metal_refuses_symmetry(self) -> Bool {
+        !self.metal_accepted
+    }
+}
+
+model bug_forward_fcn_domain {
+    const BUG_FORWARD_FCN_DOMAIN = true;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::orbit_invariant];
+    deadlock = false;
+    expect = invariant(State::orbit_invariant);
+}
+
+model bug_subset_missing_card {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = true;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::subset_order_matches_tlc];
+    deadlock = false;
+    expect = invariant(State::subset_order_matches_tlc);
+}
+
+model bug_subset_bit_order {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = true;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::subset_order_matches_tlc];
+    deadlock = false;
+    expect = invariant(State::subset_order_matches_tlc);
+}
+
+model bug_fixed_skip_distinct_slices {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = true;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::fixed_guard_sound];
+    deadlock = false;
+    expect = invariant(State::fixed_guard_sound);
+}
+
+model bug_non_closed_accept {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = true;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::fail_closed_on_invalid_perm];
+    deadlock = false;
+    expect = invariant(State::fail_closed_on_invalid_perm);
+}
+
+model bug_metal_accepts_symmetry {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::metal_refuses_symmetry];
+    deadlock = false;
+    expect = invariant(State::metal_refuses_symmetry);
+}
+
+model fixed_flat_symmetry_fp {
+    const BUG_FORWARD_FCN_DOMAIN = false;
+    const BUG_SUBSET_MISSING_CARD = false;
+    const BUG_SUBSET_BIT_ORDER = false;
+    const BUG_FIXED_SKIP_DISTINCT_SLICES = false;
+    const BUG_NON_CLOSED_ACCEPT = false;
+    const BUG_METAL_ACCEPTS_SYMMETRY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::symmetry_inductive,
+        State::orbit_invariant,
+        State::subset_order_matches_tlc,
+        State::fixed_guard_sound,
+        State::fail_closed_on_invalid_perm,
+        State::metal_refuses_symmetry,
+    ];
+    deadlock = false;
+    expect = ok;
+}

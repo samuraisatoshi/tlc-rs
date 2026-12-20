@@ -79,7 +79,7 @@ test adversarial_flat_compiled_parity {
     ..adversarial_core_parity;
     args = ["--compiled-flat"];
     seeds = 12;
-    steps = 9;
+    steps = 10;
     shrink = true;
     expect = ok;
 }

@@ -197,18 +197,25 @@ impl Cx<'_> {
         let (_, members) = Self::subset_members_any(ty)?;
         let dst = self.scratch_place(ty);
         self.zeroed(&dst, 0, ty.slots());
-        let one = self.b.konst(1);
-        for &arg in args {
-            let element = self.with_lenient_set(false, |cx| cx.val(arg, env, None))?;
-            match self.bit_of(&element, &members)? {
-                Some(bit) if strict => self.bitset_set_bit(&dst, bit)?,
-                Some(bit) => self.bitset_set_bit_if(&dst, bit, one)?,
-                None if strict => {
-                    self.soft_violation(one);
-                }
-                None => {}
+        self.with_scratch_scope(|cx| {
+            let one = cx.b.konst(1);
+            let mut elems = Vec::with_capacity(args.len());
+            for &arg in args {
+                elems.push(cx.with_lenient_set(false, |cx| cx.val(arg, env, None))?);
             }
-        }
+            super::cmp_check::check_elems_comparable(&elems)?;
+            for element in &elems {
+                match cx.bit_of(element, &members)? {
+                    Some(bit) if strict => cx.bitset_set_bit(&dst, bit)?,
+                    Some(bit) => cx.bitset_set_bit_if(&dst, bit, one)?,
+                    None if strict => {
+                        cx.soft_violation(one);
+                    }
+                    None => {}
+                }
+            }
+            Ok(())
+        })?;
         Ok(Sv::Place(dst))
     }
 

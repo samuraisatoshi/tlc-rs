@@ -433,3 +433,70 @@ fn round4_composite_subset_and_deep_comparability_refuse() {
         );
     }
 }
+
+#[test]
+fn round5_asymmetric_lenient_and_union_subseteq_refuse() {
+    const ASYM_TUP_STR: &str = "---- MODULE R5AsymTupleStr ----\nEXTENDS Integers\nVARIABLES x, ok\nTypeOK == x \\in 0..1 /\\ ok \\in BOOLEAN\nInit == x = 0 /\\ ok = TRUE\nNext == x' = x /\\ ok' = (x = 0 /\\ ({ <<0>>, \"ab\" } \\subseteq {}))\nSpec == Init /\\ [][Next]_<<x, ok>>\n====\n";
+    const NIL_LAZY_CUP: &str = "---- MODULE R5NilLazyCup ----\nEXTENDS Integers\nCONSTANT Nil\nVARIABLES u, ok\nTypeOK == u \\in {Nil} /\\ ok \\in BOOLEAN\nInit == u = Nil /\\ ok = TRUE\nNext == u' = u /\\ ok' = (({1} \\cup {\"a\"}) = u)\nSpec == Init /\\ [][Next]_<<u, ok>>\n====\n";
+    const LENIENT_HET: &str = "---- MODULE R5LenientEnumHet ----\nEXTENDS Integers\nVARIABLES s, x, ok\nTypeOK == s \\in SUBSET ((0..64) \\X {1}) /\\ x \\in 0..1 /\\ ok \\in BOOLEAN\nInit == s = { <<0, 1>> } /\\ x = 0 /\\ ok = TRUE\nNext == s' = s /\\ x' = x /\\ ok' = (({ <<99, x>>, <<99, \"hello\">> } \\cap s) = {})\nSpec == Init /\\ [][Next]_<<s, x, ok>>\n====\n";
+    const EMPTY_SUB_UNION: &str = "---- MODULE R5EmptySubsetUnion ----\nEXTENDS Integers\nVARIABLES s, u, ok\nInit == s = {} /\\ u = \"nil\" /\\ ok = TRUE\nNext == s' = (IF u = \"nil\" THEN {0} ELSE {}) /\\ u' = (IF u = \"nil\" THEN {0} ELSE \"nil\") /\\ ok' = (({} \\subseteq u) /\\ (s \\subseteq u))\nSpec == Init /\\ [][Next]_<<s, u, ok>>\n====\n";
+    compile_expect_err("r5_asym_tup_str", "R5AsymTupleStr", ASYM_TUP_STR);
+    compile_expect_err("r5_lenient_het", "R5LenientEnumHet", LENIENT_HET);
+    let _gate = tla_intern::exclusive();
+    {
+        let cfg = "CONSTANT Nil = Nil\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+        let (_tmp, tla_path, cfg_path) =
+            write_spec("r5_nil_lazy_cup", "R5NilLazyCup", NIL_LAZY_CUP, cfg);
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R5NilLazyCup".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R5NilLazyCup must refuse"
+        );
+    }
+    {
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r5_empty_sub_union",
+            "R5EmptySubsetUnion",
+            EMPTY_SUB_UNION,
+            "SPECIFICATION Spec\n",
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R5EmptySubsetUnion".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let sub_ty = tla_layout::FiniteType::subset(
+            tla_layout::FiniteType::int(0, 0),
+            vec![tla_value::Value::Int(0)],
+        )
+        .expect("sub_ty");
+        let nil_ty = tla_layout::FiniteType::enumeration(
+            tla_layout::Universe::new(vec![tla_value::Value::Str(tla_intern::intern("nil"))])
+                .expect("nil_u"),
+        );
+        let u_ty = tla_layout::FiniteType::union(vec![sub_ty.clone(), nil_ty]).expect("u_ty");
+        let layout = tla_layout::StateLayout::new(vec![
+            (tla_intern::intern("s"), sub_ty),
+            (tla_intern::intern("u"), u_ty),
+            (tla_intern::intern("ok"), tla_layout::FiniteType::bool()),
+        ])
+        .expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R5EmptySubsetUnion must refuse"
+        );
+    }
+}

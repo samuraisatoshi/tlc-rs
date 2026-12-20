@@ -178,6 +178,9 @@ impl Cx<'_> {
             }
             return Ok(all);
         }
+        if type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            return Err("SUBSETEQ with union right operand is not compiled".to_string());
+        }
         let sb = self.pick(&sb, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
         let sb_ty = self.validate_rhs_subset(&sb)?;
         let mut all = self.b.konst(1);
@@ -265,6 +268,9 @@ impl Cx<'_> {
                 all = self.b.bin(BinOp::And, all, hit);
             }
             return Ok(all);
+        }
+        if type_of(sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+            return Err("SUBSETEQ with union right operand is not compiled".to_string());
         }
         let sb = self.pick(sb, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
         let sb_ty = self.validate_rhs_subset(&sb)?;

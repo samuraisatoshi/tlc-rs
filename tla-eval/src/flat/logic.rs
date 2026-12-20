@@ -25,6 +25,7 @@ impl Cx<'_> {
         sets: bool,
         strict_a: bool,
         strict_b: bool,
+        reject_union_b: bool,
     ) -> Res<(Sv, Sv)> {
         let unwrap = |cx: &mut Self, sv: Sv| -> Res<Sv> {
             if sets {
@@ -37,6 +38,9 @@ impl Cx<'_> {
         let b_enum = self.is_enum_node_env(b, env)?;
         if a_enum && !b_enum {
             let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
+            if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+                return Err("SUBSETEQ with union right operand is not compiled".to_string());
+            }
             let sb = unwrap(self, sb)?;
             let sb_has_subset = type_of(&sb).is_some_and(|t| super::cmp_check::contains_subset(&t));
             let want = if sets || !sb_has_subset {
@@ -58,13 +62,16 @@ impl Cx<'_> {
             };
             let sb =
                 self.with_lenient_set(sets && !strict_b, |cx| cx.val(b, env, want.as_ref()))?;
+            if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+                return Err("SUBSETEQ with union right operand is not compiled".to_string());
+            }
             let sb = unwrap(self, sb)?;
             Ok((sa, sb))
         }
     }
 
     fn pair(&mut self, a: Nid, b: Nid, env: &Env, sets: bool) -> Res<(Sv, Sv)> {
-        self.pair_mode(a, b, env, sets, true, true)
+        self.pair_mode(a, b, env, sets, true, true, false)
     }
 
     fn flag(&mut self, truth: bool) -> Reg {
@@ -429,7 +436,7 @@ impl Cx<'_> {
         if let Some(reg) = self.subseteq_enum_lhs(a, b, env)? {
             return Ok(reg);
         }
-        let (sa, sb) = self.pair_mode(a, b, env, true, true, false)?;
+        let (sa, sb) = self.pair_mode(a, b, env, true, true, false, true)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_subseteq(&sa, &sb);
@@ -448,7 +455,7 @@ impl Cx<'_> {
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
         let strict_a = opcode != OPCODE_CAP;
         let strict_b = opcode == OPCODE_CUP;
-        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b)?;
+        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b, false)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_op(opcode, &sa, &sb);
@@ -485,20 +492,27 @@ impl Cx<'_> {
             return self.bitset_enum_mode(args, env, ty, strict);
         }
         let (_, members) = Self::subset_members(ty)?;
-        let mut mask = self.b.konst(0);
-        for &arg in args {
-            let element = self.with_lenient_set(false, |cx| cx.val(arg, env, None))?;
-            let next = match self.bit_of(&element, &members)? {
-                Some(bit) => self.bit_set_mode(mask, bit, strict),
-                None if strict => {
-                    let always = self.b.konst(1);
-                    self.soft_violation(always);
-                    mask
-                }
-                None => mask,
-            };
-            mask = next;
-        }
+        let mask = self.with_scratch_scope(|cx| {
+            let mut elems = Vec::with_capacity(args.len());
+            for &arg in args {
+                elems.push(cx.with_lenient_set(false, |cx| cx.val(arg, env, None))?);
+            }
+            super::cmp_check::check_elems_comparable(&elems)?;
+            let mut mask = cx.b.konst(0);
+            for element in &elems {
+                let next = match cx.bit_of(element, &members)? {
+                    Some(bit) => cx.bit_set_mode(mask, bit, strict),
+                    None if strict => {
+                        let always = cx.b.konst(1);
+                        cx.soft_violation(always);
+                        mask
+                    }
+                    None => mask,
+                };
+                mask = next;
+            }
+            Ok(mask)
+        })?;
         Ok(Sv::Reg(mask, ty.clone()))
     }
 }

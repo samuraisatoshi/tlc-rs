@@ -2,6 +2,7 @@ use tla_layout::{enumerate, Domain, FiniteType, Kind};
 use tla_value::Value;
 
 use super::convert::{const_words, domain_matches};
+use super::set_lit::is_set_value;
 use super::value::{Place, Res, Sv};
 
 pub(super) fn contains_subset(ty: &FiniteType) -> bool {
@@ -130,10 +131,6 @@ pub(super) fn domain_key_samples(domain: &Domain) -> Vec<Value> {
     }
 }
 
-fn is_direct_set(value: &Value) -> bool {
-    matches!(value, Value::Set(_) | Value::Interval(_))
-}
-
 fn domain_key_at(domain: &Domain, idx: usize) -> Value {
     match domain {
         Domain::Keys(u) => u.elems()[idx].clone(),
@@ -163,9 +160,6 @@ fn domains_equal(a: &Domain, b: &Domain) -> Res<bool> {
 }
 
 pub(super) fn values_comparable(a: &Value, b: &Value) -> Res<()> {
-    if matches!(a, Value::Model(m) if m.ty == 0) || matches!(b, Value::Model(m) if m.ty == 0) {
-        return Ok(());
-    }
     match (a, b) {
         (Value::Tuple(ta), Value::Tuple(tb)) => {
             if ta.elems.len() == tb.elems.len() {
@@ -217,7 +211,7 @@ pub(super) fn values_comparable(a: &Value, b: &Value) -> Res<()> {
             }
             Ok(())
         }
-        (x, y) if is_direct_set(x) && is_direct_set(y) => {
+        (x, y) if is_set_value(x) && is_set_value(y) => {
             let xa = enumerate(x).map_err(|e| e.to_string())?;
             let yb = enumerate(y).map_err(|e| e.to_string())?;
             for ea in &slice_samples(&xa) {
@@ -229,6 +223,9 @@ pub(super) fn values_comparable(a: &Value, b: &Value) -> Res<()> {
         }
         _ => {
             let _ = a.equals(b).map_err(|e| e.message.clone())?;
+            let _ = b.equals(a).map_err(|e| e.message.clone())?;
+            let _ = a.compare_to(b).map_err(|e| e.message.clone())?;
+            let _ = b.compare_to(a).map_err(|e| e.message.clone())?;
             Ok(())
         }
     }
@@ -412,7 +409,7 @@ pub(super) fn types_comparable(a: &FiniteType, b: &FiniteType) -> Res<()> {
     }
 }
 
-fn sv_comparable(a: &Sv, b: &Sv) -> Res<()> {
+pub(super) fn sv_comparable(a: &Sv, b: &Sv) -> Res<()> {
     match (a, b) {
         (Sv::Const(va), Sv::Const(vb)) => values_comparable(va, vb),
         (Sv::Const(v), Sv::Reg(_, ty))

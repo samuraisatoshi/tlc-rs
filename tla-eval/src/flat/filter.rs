@@ -118,6 +118,7 @@ impl Cx<'_> {
             let one = self.b.konst(1);
             self.looped(&bound, sym, env, |cx, inner, _| {
                 let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
+                super::cmp_check::sv_comparable(&element, &element)?;
                 match cx.bit_of(&element, &members)? {
                     Some(bit) if strict => cx.bitset_set_bit(&dst, bit),
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one),
@@ -133,6 +134,7 @@ impl Cx<'_> {
         let out = self.b.konst(0);
         self.looped(&bound, sym, env, |cx, inner, _| {
             let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
+            super::cmp_check::sv_comparable(&element, &element)?;
             let merged = match cx.bit_of(&element, &members)? {
                 Some(bit) => cx.bit_set_mode(out, bit, strict),
                 None if strict => {

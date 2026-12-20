@@ -38,16 +38,20 @@ impl Cx<'_> {
         if a_enum && !b_enum {
             let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
             let sb = unwrap(self, sb)?;
-            let want = type_of(&sb);
+            let sb_has_subset = type_of(&sb).is_some_and(|t| super::cmp_check::contains_subset(&t));
+            let want = if sets || !sb_has_subset {
+                type_of(&sb)
+            } else {
+                None
+            };
             let sa =
                 self.with_lenient_set(sets && !strict_a, |cx| cx.val(a, env, want.as_ref()))?;
             Ok((sa, sb))
         } else {
             let sa = self.with_lenient_set(false, |cx| cx.val(a, env, None))?;
             let sa = unwrap(self, sa)?;
-            let sa_is_subset =
-                type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Subset { .. }));
-            let want = if (!sets && !sa_is_subset) || b_enum || (sets && !strict_b) {
+            let sa_has_subset = type_of(&sa).is_some_and(|t| super::cmp_check::contains_subset(&t));
+            let want = if (!sets && !sa_has_subset) || (sets && (b_enum || !strict_b)) {
                 type_of(&sa)
             } else {
                 None
@@ -93,7 +97,7 @@ impl Cx<'_> {
                         Ok(self.b.bin(op, reg, rhs))
                     }
                     None => {
-                        super::compare::const_comparable(&ty, c)?;
+                        super::cmp_check::const_comparable(&ty, c)?;
                         Ok(self.flag(negate))
                     }
                 }

@@ -321,3 +321,115 @@ fn round3_invalid_subset_and_cross_form_constants_refuse() {
         assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
     }
 }
+
+#[test]
+fn round4_ite_equal_nrfs_and_let_recursive_match_interpreter() {
+    const ITE_EQ: &str = r#"---- MODULE Round4IteEq ----
+EXTENDS Integers
+VARIABLES mid, x, c, ok
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ x \in {0, 63} /\ c \in BOOLEAN /\ ok \in BOOLEAN
+Init == mid = {63, 64, 128} /\ x = 0 /\ c = TRUE /\ ok = TRUE
+Next ==
+    /\ mid' = mid
+    /\ x' = IF x = 0 THEN 63 ELSE 0
+    /\ c' = ~c
+    /\ ok' = ((mid # (IF c THEN {x} ELSE {})) /\ (((IF c THEN {x} ELSE {}) = mid) = FALSE))
+Spec == Init /\ [][Next]_<<mid, x, c, ok>>
+====
+"#;
+    const ITE_FALLBACK_BOTH: &str = "---- MODULE Round4IteBoth ----\nEXTENDS Integers\nVARIABLES x, c, ok\nTypeOK == x \\in {0, 63} /\\ c \\in BOOLEAN /\\ ok \\in BOOLEAN\nInit == x = 0 /\\ c = TRUE /\\ ok = TRUE\nNext == x' = x /\\ c' = ~c /\\ ok' = ({x} = (IF c THEN {} ELSE {}))\nSpec == Init /\\ [][Next]_<<x, c, ok>>\n====\n";
+    const ENUM_CONST_FALLBACK: &str = "---- MODULE Round4EnumConst ----\nEXTENDS Integers\nVARIABLES x, ok\nSConst == 0..1\nTypeOK == x \\in {0, 63} /\\ ok \\in BOOLEAN\nInit == x = 0 /\\ ok = TRUE\nNext == x' = x /\\ ok' = ({x} = SConst)\nSpec == Init /\\ [][Next]_<<x, ok>>\n====\n";
+    const NRFS_SET: &str = r#"---- MODULE Round4NrfsSet ----
+EXTENDS Integers
+VARIABLES mid, x, ok
+MidU == 60..130
+F[v \in {0, 1}] == {v + x}
+TypeOK == mid \in SUBSET MidU /\ x \in {0, 63} /\ ok \in BOOLEAN
+Init == mid = {63, 64, 128} /\ x = 0 /\ ok = TRUE
+Next ==
+    /\ mid' = mid
+    /\ x' = IF x = 0 THEN 63 ELSE 0
+    /\ ok' = (((mid \cap F[0]) = (IF x = 0 THEN {} ELSE {63})) /\ ((mid \ F[0]) = (IF x = 0 THEN mid ELSE {64, 128})) /\ ((mid \subseteq F[0]) = FALSE))
+Spec == Init /\ [][Next]_<<mid, x, ok>>
+====
+"#;
+    const LET_REC: &str = r#"---- MODULE Round4LetRec ----
+EXTENDS Integers
+VARIABLES x, ok
+TypeOK == x \in {0, 6} /\ ok \in BOOLEAN
+Init == x = 6 /\ ok = TRUE
+Next ==
+    /\ x' = IF x = 6 THEN 0 ELSE 6
+    /\ ok' = (((LET RECURSIVE G(_) G(n) == IF n = 0 THEN 1 ELSE n * G(n - 1) IN G(3)) = x) = (x = 6))
+Spec == Init /\ [][Next]_<<x, ok>>
+====
+"#;
+    probe_clean("r4_ite_eq", "Round4IteEq", ITE_EQ, 16);
+    compile_expect_err("r4_ite_both", "Round4IteBoth", ITE_FALLBACK_BOTH);
+    compile_expect_err("r4_enum_const", "Round4EnumConst", ENUM_CONST_FALLBACK);
+    probe_clean("r4_nrfs_set", "Round4NrfsSet", NRFS_SET, 16);
+    probe_clean("r4_let_rec", "Round4LetRec", LET_REC, 16);
+}
+
+#[test]
+fn round4_composite_subset_and_deep_comparability_refuse() {
+    const RCD_ENUM: &str = "---- MODULE R4RcdEnum ----\nEXTENDS Integers\nVARIABLES r, x, ok\nTypeOK == r \\in [s : SUBSET (60..130)] /\\ x \\in {0, 63} /\\ ok \\in BOOLEAN\nInit == r = [s |-> {63}] /\\ x = 0 /\\ ok = TRUE\nNext == r' = r /\\ x' = x /\\ ok' = (r # [s |-> {x}])\nSpec == Init /\\ [][Next]_<<r, x, ok>>\n====\n";
+    const RCD_SOA: &str = "---- MODULE R4RcdSoa ----\nEXTENDS Integers\nVARIABLES r, s, ok\nTypeOK == r \\in [s : SUBSET (60..130)] /\\ s \\in SUBSET {0, 1} /\\ ok \\in BOOLEAN\nInit == r = [s |-> {63}] /\\ s = {1} /\\ ok = TRUE\nNext == r' = r /\\ s' = s /\\ ok' = (r # [s |-> {y * 100 : y \\in s}])\nSpec == Init /\\ [][Next]_<<r, s, ok>>\n====\n";
+    const HET_SET_CARD: &str = "---- MODULE R4HetSetCard ----\nEXTENDS Integers\nVARIABLES s, ok\nTypeOK == s \\in SUBSET (0..10) /\\ ok \\in BOOLEAN\nInit == s = {0} /\\ ok = TRUE\nNext == s' = s /\\ ok' = ({s, {\"a\", \"b\"}} \\subseteq {})\nSpec == Init /\\ [][Next]_<<s, ok>>\n====\n";
+    const HET_SEQ_CARD: &str = "---- MODULE R4HetSeqCard ----\nEXTENDS Integers, Sequences\nVARIABLES q, ok\nInit == q = <<0>> /\\ ok = TRUE\nNext == q' = q /\\ ok' = ({q, <<\"a\", \"b\">>} \\subseteq {})\nSpec == Init /\\ [][Next]_<<q, ok>>\n====\n";
+    const HET_TUP_PFX: &str = "---- MODULE R4HetTupPfx ----\nEXTENDS Integers\nVARIABLES x, y, ok\nTypeOK == x \\in 0..2 /\\ y \\in 0..2 /\\ ok \\in BOOLEAN\nInit == x = 0 /\\ y = 1 /\\ ok = TRUE\nNext == x' = x /\\ y' = y /\\ ok' = ({<<x, y>>, <<0, \"a\">>} \\subseteq {})\nSpec == Init /\\ [][Next]_<<x, y, ok>>\n====\n";
+    const FCN_DOM_NIL: &str = "---- MODULE R4FcnDomNil ----\nEXTENDS Integers\nCONSTANT Nil\nVARIABLES f, ok\nTypeOK == f \\in [{Nil, \"a\"} -> SUBSET (0..143)] /\\ ok \\in BOOLEAN\nInit == f = [k \\in {Nil, \"a\"} |-> {0}] /\\ ok = TRUE\nNext == f' = f /\\ ok' = (f # [k \\in {Nil, 2} |-> {0}])\nSpec == Init /\\ [][Next]_<<f, ok>>\n====\n";
+    compile_expect_err("r4_rcd_enum", "R4RcdEnum", RCD_ENUM);
+    compile_expect_err("r4_rcd_soa", "R4RcdSoa", RCD_SOA);
+    compile_expect_err("r4_het_set_card", "R4HetSetCard", HET_SET_CARD);
+    compile_expect_err("r4_het_tup_pfx", "R4HetTupPfx", HET_TUP_PFX);
+    let _gate = tla_intern::exclusive();
+    {
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r4_het_seq_card",
+            "R4HetSeqCard",
+            HET_SEQ_CARD,
+            "SPECIFICATION Spec\n",
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R4HetSeqCard".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let seq_ty =
+            tla_layout::FiniteType::seq(tla_layout::FiniteType::int(0, 2), 2).expect("seq");
+        let layout = tla_layout::StateLayout::new(vec![
+            (tla_intern::intern("q"), seq_ty),
+            (tla_intern::intern("ok"), tla_layout::FiniteType::bool()),
+        ])
+        .expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R4HetSeqCard must refuse"
+        );
+    }
+    {
+        let cfg = "CONSTANT Nil = Nil\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+        let (_tmp, tla_path, cfg_path) =
+            write_spec("r4_fcn_dom_nil", "R4FcnDomNil", FCN_DOM_NIL, cfg);
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R4FcnDomNil".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R4FcnDomNil must refuse"
+        );
+    }
+}

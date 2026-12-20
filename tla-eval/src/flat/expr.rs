@@ -95,9 +95,32 @@ impl Cx<'_> {
             OPCODE_ITE if args.len() == 3 => self.if_val(args, env, want),
             OPCODE_SE => self.set_enum(args, env, want),
             OPCODE_SOA if args.len() == 1 => self.set_map(node, env, want),
-            _ => self.with_lenient_set(false, |cx| {
-                cx.val_appl_strict(node, opcode, args, env, want)
-            }),
+            OPCODE_FA if args.len() == 2 => {
+                let lenient = self.lenient_set;
+                if let Data::OpAppl(head) = &self.tool.sema.node(args[0]).data {
+                    if head.operands.is_empty() && self.tool.op_code_of(head.operator) == 0 {
+                        if let Some(binding) = env.rfs(head.operator) {
+                            return self.with_lenient_set(false, |cx| {
+                                cx.rfs_self_call(&binding, args[1], env)
+                            });
+                        }
+                    }
+                }
+                if let Some(sv) = self.fcn_call(args[0], args[1], env, want, lenient)? {
+                    return Ok(sv);
+                }
+                self.with_lenient_set(false, |cx| {
+                    let f = cx.val(args[0], env, None)?;
+                    let a = cx.val(args[1], env, None)?;
+                    cx.apply(&f, &a)
+                })
+            }
+            _ => {
+                let next_want = if self.lenient_set { None } else { want };
+                self.with_lenient_set(false, |cx| {
+                    cx.val_appl_strict(node, opcode, args, env, next_want)
+                })
+            }
         }
     }
 
@@ -111,22 +134,8 @@ impl Cx<'_> {
     ) -> Res<Sv> {
         match opcode {
             OPCODE_PRIME if args.len() == 1 => self.primed(args[0]),
-            OPCODE_FA if args.len() == 2 => {
-                if let Data::OpAppl(head) = &self.tool.sema.node(args[0]).data {
-                    if head.operands.is_empty() && self.tool.op_code_of(head.operator) == 0 {
-                        if let Some(binding) = env.rfs(head.operator) {
-                            return self.rfs_self_call(&binding, args[1], env);
-                        }
-                    }
-                }
-                if let Some(sv) = self.fcn_call(args[0], args[1], env, want)? {
-                    return Ok(sv);
-                }
-                let f = self.val(args[0], env, None)?;
-                let a = self.val(args[1], env, None)?;
-                self.apply(&f, &a)
-            }
             OPCODE_ITE if args.len() == 3 => unreachable!(),
+            OPCODE_FA if args.len() == 2 => unreachable!(),
             OPCODE_CL | OPCODE_LAND | OPCODE_DL | OPCODE_LOR => {
                 let and = matches!(opcode, OPCODE_CL | OPCODE_LAND);
                 let reg = self.chain(args, 0, and, env)?;
@@ -215,6 +224,7 @@ impl Cx<'_> {
         arg: Nid,
         env: &Env,
         want: Option<&FiniteType>,
+        lenient: bool,
     ) -> Res<Option<Sv>> {
         let Data::OpAppl(head) = &self.tool.sema.node(f).data else {
             return Ok(None);
@@ -228,18 +238,24 @@ impl Cx<'_> {
         {
             return Ok(None);
         }
-        let (def, def_env) = match self.resolve(head.operator, env, false)? {
-            Resolved::Body(def, def_env) => (def, def_env),
-            Resolved::Value(Sv::Const(fcn)) => return self.const_fcn_call(&fcn, arg, env),
-            Resolved::Value(_) => return Ok(None),
-        };
+        let (def, def_env) =
+            match self.with_lenient_set(false, |cx| cx.resolve(head.operator, env, false))? {
+                Resolved::Body(def, def_env) => (def, def_env),
+                Resolved::Value(Sv::Const(fcn)) => {
+                    return self.with_lenient_set(false, |cx| cx.const_fcn_call(&fcn, arg, env));
+                }
+                Resolved::Value(_) => return Ok(None),
+            };
         let Data::OpAppl(shape) = &self.tool.sema.node(def).data else {
             return Ok(None);
         };
         let opcode = self.tool.op_code_of(shape.operator);
         if opcode == OPCODE_RFS {
+            let rfs_want = if lenient { None } else { want };
             return self
-                .rfs_call(def, head.operator, &def_env, arg, env, want)
+                .with_lenient_set(false, |cx| {
+                    cx.rfs_call(def, head.operator, &def_env, arg, env, rfs_want)
+                })
                 .map(Some);
         }
         if opcode != OPCODE_NRFS {
@@ -261,14 +277,15 @@ impl Cx<'_> {
         };
         let mut callee = def_env;
         for (&(sym, range), &actual) in pairs.iter().zip(&actuals) {
-            let sv = self.val(actual, env, None)?;
-            let inside = self.member_sv(&sv, range, &callee)?;
+            let sv = self.with_lenient_set(false, |cx| cx.val(actual, env, None))?;
+            let inside = self.with_lenient_set(false, |cx| cx.member_sv(&sv, range, &callee))?;
             let outside = self.b.un(UnOp::Not, inside);
             self.b
                 .trap_if(outside, "function applied outside its domain");
             callee = callee.bind(sym, sv);
         }
-        self.val(body, &callee, want).map(Some)
+        self.with_lenient_set(lenient, |cx| cx.val(body, &callee, want))
+            .map(Some)
     }
 
     pub fn capture_into<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<(Vec<Op>, T)> {

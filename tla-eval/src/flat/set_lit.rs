@@ -1,120 +1,13 @@
 use tla_flat::{BinOp, Reg, UnOp};
-use tla_layout::{Domain, FiniteType, Kind};
+use tla_layout::{FiniteType, Kind};
 use tla_sema::graph::{Data, Nid};
 use tla_value::Value;
 
+use super::cmp_check::check_elems_comparable;
 use super::cx::{Cx, Resolved};
 use super::logic::type_of;
-use super::value::{Env, Place, Res, Sv};
+use super::value::{Env, Res, Sv};
 use crate::opcode::*;
-
-fn value_kind_tag(value: &Value) -> u8 {
-    match value {
-        Value::Bool(_) => 0,
-        Value::Int(_) => 1,
-        Value::Str(_) => 2,
-        Value::Model(m) if m.ty == 0 => 3,
-        Value::Model(_) => 4,
-        Value::Record(_) => 5,
-        Value::Tuple(_) => 6,
-        Value::Fcn(_) => 7,
-        _ => 8,
-    }
-}
-
-fn first_sample(ty: &FiniteType) -> Res<Value> {
-    let samples = type_samples(ty)?;
-    samples
-        .into_iter()
-        .next()
-        .ok_or_else(|| "cannot sample empty type".to_string())
-}
-
-pub(super) fn type_samples(ty: &FiniteType) -> Res<Vec<Value>> {
-    match ty.kind() {
-        Kind::Bool => Ok(vec![Value::Bool(false)]),
-        Kind::Int { low, .. } => Ok(vec![Value::Int(*low)]),
-        Kind::Enum(u) => {
-            let mut seen = [false; 9];
-            let mut out = Vec::new();
-            for elem in u.elems() {
-                let tag = value_kind_tag(elem) as usize;
-                if matches!(elem, Value::Model(m) if m.ty != 0)
-                    || matches!(elem, Value::Record(_) | Value::Tuple(_) | Value::Fcn(_))
-                {
-                    out.push(elem.clone());
-                } else if !seen[tag] {
-                    seen[tag] = true;
-                    out.push(elem.clone());
-                }
-            }
-            if out.is_empty() {
-                Err("empty enumeration type".to_string())
-            } else {
-                Ok(out)
-            }
-        }
-        Kind::Subset { members, .. } => {
-            if members.is_empty() {
-                Ok(vec![Value::set(Vec::new(), true)])
-            } else {
-                Ok(vec![Value::set(vec![members[0].clone()], true)])
-            }
-        }
-        Kind::Seq { elem, cap } => {
-            if *cap == 0 {
-                Ok(vec![Value::tuple(Vec::new())])
-            } else {
-                Ok(vec![Value::tuple(vec![first_sample(elem)?])])
-            }
-        }
-        Kind::Record(fields) => {
-            let mut names = Vec::with_capacity(fields.len());
-            let mut values = Vec::with_capacity(fields.len());
-            for field in fields {
-                names.push(field.name);
-                values.push(first_sample(&field.ty)?);
-            }
-            Ok(vec![Value::record(names, values, true)])
-        }
-        Kind::Tuple(elems) => {
-            let mut values = Vec::with_capacity(elems.len());
-            for elem in elems {
-                values.push(first_sample(elem)?);
-            }
-            Ok(vec![Value::tuple(values)])
-        }
-        Kind::Fcn { domain, range } => {
-            let val = first_sample(range)?;
-            let values = vec![val; domain.len()];
-            let fcn = match domain {
-                Domain::Keys(u) => {
-                    tla_value::fcn_rcd::FcnRcd::from_domain(u.elems().to_vec(), values, true)
-                }
-                Domain::Interval { low, high } => tla_value::fcn_rcd::FcnRcd::from_interval(
-                    tla_value::interval::Interval::new(*low, *high),
-                    values,
-                ),
-            };
-            Ok(vec![Value::Fcn(std::sync::Arc::new(fcn))])
-        }
-        Kind::Union(variants) => {
-            let mut out = Vec::new();
-            for variant in variants {
-                out.extend(type_samples(variant)?);
-            }
-            Ok(out)
-        }
-    }
-}
-
-pub(super) fn domain_key_sample(domain: &Domain) -> Option<Value> {
-    match domain {
-        Domain::Keys(u) => u.elems().first().cloned(),
-        Domain::Interval { low, high } if low <= high => Some(Value::Int(*low)),
-        Domain::Interval { .. } => None,
-    }
-}
 
 pub(super) fn is_set_value(value: &Value) -> bool {
     matches!(
@@ -130,30 +23,6 @@ pub(super) fn is_set_value(value: &Value) -> bool {
             | Value::Diff(_)
             | Value::Union(_)
     ) || crate::values::SetPredValue::of(value).is_some()
-}
-
-fn sv_samples(sv: &Sv) -> Res<Vec<Value>> {
-    match sv {
-        Sv::Const(v) => Ok(vec![v.clone()]),
-        Sv::Reg(_, ty) | Sv::Place(Place { ty, .. }) => type_samples(ty),
-    }
-}
-
-fn check_elems_comparable(elems: &[Sv]) -> Res<()> {
-    let mut all = Vec::with_capacity(elems.len());
-    for elem in elems {
-        all.push(sv_samples(elem)?);
-    }
-    for i in 0..all.len() {
-        for j in (i + 1)..all.len() {
-            for va in &all[i] {
-                for vb in &all[j] {
-                    let _ = va.equals(vb).map_err(|e| e.message.clone())?;
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 impl Cx<'_> {
@@ -177,12 +46,15 @@ impl Cx<'_> {
     }
 
     fn unwrap_set_wrapper_inner(&mut self, node: Nid, env: &Env) -> Res<(Nid, Env)> {
+        if self.fold(node, env).is_some() {
+            return Ok((node, env.clone()));
+        }
         match &self.tool.sema.node(node).data {
             Data::Label(label) => self.unwrap_set_wrapper(label.body, env),
-            Data::LetIn(let_in) => {
-                let inner = self.bind_lets(let_in, env)?;
-                self.unwrap_set_wrapper(let_in.body, &inner)
-            }
+            Data::LetIn(let_in) => match self.bind_lets(let_in, env) {
+                Ok(inner) => self.unwrap_set_wrapper(let_in.body, &inner),
+                Err(_) => Ok((node, env.clone())),
+            },
             Data::OpAppl(appl) if self.tool.op_code_of(appl.operator) == 0 => {
                 let op = appl.operator;
                 let args = appl.operands.clone();
@@ -405,56 +277,110 @@ impl Cx<'_> {
     }
 
     pub fn equal_enum_side(&mut self, a: Nid, b: Nid, env: &Env, negate: bool) -> Res<Option<Reg>> {
-        let a_enum = self.unwrap_enum_elems(a, env)?;
-        let b_enum = self.unwrap_enum_elems(b, env)?;
-        let ((target, e_env), other_nid) = match (a_enum, b_enum) {
-            (Some(l), None) => (l, b),
-            (None, Some(r)) => (r, a),
+        let a_enum = self.is_enum_node_env(a, env)?;
+        let b_enum = self.is_enum_node_env(b, env)?;
+        let (enum_nid, other_nid) = match (a_enum, b_enum) {
+            (true, false) => (a, b),
+            (false, true) => (b, a),
             _ => return Ok(None),
         };
-        let other = self.with_lenient_set(false, |cx| cx.val(other_nid, env, None))?;
+        let mark = self.b.scratch_mark();
+        let (other_ops, other) = match self
+            .capture_into(|cx| cx.with_lenient_set(false, |cx| cx.val(other_nid, env, None)))
+        {
+            Ok(pair) => pair,
+            Err(err) => {
+                self.b.restore_scratch(mark);
+                return Err(err);
+            }
+        };
         let Some(other_ty) = type_of(&other) else {
+            self.b.restore_scratch(mark);
             return Ok(None);
         };
-        if !matches!(other_ty.kind(), Kind::Subset { .. }) || other_ty.slots() == 0 {
+        if !matches!(other_ty.kind(), Kind::Subset { .. }) {
+            self.b.restore_scratch(mark);
             return Ok(None);
         }
-        let mut elems = Vec::with_capacity(target.len());
-        for elem in target {
-            elems.push(self.with_lenient_set(false, |cx| cx.val(elem, &e_env, None))?);
+        for op in other_ops {
+            self.b.push(op);
         }
-        check_elems_comparable(&elems)?;
-        let (_, members) = Self::subset_members_any(&other_ty)?;
-        let mut all_in = self.b.konst(1);
-        for elem in &elems {
-            let hit = self.elem_in_subset_sv(elem, &other, &other_ty)?;
-            all_in = self.b.bin(BinOp::And, all_in, hit);
-        }
-        let enum_sv = if other_ty.slots() == 1 {
-            let mut mask = self.b.konst(0);
-            for elem in &elems {
-                if let Some(bit) = self.bit_of(elem, &members)? {
-                    mask = self.bit_set_mode(mask, bit, false);
-                }
-            }
-            Sv::Reg(mask, other_ty.clone())
-        } else {
-            let dst = self.scratch_place(&other_ty);
-            self.zeroed(&dst, 0, other_ty.slots());
-            let one = self.b.konst(1);
-            for elem in &elems {
-                if let Some(bit) = self.bit_of(elem, &members)? {
-                    self.bitset_set_bit_if(&dst, bit, one)?;
-                }
-            }
-            Sv::Place(dst)
-        };
-        let eq_mask = self.eq_sv(&other, &enum_sv, false)?;
-        let same = self.b.bin(BinOp::And, all_in, eq_mask);
+        let res = self.equal_enum_node_vs_subset(enum_nid, env, &other, &other_ty);
+        self.b.restore_scratch(mark);
+        let same = res?;
         Ok(Some(if negate {
             self.b.un(UnOp::Not, same)
         } else {
             same
         }))
+    }
+
+    fn equal_enum_node_vs_subset(
+        &mut self,
+        enum_nid: Nid,
+        env: &Env,
+        other: &Sv,
+        other_ty: &FiniteType,
+    ) -> Res<Reg> {
+        let (core, core_env) = self.unwrap_set_wrapper(enum_nid, env)?;
+        if let Data::OpAppl(appl) = &self.tool.sema.node(core).data {
+            if self.tool.op_code_of(appl.operator) == OPCODE_ITE && appl.operands.len() == 3 {
+                let (c_n, t_n, e_n) = (appl.operands[0], appl.operands[1], appl.operands[2]);
+                let cond = self.with_lenient_set(false, |cx| cx.boolean(c_n, &core_env))?;
+                let out = self.b.reg();
+                let (t_ops, ()) = self.capture_into(|cx| {
+                    let r = cx.equal_enum_node_vs_subset(t_n, &core_env, other, other_ty)?;
+                    cx.b.assign(out, r);
+                    Ok(())
+                })?;
+                let (e_ops, ()) = self.capture_into(|cx| {
+                    let r = cx.equal_enum_node_vs_subset(e_n, &core_env, other, other_ty)?;
+                    cx.b.assign(out, r);
+                    Ok(())
+                })?;
+                self.push_if(cond, t_ops, e_ops);
+                return Ok(out);
+            }
+        }
+        let (target, e_env) = self
+            .unwrap_enum_elems(core, &core_env)?
+            .ok_or_else(|| "internal: expected set enumeration".to_string())?;
+        let mut elems = Vec::with_capacity(target.len());
+        for elem in target {
+            elems.push(self.with_lenient_set(false, |cx| cx.val(elem, &e_env, None))?);
+        }
+        check_elems_comparable(&elems)?;
+        let mut all_in = self.b.konst(1);
+        for elem in &elems {
+            let hit = self.elem_in_subset_sv(elem, other, other_ty)?;
+            all_in = self.b.bin(BinOp::And, all_in, hit);
+        }
+        if other_ty.slots() == 0 {
+            return Ok(all_in);
+        }
+        let (_, members) = Self::subset_members_any(other_ty)?;
+        let eq_mask = self.with_scratch_scope(|cx| {
+            let enum_sv = if other_ty.slots() == 1 {
+                let mut mask = cx.b.konst(0);
+                for elem in &elems {
+                    if let Some(bit) = cx.bit_of(elem, &members)? {
+                        mask = cx.bit_set_mode(mask, bit, false);
+                    }
+                }
+                Sv::Reg(mask, other_ty.clone())
+            } else {
+                let dst = cx.scratch_place(other_ty);
+                cx.zeroed(&dst, 0, other_ty.slots());
+                let one = cx.b.konst(1);
+                for elem in &elems {
+                    if let Some(bit) = cx.bit_of(elem, &members)? {
+                        cx.bitset_set_bit_if(&dst, bit, one)?;
+                    }
+                }
+                Sv::Place(dst)
+            };
+            cx.eq_sv(other, &enum_sv, false)
+        })?;
+        Ok(self.b.bin(BinOp::And, all_in, eq_mask))
     }
 }

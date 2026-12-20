@@ -3,6 +3,7 @@ mod arith;
 mod bitset;
 mod bitset_ops;
 mod builder;
+mod cmp_check;
 mod compare;
 mod compose;
 mod convert;

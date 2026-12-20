@@ -1,98 +1,11 @@
 use tla_flat::{Addr, BinOp, Op, Region, UnOp};
 
-use super::convert::{const_words, domain_matches, encode_opt};
+use super::cmp_check::const_comparable;
+use super::convert::encode_opt;
 use super::cx::Cx;
 use super::seqs::seq_shape;
-use super::set_lit::{domain_key_sample, type_samples};
 use super::unions::variants_of;
 use super::value::{Place, Res, Sv};
-use tla_layout::{Domain, FiniteType, Kind};
-use tla_value::Value;
-
-pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
-    if matches!(value, Value::Model(m) if m.ty == 0) {
-        return Ok(());
-    }
-    match ty.kind() {
-        Kind::Subset { members, .. } => {
-            let _ = const_words(members, value)?;
-            Ok(())
-        }
-        Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => {
-            for sample in type_samples(ty)? {
-                let _ = sample.equals(value).map_err(|e| e.message.clone())?;
-            }
-            Ok(())
-        }
-        Kind::Record(fields) => match value {
-            Value::Record(rcd) => {
-                let (names, vals) = rcd.normalized_parts().map_err(|e| e.message.clone())?;
-                if names.len() != fields.len()
-                    || !fields.iter().zip(names).all(|(f, n)| f.name == *n)
-                {
-                    return Ok(());
-                }
-                for (field, val) in fields.iter().zip(vals) {
-                    const_comparable(&field.ty, val)?;
-                }
-                Ok(())
-            }
-            _ => Err("incomparable or cross-form record constant".to_string()),
-        },
-        Kind::Tuple(elems) => match value {
-            Value::Tuple(tup) => {
-                if tup.elems.len() != elems.len() {
-                    return Ok(());
-                }
-                for (elem_ty, elem_val) in elems.iter().zip(tup.elems.iter()) {
-                    const_comparable(elem_ty, elem_val)?;
-                }
-                Ok(())
-            }
-            _ => Err("incomparable or cross-form tuple constant".to_string()),
-        },
-        Kind::Fcn { domain, range } => match value {
-            Value::Fcn(fcn) => {
-                let dom_vec = fcn.domain_vec();
-                if let Some(sample_key) = domain_key_sample(domain) {
-                    for key in &dom_vec {
-                        let _ = sample_key.equals(key).map_err(|e| e.message.clone())?;
-                    }
-                }
-                let dom_val = Value::set(dom_vec, false);
-                if !domain_matches(domain, &dom_val) {
-                    return Ok(());
-                }
-                for i in 0..domain.len() {
-                    let key = match domain {
-                        Domain::Keys(u) => u.elems()[i].clone(),
-                        Domain::Interval { low, .. } => Value::Int(low + i as i32),
-                    };
-                    if let Some(entry) = fcn.select_domain(&key).map_err(|e| e.message.clone())? {
-                        const_comparable(range, &entry)?;
-                    }
-                }
-                Ok(())
-            }
-            _ => Err("incomparable or cross-form function constant".to_string()),
-        },
-        Kind::Seq { elem, .. } => match value {
-            Value::Tuple(tup) => {
-                for ev in tup.elems.iter() {
-                    const_comparable(elem, ev)?;
-                }
-                Ok(())
-            }
-            _ => Err("incomparable or cross-form sequence constant".to_string()),
-        },
-        Kind::Union(variants) => {
-            for variant in variants {
-                const_comparable(variant, value)?;
-            }
-            Ok(())
-        }
-    }
-}
 
 impl Cx<'_> {
     pub fn composite_eq(&mut self, sa: &Sv, sb: &Sv, negate: bool) -> Res<Option<tla_flat::Reg>> {

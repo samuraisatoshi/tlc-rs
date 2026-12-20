@@ -78,8 +78,8 @@ test randomized_ast_fuzzing {
 test adversarial_flat_compiled_parity {
     ..adversarial_core_parity;
     args = ["--compiled-flat"];
-    seeds = 5;
-    steps = 5;
+    seeds = 7;
+    steps = 7;
     shrink = true;
     expect = ok;
 }

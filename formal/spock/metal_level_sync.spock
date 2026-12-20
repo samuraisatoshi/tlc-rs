@@ -131,16 +131,40 @@ impl State {
     }
 }
 
-model bug_unsynced_fallback_and_fp_trap {
+model bug_unsynced_fallback {
     const MAX_TRACE = 4;
     const BUG_SKIP_WATERMARK_SYNC = true;
+    const BUG_IGNORE_FP_ERROR_IN_INSERT = false;
+    const BUG_REPORT_BEFORE_DONE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_stale_fast_dispatch];
+    deadlock = false;
+    expect = invariant(State::no_stale_fast_dispatch);
+}
+
+model bug_fp_trap_mutates_gpu {
+    const MAX_TRACE = 4;
+    const BUG_SKIP_WATERMARK_SYNC = false;
     const BUG_IGNORE_FP_ERROR_IN_INSERT = true;
+    const BUG_REPORT_BEFORE_DONE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_gpu_mutation_on_fp_trap];
+    deadlock = false;
+    expect = invariant(State::no_gpu_mutation_on_fp_trap);
+}
+
+model bug_trailing_progress {
+    const MAX_TRACE = 4;
+    const BUG_SKIP_WATERMARK_SYNC = false;
+    const BUG_IGNORE_FP_ERROR_IN_INSERT = false;
     const BUG_REPORT_BEFORE_DONE = true;
     init = State::init;
     next = State::next;
-    invariants = [State::no_gpu_mutation_on_fp_trap, State::no_stale_fast_dispatch, State::no_trailing_progress];
+    invariants = [State::no_trailing_progress];
     deadlock = false;
-    expect = invariant(State::no_stale_fast_dispatch);
+    expect = invariant(State::no_trailing_progress);
 }
 
 model fixed_metal_level_sync {

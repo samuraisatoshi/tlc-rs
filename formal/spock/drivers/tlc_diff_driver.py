@@ -12,7 +12,19 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 TLC_RS_RELEASE = ROOT / "target" / "release" / "tlc-rs"
 TLC_RS_DEBUG = ROOT / "target" / "debug" / "tlc-rs"
-TLC_RS = str(TLC_RS_RELEASE if TLC_RS_RELEASE.exists() else TLC_RS_DEBUG)
+
+
+def select_tlc_rs() -> str:
+    env_bin = os.environ.get("TLCRS_BIN")
+    if env_bin:
+        return env_bin
+    candidates = [p for p in (TLC_RS_RELEASE, TLC_RS_DEBUG) if p.exists()]
+    if not candidates:
+        return str(TLC_RS_RELEASE)
+    return str(max(candidates, key=lambda p: p.stat().st_mtime))
+
+
+TLC_RS = select_tlc_rs()
 JAR_180 = str(ROOT / ".refs" / "tla2tools-1.8.0.jar")
 SYM_DIR = ROOT / ".refs" / "tlaplus-v1.8.0" / "tlatools" / "org.lamport.tlatools" / "test-model" / "symmetry"
 
@@ -156,6 +168,40 @@ Inv == (\\A k \\in 1..3 : f[k] \\in 1..4) /\\ (((-7) \\div 3) = -3) /\\ (((-7) %
 ====
 """,
         "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    5: {
+        "name": "flat_r2_01_op_arg_stale_binding",
+        "engine": "auto",
+        "expect_flat_refusal": "Sequences!SelectSeq",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals, Sequences
+VARIABLE x
+RECURSIVE Act(_, _)
+Act(p, step) ==
+    (\\E z \\in 1..(1 - step) : Act(x + 1, 1))
+    \\/ (step = 1 /\\ x' = Head(SelectSeq(<<1, 2>>, LAMBDA v : v = p)))
+Init == x = 1
+Next == (FALSE /\\ x' = 2) \\/ Act(1, 0)
+Inv == x = 1
+====
+""",
+        "cfg": "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
+    },
+    6: {
+        "name": "flat_r2_02_cfg_override_state_fcn",
+        "engine": "auto",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals
+VARIABLE x
+PureConstOp == [y \\in {1} |-> 0]
+ReadXFcn == [y \\in {1} |-> x]
+Wrap == <<PureConstOp>>
+Init == x = 0
+Next == x' = 1 - x
+Inv == Wrap[1][1] = 0
+====
+""",
+        "cfg": "CONSTANT PureConstOp <- ReadXFcn\nINIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
     },
 }
 
@@ -393,6 +439,35 @@ def run_pair(case_id: int) -> tuple[bool, str]:
     return True, ""
 
 
+def extract_user_prints(stdout: str) -> list[str]:
+    prints: list[str] = []
+    started = False
+    for raw in stdout.splitlines():
+        line = raw.strip()
+        if line.startswith("Starting..."):
+            started = True
+            continue
+        if not started:
+            continue
+        if line.startswith((
+            "Model checking completed.",
+            "Error:",
+            "Finished in",
+            "Computing initial states",
+            "Finished computing initial states",
+            "Implied-temporal",
+            "Checking temporal",
+            "Progress(",
+            "tlc-rs engine:",
+        )):
+            if line.startswith(("Model checking completed.", "Error:", "Finished in")):
+                break
+            continue
+        if line:
+            prints.append(line)
+    return prints
+
+
 def run_flat_pair(case_id: int) -> tuple[bool, str]:
     spec = FLAT_CASES[case_id % len(FLAT_CASES)]
     env = clean_env()
@@ -425,6 +500,10 @@ def run_flat_pair(case_id: int) -> tuple[bool, str]:
         return False, f"flat_verdict_{spec['name']}_rs={s_rs['verdict']}_jv={s_jv['verdict']}"
     if s_rs["distinct"] != s_jv["distinct"] and s_rs["verdict"] != "error":
         return False, f"flat_distinct_{spec['name']}_rs={s_rs['distinct']}_jv={s_jv['distinct']}"
+    p_rs = extract_user_prints(rs.stdout)
+    p_jv = extract_user_prints(jv.stdout)
+    if p_rs != p_jv:
+        return False, f"flat_prints_{spec['name']}_rs={p_rs}_jv={p_jv}"
     return True, ""
 
 

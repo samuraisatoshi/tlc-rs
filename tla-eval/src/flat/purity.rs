@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use tla_sema::ast::*;
 use tla_sema::graph::{Data, Nid};
-use tla_value::Value;
 
 use super::cx::Cx;
+use super::fold::is_foldable_value;
 use crate::context::Context;
 use crate::obj::Obj;
 use crate::opcode::*;
@@ -167,7 +167,7 @@ fn resolve_op_purity(
     match tool.lookup(op, &Context::empty(), false) {
         Obj::Value(val) => {
             MethodValue::of(&val).is_none()
-                && !matches!(val, Value::Ext(_) | Value::Undef | Value::Null)
+                && is_foldable_value(&val)
                 && walk_expr(tool, substituted, tool.sema.op_def(op).body, callees)
         }
         Obj::Node(target) if target != op => {
@@ -193,7 +193,7 @@ fn check_op_ref(
         return false;
     }
     match tool.sema.kind(op) {
-        FORMAL_PARAM_KIND | VARIABLE_DECL_KIND => tool.sema.arity(op) == 0,
+        FORMAL_PARAM_KIND => tool.sema.arity(op) == 0,
         CONSTANT_DECL_KIND => {
             if tool.sema.arity(op) != 0 {
                 return false;
@@ -202,10 +202,7 @@ fn check_op_ref(
                 return pure_method(&module, &name);
             }
             match tool.lookup(op, &Context::empty(), false) {
-                Obj::Value(val) => {
-                    MethodValue::of(&val).is_none()
-                        && !matches!(val, Value::Ext(_) | Value::Undef | Value::Null)
-                }
+                Obj::Value(val) => MethodValue::of(&val).is_none() && is_foldable_value(&val),
                 Obj::Node(target) if target != op => {
                     !substituted.contains(&target)
                         && tool.sema.kind(target) == USER_DEFINED_OP_KIND
@@ -214,7 +211,7 @@ fn check_op_ref(
                             true
                         }
                 }
-                Obj::Node(_) => true,
+                Obj::Node(_) => false,
             }
         }
         BUILT_IN_KIND => !is_impure_opcode(tool.op_code_of(op)),
@@ -224,12 +221,10 @@ fn check_op_ref(
             }
             match tool.lookup(op, &Context::empty(), false) {
                 Obj::Value(val) => {
-                    MethodValue::of(&val).is_none()
-                        && !matches!(val, Value::Ext(_) | Value::Undef | Value::Null)
-                        && {
-                            callees.push(op);
-                            true
-                        }
+                    MethodValue::of(&val).is_none() && is_foldable_value(&val) && {
+                        callees.push(op);
+                        true
+                    }
                 }
                 Obj::Node(target) => {
                     !substituted.contains(&target)

@@ -164,16 +164,40 @@ impl State {
     }
 }
 
-model bug_spurious_cas_and_dirty_bit {
+model bug_spurious_cas {
     const SLOTS = 2;
     const BUG_SKIP_ON_SPURIOUS_CAS = true;
+    const BUG_BAD_OVERFLOW_MASK = false;
+    const BUG_IGNORE_FP_ERROR = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_spurious_skip];
+    deadlock = false;
+    expect = invariant(State::no_spurious_skip);
+}
+
+model bug_bad_overflow_mask {
+    const SLOTS = 2;
+    const BUG_SKIP_ON_SPURIOUS_CAS = false;
     const BUG_BAD_OVERFLOW_MASK = true;
+    const BUG_IGNORE_FP_ERROR = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::dirty_is_not_overflow];
+    deadlock = false;
+    expect = invariant(State::dirty_is_not_overflow);
+}
+
+model bug_ignore_fp_error {
+    const SLOTS = 2;
+    const BUG_SKIP_ON_SPURIOUS_CAS = false;
+    const BUG_BAD_OVERFLOW_MASK = false;
     const BUG_IGNORE_FP_ERROR = true;
     init = State::init;
     next = State::next;
-    invariants = [State::no_spurious_skip, State::dirty_is_not_overflow, State::no_insert_on_fp_error, State::exact_once_insert];
+    invariants = [State::no_insert_on_fp_error];
     deadlock = false;
-    expect = invariant(State::no_spurious_skip);
+    expect = invariant(State::no_insert_on_fp_error);
 }
 
 model fixed_metal_visited_cas {

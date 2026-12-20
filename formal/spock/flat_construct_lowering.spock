@@ -1,0 +1,251 @@
+const BUG_DYNAMIC_SCOPE: Bool;
+const BUG_CALLER_ARG_IN_DEF_ENV: Bool;
+const BUG_LET_ACTION_TO_GUARD: Bool;
+const BUG_UNION_WRONG_TAG_DISPATCH: Bool;
+const BUG_TABLE_SCRATCH_LEAK: Bool;
+
+struct State {
+    let_phase: Int,
+    def_a: Int,
+    caller_a: Int,
+    free_a: Int,
+    arg_x: Int,
+    let_result: Int,
+    action_let_guarded: Bool,
+    union_tag: Int,
+    union_read_tag: Int,
+    union_payload_ok: Bool,
+    table_base: Int,
+    table_cursor: Int,
+    table_done: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            let_phase: 0,
+            def_a: 1,
+            caller_a: 2,
+            free_a: -1,
+            arg_x: -1,
+            let_result: -1,
+            action_let_guarded: false,
+            union_tag: 0,
+            union_read_tag: -1,
+            union_payload_ok: true,
+            table_base: 1,
+            table_cursor: 1,
+            table_done: false,
+        }
+    }
+
+    action bind_let_call(self) -> State {
+        require self.let_phase == 0;
+        let bound_free = if BUG_DYNAMIC_SCOPE {
+            self.caller_a
+        } else {
+            self.def_a
+        };
+        let bound_arg = if BUG_CALLER_ARG_IN_DEF_ENV {
+            self.def_a
+        } else {
+            self.caller_a
+        };
+        Self {
+            ..self,
+            let_phase: 1,
+            free_a: bound_free,
+            arg_x: bound_arg,
+        }
+    }
+
+    action eval_let_body(self) -> State {
+        require self.let_phase == 1;
+        Self {
+            ..self,
+            let_phase: 2,
+            let_result: self.free_a + self.arg_x,
+        }
+    }
+
+    action route_action_let(self) -> State {
+        require !self.action_let_guarded;
+        Self {
+            ..self,
+            action_let_guarded: BUG_LET_ACTION_TO_GUARD,
+        }
+    }
+
+    action dispatch_union_tag0(self) -> State {
+        require self.union_read_tag == -1;
+        let read_tag = if BUG_UNION_WRONG_TAG_DISPATCH { 1 } else { self.union_tag };
+        Self {
+            ..self,
+            union_read_tag: read_tag,
+            union_payload_ok: read_tag == self.union_tag,
+        }
+    }
+
+    action run_table_loop(self) -> State {
+        require !self.table_done;
+        let next_cursor = if BUG_TABLE_SCRATCH_LEAK {
+            self.table_base + 2
+        } else {
+            self.table_base
+        };
+        Self {
+            ..self,
+            table_cursor: next_cursor,
+            table_done: true,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.bind_let_call(),
+            self.eval_let_body(),
+            self.route_action_let(),
+            self.dispatch_union_tag0(),
+            self.run_table_loop(),
+        }
+    }
+
+    fn inv_state_shape(self) -> Bool {
+        self.def_a == 1
+            && self.caller_a == 2
+            && 0 <= self.let_phase
+            && self.let_phase <= 2
+            && (self.let_phase != 0 || (self.free_a == -1 && self.arg_x == -1 && self.let_result == -1))
+            && (self.let_phase != 1 || (self.free_a == 1 && self.arg_x == 2 && self.let_result == -1))
+            && (self.let_phase != 2 || (self.free_a == 1 && self.arg_x == 2 && self.let_result == 3))
+            && self.union_tag == 0
+            && (self.union_read_tag == -1 || self.union_read_tag == 0)
+            && self.table_base == 1
+            && self.table_cursor == 1
+    }
+
+    fn inv_lexical_let_result(self) -> Bool {
+        self.let_phase != 2 || self.let_result == 3
+    }
+
+    fn inv_action_let_not_guarded(self) -> Bool {
+        !self.action_let_guarded
+    }
+
+    fn inv_union_tag_exact(self) -> Bool {
+        self.union_payload_ok
+    }
+
+    fn inv_table_scratch_restored(self) -> Bool {
+        !self.table_done || self.table_cursor == self.table_base
+    }
+}
+
+model bug_dynamic_scope {
+    const BUG_DYNAMIC_SCOPE = true;
+    const BUG_CALLER_ARG_IN_DEF_ENV = false;
+    const BUG_LET_ACTION_TO_GUARD = false;
+    const BUG_UNION_WRONG_TAG_DISPATCH = false;
+    const BUG_TABLE_SCRATCH_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_lexical_let_result);
+}
+
+model bug_caller_arg_in_def_env {
+    const BUG_DYNAMIC_SCOPE = false;
+    const BUG_CALLER_ARG_IN_DEF_ENV = true;
+    const BUG_LET_ACTION_TO_GUARD = false;
+    const BUG_UNION_WRONG_TAG_DISPATCH = false;
+    const BUG_TABLE_SCRATCH_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_lexical_let_result);
+}
+
+model bug_let_action_to_guard {
+    const BUG_DYNAMIC_SCOPE = false;
+    const BUG_CALLER_ARG_IN_DEF_ENV = false;
+    const BUG_LET_ACTION_TO_GUARD = true;
+    const BUG_UNION_WRONG_TAG_DISPATCH = false;
+    const BUG_TABLE_SCRATCH_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_action_let_not_guarded);
+}
+
+model bug_union_wrong_tag_dispatch {
+    const BUG_DYNAMIC_SCOPE = false;
+    const BUG_CALLER_ARG_IN_DEF_ENV = false;
+    const BUG_LET_ACTION_TO_GUARD = false;
+    const BUG_UNION_WRONG_TAG_DISPATCH = true;
+    const BUG_TABLE_SCRATCH_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_union_tag_exact);
+}
+
+model bug_table_scratch_leak {
+    const BUG_DYNAMIC_SCOPE = false;
+    const BUG_CALLER_ARG_IN_DEF_ENV = false;
+    const BUG_LET_ACTION_TO_GUARD = false;
+    const BUG_UNION_WRONG_TAG_DISPATCH = false;
+    const BUG_TABLE_SCRATCH_LEAK = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_table_scratch_restored);
+}
+
+model fixed_flat_construct_lowering {
+    const BUG_DYNAMIC_SCOPE = false;
+    const BUG_CALLER_ARG_IN_DEF_ENV = false;
+    const BUG_LET_ACTION_TO_GUARD = false;
+    const BUG_UNION_WRONG_TAG_DISPATCH = false;
+    const BUG_TABLE_SCRATCH_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_state_shape,
+        State::inv_lexical_let_result,
+        State::inv_action_let_not_guarded,
+        State::inv_union_tag_exact,
+        State::inv_table_scratch_restored,
+    ];
+    deadlock = false;
+    expect = ok;
+}

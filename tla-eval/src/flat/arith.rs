@@ -75,6 +75,9 @@ impl Cx<'_> {
         if module == "Sequences" {
             return self.seq_appl(&name, args, env, want);
         }
+        if module == "FiniteSets" && args.len() == 1 {
+            return self.finite_set_appl(&name, args[0], env);
+        }
         if matches!(module.as_str(), "Naturals" | "Integers") && name == "Neg" && args.len() == 1 {
             let a = self.operand(args[0], env)?;
             let reg = self.b.un(UnOp::NegI32, a.reg);
@@ -86,6 +89,42 @@ impl Cx<'_> {
         let a = self.operand(args[0], env)?;
         let b = self.operand(args[1], env)?;
         Ok(Some(self.arith(kind, &a, &b)))
+    }
+
+    fn finite_set_appl(&mut self, name: &str, arg: Nid, env: &Env) -> Res<Option<Sv>> {
+        match name {
+            "Cardinality" => {
+                let sv = self.val(arg, env, None)?;
+                if let Sv::Const(set) = &sv {
+                    let count = tla_layout::enumerate(set).map_err(|e| e.to_string())?.len();
+                    let value = i32::try_from(count)
+                        .map_err(|_| "set cardinality exceeds i32".to_string())?;
+                    return Ok(Some(Sv::Const(Value::Int(value))));
+                }
+                let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+                let (mask, ty) = self.reg_of(&sv)?;
+                let (_, members) = Self::subset_members(&ty)?;
+                let count = self.b.un(UnOp::Popcnt, mask);
+                Ok(Some(Sv::Reg(
+                    count,
+                    FiniteType::int(0, members.len() as i32),
+                )))
+            }
+            "IsFiniteSet" => {
+                let sv = self.val(arg, env, None)?;
+                if let Sv::Const(set) = &sv {
+                    tla_layout::enumerate(set).map_err(|e| e.to_string())?;
+                    return Ok(Some(Sv::Const(Value::Bool(true))));
+                }
+                let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+                let (_, ty) = self.reg_of(&sv)?;
+                Self::subset_members(&ty)?;
+                Ok(Some(Sv::Const(Value::Bool(true))))
+            }
+            _ => Err(format!(
+                "the operator FiniteSets!{name} is not compiled yet"
+            )),
+        }
     }
 
     pub fn operand(&mut self, node: Nid, env: &Env) -> Res<Operand> {

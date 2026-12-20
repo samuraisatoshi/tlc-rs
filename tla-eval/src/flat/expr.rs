@@ -41,11 +41,17 @@ impl Cx<'_> {
     pub fn bind_lets(&mut self, defs: &[Nid], env: &Env) -> Res<Env> {
         let mut inner = env.clone();
         for &def in defs {
-            if self.tool.sema.arity(def) != 0 {
-                return Err("a LET operator with parameters".to_string());
+            let op_def = self.tool.sema.op_def(def);
+            let params = op_def.params.clone().unwrap_or_default();
+            let body = op_def.body;
+            if params.is_empty() {
+                inner = inner.bind_lazy(def, body, inner.clone());
+            } else {
+                if body.is_null() || params.iter().any(|&p| self.tool.sema.arity(p) != 0) {
+                    return Err("a LET operator takes operator arguments".to_string());
+                }
+                inner = inner.bind_op(def, params, body, inner.clone());
             }
-            let body = self.tool.sema.op_def(def).body;
-            inner = inner.bind_lazy(def, body, inner.clone());
         }
         Ok(inner)
     }
@@ -340,6 +346,18 @@ impl Cx<'_> {
                     at += field.ty.slots();
                 }
                 Err("a record selection of a field the layout does not have".to_string())
+            }
+            (Kind::Tuple(elems), Sv::Const(Value::Int(number))) => {
+                let target = usize::try_from(*number)
+                    .ok()
+                    .filter(|at| (1..=elems.len()).contains(at))
+                    .ok_or_else(|| "a constant index outside the tuple layout".to_string())?;
+                let mut at = 0usize;
+                for elem in &elems[..target - 1] {
+                    at += elem.slots();
+                }
+                let ty = elems[target - 1].clone();
+                Ok(Sv::Place(self.place_at(place, Index::Static(at), 1, ty)))
             }
             (Kind::Seq { .. }, key) => self.seq_index(place, key),
             (Kind::Union(_), key) => self.union_apply(place, key),

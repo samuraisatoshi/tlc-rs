@@ -116,6 +116,12 @@ impl<'a> Cx<'a> {
         if let Some((node, scope)) = env.lazy(op) {
             return Ok(Resolved::Body(node, scope));
         }
+        if env.op(op).is_some() {
+            return Err(format!(
+                "the operator {} needs arguments",
+                self.tool.node_text(op)
+            ));
+        }
         if let Some(sv) = env.find(op) {
             return Ok(Resolved::Value(sv.clone()));
         }
@@ -163,6 +169,22 @@ impl<'a> Cx<'a> {
     }
 
     pub fn user_op_body(&mut self, op: Nid, args: &[Nid], env: &Env) -> Res<(Nid, Env)> {
+        if let Some((params, body, scope)) = env.op(op) {
+            if params.len() != args.len() {
+                return Err(format!(
+                    "the operator {} got the wrong number of arguments",
+                    self.tool.node_text(op)
+                ));
+            }
+            let mut callee = scope;
+            for (param, &arg) in params.iter().zip(args) {
+                callee = match self.fold(arg, env) {
+                    Some(value) => callee.bind(*param, Sv::Const(value)),
+                    None => callee.bind_lazy(*param, arg, env.clone()),
+                };
+            }
+            return Ok((body, callee));
+        }
         if self.substituted.contains(&op) {
             return Err("the operator sits under an INSTANCE substitution".to_string());
         }

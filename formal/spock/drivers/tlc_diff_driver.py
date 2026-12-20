@@ -287,6 +287,29 @@ INVARIANT TypeOK
 CHECK_DEADLOCK FALSE
 """,
     },
+    10: {
+        "name": "flat_symmetry_interval_violation",
+        "engine": "flat",
+        "spec": """---- MODULE FlatSpec ----
+EXTENDS Naturals, TLC
+CONSTANT Nodes
+VARIABLE f
+Sym == Permutations(Nodes)
+TypeOK == f \\in [1..2 -> Nodes]
+Init == f = [i \\in 1..2 |-> CHOOSE n \\in Nodes : TRUE]
+Next == \\E i \\in 1..2, n \\in Nodes : f' = [f EXCEPT ![i] = n]
+Inv == f[1] = f[2]
+====
+""",
+        "cfg": """CONSTANT Nodes = {n1, n2}
+SYMMETRY Sym
+INIT Init
+NEXT Next
+INVARIANT TypeOK
+INVARIANT Inv
+CHECK_DEADLOCK FALSE
+""",
+    },
 }
 
 

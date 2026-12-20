@@ -54,7 +54,7 @@ pub struct SymmetryPlan {
 fn build_perm_map(elems: &[Value], perm: &MVPerm) -> Result<PermPair, LayoutError> {
     let len = elems.len();
     for pair in elems.windows(2) {
-        if pair[0].compare_to(&pair[1])? >= 0 {
+        if pair[0].compare_to(&pair[1])? >= 0 || pair[1].compare_to(&pair[0])? <= 0 {
             return Err(unsupported("symmetry requires strictly sorted members"));
         }
     }
@@ -215,7 +215,13 @@ impl SymmetryPlan {
         fp64: &Fp64,
         slots: &[u64],
     ) -> Result<u64, LayoutError> {
-        if slots.len() != self.slots {
+        if layout.slots() != self.slots
+            || slots.len() != self.slots
+            || self
+                .perms
+                .iter()
+                .any(|perm| perm.vars.len() != layout.vars().len())
+        {
             return Err(LayoutError::Unsupported(
                 "symmetry state does not match layout width".into(),
             ));

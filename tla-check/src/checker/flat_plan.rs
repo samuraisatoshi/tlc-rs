@@ -107,7 +107,7 @@ impl Checker {
             Some(factory) => factory(compiled.clone()).map_err(|reason| vec![reason])?,
             None => Box::new(Reference::new(compiled.clone())) as Box<dyn Engine>,
         };
-        if symmetry.is_some() && (engine.owns_visited() || engine.prefers_level()) {
+        if has_perms && (engine.owns_visited() || engine.prefers_level()) {
             return Err(vec![
                 "symmetry on level-batch GPU engines is not supported yet".into(),
             ]);

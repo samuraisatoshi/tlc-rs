@@ -205,3 +205,230 @@ Next == x = A /\ x' = B
     assert_eq!(auto.flat_states, 0);
     assert!(!auto.refusals.is_empty());
 }
+
+struct LevelMockEngine(tla_flat::Reference);
+
+impl tla_flat::Engine for LevelMockEngine {
+    fn name(&self) -> &str {
+        "level-mock"
+    }
+
+    fn slots(&self) -> usize {
+        self.0.slots()
+    }
+
+    fn successors(&mut self, state: &[u64], out: &mut Vec<u64>) -> Result<usize, tla_flat::Trap> {
+        self.0.successors(state, out)
+    }
+
+    fn holds(&mut self, index: usize, state: &[u64]) -> Result<bool, tla_flat::Trap> {
+        self.0.holds(index, state)
+    }
+
+    fn prefers_level(&self) -> bool {
+        true
+    }
+}
+
+fn mock_ref_factory(compiled: tla_flat::Compiled) -> Result<Box<dyn tla_flat::Engine>, String> {
+    Ok(Box::new(tla_flat::Reference::new(compiled)))
+}
+
+fn mock_level_factory(compiled: tla_flat::Compiled) -> Result<Box<dyn tla_flat::Engine>, String> {
+    Ok(Box::new(LevelMockEngine(tla_flat::Reference::new(
+        compiled,
+    ))))
+}
+
+fn run_spec_with_factory(
+    name: &str,
+    tla: &str,
+    cfg: &str,
+    kind: EngineKind,
+    factory: Option<tla_check::EngineFactory>,
+) -> Run {
+    let id = SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir: PathBuf =
+        std::env::temp_dir().join(format!("tlcrs-fsymf-{name}-{}-{id}", std::process::id()));
+    fs::create_dir_all(&dir).expect("mkdir");
+    let tla_path = dir.join(format!("{name}.tla"));
+    let cfg_path = dir.join(format!("{name}.cfg"));
+    fs::write(&tla_path, tla).expect("write tla");
+    fs::write(&cfg_path, cfg).expect("write cfg");
+    tla_msg::sink::reset();
+    let outcome = process(&ProcessRequest {
+        tla: tla_path,
+        cfg: cfg_path,
+        cfg_display: format!("{name}.cfg"),
+        standard_modules: None,
+        options: ProcessOptions {
+            engine: EngineChoice { kind, factory },
+            pool: 1,
+            workers: 1,
+            pool_explicit: false,
+            fp_index: 0,
+            seed: 1,
+            ..ProcessOptions::default()
+        },
+    });
+    let _ = fs::remove_dir_all(&dir);
+    let lines = tla_msg::sink::take()
+        .iter()
+        .flat_map(|text| text.lines().map(str::to_string))
+        .collect();
+    let report = last_report().unwrap_or_default();
+    Run {
+        outcome,
+        lines,
+        flat_states: report.flat_states,
+        interpreted_states: report.interpreted_states,
+        trapped: report.trapped,
+        refusals: report.refusals,
+    }
+}
+
+#[test]
+fn domain_interval_function_violation_replays_cleanly_under_symmetry() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let tla = r#"---- MODULE SymIntv ----
+EXTENDS Naturals, TLC
+CONSTANT Nodes
+VARIABLE f
+Sym == Permutations(Nodes)
+TypeOK == f \in [1..2 -> Nodes]
+Init == f = [i \in 1..2 |-> CHOOSE n \in Nodes : TRUE]
+Next == \E i \in 1..2, n \in Nodes : f' = [f EXCEPT ![i] = n]
+Inv == f[1] = f[2]
+===="#;
+    let cfg = "CONSTANT Nodes = {n1, n2}\nSYMMETRY Sym\nINIT Init\nNEXT Next\nINVARIANT TypeOK\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n";
+    let interp = run_spec("SymIntv", tla, cfg, EngineKind::Interp, 1);
+    let flat_seq = run_spec("SymIntv", tla, cfg, EngineKind::Flat, 1);
+    let flat_par = run_spec("SymIntv", tla, cfg, EngineKind::Flat, 4);
+    assert_eq!(flat_seq.outcome, interp.outcome);
+    assert_eq!(flat_par.outcome, interp.outcome);
+    assert_eq!(state_summary(&flat_seq.lines), state_summary(&interp.lines));
+    assert_eq!(state_summary(&flat_par.lines), state_summary(&interp.lines));
+    assert!(flat_seq
+        .lines
+        .iter()
+        .any(|l| l.contains("Invariant Inv is violated")));
+    assert!(flat_par
+        .lines
+        .iter()
+        .any(|l| l.contains("Invariant Inv is violated")));
+    assert!(flat_seq.flat_states > 0);
+    assert_eq!(flat_seq.interpreted_states, 0);
+
+    let tla_zero = r#"---- MODULE SymIntvZero ----
+EXTENDS Naturals, TLC
+CONSTANT Nodes
+VARIABLE f
+Sym == Permutations(Nodes)
+TypeOK == f \in [0..1 -> Nodes]
+Init == f = [i \in 0..1 |-> CHOOSE n \in Nodes : TRUE]
+Next == \E i \in 0..1, n \in Nodes : f' = [f EXCEPT ![i] = n]
+Inv == f[0] = f[1]
+===="#;
+    let interp0 = run_spec("SymIntvZero", tla_zero, cfg, EngineKind::Interp, 1);
+    let flat0_seq = run_spec("SymIntvZero", tla_zero, cfg, EngineKind::Flat, 1);
+    let flat0_par = run_spec("SymIntvZero", tla_zero, cfg, EngineKind::Flat, 4);
+    assert_eq!(flat0_seq.outcome, interp0.outcome);
+    assert_eq!(flat0_par.outcome, interp0.outcome);
+    assert_eq!(
+        state_summary(&flat0_seq.lines),
+        state_summary(&interp0.lines)
+    );
+    assert_eq!(
+        state_summary(&flat0_par.lines),
+        state_summary(&interp0.lines)
+    );
+    assert!(flat0_seq
+        .lines
+        .iter()
+        .any(|l| l.contains("Invariant Inv is violated")));
+    assert!(flat0_par
+        .lines
+        .iter()
+        .any(|l| l.contains("Invariant Inv is violated")));
+    assert!(flat0_seq.flat_states > 0);
+    assert_eq!(flat0_seq.interpreted_states, 0);
+}
+
+#[test]
+fn mock_metal_and_level_factories_refuse_symmetry_even_with_fixed_vars() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let tla = r#"---- MODULE SymFixed ----
+EXTENDS Naturals, TLC
+CONSTANT Nodes
+VARIABLE x
+Sym == Permutations(Nodes)
+TypeOK == x \in {0, 1}
+Init == x = 0
+Next == x' = 1 - x
+===="#;
+    let cfg = "CONSTANT Nodes = {n1, n2}\nSYMMETRY Sym\nINIT Init\nNEXT Next\nINVARIANT TypeOK\nCHECK_DEADLOCK FALSE\n";
+    let metal = run_spec_with_factory(
+        "SymFixed",
+        tla,
+        cfg,
+        EngineKind::Metal,
+        Some(mock_ref_factory),
+    );
+    assert!(
+        matches!(
+            metal.outcome,
+            Outcome::Refused(ref msg) if msg.contains("symmetry on Metal GPU is not supported yet")
+        ),
+        "unexpected metal outcome: {:?}",
+        metal.outcome
+    );
+    let level_flat = run_spec_with_factory(
+        "SymFixed",
+        tla,
+        cfg,
+        EngineKind::Flat,
+        Some(mock_level_factory),
+    );
+    assert!(matches!(
+        level_flat.outcome,
+        Outcome::Refused(ref msg) if msg.contains("symmetry on level-batch GPU engines is not supported yet")
+    ));
+    let level_auto = run_spec_with_factory(
+        "SymFixed",
+        tla,
+        cfg,
+        EngineKind::Auto,
+        Some(mock_level_factory),
+    );
+    assert_eq!(level_auto.outcome, Outcome::Finished(0));
+    assert_eq!(level_auto.flat_states, 0);
+    assert!(level_auto
+        .refusals
+        .iter()
+        .any(|msg| msg.contains("symmetry on level-batch GPU engines is not supported yet")));
+}
+
+#[test]
+fn existing_symmetry_fixture_matches_interpreter_in_flat_and_auto() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let local = root.join("tests/fixtures");
+    let dir = if local.join("Symmetry.tla").exists() {
+        local
+    } else {
+        root.join("../xtask/check-fixtures")
+    };
+    let tla = fs::read_to_string(dir.join("Symmetry.tla")).expect("read tla");
+    let cfg = fs::read_to_string(dir.join("Symmetry.cfg")).expect("read cfg");
+    let interp = run_spec("Symmetry", &tla, &cfg, EngineKind::Interp, 1);
+    let flat = run_spec("Symmetry", &tla, &cfg, EngineKind::Flat, 1);
+    let auto = run_spec("Symmetry", &tla, &cfg, EngineKind::Auto, 1);
+    assert_eq!(flat.outcome, interp.outcome);
+    assert_eq!(auto.outcome, interp.outcome);
+    assert_eq!(state_summary(&flat.lines), state_summary(&interp.lines));
+    assert_eq!(state_summary(&auto.lines), state_summary(&interp.lines));
+    assert!(flat.flat_states > 0);
+    assert_eq!(flat.interpreted_states, 0);
+    assert!(auto.flat_states > 0);
+    assert_eq!(auto.interpreted_states, 0);
+}

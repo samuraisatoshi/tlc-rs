@@ -208,9 +208,11 @@ fn successor(worker: &mut FlatWorker, adapter: &mut Adapter<'_>, inside: bool) -
     let mut unseen = true;
     let mut decoded: Option<Arc<StateMut>> = None;
     if inside {
-        let fingerprint = worker
-            .fingerprint(&adapter.tool.fp64, &worker.scratch)
-            .unwrap_or_else(|error| panic!("the flat engine produced a bad state: {error}"));
+        let fingerprint = match worker.fingerprint(&adapter.tool.fp64, &worker.scratch) {
+            Ok(fp) => fp,
+            Err(LayoutError::Value(msg)) => return Err(ValueError::fail(msg)),
+            Err(error) => panic!("the flat engine produced a bad state: {error}"),
+        };
         let seen = adapter.shared.put(fingerprint);
         if !seen {
             let next_level = adapter.current.level.saturating_add(1);

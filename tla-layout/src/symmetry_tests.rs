@@ -208,3 +208,97 @@ fn subset_order_matches_tlc_and_non_closed_is_refused() {
     let bad_layout = StateLayout::new(vec![(intern("b"), bad_sub)]).expect("bl");
     assert!(SymmetryPlan::build(&bad_layout, &perms).is_err());
 }
+
+#[test]
+fn cross_variant_union_wide_subset_bounds_and_layout_mismatch() {
+    let _gate = fresh();
+    let mut all_names: Vec<String> = (0..67).map(|i| format!("m{i:02}")).collect();
+    all_names.extend(["u1", "u2"].iter().map(|s| s.to_string()));
+    let all_vals: Vec<Value> = all_names.iter().map(|n| Value::model(n)).collect();
+    tla_value::model::set_values();
+
+    let (Value::Model(m0), Value::Model(m65), Value::Model(mu1), Value::Model(mu2)) = (
+        all_vals[0].clone(),
+        all_vals[65].clone(),
+        all_vals[67].clone(),
+        all_vals[68].clone(),
+    ) else {
+        unreachable!()
+    };
+    let mut perm = MVPerm::new();
+    perm.put(&m0, &m65).expect("p1");
+    perm.put(&m65, &m0).expect("p2");
+    perm.put(&mu1, &mu2).expect("p3");
+    perm.put(&mu2, &mu1).expect("p4");
+    let perms = vec![perm];
+
+    let wide_members = all_vals[..67].to_vec();
+    let wide_enum = FiniteType::enumeration(Universe::new(wide_members.clone()).expect("u_wide"));
+    let wide_sub = FiniteType::subset(wide_enum, wide_members.clone()).expect("wide_sub");
+    let wide_layout = StateLayout::new(vec![(intern("w"), wide_sub)]).expect("wide_layout");
+    let wide_state = vec![Value::set(
+        vec![wide_members[0].clone(), wide_members[64].clone()],
+        false,
+    )];
+    assert_parity(&wide_layout, &perms, &wide_state);
+
+    let wide_plan = SymmetryPlan::build(&wide_layout, &perms)
+        .expect("build")
+        .expect("plan");
+    assert!(matches!(
+        wide_plan.fingerprint(&wide_layout, &fp64(), &[0u64, 1u64 << 60]),
+        Err(LayoutError::Outside(_))
+    ));
+    let other_layout = StateLayout::new(vec![
+        (intern("a"), FiniteType::bool()),
+        (intern("b"), FiniteType::bool()),
+    ])
+    .expect("other");
+    assert!(matches!(
+        wide_plan.fingerprint(&other_layout, &fp64(), &[0u64, 0u64]),
+        Err(LayoutError::Unsupported(_))
+    ));
+
+    let u_enum = FiniteType::enumeration(
+        Universe::new(vec![all_vals[67].clone(), all_vals[68].clone()]).expect("u_pair"),
+    );
+    let u_dom =
+        Arc::new(Universe::new(vec![all_vals[67].clone(), all_vals[68].clone()]).expect("u_dom"));
+    let u_cmp = FiniteType::union(vec![u_enum.clone(), FiniteType::int(0, 1)]).expect("u_cmp");
+    let f_cmp = FiniteType::fcn(Domain::Keys(Arc::clone(&u_dom)), u_cmp).expect("f_cmp");
+    let u_cmp_layout = StateLayout::new(vec![(intern("f"), f_cmp)]).expect("u_cmp_layout");
+    let f_cmp_val = Value::fcn(
+        vec![all_vals[67].clone(), all_vals[68].clone()],
+        vec![all_vals[68].clone(), Value::Int(1)],
+        false,
+    );
+    assert_parity(&u_cmp_layout, &perms, &[f_cmp_val]);
+    let u_cmp_plan = SymmetryPlan::build(&u_cmp_layout, &perms)
+        .expect("build")
+        .expect("plan");
+    assert!(matches!(
+        u_cmp_plan.fingerprint(&u_cmp_layout, &fp64(), &[0, 99, 0, 0]),
+        Err(LayoutError::Outside(_))
+    ));
+
+    let u_incomp =
+        FiniteType::union(vec![u_enum, FiniteType::int(0, 1), FiniteType::bool()]).expect("u_inc");
+    let f_incomp = FiniteType::fcn(Domain::Keys(u_dom), u_incomp).expect("f_incomp");
+    let u_incomp_layout = StateLayout::new(vec![(intern("z"), f_incomp)]).expect("u_incomp_l");
+    let u_incomp_plan = SymmetryPlan::build(&u_incomp_layout, &perms)
+        .expect("build")
+        .expect("plan");
+    let mut bad_buf = vec![0u64; u_incomp_layout.slots()];
+    let f_incomp_val = Value::fcn(
+        vec![all_vals[67].clone(), all_vals[68].clone()],
+        vec![Value::Int(1), Value::Bool(true)],
+        false,
+    );
+    u_incomp_layout
+        .encode(&[f_incomp_val], &mut bad_buf)
+        .expect("enc incomp");
+    assert!(matches!(
+        u_incomp_plan.fingerprint(&u_incomp_layout, &fp64(), &bad_buf),
+        Err(LayoutError::Value(_))
+    ));
+}

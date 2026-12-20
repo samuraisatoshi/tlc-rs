@@ -2,6 +2,7 @@ const BUG_ABSENT_UNCLAMPED_ADDR: Bool;
 const BUG_WORDBITS_SKIP_NO_BRANCH: Bool;
 const BUG_WORDBITS_BREAK_CLEARS_FLAG: Bool;
 const BUG_PAIR_FORCES_STRICT_WANT: Bool;
+const BUG_SOA_FORCED_STRICT_WANT: Bool;
 
 struct State {
     addr_step: Int,
@@ -11,19 +12,26 @@ struct State {
     addr_test_out: Bool,
     addr_last_bit: Int,
     loop_w: Int,
-    loop_lane: Int,
     loop_in_body: Bool,
     loop_broke: Bool,
     loop_done: Bool,
     loop_seen_w0: Bool,
     loop_seen_w2: Bool,
-    loop_nested_done: Bool,
-    loop_outer_clobbered: Bool,
-    choose_done: Bool,
+    choose_w: Int,
+    choose_broke: Bool,
+    choose_found: Bool,
     choose_val: Int,
+    choose_done: Bool,
     choose_overwritten: Bool,
+    nest_outer_w: Int,
+    nest_inner_w: Int,
+    nest_inner_broke: Bool,
+    nest_outer_broke: Bool,
+    nest_outer_seen_w1: Bool,
+    nest_done: Bool,
     alg_step: Int,
     alg_op: Int,
+    alg_rhs_kind: Int,
     alg_rhs_outside: Bool,
     alg_want_strict: Bool,
     alg_soft_flag: Bool,
@@ -39,19 +47,26 @@ impl State {
             addr_test_out: false,
             addr_last_bit: 0,
             loop_w: 0,
-            loop_lane: 0,
             loop_in_body: false,
             loop_broke: false,
             loop_done: false,
             loop_seen_w0: false,
             loop_seen_w2: false,
-            loop_nested_done: false,
-            loop_outer_clobbered: false,
-            choose_done: false,
+            choose_w: 0,
+            choose_broke: false,
+            choose_found: false,
             choose_val: -1,
+            choose_done: false,
             choose_overwritten: false,
+            nest_outer_w: 0,
+            nest_inner_w: 0,
+            nest_inner_broke: false,
+            nest_outer_broke: false,
+            nest_outer_seen_w1: false,
+            nest_done: false,
             alg_step: 0,
             alg_op: 0,
+            alg_rhs_kind: 0,
             alg_rhs_outside: false,
             alg_want_strict: false,
             alg_soft_flag: false,
@@ -87,7 +102,7 @@ impl State {
     }
 
     action loop_enter_w0(self) -> State {
-        require !self.loop_done && !self.loop_in_body && self.loop_w == 0 && self.loop_lane == 0;
+        require !self.loop_in_body && self.loop_w == 0;
         Self {
             ..self,
             loop_in_body: true,
@@ -97,29 +112,27 @@ impl State {
     }
 
     action loop_skip_w0(self) -> State {
-        require !self.loop_done && self.loop_in_body && self.loop_w == 0;
+        require self.loop_in_body && self.loop_w == 0;
         let kept_broke = BUG_WORDBITS_SKIP_NO_BRANCH;
         Self {
             ..self,
             loop_in_body: false,
             loop_broke: kept_broke,
             loop_w: if kept_broke { 3 } else { 1 },
-            loop_lane: 0,
             loop_done: kept_broke,
         }
     }
 
     action loop_skip_empty_w1(self) -> State {
-        require !self.loop_done && !self.loop_in_body && self.loop_w == 1 && !self.loop_broke;
+        require self.loop_w == 1;
         Self {
             ..self,
             loop_w: 2,
-            loop_lane: 0,
         }
     }
 
     action loop_visit_w2(self) -> State {
-        require !self.loop_done && !self.loop_in_body && self.loop_w == 2 && !self.loop_broke;
+        require self.loop_w == 2;
         Self {
             ..self,
             loop_seen_w2: true,
@@ -128,40 +141,82 @@ impl State {
         }
     }
 
-    action choose_break_flow(self) -> State {
-        require !self.choose_done;
-        let broke_after_branch = !BUG_WORDBITS_BREAK_CLEARS_FLAG;
-        let final_val = if broke_after_branch { 0 } else { 2 };
+    action choose_step_w0(self) -> State {
+        require !self.choose_done && self.choose_w == 0;
+        let broke = !BUG_WORDBITS_BREAK_CLEARS_FLAG;
         Self {
             ..self,
+            choose_found: true,
+            choose_val: 0,
+            choose_broke: broke,
+            choose_w: if broke { 3 } else { 1 },
+            choose_done: broke,
+        }
+    }
+
+    action choose_step_w1(self) -> State {
+        require !self.choose_done && self.choose_w == 1;
+        Self {
+            ..self,
+            choose_val: 2,
+            choose_w: 3,
             choose_done: true,
-            choose_val: final_val,
-            choose_overwritten: final_val != 0,
+            choose_overwritten: self.choose_found,
         }
     }
 
-    action loop_nested_break(self) -> State {
-        require !self.loop_nested_done;
-        let inner_broke = true;
-        let outer_broke = false;
+    action nest_inner_hit(self) -> State {
+        require !self.nest_done && self.nest_outer_w == 0 && self.nest_inner_w == 0;
         Self {
             ..self,
-            loop_nested_done: true,
-            loop_outer_clobbered: outer_broke && inner_broke,
+            nest_inner_broke: true,
+            nest_inner_w: 2,
         }
     }
 
-    action alg_eval_op(self, op: Int, outside: Bool) -> State {
+    action nest_outer_advance(self) -> State {
+        require !self.nest_done && self.nest_outer_w == 0 && self.nest_inner_broke;
+        Self {
+            ..self,
+            nest_outer_w: 1,
+            nest_outer_seen_w1: true,
+        }
+    }
+
+    action nest_outer_finish(self) -> State {
+        require !self.nest_done && self.nest_outer_w == 1 && self.nest_outer_seen_w1;
+        Self {
+            ..self,
+            nest_outer_w: 2,
+            nest_done: true,
+        }
+    }
+
+    action alg_eval(self, op: Int, rhs_kind: Int, outside: Bool) -> State {
         require self.alg_step == 0;
         let strict_b = op == 0;
-        let effective_strict = strict_b || BUG_PAIR_FORCES_STRICT_WANT;
-        let raised = effective_strict && outside;
+        let want_from_sibling = if rhs_kind == 1 {
+            true
+        } else if rhs_kind == 2 {
+            !strict_b || BUG_SOA_FORCED_STRICT_WANT
+        } else {
+            false
+        };
+        let eff_strict = if !want_from_sibling {
+            false
+        } else if strict_b {
+            true
+        } else {
+            BUG_PAIR_FORCES_STRICT_WANT
+        };
+        let raised = eff_strict && outside && (rhs_kind == 2 || op == 0 || BUG_PAIR_FORCES_STRICT_WANT);
         Self {
             ..self,
             alg_step: 1,
             alg_op: op,
+            alg_rhs_kind: rhs_kind,
             alg_rhs_outside: outside,
-            alg_want_strict: effective_strict,
+            alg_want_strict: eff_strict,
             alg_soft_flag: raised,
         }
     }
@@ -178,14 +233,19 @@ impl State {
             self.loop_skip_w0(),
             self.loop_skip_empty_w1(),
             self.loop_visit_w2(),
-            self.choose_break_flow(),
-            self.loop_nested_break(),
-            self.alg_eval_op(0, false),
-            self.alg_eval_op(0, true),
-            self.alg_eval_op(1, false),
-            self.alg_eval_op(1, true),
-            self.alg_eval_op(2, false),
-            self.alg_eval_op(2, true),
+            self.choose_step_w0(),
+            self.choose_step_w1(),
+            self.nest_inner_hit(),
+            self.nest_outer_advance(),
+            self.nest_outer_finish(),
+            self.alg_eval(0, 1, false),
+            self.alg_eval(0, 1, true),
+            self.alg_eval(1, 1, true),
+            self.alg_eval(2, 1, true),
+            self.alg_eval(0, 2, true),
+            self.alg_eval(3, 2, true),
+            self.alg_eval(1, 2, true),
+            self.alg_eval(0, 0, true),
         }
     }
 
@@ -200,20 +260,35 @@ impl State {
             && (self.addr_step != 0 || self.addr_word0 == 0)
             && 0 <= self.loop_w
             && self.loop_w <= 3
-            && self.loop_lane == 0
             && (self.loop_done == (self.loop_w == 3))
             && (self.loop_in_body == self.loop_broke)
             && (!self.loop_in_body || (self.loop_w == 0 && self.loop_seen_w0 && !self.loop_done))
             && (self.loop_w == 0 || self.loop_seen_w0)
             && (self.loop_w != 3 || self.loop_seen_w2)
             && (!self.loop_seen_w2 || (self.loop_seen_w0 && self.loop_done))
-            && (!self.loop_nested_done || !self.loop_outer_clobbered)
-            && (!self.choose_done || (self.choose_val == 0 && !self.choose_overwritten))
+            && 0 <= self.choose_w
+            && self.choose_w <= 3
+            && self.choose_w != 1
+            && self.choose_w != 2
+            && (self.choose_done == (self.choose_w == 3))
+            && (self.choose_done == self.choose_found)
+            && (self.choose_done == self.choose_broke)
+            && (!self.choose_done || self.choose_val == 0)
+            && !self.choose_overwritten
+            && 0 <= self.nest_outer_w
+            && self.nest_outer_w <= 2
+            && (self.nest_inner_w == 0 || self.nest_inner_w == 2)
+            && (self.nest_inner_broke == (self.nest_inner_w == 2))
+            && !self.nest_outer_broke
+            && (self.nest_outer_w == 0 || (self.nest_inner_broke && self.nest_outer_seen_w1))
+            && (self.nest_done == (self.nest_outer_w == 2))
+            && (!self.nest_outer_seen_w1 || self.nest_outer_w >= 1)
             && 0 <= self.alg_step
             && self.alg_step <= 1
-            && (self.alg_step == 0 || (0 <= self.alg_op && self.alg_op <= 2))
-            && (self.alg_step == 0 || (self.alg_want_strict == (self.alg_op == 0)))
-            && (self.alg_step == 0 || (self.alg_soft_flag == ((self.alg_op == 0) && self.alg_rhs_outside)))
+            && (self.alg_step == 0 || (0 <= self.alg_op && self.alg_op <= 3))
+            && (self.alg_step == 0 || (0 <= self.alg_rhs_kind && self.alg_rhs_kind <= 2))
+            && (self.alg_step == 0 || !(self.alg_rhs_kind == 2 && self.alg_want_strict))
+            && (self.alg_step == 0 || (self.alg_soft_flag == (self.alg_op == 0 && self.alg_rhs_kind == 1 && self.alg_rhs_outside)))
     }
 
     fn inv_addr_no_bad_trap(self) -> Bool {
@@ -225,12 +300,13 @@ impl State {
     }
 
     fn inv_wordbits_break_no_overwrite(self) -> Bool {
-        (!self.choose_done || !self.choose_overwritten)
-            && (!self.loop_nested_done || !self.loop_outer_clobbered)
+        !self.choose_overwritten && (!self.nest_done || (self.nest_inner_broke && self.nest_outer_seen_w1))
     }
 
     fn inv_algebra_violation_exact(self) -> Bool {
-        self.alg_step == 0 || (self.alg_soft_flag == ((self.alg_op == 0) && self.alg_rhs_outside))
+        self.alg_step == 0
+            || (!(self.alg_rhs_kind == 2 && self.alg_want_strict)
+                && self.alg_soft_flag == (self.alg_op == 0 && self.alg_rhs_kind == 1 && self.alg_rhs_outside))
     }
 }
 
@@ -239,6 +315,7 @@ model bug_absent_unclamped_addr {
     const BUG_WORDBITS_SKIP_NO_BRANCH = false;
     const BUG_WORDBITS_BREAK_CLEARS_FLAG = false;
     const BUG_PAIR_FORCES_STRICT_WANT = false;
+    const BUG_SOA_FORCED_STRICT_WANT = false;
     init = State::init;
     next = State::next;
     invariants = [
@@ -256,6 +333,7 @@ model bug_wordbits_skip_without_branch {
     const BUG_WORDBITS_SKIP_NO_BRANCH = true;
     const BUG_WORDBITS_BREAK_CLEARS_FLAG = false;
     const BUG_PAIR_FORCES_STRICT_WANT = false;
+    const BUG_SOA_FORCED_STRICT_WANT = false;
     init = State::init;
     next = State::next;
     invariants = [
@@ -273,6 +351,7 @@ model bug_wordbits_break_drops_flag {
     const BUG_WORDBITS_SKIP_NO_BRANCH = false;
     const BUG_WORDBITS_BREAK_CLEARS_FLAG = true;
     const BUG_PAIR_FORCES_STRICT_WANT = false;
+    const BUG_SOA_FORCED_STRICT_WANT = false;
     init = State::init;
     next = State::next;
     invariants = [
@@ -290,6 +369,25 @@ model bug_pair_forces_strict_want {
     const BUG_WORDBITS_SKIP_NO_BRANCH = false;
     const BUG_WORDBITS_BREAK_CLEARS_FLAG = false;
     const BUG_PAIR_FORCES_STRICT_WANT = true;
+    const BUG_SOA_FORCED_STRICT_WANT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_addr_no_bad_trap,
+        State::inv_wordbits_skip_visits_all_words,
+        State::inv_wordbits_break_no_overwrite,
+        State::inv_algebra_violation_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_algebra_violation_exact);
+}
+
+model bug_soa_forced_strict_want {
+    const BUG_ABSENT_UNCLAMPED_ADDR = false;
+    const BUG_WORDBITS_SKIP_NO_BRANCH = false;
+    const BUG_WORDBITS_BREAK_CLEARS_FLAG = false;
+    const BUG_PAIR_FORCES_STRICT_WANT = false;
+    const BUG_SOA_FORCED_STRICT_WANT = true;
     init = State::init;
     next = State::next;
     invariants = [
@@ -307,6 +405,7 @@ model fixed_flat_multiword_subset {
     const BUG_WORDBITS_SKIP_NO_BRANCH = false;
     const BUG_WORDBITS_BREAK_CLEARS_FLAG = false;
     const BUG_PAIR_FORCES_STRICT_WANT = false;
+    const BUG_SOA_FORCED_STRICT_WANT = false;
     init = State::init;
     next = State::next;
     invariants = [

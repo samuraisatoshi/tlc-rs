@@ -5,7 +5,6 @@ use super::bitset::UNROLL_LIMIT;
 use super::convert::{const_words, members_equal};
 use super::cx::Cx;
 use super::elems::position_of;
-use super::expr::join_ty;
 use super::logic::type_of;
 use super::value::{Place, Res, Sv};
 use crate::opcode::*;
@@ -403,5 +402,55 @@ impl Cx<'_> {
         let ba = self.bitset_subseteq(sb, sa)?;
         let eq = self.b.bin(BinOp::And, ab, ba);
         Ok(if negate { self.b.un(UnOp::Not, eq) } else { eq })
+    }
+}
+
+pub(super) fn join_ty(
+    want: Option<&FiniteType>,
+    left: &FiniteType,
+    right: &FiniteType,
+) -> Res<FiniteType> {
+    if left.same_as(right) {
+        return Ok(left.clone());
+    }
+    if let (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) =
+        (left.kind(), right.kind())
+    {
+        let mut merged = a.as_ref().clone();
+        merged.extend(b.iter().cloned());
+        let merged = tla_layout::enumerate(&tla_value::Value::set(merged, false))
+            .map_err(|error| error.to_string())?;
+        if merged.is_empty() {
+            return Ok(left.clone());
+        }
+        if merged.len() <= super::convert::MAX_COMPREHENSION_BITS {
+            let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
+            return FiniteType::subset(elem, merged).map_err(|error| error.to_string());
+        }
+        if let Some(w) = want {
+            if matches!(w.kind(), Kind::Subset { .. })
+                && Cx::subset_fits(left, w)
+                && Cx::subset_fits(right, w)
+            {
+                return Ok(w.clone());
+            }
+        }
+        return Err("a set union exceeds the supported bitset limit".to_string());
+    }
+    if left.slots() != 1 || right.slots() != 1 {
+        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
+    }
+    match (left.kind(), right.kind()) {
+        (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => {
+            Ok(FiniteType::int(*a.min(c), *b.max(d)))
+        }
+        (Kind::Enum(x), Kind::Enum(y)) => {
+            let mut elems = x.elems().to_vec();
+            elems.extend(y.elems().iter().cloned());
+            let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
+            Ok(FiniteType::enumeration(universe))
+        }
+        _ if left.same_as(right) => Ok(left.clone()),
+        _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),
     }
 }

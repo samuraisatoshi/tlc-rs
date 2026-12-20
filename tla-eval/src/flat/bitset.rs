@@ -187,69 +187,183 @@ impl Cx<'_> {
         Ok(Sv::Reg(total, FiniteType::int(0, members.len() as i32)))
     }
 
-    pub fn is_set_lit_node(&self, node: Nid) -> bool {
+    pub fn with_lenient_set<T>(
+        &mut self,
+        lenient: bool,
+        body: impl FnOnce(&mut Self) -> Res<T>,
+    ) -> Res<T> {
+        let saved = self.lenient_set;
+        self.lenient_set = lenient;
+        let out = body(self);
+        self.lenient_set = saved;
+        out
+    }
+
+    pub fn is_enum_node_env(&self, node: Nid, env: &Env, depth: usize) -> bool {
+        if depth > 32 {
+            return false;
+        }
         match &self.tool.sema.node(node).data {
-            tla_sema::graph::Data::Label(label) => self.is_set_lit_node(label.body),
-            tla_sema::graph::Data::OpAppl(appl) => matches!(
-                self.tool.op_code_of(appl.operator),
-                crate::opcode::OPCODE_SE | crate::opcode::OPCODE_SOA
-            ),
+            tla_sema::graph::Data::Label(label) => {
+                self.is_enum_node_env(label.body, env, depth + 1)
+            }
+            tla_sema::graph::Data::OpAppl(appl) => {
+                let opcode = self.tool.op_code_of(appl.operator);
+                if opcode == crate::opcode::OPCODE_SE {
+                    return true;
+                }
+                if opcode == 0 && appl.operands.is_empty() {
+                    if let Some((body, scope)) = env.lazy(appl.operator) {
+                        return self.is_enum_node_env(body, &scope, depth + 1);
+                    }
+                    return false;
+                }
+                if opcode == crate::opcode::OPCODE_ITE && appl.operands.len() == 3 {
+                    return self.is_enum_node_env(appl.operands[1], env, depth + 1)
+                        || self.is_enum_node_env(appl.operands[2], env, depth + 1);
+                }
+                false
+            }
             _ => false,
         }
     }
 
-    pub fn eval_set_arg(
-        &mut self,
-        node: Nid,
-        env: &Env,
-        want: Option<&FiniteType>,
-        strict: bool,
-    ) -> Res<Sv> {
-        if !strict {
-            match &self.tool.sema.node(node).data {
-                tla_sema::graph::Data::Label(label) => {
-                    return self.eval_set_arg(label.body, env, want, strict);
+    pub fn unwrap_enum_elems(&mut self, node: Nid, env: &Env) -> Res<Option<(Vec<Nid>, Env)>> {
+        self.deeper()?;
+        let out = self.unwrap_enum_elems_inner(node, env);
+        self.shallower();
+        out
+    }
+
+    fn unwrap_enum_elems_inner(&mut self, node: Nid, env: &Env) -> Res<Option<(Vec<Nid>, Env)>> {
+        match &self.tool.sema.node(node).data {
+            tla_sema::graph::Data::Label(label) => self.unwrap_enum_elems(label.body, env),
+            tla_sema::graph::Data::LetIn(let_in) => {
+                let inner = self.bind_lets(let_in, env)?;
+                self.unwrap_enum_elems(let_in.body, &inner)
+            }
+            tla_sema::graph::Data::OpAppl(appl) => {
+                let opcode = self.tool.op_code_of(appl.operator);
+                if opcode == crate::opcode::OPCODE_SE {
+                    return Ok(Some((appl.operands.clone(), env.clone())));
                 }
-                tla_sema::graph::Data::OpAppl(appl)
-                    if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SE =>
-                {
-                    return self.set_enum_mode(&appl.operands, env, want, false);
-                }
-                tla_sema::graph::Data::OpAppl(appl)
-                    if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SOA
-                        && appl.operands.len() == 1 =>
-                {
-                    return self.set_map_mode(node, env, want, false);
-                }
-                tla_sema::graph::Data::OpAppl(appl)
-                    if appl.operands.is_empty() && self.tool.op_code_of(appl.operator) == 0 =>
-                {
+                if opcode == 0 && appl.operands.is_empty() {
                     if let Some((body, scope)) = env.lazy(appl.operator) {
-                        return self.eval_set_arg(body, &scope, want, false);
+                        return self.unwrap_enum_elems(body, &scope);
                     }
                 }
-                _ => {}
+                Ok(None)
             }
+            _ => Ok(None),
         }
-        self.val(node, env, want)
+    }
+
+    fn rep_value(sv: &Sv) -> Res<Value> {
+        match sv {
+            Sv::Const(v) => Ok(v.clone()),
+            Sv::Reg(_, ty) => ty
+                .decode(&super::convert::canonical_words(ty))
+                .map_err(|e| e.to_string()),
+            Sv::Place(place) => place
+                .ty
+                .decode(&super::convert::canonical_words(&place.ty))
+                .map_err(|e| e.to_string()),
+        }
+    }
+
+    fn check_elems_comparable(elems: &[Sv]) -> Res<()> {
+        let Some((first, rest)) = elems.split_first() else {
+            return Ok(());
+        };
+        let rep0 = Self::rep_value(first)?;
+        for elem in rest {
+            let rep = Self::rep_value(elem)?;
+            let _ = rep0.equals(&rep).map_err(|e| e.message.clone())?;
+        }
+        Ok(())
+    }
+
+    fn is_set_value(value: &Value) -> bool {
+        matches!(
+            value,
+            Value::Set(_)
+                | Value::Interval(_)
+                | Value::Subset(_)
+                | Value::SetOfFcns(_)
+                | Value::SetOfRcds(_)
+                | Value::SetOfTuples(_)
+                | Value::Cup(_)
+                | Value::Cap(_)
+                | Value::Diff(_)
+                | Value::Union(_)
+        ) || crate::values::SetPredValue::of(value).is_some()
     }
 
     pub fn subseteq_enum_lhs(&mut self, enum_node: Nid, b: Nid, env: &Env) -> Res<Option<Reg>> {
-        let target = match &self.tool.sema.node(enum_node).data {
-            tla_sema::graph::Data::Label(label) => {
-                return self.subseteq_enum_lhs(label.body, b, env);
-            }
-            tla_sema::graph::Data::OpAppl(appl)
-                if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SE =>
-            {
-                appl.operands.clone()
-            }
-            _ => return Ok(None),
+        let Some((target, lhs_env)) = self.unwrap_enum_elems(enum_node, env)? else {
+            return Ok(None);
         };
-        let mut all = self.b.konst(1);
+        let mut lhs_elems = Vec::with_capacity(target.len());
         for elem in target {
-            let sv = self.val(elem, env, None)?;
-            let hit = self.member_sv(&sv, b, env)?;
+            lhs_elems.push(self.with_lenient_set(false, |cx| cx.val(elem, &lhs_env, None))?);
+        }
+        Self::check_elems_comparable(&lhs_elems)?;
+        if let Some(set_val) = self.fold(b, env) {
+            if !Self::is_set_value(&set_val) {
+                return Err("the right side of SUBSETEQ is not a set".to_string());
+            }
+            let mut all = self.b.konst(1);
+            for elem in &lhs_elems {
+                let hit = self.member_const_pub(elem, &set_val)?;
+                all = self.b.bin(BinOp::And, all, hit);
+            }
+            return Ok(Some(all));
+        }
+        if let Some((rhs_nodes, rhs_env)) = self.unwrap_enum_elems(b, env)? {
+            let mut rhs_elems = Vec::with_capacity(rhs_nodes.len());
+            for elem in rhs_nodes {
+                rhs_elems.push(self.with_lenient_set(false, |cx| cx.val(elem, &rhs_env, None))?);
+            }
+            Self::check_elems_comparable(&rhs_elems)?;
+            let mut all = self.b.konst(1);
+            for lhs in &lhs_elems {
+                let mut found = self.b.konst(0);
+                for rhs in &rhs_elems {
+                    let hit = self.eq_sv(lhs, rhs, false)?;
+                    found = self.b.bin(BinOp::Or, found, hit);
+                }
+                all = self.b.bin(BinOp::And, all, found);
+            }
+            return Ok(Some(all));
+        }
+        let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
+        if let Sv::Const(set_val) = &sb {
+            if !Self::is_set_value(set_val) {
+                return Err("the right side of SUBSETEQ is not a set".to_string());
+            }
+            let mut all = self.b.konst(1);
+            for elem in &lhs_elems {
+                let hit = self.member_const_pub(elem, set_val)?;
+                all = self.b.bin(BinOp::And, all, hit);
+            }
+            return Ok(Some(all));
+        }
+        let sb = self.pick(&sb, |ty| {
+            matches!(ty.kind(), tla_layout::Kind::Subset { .. })
+        })?;
+        let mut all = self.b.konst(1);
+        for elem in &lhs_elems {
+            let hit = match &sb {
+                Sv::Place(place) if place.ty.slots() > 1 => self.bitset_member_sv(elem, place)?,
+                _ => {
+                    let (mask, ty) = self.reg_of(&sb)?;
+                    let (_, members) = Self::subset_members(&ty)?;
+                    match self.bit_of(elem, &members)? {
+                        Some(bit) => self.bit_test(mask, bit),
+                        None => self.b.konst(0),
+                    }
+                }
+            };
             all = self.b.bin(BinOp::And, all, hit);
         }
         Ok(Some(all))

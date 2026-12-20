@@ -1,10 +1,108 @@
 use tla_flat::{Addr, BinOp, Op, Region, UnOp};
 
-use super::convert::encode_opt;
+use super::convert::{canonical_words, const_words, encode_opt};
 use super::cx::Cx;
 use super::seqs::seq_shape;
 use super::unions::variants_of;
 use super::value::{Place, Res, Sv};
+use tla_layout::{Domain, FiniteType, Kind};
+use tla_value::Value;
+
+pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
+    if matches!(value, Value::Model(m) if m.ty == 0) {
+        return Ok(());
+    }
+    match ty.kind() {
+        Kind::Subset { members, .. } => {
+            let _ = const_words(members, value)?;
+            Ok(())
+        }
+        Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => {
+            let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
+            let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+            Ok(())
+        }
+        Kind::Record(fields) => match value {
+            Value::Record(rcd) => {
+                let (names, vals) = rcd.normalized_parts().map_err(|e| e.message.clone())?;
+                if names.len() != fields.len()
+                    || !fields.iter().zip(names).all(|(f, n)| f.name == *n)
+                {
+                    return Ok(());
+                }
+                for (field, val) in fields.iter().zip(vals) {
+                    const_comparable(&field.ty, val)?;
+                }
+                Ok(())
+            }
+            _ => {
+                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
+                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+                Ok(())
+            }
+        },
+        Kind::Tuple(elems) => match value {
+            Value::Tuple(tup) => {
+                if tup.elems.len() != elems.len() {
+                    return Ok(());
+                }
+                for (elem_ty, elem_val) in elems.iter().zip(tup.elems.iter()) {
+                    const_comparable(elem_ty, elem_val)?;
+                }
+                Ok(())
+            }
+            _ => {
+                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
+                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+                Ok(())
+            }
+        },
+        Kind::Fcn { domain, range } => match value {
+            Value::Fcn(fcn) => {
+                let dom_val = Value::set(fcn.domain_vec(), false);
+                if !super::convert::domain_matches(domain, &dom_val) {
+                    return Ok(());
+                }
+                for i in 0..domain.len() {
+                    let key = match domain {
+                        Domain::Keys(u) => u.elems()[i].clone(),
+                        Domain::Interval { low, .. } => Value::Int(low + i as i32),
+                    };
+                    if let Some(entry) = fcn.select_domain(&key).map_err(|e| e.message.clone())? {
+                        const_comparable(range, &entry)?;
+                    }
+                }
+                Ok(())
+            }
+            Value::Record(_) | Value::Tuple(_) => Ok(()),
+            _ => {
+                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
+                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+                Ok(())
+            }
+        },
+        Kind::Seq { elem, .. } => match value {
+            Value::Tuple(tup) => {
+                for ev in tup.elems.iter() {
+                    const_comparable(elem, ev)?;
+                }
+                Ok(())
+            }
+            Value::Fcn(_) | Value::Record(_) => Ok(()),
+            _ => {
+                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
+                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+                Ok(())
+            }
+        },
+        Kind::Union(variants) => {
+            for variant in variants {
+                const_comparable(variant, value)?;
+            }
+            Ok(())
+        }
+    }
+}
 
 impl Cx<'_> {
     pub fn composite_eq(&mut self, sa: &Sv, sb: &Sv, negate: bool) -> Res<Option<tla_flat::Reg>> {
@@ -44,21 +142,17 @@ impl Cx<'_> {
             }
         }
         let right = match other {
-            Sv::Const(value) => {
-                if let tla_layout::Kind::Subset { members, .. } = left.ty.kind() {
-                    let (_, _) = super::convert::const_words(members, value)?;
+            Sv::Const(value) => match encode_opt(&left.ty, value)? {
+                Some(words) => {
+                    let base = self.b.table(&words);
+                    Place::new(Region::Const, base, left.ty.clone())
                 }
-                match encode_opt(&left.ty, value)? {
-                    Some(words) => {
-                        let base = self.b.table(&words);
-                        Place::new(Region::Const, base, left.ty.clone())
-                    }
-                    None => {
-                        let outcome = self.b.konst(i64::from(negate));
-                        return Ok(Some(outcome));
-                    }
+                None => {
+                    const_comparable(&left.ty, value)?;
+                    let outcome = self.b.konst(i64::from(negate));
+                    return Ok(Some(outcome));
                 }
-            }
+            },
             Sv::Place(place) if place.ty.same_as(&left.ty) => place.clone(),
             Sv::Reg(..) | Sv::Place(_) if variants_of(&left.ty).is_some() => {
                 let tmp = self.scratch_place(&left.ty);

@@ -1,6 +1,6 @@
 use tla_flat::{BinOp, Reg, Region, UnOp};
 use tla_layout::{Domain, FiniteType, Kind};
-use tla_sema::graph::{Data, Nid};
+use tla_sema::graph::Nid;
 use tla_value::Value;
 
 use super::convert::{const_mask, encode_one, int_lookup, plan, Conv};
@@ -17,13 +17,6 @@ pub(super) fn type_of(sv: &Sv) -> Option<FiniteType> {
 }
 
 impl Cx<'_> {
-    fn is_enum_node(&self, node: Nid) -> bool {
-        match &self.tool.sema.node(node).data {
-            Data::OpAppl(appl) => self.tool.op_code_of(appl.operator) == OPCODE_SE,
-            _ => false,
-        }
-    }
-
     fn pair_mode(
         &mut self,
         a: Nid,
@@ -40,35 +33,25 @@ impl Cx<'_> {
                 Ok(sv)
             }
         };
-        let a_lit = if sets {
-            self.is_set_lit_node(a)
-        } else {
-            self.is_enum_node(a)
-        };
-        let b_lit = if sets {
-            self.is_set_lit_node(b)
-        } else {
-            self.is_enum_node(b)
-        };
-        if a_lit && !b_lit {
-            let sb = self.val(b, env, None)?;
+        let a_enum = self.is_enum_node_env(a, env, 0);
+        let b_enum = self.is_enum_node_env(b, env, 0);
+        if a_enum && !b_enum {
+            let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
             let sb = unwrap(self, sb)?;
             let want = type_of(&sb);
-            let sa = if sets {
-                self.eval_set_arg(a, env, want.as_ref(), strict_a)?
-            } else {
-                self.val(a, env, want.as_ref())?
-            };
+            let sa =
+                self.with_lenient_set(sets && !strict_a, |cx| cx.val(a, env, want.as_ref()))?;
             Ok((sa, sb))
         } else {
-            let sa = self.val(a, env, None)?;
+            let sa = self.with_lenient_set(false, |cx| cx.val(a, env, None))?;
             let sa = unwrap(self, sa)?;
-            let want = type_of(&sa);
-            let sb = if sets {
-                self.eval_set_arg(b, env, want.as_ref(), strict_b)?
+            let want = if !sets || b_enum || !strict_b {
+                type_of(&sa)
             } else {
-                self.val(b, env, want.as_ref())?
+                None
             };
+            let sb =
+                self.with_lenient_set(sets && !strict_b, |cx| cx.val(b, env, want.as_ref()))?;
             let sb = unwrap(self, sb)?;
             Ok((sa, sb))
         }
@@ -99,15 +82,15 @@ impl Cx<'_> {
             }
             (Sv::Const(c), other) | (other, Sv::Const(c)) => {
                 let (reg, ty) = self.reg_of(other)?;
-                if let Kind::Subset { members, .. } = ty.kind() {
-                    let _ = super::convert::const_mask(members, c)?;
-                }
                 match encode_one(&ty, c)? {
                     Some(word) => {
                         let rhs = self.b.konst(word as i64);
                         Ok(self.b.bin(op, reg, rhs))
                     }
-                    None => Ok(self.flag(negate)),
+                    None => {
+                        super::compare::const_comparable(&ty, c)?;
+                        Ok(self.flag(negate))
+                    }
                 }
             }
             (x, y) => {
@@ -169,13 +152,10 @@ impl Cx<'_> {
         if let Some(set_value) = self.fold(set, env) {
             return self.member_const(sx, &set_value);
         }
-        if self.is_enum_node(set) {
-            let Data::OpAppl(appl) = &self.tool.sema.node(set).data else {
-                return Err("internal: set enumeration".to_string());
-            };
+        if let Some((elems, rhs_env)) = self.unwrap_enum_elems(set, env)? {
             let mut out = self.flag(false);
-            for &elem in &appl.operands {
-                let element = self.val(elem, env, None)?;
+            for elem in elems {
+                let element = self.val(elem, &rhs_env, None)?;
                 let hit = self.eq_sv(sx, &element, false)?;
                 out = self.b.bin(BinOp::Or, out, hit);
             }
@@ -316,6 +296,10 @@ impl Cx<'_> {
             }
             _ => false,
         }
+    }
+
+    pub fn member_const_pub(&mut self, sx: &Sv, set: &Value) -> Res<Reg> {
+        self.member_const(sx, set)
     }
 
     fn member_const(&mut self, sx: &Sv, set: &Value) -> Res<Reg> {
@@ -485,13 +469,8 @@ impl Cx<'_> {
         Ok(Sv::Reg(reg, ty))
     }
 
-    pub fn set_enum_mode(
-        &mut self,
-        args: &[Nid],
-        env: &Env,
-        want: Option<&FiniteType>,
-        strict: bool,
-    ) -> Res<Sv> {
+    pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
+        let strict = !self.lenient_set;
         let ty = want.ok_or_else(|| "a set enumeration without a typed context".to_string())?;
         if ty.slots() > 1 {
             return self.bitset_enum_mode(args, env, ty, strict);
@@ -499,7 +478,7 @@ impl Cx<'_> {
         let (_, members) = Self::subset_members(ty)?;
         let mut mask = self.b.konst(0);
         for &arg in args {
-            let element = self.val(arg, env, None)?;
+            let element = self.with_lenient_set(false, |cx| cx.val(arg, env, None))?;
             let next = match self.bit_of(&element, &members)? {
                 Some(bit) => self.bit_set_mode(mask, bit, strict),
                 None if strict => {
@@ -512,9 +491,5 @@ impl Cx<'_> {
             mask = next;
         }
         Ok(Sv::Reg(mask, ty.clone()))
-    }
-
-    pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        self.set_enum_mode(args, env, want, true)
     }
 }

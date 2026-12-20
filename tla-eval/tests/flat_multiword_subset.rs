@@ -453,7 +453,7 @@ Next ==
     /\ s520' = (s520 \cup {255}) \ {64}
     /\ a' = a
     /\ b' = b
-    /\ ok' = (a = b /\ Cardinality(s520') = 3 /\ s520' \subseteq (s520 \cup {255}) /\ s520' \in SUBSET (0..519))
+    /\ ok' = (a = b /\ Cardinality(s520') = 3 /\ s520' \subseteq (s520 \cup {255}) /\ s520' \in SUBSET (0..519) /\ ~(s520' \in SUBSET (0..518)))
 Spec == Init /\ [][Next]_<<s64, s65, s520, a, b, ok>>
 ====
 "#;
@@ -465,15 +465,14 @@ fn interval_index_1048576_does_not_collide_with_absent() {
     const SPEC: &str = r#"---- MODULE AbsentInterval ----
 EXTENDS Integers
 VARIABLES f, k, v
-TypeOK == f \in [0..1048576 -> BOOLEAN] /\ k \in {0, 1048576} /\ v \in BOOLEAN
-Init == f = [i \in 0..1048576 |-> i = 1048576] /\ k = 0 /\ v = FALSE
+Init == f = [i \in 0..0 |-> FALSE] /\ k = 0 /\ v = FALSE
 Next == f' = f /\ k' = 1048576 /\ v' = f[k']
 Spec == Init /\ [][Next]_<<f, k, v>>
 ====
 "#;
+    const CFG: &str = "SPECIFICATION Spec\n";
     let _gate = tla_intern::exclusive();
-    let (_tmp, tla_path, cfg_path) =
-        write_spec("absent_idx", "AbsentInterval", SPEC, MULTIWORD_CFG);
+    let (_tmp, tla_path, cfg_path) = write_spec("absent_idx", "AbsentInterval", SPEC, CFG);
     let source = tla_eval::spec::SpecSource {
         spec_dir: tla_path.parent().expect("dir").to_path_buf(),
         root_name: "AbsentInterval".to_string(),
@@ -482,21 +481,38 @@ Spec == Init /\ [][Next]_<<f, k, v>>
     };
     let tool = tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
         .expect("construct");
-    let layout = tool.infer_layout().layout;
-    if let Some(layout) = layout {
-        if let Ok(compiled) = tool.compile_flat(&layout) {
-            let mut engine = Reference::new(compiled);
-            let mut state = vec![0u64; layout.slots()];
-            for var in layout.vars() {
-                if var.ty.slots() > 1 {
-                    state[var.offset + 1_048_576] = 1;
-                }
-            }
-            let mut out = Vec::new();
-            let mut parents = Vec::new();
-            engine
-                .expand_level(&state, &mut out, &mut parents)
-                .expect("index 1048576 must not trap");
-        }
-    }
+    let f_ty = tla_layout::FiniteType::fcn(
+        tla_layout::Domain::Interval {
+            low: 0,
+            high: 1_048_576,
+        },
+        tla_layout::FiniteType::bool(),
+    )
+    .expect("f_ty");
+    let k_ty = tla_layout::FiniteType::enumeration(
+        tla_layout::Universe::new(vec![
+            tla_value::Value::Int(0),
+            tla_value::Value::Int(1_048_576),
+        ])
+        .expect("k_univ"),
+    );
+    let layout = tla_layout::StateLayout::new(vec![
+        (tla_intern::intern("f"), f_ty),
+        (tla_intern::intern("k"), k_ty),
+        (tla_intern::intern("v"), tla_layout::FiniteType::bool()),
+    ])
+    .expect("layout");
+    let compiled = tool.compile_flat(&layout).expect("compile");
+    let mut engine = Reference::new(compiled);
+    let mut state = vec![0u64; layout.slots()];
+    let f_var = &layout.vars()[0];
+    let v_var = &layout.vars()[2];
+    state[f_var.offset + 1_048_576] = 1;
+    let mut out = Vec::new();
+    let mut parents = Vec::new();
+    engine
+        .expand_level(&state, &mut out, &mut parents)
+        .expect("index 1048576 must not trap");
+    assert!(!out.is_empty(), "expected successor");
+    assert_eq!(out[v_var.offset], 1, "expected v' = TRUE");
 }

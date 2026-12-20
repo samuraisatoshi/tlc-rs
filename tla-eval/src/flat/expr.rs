@@ -84,12 +84,32 @@ impl Cx<'_> {
                 Resolved::Body(body, inner) => self.val(body, &inner, want),
             },
             0 => {
-                if let Some(sv) = self.std_appl(op, args, env, want)? {
+                if let Some(sv) =
+                    self.with_lenient_set(false, |cx| cx.std_appl(op, args, env, want))?
+                {
                     return Ok(sv);
                 }
                 let (body, callee) = self.user_op_body(op, args, env)?;
                 self.val(body, &callee, want)
             }
+            OPCODE_ITE if args.len() == 3 => self.if_val(args, env, want),
+            OPCODE_SE => self.set_enum(args, env, want),
+            OPCODE_SOA if args.len() == 1 => self.set_map(node, env, want),
+            _ => self.with_lenient_set(false, |cx| {
+                cx.val_appl_strict(node, opcode, args, env, want)
+            }),
+        }
+    }
+
+    fn val_appl_strict(
+        &mut self,
+        node: Nid,
+        opcode: i32,
+        args: &[Nid],
+        env: &Env,
+        want: Option<&FiniteType>,
+    ) -> Res<Sv> {
+        match opcode {
             OPCODE_PRIME if args.len() == 1 => self.primed(args[0]),
             OPCODE_FA if args.len() == 2 => {
                 if let Data::OpAppl(head) = &self.tool.sema.node(args[0]).data {
@@ -106,7 +126,7 @@ impl Cx<'_> {
                 let a = self.val(args[1], env, None)?;
                 self.apply(&f, &a)
             }
-            OPCODE_ITE if args.len() == 3 => self.if_val(args, env, want),
+            OPCODE_ITE if args.len() == 3 => unreachable!(),
             OPCODE_CL | OPCODE_LAND | OPCODE_DL | OPCODE_LOR => {
                 let and = matches!(opcode, OPCODE_CL | OPCODE_LAND);
                 let reg = self.chain(args, 0, and, env)?;
@@ -295,7 +315,7 @@ impl Cx<'_> {
         }
     }
 
-    fn join_types(want: Option<&FiniteType>, a: &Sv, b: &Sv) -> Res<FiniteType> {
+    pub fn join_types(want: Option<&FiniteType>, a: &Sv, b: &Sv) -> Res<FiniteType> {
         let typed = |sv: &Sv| -> Res<FiniteType> {
             match sv {
                 Sv::Reg(_, ty) => Ok(ty.clone()),
@@ -308,7 +328,7 @@ impl Cx<'_> {
     }
 
     fn if_val(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let cond = self.boolean(args[0], env)?;
+        let cond = self.with_lenient_set(false, |cx| cx.boolean(args[0], env))?;
         let (then_ops, then_sv) = self.capture_into(|cx| cx.val(args[1], env, want))?;
         let (else_ops, else_sv) = self.capture_into(|cx| cx.val(args[2], env, want))?;
         let ty = Self::join_types(want, &then_sv, &else_sv)?;
@@ -472,40 +492,4 @@ impl Cx<'_> {
     }
 }
 
-pub(super) fn join_ty(
-    want: Option<&FiniteType>,
-    left: &FiniteType,
-    right: &FiniteType,
-) -> Res<FiniteType> {
-    if let (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) =
-        (left.kind(), right.kind())
-    {
-        let mut merged = a.as_ref().clone();
-        merged.extend(b.iter().cloned());
-        let merged =
-            tla_layout::enumerate(&Value::set(merged, false)).map_err(|error| error.to_string())?;
-        if merged.len() <= super::convert::MAX_COMPREHENSION_BITS {
-            let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
-            return FiniteType::subset(elem, merged).map_err(|error| error.to_string());
-        }
-        return want
-            .cloned()
-            .ok_or_else(|| "a set union exceeds the supported bitset limit".to_string());
-    }
-    if left.slots() != 1 || right.slots() != 1 {
-        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
-    }
-    match (left.kind(), right.kind()) {
-        (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => {
-            Ok(FiniteType::int(*a.min(c), *b.max(d)))
-        }
-        (Kind::Enum(x), Kind::Enum(y)) => {
-            let mut elems = x.elems().to_vec();
-            elems.extend(y.elems().iter().cloned());
-            let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
-            Ok(FiniteType::enumeration(universe))
-        }
-        _ if left.same_as(right) => Ok(left.clone()),
-        _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),
-    }
-}
+pub(super) use super::bitset_ops::join_ty;

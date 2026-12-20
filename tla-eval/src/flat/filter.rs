@@ -85,23 +85,15 @@ impl Cx<'_> {
     }
 
     pub fn set_map(&mut self, node: Nid, env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        self.set_map_mode(node, env, want, true)
-    }
-
-    pub fn set_map_mode(
-        &mut self,
-        node: Nid,
-        env: &Env,
-        want: Option<&FiniteType>,
-        strict: bool,
-    ) -> Res<Sv> {
+        let strict = !self.lenient_set;
         let (sym, range, body) = self.single(node)?;
-        let bound = self.bound_of(range, env)?;
+        let bound = self.with_lenient_set(false, |cx| cx.bound_of(range, env))?;
         let natural;
         let ty = match want {
             Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) => ty,
             _ => {
-                natural = self.probe_set_type(&bound, sym, body, env)?;
+                natural =
+                    self.with_lenient_set(false, |cx| cx.probe_set_type(&bound, sym, body, env))?;
                 &natural
             }
         };
@@ -111,7 +103,7 @@ impl Cx<'_> {
             self.zeroed(&dst, 0, ty.slots());
             let one = self.b.konst(1);
             self.looped(&bound, sym, env, |cx, inner, _| {
-                let element = cx.val(body, inner, None)?;
+                let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
                 match cx.bit_of(&element, &members)? {
                     Some(bit) if strict => cx.bitset_set_bit(&dst, bit),
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one),
@@ -126,7 +118,7 @@ impl Cx<'_> {
         }
         let out = self.b.konst(0);
         self.looped(&bound, sym, env, |cx, inner, _| {
-            let element = cx.val(body, inner, None)?;
+            let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
             let merged = match cx.bit_of(&element, &members)? {
                 Some(bit) => cx.bit_set_mode(out, bit, strict),
                 None if strict => {

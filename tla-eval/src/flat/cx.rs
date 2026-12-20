@@ -42,6 +42,7 @@ pub(super) struct Cx<'a> {
     pub sink: Option<(Reg, u32)>,
     pub label: String,
     pub loop_depth: usize,
+    pub lenient_set: bool,
     pub purity: super::purity::FoldPurity,
 }
 
@@ -69,6 +70,7 @@ impl<'a> Cx<'a> {
             sink: None,
             label: String::new(),
             loop_depth: 0,
+            lenient_set: false,
             purity,
         }
     }

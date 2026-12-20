@@ -109,7 +109,10 @@ pub(super) fn encode_one(ty: &FiniteType, value: &Value) -> Res<Option<u64>> {
     }
     let mut out = [0u64; 1];
     match ty.encode(value, &mut out) {
-        Ok(()) => Ok(Some(out[0])),
+        Ok(()) => {
+            super::cmp_guard::check_encoded_subsets_comparable(ty, value)?;
+            Ok(Some(out[0]))
+        }
         Err(LayoutError::Outside(_)) => Ok(None),
         Err(other) => Err(other.to_string()),
     }
@@ -118,7 +121,10 @@ pub(super) fn encode_one(ty: &FiniteType, value: &Value) -> Res<Option<u64>> {
 pub(super) fn encode_opt(ty: &FiniteType, value: &Value) -> Res<Option<Vec<u64>>> {
     let mut out = vec![0u64; ty.slots()];
     match ty.encode(value, &mut out) {
-        Ok(()) => Ok(Some(out)),
+        Ok(()) => {
+            super::cmp_guard::check_encoded_subsets_comparable(ty, value)?;
+            Ok(Some(out))
+        }
         Err(LayoutError::Outside(_)) => Ok(None),
         Err(other) => Err(other.to_string()),
     }
@@ -128,6 +134,7 @@ pub(super) fn encode_all(ty: &FiniteType, value: &Value) -> Res<Vec<u64>> {
     let mut out = vec![0u64; ty.slots()];
     ty.encode(value, &mut out)
         .map_err(|error| error.to_string())?;
+    super::cmp_guard::check_encoded_subsets_comparable(ty, value)?;
     Ok(out)
 }
 

@@ -436,7 +436,7 @@ pub(super) fn join_ty(
             return Ok(left.clone());
         }
         if merged.len() <= super::convert::MAX_COMPREHENSION_BITS {
-            let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
+            let elem = super::cmp_guard::checked_from_values(&merged)?;
             return FiniteType::subset(elem, merged).map_err(|error| error.to_string());
         }
         if let Some(w) = want {

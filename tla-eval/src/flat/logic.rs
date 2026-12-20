@@ -3,7 +3,7 @@ use tla_layout::{Domain, FiniteType, Kind};
 use tla_sema::graph::Nid;
 use tla_value::Value;
 
-use super::cmp_guard::{check_encoded_subsets_comparable, checked_set_member};
+use super::cmp_guard::checked_set_member;
 use super::convert::{const_mask, encode_one, int_lookup, plan, Conv};
 use super::cx::{Cx, Index};
 use super::value::{Env, Place, Res, Sv};
@@ -108,7 +108,6 @@ impl Cx<'_> {
                 let (reg, ty) = self.reg_of(other)?;
                 match encode_one(&ty, c)? {
                     Some(word) => {
-                        check_encoded_subsets_comparable(&ty, c)?;
                         let rhs = self.b.konst(word as i64);
                         Ok(self.b.bin(op, reg, rhs))
                     }
@@ -121,6 +120,7 @@ impl Cx<'_> {
             (x, y) => {
                 let (rx, tx) = self.reg_of(x)?;
                 let (ry, ty) = self.reg_of(y)?;
+                super::cmp_check::types_comparable(&tx, &ty)?;
                 if matches!((tx.kind(), ty.kind()), (Kind::Int { .. }, Kind::Int { .. })) {
                     return Ok(self.b.bin(op, rx, ry));
                 }
@@ -216,10 +216,9 @@ impl Cx<'_> {
         match domain {
             Domain::Interval { low, high } => {
                 for (elem, num) in elems.iter().zip(*low..=*high) {
-                    if !elem
-                        .equals(&Value::Int(num))
-                        .map_err(|e| e.message.clone())?
-                    {
+                    let target = Value::Int(num);
+                    super::cmp_check::values_comparable(elem, &target)?;
+                    if !elem.equals(&target).map_err(|e| e.message.clone())? {
                         return Ok(false);
                     }
                 }
@@ -227,6 +226,7 @@ impl Cx<'_> {
             }
             Domain::Keys(universe) => {
                 for (elem, key) in elems.iter().zip(universe.elems()) {
+                    super::cmp_check::values_comparable(elem, key)?;
                     if !elem.equals(key).map_err(|e| e.message.clone())? {
                         return Ok(false);
                     }
@@ -259,21 +259,27 @@ impl Cx<'_> {
                 }
                 let mut pairs: Vec<_> = names.into_iter().zip(lazy.values.iter()).collect();
                 pairs.sort_by_key(|(name, _)| name.get());
-                if !fields
-                    .iter()
-                    .zip(&pairs)
-                    .all(|(field, (name, _))| field.name == *name)
-                {
+                let (ops, (matched, acc)) = self.capture_into(|cx| {
+                    let mut cursor = 0usize;
+                    let mut acc = cx.flag(true);
+                    let mut matched = true;
+                    for (field, (name, member_set)) in fields.iter().zip(pairs) {
+                        if field.name != name {
+                            matched = false;
+                            break;
+                        }
+                        let child = cx.place_at(place, Index::Static(cursor), 1, field.ty.clone());
+                        let ok = cx.member_const(&Sv::Place(child), member_set)?;
+                        acc = cx.b.bin(BinOp::And, acc, ok);
+                        cursor += field.ty.slots();
+                    }
+                    Ok((matched, acc))
+                })?;
+                if !matched {
                     return Ok(Some(self.flag(false)));
                 }
-                let mut cursor = 0usize;
-                let mut acc = self.flag(true);
-                for (field, (_, member_set)) in fields.iter().zip(pairs) {
-                    let stride = field.ty.slots();
-                    let child = self.place_at(place, Index::Static(cursor), 1, field.ty.clone());
-                    let ok = self.member_const(&Sv::Place(child), member_set)?;
-                    acc = self.b.bin(BinOp::And, acc, ok);
-                    cursor += stride;
+                for op in ops {
+                    self.b.push(op);
                 }
                 Ok(Some(acc))
             }

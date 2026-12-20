@@ -31,7 +31,7 @@ impl Cx<'_> {
                 if members.len() > MAX_COMPREHENSION_BITS {
                     return Err("a set that exceeds the supported comprehension limit".to_string());
                 }
-                let ty = FiniteType::from_values(members).map_err(|e| e.to_string())?;
+                let ty = super::cmp_guard::checked_from_values(members)?;
                 (ty, members.clone())
             }
             Bound::Bits { ty, .. } | Bound::WordBits { ty, .. } => return Ok(Some(ty.clone())),
@@ -189,7 +189,7 @@ impl Cx<'_> {
         }
         let composite_ty = match &bound {
             Bound::Table { members } => {
-                let ty = FiniteType::from_values(members).map_err(|e| e.to_string())?;
+                let ty = super::cmp_guard::checked_from_values(members)?;
                 (ty.slots() > 1 || !scalar_kind(&ty)).then_some(ty)
             }
             Bound::Bits { ty, .. } | Bound::WordBits { ty, .. } => match ty.kind() {

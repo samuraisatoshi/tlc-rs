@@ -100,7 +100,7 @@ impl Cx<'_> {
         env: &Env,
         body: impl FnOnce(&mut Self, &Env, Reg) -> Res<()>,
     ) -> Res<()> {
-        let elem_ty = FiniteType::from_values(members).map_err(|e| e.to_string())?;
+        let elem_ty = super::cmp_guard::checked_from_values(members)?;
         let mut words = Vec::new();
         for member in members {
             words.extend(encode_all(&elem_ty, member)?);

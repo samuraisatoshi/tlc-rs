@@ -347,7 +347,7 @@ Init == s = {} /\ x = 0
 Step == IF x < 2
         THEN /\ x' = x + 1
              /\ UNCHANGED s
-        ELSE IF s = {x}
+        ELSE IF (s \cup {x}) = {}
              THEN /\ s' = s /\ x' = 2
              ELSE /\ s' = s /\ x' = 1
 Next == Step

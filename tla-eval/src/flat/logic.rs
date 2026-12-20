@@ -25,6 +25,7 @@ impl Cx<'_> {
         sets: bool,
         strict_a: bool,
         strict_b: bool,
+        reject_union_a: bool,
         reject_union_b: bool,
     ) -> Res<(Sv, Sv)> {
         let unwrap = |cx: &mut Self, sv: Sv| -> Res<Sv> {
@@ -39,7 +40,7 @@ impl Cx<'_> {
         if a_enum && !b_enum {
             let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
             if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
-                return Err("SUBSETEQ with union right operand is not compiled".to_string());
+                return Err("set operator with union right operand is not compiled".to_string());
             }
             let sb = unwrap(self, sb)?;
             let sb_has_subset = type_of(&sb).is_some_and(|t| super::cmp_check::contains_subset(&t));
@@ -50,12 +51,18 @@ impl Cx<'_> {
             };
             let sa =
                 self.with_lenient_set(sets && !strict_a, |cx| cx.val(a, env, want.as_ref()))?;
+            if reject_union_a && type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+                return Err("set operator with union left operand is not compiled".to_string());
+            }
             Ok((sa, sb))
         } else {
             let sa = self.with_lenient_set(false, |cx| cx.val(a, env, None))?;
+            if reject_union_a && type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
+                return Err("set operator with union left operand is not compiled".to_string());
+            }
             let sa = unwrap(self, sa)?;
             let sa_has_subset = type_of(&sa).is_some_and(|t| super::cmp_check::contains_subset(&t));
-            let want = if (!sets && !sa_has_subset) || (sets && (b_enum || !strict_b)) {
+            let want = if sets || !sa_has_subset {
                 type_of(&sa)
             } else {
                 None
@@ -63,7 +70,7 @@ impl Cx<'_> {
             let sb =
                 self.with_lenient_set(sets && !strict_b, |cx| cx.val(b, env, want.as_ref()))?;
             if reject_union_b && type_of(&sb).is_some_and(|t| matches!(t.kind(), Kind::Union(_))) {
-                return Err("SUBSETEQ with union right operand is not compiled".to_string());
+                return Err("set operator with union right operand is not compiled".to_string());
             }
             let sb = unwrap(self, sb)?;
             Ok((sa, sb))
@@ -71,7 +78,7 @@ impl Cx<'_> {
     }
 
     fn pair(&mut self, a: Nid, b: Nid, env: &Env, sets: bool) -> Res<(Sv, Sv)> {
-        self.pair_mode(a, b, env, sets, true, true, false)
+        self.pair_mode(a, b, env, sets, true, true, false, false)
     }
 
     fn flag(&mut self, truth: bool) -> Reg {
@@ -436,7 +443,7 @@ impl Cx<'_> {
         if let Some(reg) = self.subseteq_enum_lhs(a, b, env)? {
             return Ok(reg);
         }
-        let (sa, sb) = self.pair_mode(a, b, env, true, true, false, true)?;
+        let (sa, sb) = self.pair_mode(a, b, env, true, true, false, false, true)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_subseteq(&sa, &sb);
@@ -455,7 +462,16 @@ impl Cx<'_> {
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
         let strict_a = opcode != OPCODE_CAP;
         let strict_b = opcode == OPCODE_CUP;
-        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b, false)?;
+        let (sa, sb) = self.pair_mode(
+            a,
+            b,
+            env,
+            true,
+            strict_a,
+            strict_b,
+            matches!(opcode, OPCODE_CAP | OPCODE_CUP),
+            true,
+        )?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_op(opcode, &sa, &sb);

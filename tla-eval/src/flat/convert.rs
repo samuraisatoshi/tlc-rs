@@ -43,6 +43,7 @@ pub(super) fn members_equal(a: &[Value], b: &[Value]) -> Res<bool> {
         return Ok(false);
     }
     for (x, y) in a.iter().zip(b) {
+        super::cmp_check::values_comparable(x, y)?;
         if !x.equals(y).map_err(|e| e.message.clone())? {
             return Ok(false);
         }
@@ -155,6 +156,7 @@ pub(super) fn const_words(members: &[Value], value: &Value) -> Res<(Vec<u64>, bo
     for (bit, member) in members.iter().enumerate() {
         let mut present = false;
         for elem in &elems {
+            super::cmp_check::values_comparable(elem, member)?;
             if elem.equals(member).map_err(|e| e.message.clone())? {
                 present = true;
                 break;
@@ -175,6 +177,7 @@ pub(super) fn const_mask(members: &[Value], value: &Value) -> Res<(u64, bool)> {
     for (bit, member) in members.iter().enumerate() {
         let mut present = false;
         for elem in &elems {
+            super::cmp_check::values_comparable(elem, member)?;
             if elem.equals(member).map_err(|e| e.message.clone())? {
                 present = true;
                 break;

@@ -447,20 +447,35 @@ pub(super) fn join_ty(
         }
         return Err("a set union exceeds the supported bitset limit".to_string());
     }
-    if left.slots() != 1 || right.slots() != 1 {
-        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
-    }
-    match (left.kind(), right.kind()) {
-        (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => {
-            Ok(FiniteType::int(*a.min(c), *b.max(d)))
+    let allow_want = |w: &FiniteType| -> bool {
+        matches!(w.kind(), Kind::Union(_))
+            || (left.slots() == 1
+                && right.slots() == 1
+                && matches!(w.kind(), Kind::Enum(_))
+                && super::convert::plan(left, w).is_some()
+                && super::convert::plan(right, w).is_some())
+    };
+    if left.slots() == 1 && right.slots() == 1 {
+        match (left.kind(), right.kind()) {
+            (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => {
+                return Ok(FiniteType::int(*a.min(c), *b.max(d)));
+            }
+            (Kind::Enum(x), Kind::Enum(y)) => {
+                let mut elems = x.elems().to_vec();
+                elems.extend(y.elems().iter().cloned());
+                let universe =
+                    tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
+                return Ok(FiniteType::enumeration(universe));
+            }
+            _ => {}
         }
-        (Kind::Enum(x), Kind::Enum(y)) => {
-            let mut elems = x.elems().to_vec();
-            elems.extend(y.elems().iter().cloned());
-            let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
-            Ok(FiniteType::enumeration(universe))
-        }
-        _ if left.same_as(right) => Ok(left.clone()),
-        _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),
     }
+    if let Some(w) = want {
+        if allow_want(w) {
+            return Ok(w.clone());
+        }
+    }
+    Err(format!(
+        "cannot join incompatible branch types {left} and {right}"
+    ))
 }

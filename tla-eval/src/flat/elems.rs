@@ -52,6 +52,7 @@ fn leaves(ty: &FiniteType, at: usize, out: &mut Vec<Leaf>) -> Res<()> {
 
 pub(super) fn position_of(members: &[Value], value: &Value) -> Res<u64> {
     for (at, member) in members.iter().enumerate() {
+        super::cmp_check::values_comparable(member, value)?;
         if member.equals(value).map_err(|e| e.message.clone())? {
             return Ok(at as u64);
         }
@@ -78,9 +79,12 @@ impl Cx<'_> {
         else {
             return false;
         };
-        source
-            .iter()
-            .all(|member| target.iter().any(|t| matches!(t.equals(member), Ok(true))))
+        source.iter().all(|member| {
+            target.iter().any(|t| {
+                super::cmp_check::values_comparable(t, member).is_ok()
+                    && matches!(t.equals(member), Ok(true))
+            })
+        })
     }
 
     pub fn remap_mask(&mut self, mask: Reg, from: &FiniteType, to: &FiniteType) -> Res<Reg> {

@@ -353,39 +353,44 @@ impl Cx<'_> {
             self.push_if(cond, then_ops, else_ops);
             return Ok(Sv::Const(Value::set(Vec::new(), true)));
         }
-        if ty.slots() == 1 && super::cx::scalar_kind(&ty) {
-            let out = self.b.reg();
-            let mut then_ops = then_ops;
-            let mut else_ops = else_ops;
-            let (extra_then, ()) = self.capture_into(|cx| {
-                let reg = cx
-                    .reg_in(&then_sv, &ty)?
-                    .ok_or_else(|| "the value lies outside the target type".to_string())?;
-                cx.b.assign(out, reg);
-                Ok(())
-            })?;
-            then_ops.extend(extra_then);
-            let (extra_else, ()) = self.capture_into(|cx| {
-                let reg = cx
-                    .reg_in(&else_sv, &ty)?
-                    .ok_or_else(|| "the value lies outside the target type".to_string())?;
-                cx.b.assign(out, reg);
-                Ok(())
-            })?;
-            else_ops.extend(extra_else);
-            self.push_if(cond, then_ops, else_ops);
-            Ok(Sv::Reg(out, ty))
-        } else {
-            let dst = self.scratch_place(&ty);
-            let mut then_ops = then_ops;
-            let mut else_ops = else_ops;
-            let (extra_then, ()) = self.capture_into(|cx| cx.store_sv(&dst, &then_sv))?;
-            then_ops.extend(extra_then);
-            let (extra_else, ()) = self.capture_into(|cx| cx.store_sv(&dst, &else_sv))?;
-            else_ops.extend(extra_else);
-            self.push_if(cond, then_ops, else_ops);
-            Ok(Sv::Place(dst))
-        }
+        let saved_flags = std::mem::take(&mut self.flags);
+        let res = (|| -> Res<Sv> {
+            if ty.slots() == 1 && super::cx::scalar_kind(&ty) {
+                let out = self.b.reg();
+                let mut then_ops = then_ops;
+                let mut else_ops = else_ops;
+                let (extra_then, ()) = self.capture_into(|cx| {
+                    let reg = cx
+                        .reg_in(&then_sv, &ty)?
+                        .ok_or_else(|| "the value lies outside the target type".to_string())?;
+                    cx.b.assign(out, reg);
+                    Ok(())
+                })?;
+                then_ops.extend(extra_then);
+                let (extra_else, ()) = self.capture_into(|cx| {
+                    let reg = cx
+                        .reg_in(&else_sv, &ty)?
+                        .ok_or_else(|| "the value lies outside the target type".to_string())?;
+                    cx.b.assign(out, reg);
+                    Ok(())
+                })?;
+                else_ops.extend(extra_else);
+                self.push_if(cond, then_ops, else_ops);
+                Ok(Sv::Reg(out, ty))
+            } else {
+                let dst = self.scratch_place(&ty);
+                let mut then_ops = then_ops;
+                let mut else_ops = else_ops;
+                let (extra_then, ()) = self.capture_into(|cx| cx.store_sv(&dst, &then_sv))?;
+                then_ops.extend(extra_then);
+                let (extra_else, ()) = self.capture_into(|cx| cx.store_sv(&dst, &else_sv))?;
+                else_ops.extend(extra_else);
+                self.push_if(cond, then_ops, else_ops);
+                Ok(Sv::Place(dst))
+            }
+        })();
+        self.flags = saved_flags;
+        res
     }
 
     pub fn apply(&mut self, f: &Sv, a: &Sv) -> Res<Sv> {

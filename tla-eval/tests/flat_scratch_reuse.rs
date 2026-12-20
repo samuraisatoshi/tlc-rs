@@ -356,6 +356,9 @@ fn elevator_medium_and_large_fit_within_metal_caps() {
     let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../benchmark/tlaplus-examples/specifications/MultiCarElevator");
+    if !base.join("Elevator.tla").exists() {
+        return;
+    }
     for cfg_name in ["ElevatorSafetyMedium.cfg", "ElevatorSafetyLarge.cfg"] {
         *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let out = layout_probe(LayoutProbeRequest {

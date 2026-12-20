@@ -32,7 +32,7 @@ impl Cx<'_> {
                 let from =
                     type_of(other).ok_or_else(|| "internal: untyped subset source".to_string())?;
                 let (_, source) = Self::subset_members_any(&from)?;
-                if members_equal(&source, &target) {
+                if members_equal(&source, &target)? {
                     return match other {
                         Sv::Place(p) => {
                             self.b.copy(dst.addr(), p.addr(), dst.ty.slots() as u32);
@@ -45,7 +45,10 @@ impl Cx<'_> {
                         Sv::Const(_) => unreachable!(),
                     };
                 }
-                let table: Vec<u64> = source.iter().map(|v| position_of(&target, v)).collect();
+                let table: Vec<u64> = source
+                    .iter()
+                    .map(|v| position_of(&target, v))
+                    .collect::<Res<Vec<u64>>>()?;
                 let base = self.b.table(&table);
                 self.zeroed(dst, 0, dst.ty.slots());
                 let one = self.b.konst(1);
@@ -64,7 +67,10 @@ impl Cx<'_> {
     pub fn bitset_remap_to_reg(&mut self, src: &Place, to: &FiniteType, strict: bool) -> Res<Reg> {
         let (_, source) = Self::subset_members_any(&src.ty)?;
         let (_, target) = Self::subset_members_any(to)?;
-        let table: Vec<u64> = source.iter().map(|v| position_of(&target, v)).collect();
+        let table: Vec<u64> = source
+            .iter()
+            .map(|v| position_of(&target, v))
+            .collect::<Res<Vec<u64>>>()?;
         let base = self.b.table(&table);
         let out = self.b.konst(0);
         self.bitset_iter_bits(&Sv::Place(src.clone()), |cx, bit| {
@@ -304,7 +310,7 @@ impl Cx<'_> {
                 let tb = type_of(other_b).ok_or_else(|| "internal: untyped rhs".to_string())?;
                 let (_, members_a) = Self::subset_members_any(&ta)?;
                 let (_, members_b) = Self::subset_members_any(&tb)?;
-                if members_equal(&members_a, &members_b) {
+                if members_equal(&members_a, &members_b)? {
                     return self.with_scratch_scope(|cx| {
                         let pa = cx.bitset_materialize(other_a, &ta, false)?;
                         let pb = cx.bitset_materialize(other_b, &ta, false)?;
@@ -326,7 +332,7 @@ impl Cx<'_> {
         let table: Vec<u64> = members_a
             .iter()
             .map(|v| position_of(members_b, v))
-            .collect();
+            .collect::<Res<Vec<u64>>>()?;
         let base = self.b.table(&table);
         let ok = self.b.konst(1);
         let broke = self.b.konst(0);

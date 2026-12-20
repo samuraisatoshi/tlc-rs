@@ -44,16 +44,21 @@ impl Cx<'_> {
             }
         }
         let right = match other {
-            Sv::Const(value) => match encode_opt(&left.ty, value)? {
-                Some(words) => {
-                    let base = self.b.table(&words);
-                    Place::new(Region::Const, base, left.ty.clone())
+            Sv::Const(value) => {
+                if let tla_layout::Kind::Subset { members, .. } = left.ty.kind() {
+                    let (_, _) = super::convert::const_words(members, value)?;
                 }
-                None => {
-                    let outcome = self.b.konst(i64::from(negate));
-                    return Ok(Some(outcome));
+                match encode_opt(&left.ty, value)? {
+                    Some(words) => {
+                        let base = self.b.table(&words);
+                        Place::new(Region::Const, base, left.ty.clone())
+                    }
+                    None => {
+                        let outcome = self.b.konst(i64::from(negate));
+                        return Ok(Some(outcome));
+                    }
                 }
-            },
+            }
             Sv::Place(place) if place.ty.same_as(&left.ty) => place.clone(),
             Sv::Reg(..) | Sv::Place(_) if variants_of(&left.ty).is_some() => {
                 let tmp = self.scratch_place(&left.ty);

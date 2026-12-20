@@ -187,18 +187,94 @@ impl Cx<'_> {
         Ok(Sv::Reg(total, FiniteType::int(0, members.len() as i32)))
     }
 
-    pub fn bitset_enum(&mut self, args: &[Nid], env: &Env, ty: &FiniteType) -> Res<Sv> {
+    pub fn is_set_lit_node(&self, node: Nid) -> bool {
+        match &self.tool.sema.node(node).data {
+            tla_sema::graph::Data::Label(label) => self.is_set_lit_node(label.body),
+            tla_sema::graph::Data::OpAppl(appl) => matches!(
+                self.tool.op_code_of(appl.operator),
+                crate::opcode::OPCODE_SE | crate::opcode::OPCODE_SOA
+            ),
+            _ => false,
+        }
+    }
+
+    pub fn eval_set_arg(
+        &mut self,
+        node: Nid,
+        env: &Env,
+        want: Option<&FiniteType>,
+        strict: bool,
+    ) -> Res<Sv> {
+        if !strict {
+            match &self.tool.sema.node(node).data {
+                tla_sema::graph::Data::Label(label) => {
+                    return self.eval_set_arg(label.body, env, want, strict);
+                }
+                tla_sema::graph::Data::OpAppl(appl)
+                    if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SE =>
+                {
+                    return self.set_enum_mode(&appl.operands, env, want, false);
+                }
+                tla_sema::graph::Data::OpAppl(appl)
+                    if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SOA
+                        && appl.operands.len() == 1 =>
+                {
+                    return self.set_map_mode(node, env, want, false);
+                }
+                tla_sema::graph::Data::OpAppl(appl)
+                    if appl.operands.is_empty() && self.tool.op_code_of(appl.operator) == 0 =>
+                {
+                    if let Some((body, scope)) = env.lazy(appl.operator) {
+                        return self.eval_set_arg(body, &scope, want, false);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.val(node, env, want)
+    }
+
+    pub fn subseteq_enum_lhs(&mut self, enum_node: Nid, b: Nid, env: &Env) -> Res<Option<Reg>> {
+        let target = match &self.tool.sema.node(enum_node).data {
+            tla_sema::graph::Data::Label(label) => {
+                return self.subseteq_enum_lhs(label.body, b, env);
+            }
+            tla_sema::graph::Data::OpAppl(appl)
+                if self.tool.op_code_of(appl.operator) == crate::opcode::OPCODE_SE =>
+            {
+                appl.operands.clone()
+            }
+            _ => return Ok(None),
+        };
+        let mut all = self.b.konst(1);
+        for elem in target {
+            let sv = self.val(elem, env, None)?;
+            let hit = self.member_sv(&sv, b, env)?;
+            all = self.b.bin(BinOp::And, all, hit);
+        }
+        Ok(Some(all))
+    }
+
+    pub fn bitset_enum_mode(
+        &mut self,
+        args: &[Nid],
+        env: &Env,
+        ty: &FiniteType,
+        strict: bool,
+    ) -> Res<Sv> {
         let (_, members) = Self::subset_members_any(ty)?;
         let dst = self.scratch_place(ty);
         self.zeroed(&dst, 0, ty.slots());
+        let one = self.b.konst(1);
         for &arg in args {
             let element = self.val(arg, env, None)?;
             match self.bit_of(&element, &members)? {
-                Some(bit) => self.bitset_set_bit(&dst, bit)?,
-                None => {
-                    let always = self.b.konst(1);
-                    self.soft_violation(always);
+                Some(bit) if strict => self.bitset_set_bit(&dst, bit)?,
+                Some(bit) => self.bitset_set_bit_if(&dst, bit, one)?,
+                None if strict => {
+                    self.soft_violation(one);
                 }
+                None => {}
             }
         }
         Ok(Sv::Place(dst))

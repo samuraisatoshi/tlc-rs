@@ -24,7 +24,15 @@ impl Cx<'_> {
         }
     }
 
-    fn pair(&mut self, a: Nid, b: Nid, env: &Env, sets: bool) -> Res<(Sv, Sv)> {
+    fn pair_mode(
+        &mut self,
+        a: Nid,
+        b: Nid,
+        env: &Env,
+        sets: bool,
+        strict_a: bool,
+        strict_b: bool,
+    ) -> Res<(Sv, Sv)> {
         let unwrap = |cx: &mut Self, sv: Sv| -> Res<Sv> {
             if sets {
                 cx.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))
@@ -32,20 +40,42 @@ impl Cx<'_> {
                 Ok(sv)
             }
         };
-        if self.is_enum_node(a) && !self.is_enum_node(b) {
+        let a_lit = if sets {
+            self.is_set_lit_node(a)
+        } else {
+            self.is_enum_node(a)
+        };
+        let b_lit = if sets {
+            self.is_set_lit_node(b)
+        } else {
+            self.is_enum_node(b)
+        };
+        if a_lit && !b_lit {
             let sb = self.val(b, env, None)?;
             let sb = unwrap(self, sb)?;
             let want = type_of(&sb);
-            let sa = self.val(a, env, want.as_ref())?;
+            let sa = if sets {
+                self.eval_set_arg(a, env, want.as_ref(), strict_a)?
+            } else {
+                self.val(a, env, want.as_ref())?
+            };
             Ok((sa, sb))
         } else {
             let sa = self.val(a, env, None)?;
             let sa = unwrap(self, sa)?;
             let want = type_of(&sa);
-            let sb = self.val(b, env, want.as_ref())?;
+            let sb = if sets {
+                self.eval_set_arg(b, env, want.as_ref(), strict_b)?
+            } else {
+                self.val(b, env, want.as_ref())?
+            };
             let sb = unwrap(self, sb)?;
             Ok((sa, sb))
         }
+    }
+
+    fn pair(&mut self, a: Nid, b: Nid, env: &Env, sets: bool) -> Res<(Sv, Sv)> {
+        self.pair_mode(a, b, env, sets, true, true)
     }
 
     fn flag(&mut self, truth: bool) -> Reg {
@@ -69,6 +99,9 @@ impl Cx<'_> {
             }
             (Sv::Const(c), other) | (other, Sv::Const(c)) => {
                 let (reg, ty) = self.reg_of(other)?;
+                if let Kind::Subset { members, .. } = ty.kind() {
+                    let _ = super::convert::const_mask(members, c)?;
+                }
                 match encode_one(&ty, c)? {
                     Some(word) => {
                         let rhs = self.b.konst(word as i64);
@@ -96,6 +129,12 @@ impl Cx<'_> {
                 if let Some(conv) = plan(&tx, &ty) {
                     let moved = self.convert(rx, conv);
                     return Ok(self.b.bin(op, moved, ry));
+                }
+                if matches!(
+                    (tx.kind(), ty.kind()),
+                    (Kind::Subset { .. }, Kind::Subset { .. })
+                ) {
+                    return self.bitset_eq(x, y, negate);
                 }
                 Err("a comparison between values of unrelated types".to_string())
             }
@@ -394,7 +433,10 @@ impl Cx<'_> {
     }
 
     pub fn subseteq(&mut self, a: Nid, b: Nid, env: &Env) -> Res<Reg> {
-        let (sa, sb) = self.pair(a, b, env, true)?;
+        if let Some(reg) = self.subseteq_enum_lhs(a, b, env)? {
+            return Ok(reg);
+        }
+        let (sa, sb) = self.pair_mode(a, b, env, true, true, false)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_subseteq(&sa, &sb);
@@ -411,7 +453,9 @@ impl Cx<'_> {
     }
 
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
-        let (sa, sb) = self.pair(a, b, env, true)?;
+        let strict_a = opcode != OPCODE_CAP;
+        let strict_b = opcode == OPCODE_CUP;
+        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b)?;
         let ty = Self::reference_type(&sa, &sb)?;
         if Self::subset_needs_multiword(&sa, &sb, &ty) {
             return self.bitset_op(opcode, &sa, &sb);
@@ -429,6 +473,11 @@ impl Cx<'_> {
             }
             OPCODE_CAP => self.b.bin(BinOp::And, ma, mb),
             _ => {
+                if !ea {
+                    return Err(
+                        "a constant set holds elements outside the typed universe".to_string()
+                    );
+                }
                 let inverse = self.b.un(UnOp::BitNot, mb);
                 self.b.bin(BinOp::And, ma, inverse)
             }
@@ -436,25 +485,36 @@ impl Cx<'_> {
         Ok(Sv::Reg(reg, ty))
     }
 
-    pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
+    pub fn set_enum_mode(
+        &mut self,
+        args: &[Nid],
+        env: &Env,
+        want: Option<&FiniteType>,
+        strict: bool,
+    ) -> Res<Sv> {
         let ty = want.ok_or_else(|| "a set enumeration without a typed context".to_string())?;
         if ty.slots() > 1 {
-            return self.bitset_enum(args, env, ty);
+            return self.bitset_enum_mode(args, env, ty, strict);
         }
         let (_, members) = Self::subset_members(ty)?;
         let mut mask = self.b.konst(0);
         for &arg in args {
             let element = self.val(arg, env, None)?;
             let next = match self.bit_of(&element, &members)? {
-                Some(bit) => self.bit_set(mask, bit),
-                None => {
+                Some(bit) => self.bit_set_mode(mask, bit, strict),
+                None if strict => {
                     let always = self.b.konst(1);
                     self.soft_violation(always);
                     mask
                 }
+                None => mask,
             };
             mask = next;
         }
         Ok(Sv::Reg(mask, ty.clone()))
+    }
+
+    pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
+        self.set_enum_mode(args, env, want, true)
     }
 }

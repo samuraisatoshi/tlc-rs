@@ -50,11 +50,13 @@ fn leaves(ty: &FiniteType, at: usize, out: &mut Vec<Leaf>) -> Res<()> {
     Ok(())
 }
 
-pub(super) fn position_of(members: &[Value], value: &Value) -> u64 {
-    members
-        .iter()
-        .position(|member| member.equals(value).unwrap_or(false))
-        .map_or(ABSENT, |at| at as u64)
+pub(super) fn position_of(members: &[Value], value: &Value) -> Res<u64> {
+    for (at, member) in members.iter().enumerate() {
+        if member.equals(value).map_err(|e| e.message.clone())? {
+            return Ok(at as u64);
+        }
+    }
+    Ok(ABSENT)
 }
 
 impl Cx<'_> {
@@ -78,7 +80,7 @@ impl Cx<'_> {
         };
         source
             .iter()
-            .all(|member| target.iter().any(|t| t.equals(member).unwrap_or(false)))
+            .all(|member| target.iter().any(|t| matches!(t.equals(member), Ok(true))))
     }
 
     pub fn remap_mask(&mut self, mask: Reg, from: &FiniteType, to: &FiniteType) -> Res<Reg> {
@@ -87,7 +89,7 @@ impl Cx<'_> {
         let words: Vec<u64> = source
             .iter()
             .map(|value| position_of(&target, value))
-            .collect();
+            .collect::<Res<Vec<u64>>>()?;
         let base = self.b.table(&words);
         let out = self.b.reg();
         self.b.push(tla_flat::Op::Const { dst: out, value: 0 });
@@ -109,7 +111,7 @@ impl Cx<'_> {
     pub fn bit_of(&mut self, sx: &Sv, members: &[Value]) -> Res<Option<Reg>> {
         match sx {
             Sv::Const(value) => {
-                let at = position_of(members, value);
+                let at = position_of(members, value)?;
                 Ok((at != ABSENT).then(|| self.b.konst(at as i64)))
             }
             Sv::Place(place) if place.ty.slots() > 1 || !super::cx::scalar_kind(&place.ty) => {
@@ -124,21 +126,31 @@ impl Cx<'_> {
                             .elems()
                             .iter()
                             .map(|value| position_of(members, value))
-                            .collect::<Vec<u64>>(),
+                            .collect::<Res<Vec<u64>>>()?,
                     ),
-                    Kind::Bool => (
-                        reg,
-                        [false, true]
-                            .iter()
-                            .map(|flag| position_of(members, &Value::Bool(*flag)))
-                            .collect(),
-                    ),
+                    Kind::Bool => {
+                        let mut words = Vec::with_capacity(2);
+                        for flag in [false, true] {
+                            words.push(position_of(members, &Value::Bool(flag))?);
+                        }
+                        (reg, words)
+                    }
                     Kind::Int { low, high } => {
+                        let mut failure: Option<String> = None;
                         let Some(conv) = int_lookup(*low, *high, |number| {
-                            Some(position_of(members, &Value::Int(number)))
+                            Some(match position_of(members, &Value::Int(number)) {
+                                Ok(at) => at,
+                                Err(error) => {
+                                    failure = Some(error);
+                                    ABSENT
+                                }
+                            })
                         }) else {
                             return Err("an integer element over a range too wide".to_string());
                         };
+                        if let Some(reason) = failure {
+                            return Err(reason);
+                        }
                         let super::convert::Conv::Shifted(low, words) = conv else {
                             return Err("an integer element without a table".to_string());
                         };
@@ -161,8 +173,22 @@ impl Cx<'_> {
     }
 
     fn composite_bit(&mut self, place: &Place, members: &[Value]) -> Res<Option<Reg>> {
-        self.place_lookup(place, ABSENT, &mut |value| position_of(members, value))
-            .map(Some)
+        let mut failure: Option<String> = None;
+        let reg = self.place_lookup(
+            place,
+            ABSENT,
+            &mut |value| match position_of(members, value) {
+                Ok(at) => at,
+                Err(error) => {
+                    failure = Some(error);
+                    ABSENT
+                }
+            },
+        )?;
+        match failure {
+            Some(reason) => Err(reason),
+            None => Ok(Some(reg)),
+        }
     }
 
     pub fn composite_in(&mut self, place: &Place, set: &Value) -> Res<Reg> {
@@ -278,14 +304,16 @@ impl Cx<'_> {
         Ok(self.b.load(Addr::indexed(Region::Const, base, acc, 1)))
     }
 
-    pub fn bit_set(&mut self, mask: Reg, bit: Reg) -> Reg {
+    pub fn bit_set_mode(&mut self, mask: Reg, bit: Reg, strict: bool) -> Reg {
         let zero = self.b.konst(0);
         let limit = self.b.konst(64);
         let non_neg = self.b.bin(BinOp::Ge, bit, zero);
         let below = self.b.bin(BinOp::Lt, bit, limit);
         let inside = self.b.bin(BinOp::And, non_neg, below);
-        let absent = self.b.un(tla_flat::UnOp::Not, inside);
-        self.soft_violation(absent);
+        if strict {
+            let absent = self.b.un(tla_flat::UnOp::Not, inside);
+            self.soft_violation(absent);
+        }
         let low = self.b.konst(63);
         let safe = self.b.bin(BinOp::And, bit, low);
         let one = self.b.konst(1);
@@ -298,6 +326,10 @@ impl Cx<'_> {
             els: zero,
         });
         self.b.bin(BinOp::Or, mask, kept)
+    }
+
+    pub fn bit_set(&mut self, mask: Reg, bit: Reg) -> Reg {
+        self.bit_set_mode(mask, bit, true)
     }
 
     pub fn bit_test(&mut self, mask: Reg, bit: Reg) -> Reg {

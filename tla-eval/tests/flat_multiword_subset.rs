@@ -38,6 +38,7 @@ fn write_spec(tag: &str, name: &str, tla: &str, cfg: &str) -> (TempDir, PathBuf,
 
 fn probe_clean(tag: &str, name: &str, tla: &str, cfg: &str, max_states: usize) -> (u32, u32, u32) {
     let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let (_tmp, tla_path, cfg_path) = write_spec(tag, name, tla, cfg);
     let out = layout_probe(LayoutProbeRequest {
         tla: tla_path,
@@ -359,6 +360,7 @@ fn paxos_commit_compiles_and_matches_interpreter_sample() {
         return;
     }
     let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    *LAST_SHAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let out = layout_probe(LayoutProbeRequest {
         tla: tla_path,
         cfg: cfg_path,
@@ -372,17 +374,129 @@ fn paxos_commit_compiles_and_matches_interpreter_sample() {
         panic!("PaxosCommit did not check: {out:?}");
     };
     let report = flat.expect("flat report");
-    let (state_slots, scratch_slots, regs) = LAST_SHAPE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .expect("captured shape");
-    eprintln!("PaxosCommit: states={states} report={report:?} state={state_slots} scratch={scratch_slots} regs={regs}");
     assert!(report.compiled, "refusals: {:?}", report.refusals);
     assert!(report.diffs.is_empty(), "diffs: {:?}", report.diffs);
     assert!(report.compared > 0, "expected compared states");
     assert!(report.successors > 0, "expected compared successors");
     assert_eq!(report.holds, report.compared, "holds != compared");
+    let (state_slots, scratch_slots, regs) = LAST_SHAPE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .expect("captured shape");
+    eprintln!("PaxosCommit: states={states} report={report:?} state={state_slots} scratch={scratch_slots} regs={regs}");
     assert!(state_slots <= 128, "state_slots {state_slots} > 128");
     assert!(scratch_slots <= 512, "scratch_slots {scratch_slots} > 512");
     assert!(regs <= 16384, "regs {regs} > 16384");
+}
+
+fn compile_expect_refusal(tag: &str, name: &str, tla: &str) {
+    let _gate = tla_intern::exclusive();
+    let (_tmp, tla_path, cfg_path) = write_spec(tag, name, tla, MULTIWORD_CFG);
+    let source = tla_eval::spec::SpecSource {
+        spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+        root_name: name.to_string(),
+        config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+        standard_modules: None,
+    };
+    let tool = tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+        .expect("construct");
+    let layout = tool.infer_layout().layout.expect("layout");
+    assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
+}
+
+#[test]
+fn setdiff_const_oob_1word_and_union_cap_refuse() {
+    const DIFF64: &str = "---- MODULE Diff64Oob ----\nEXTENDS Integers, FiniteSets\nVARIABLES s, c\nTypeOK == s \\in SUBSET (0..63) /\\ c \\in 0..10\nInit == s = {} /\\ c = 0\nNext == s' = s /\\ c' = Cardinality({0, 999} \\ s)\nSpec == Init /\\ [][Next]_<<s, c>>\n====\n";
+    const INCOMP_EQ: &str = "---- MODULE IncompEq ----\nEXTENDS Integers\nVARIABLES s, b\nTypeOK == s \\in SUBSET (0..143) /\\ b \\in BOOLEAN\nInit == s = {0} /\\ b = FALSE\nNext == s' = s /\\ b' = (s # 42)\nSpec == Init /\\ [][Next]_<<s, b>>\n====\n";
+    const INCOMP_SUB: &str = "---- MODULE IncompSub ----\nEXTENDS Integers\nVARIABLES s, b\nTypeOK == s \\in SUBSET (0..143) /\\ b \\in BOOLEAN\nInit == s = {0} /\\ b = FALSE\nNext == s' = s /\\ b' = ({\"hello\"} \\subseteq s)\nSpec == Init /\\ [][Next]_<<s, b>>\n====\n";
+    const UNION_CAP: &str = "---- MODULE UnionCap ----\nEXTENDS Integers\nVARIABLES a, b, ok\nTypeOK == a \\in SUBSET (0..2999) /\\ b \\in SUBSET (3000..5999) /\\ ok \\in BOOLEAN\nInit == a = {0} /\\ b = {3000} /\\ ok = FALSE\nNext == a' = a /\\ b' = b /\\ ok' = (3000 \\in (a \\cup b))\nSpec == Init /\\ [][Next]_<<a, b, ok>>\n====\n";
+    compile_expect_refusal("diff64", "Diff64Oob", DIFF64);
+    compile_expect_refusal("incomp_eq", "IncompEq", INCOMP_EQ);
+    compile_expect_refusal("incomp_sub", "IncompSub", INCOMP_SUB);
+    compile_expect_refusal("union_cap", "UnionCap", UNION_CAP);
+}
+
+#[test]
+fn nonstrict_cap_diff_and_subseteq_enum_match_interpreter() {
+    const SPEC: &str = r#"---- MODULE NonStrictOps ----
+EXTENDS Integers, FiniteSets
+VARIABLES mid, x, ok
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ x \in {0, 63, 128} /\ ok \in BOOLEAN
+Init == mid = {63, 64, 128} /\ x = 0 /\ ok = TRUE
+Next ==
+    /\ mid' = mid \ {x}
+    /\ x' = IF x = 0 THEN 63 ELSE IF x = 63 THEN 128 ELSE 0
+    /\ ok' = (((mid \cap {x}) = {}) = (x = 0) /\ ({x} \subseteq mid) = (x # 0) /\ (({x} \cap mid) = {}) = (x = 0))
+Spec == Init /\ [][Next]_<<mid, x, ok>>
+====
+"#;
+    let _ = probe_clean("nonstrict", "NonStrictOps", SPEC, MULTIWORD_CFG, 16);
+}
+
+#[test]
+fn boundary_64_65_520_words_and_1word_cross_eq() {
+    const SPEC: &str = r#"---- MODULE MultiwordBounds ----
+EXTENDS Integers, FiniteSets
+VARIABLES s64, s65, s520, a, b, ok
+TypeOK ==
+    /\ s64 \in SUBSET (0..63)
+    /\ s65 \in SUBSET (0..64)
+    /\ s520 \in SUBSET (0..519)
+    /\ a \in SUBSET {1, 2, 3}
+    /\ b \in SUBSET {2, 3, 4}
+    /\ ok \in BOOLEAN
+Init == s64 = {0, 63} /\ s65 = {0, 63, 64} /\ s520 = {0, 64, 519} /\ a = {2, 3} /\ b = {2, 3} /\ ok = TRUE
+Next ==
+    /\ s64' = s64 \cup {1}
+    /\ s65' = {y \in s65 \cup {64} : y >= 0}
+    /\ s520' = (s520 \cup {255}) \ {64}
+    /\ a' = a
+    /\ b' = b
+    /\ ok' = (a = b /\ Cardinality(s520') = 3 /\ s520' \subseteq (s520 \cup {255}) /\ s520' \in SUBSET (0..519))
+Spec == Init /\ [][Next]_<<s64, s65, s520, a, b, ok>>
+====
+"#;
+    let _ = probe_clean("bounds", "MultiwordBounds", SPEC, MULTIWORD_CFG, 16);
+}
+
+#[test]
+fn interval_index_1048576_does_not_collide_with_absent() {
+    const SPEC: &str = r#"---- MODULE AbsentInterval ----
+EXTENDS Integers
+VARIABLES f, k, v
+TypeOK == f \in [0..1048576 -> BOOLEAN] /\ k \in {0, 1048576} /\ v \in BOOLEAN
+Init == f = [i \in 0..1048576 |-> i = 1048576] /\ k = 0 /\ v = FALSE
+Next == f' = f /\ k' = 1048576 /\ v' = f[k']
+Spec == Init /\ [][Next]_<<f, k, v>>
+====
+"#;
+    let _gate = tla_intern::exclusive();
+    let (_tmp, tla_path, cfg_path) =
+        write_spec("absent_idx", "AbsentInterval", SPEC, MULTIWORD_CFG);
+    let source = tla_eval::spec::SpecSource {
+        spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+        root_name: "AbsentInterval".to_string(),
+        config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+        standard_modules: None,
+    };
+    let tool = tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+        .expect("construct");
+    let layout = tool.infer_layout().layout;
+    if let Some(layout) = layout {
+        if let Ok(compiled) = tool.compile_flat(&layout) {
+            let mut engine = Reference::new(compiled);
+            let mut state = vec![0u64; layout.slots()];
+            for var in layout.vars() {
+                if var.ty.slots() > 1 {
+                    state[var.offset + 1_048_576] = 1;
+                }
+            }
+            let mut out = Vec::new();
+            let mut parents = Vec::new();
+            engine
+                .expand_level(&state, &mut out, &mut parents)
+                .expect("index 1048576 must not trap");
+        }
+    }
 }

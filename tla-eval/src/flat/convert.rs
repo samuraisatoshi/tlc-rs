@@ -5,7 +5,7 @@ use tla_value::Value;
 
 use super::value::Res;
 
-pub(super) const ABSENT: u64 = 1 << 20;
+pub(super) const ABSENT: u64 = 1 << 40;
 pub(super) const MAX_FLAT_SUBSET_BITS: usize = 65536;
 pub(super) const MAX_COMPREHENSION_BITS: usize = 4096;
 const MAX_TABLE: i64 = 65536;
@@ -38,8 +38,16 @@ pub(super) fn total(conv: &Conv) -> bool {
     }
 }
 
-pub(super) fn members_equal(a: &[Value], b: &[Value]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.equals(y).unwrap_or(false))
+pub(super) fn members_equal(a: &[Value], b: &[Value]) -> Res<bool> {
+    if a.len() != b.len() {
+        return Ok(false);
+    }
+    for (x, y) in a.iter().zip(b) {
+        if !x.equals(y).map_err(|e| e.message.clone())? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 pub(super) fn plan(from: &FiniteType, to: &FiniteType) -> Option<Conv> {
@@ -74,7 +82,7 @@ pub(super) fn plan(from: &FiniteType, to: &FiniteType) -> Option<Conv> {
             }
         }
         (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) => {
-            members_equal(a, b).then_some(Conv::Id)
+            members_equal(a, b).ok().filter(|&eq| eq).map(|_| Conv::Id)
         }
         _ => None,
     }
@@ -145,9 +153,13 @@ pub(super) fn const_words(members: &[Value], value: &Value) -> Res<(Vec<u64>, bo
     let mut words = vec![0u64; members.len().div_ceil(64)];
     let mut hits = 0usize;
     for (bit, member) in members.iter().enumerate() {
-        let present = elems
-            .iter()
-            .any(|elem| elem.equals(member).unwrap_or(false));
+        let mut present = false;
+        for elem in &elems {
+            if elem.equals(member).map_err(|e| e.message.clone())? {
+                present = true;
+                break;
+            }
+        }
         if present {
             words[bit / 64] |= 1u64 << (bit % 64);
             hits += 1;
@@ -161,9 +173,13 @@ pub(super) fn const_mask(members: &[Value], value: &Value) -> Res<(u64, bool)> {
     let mut mask = 0u64;
     let mut hits = 0usize;
     for (bit, member) in members.iter().enumerate() {
-        let present = elems
-            .iter()
-            .any(|elem| elem.equals(member).unwrap_or(false));
+        let mut present = false;
+        for elem in &elems {
+            if elem.equals(member).map_err(|e| e.message.clone())? {
+                present = true;
+                break;
+            }
+        }
         if present {
             mask |= 1u64 << bit;
             hits += 1;

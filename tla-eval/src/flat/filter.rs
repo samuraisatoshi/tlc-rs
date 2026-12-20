@@ -85,6 +85,16 @@ impl Cx<'_> {
     }
 
     pub fn set_map(&mut self, node: Nid, env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
+        self.set_map_mode(node, env, want, true)
+    }
+
+    pub fn set_map_mode(
+        &mut self,
+        node: Nid,
+        env: &Env,
+        want: Option<&FiniteType>,
+        strict: bool,
+    ) -> Res<Sv> {
         let (sym, range, body) = self.single(node)?;
         let bound = self.bound_of(range, env)?;
         let natural;
@@ -99,15 +109,17 @@ impl Cx<'_> {
         if ty.slots() > 1 {
             let dst = self.scratch_place(ty);
             self.zeroed(&dst, 0, ty.slots());
+            let one = self.b.konst(1);
             self.looped(&bound, sym, env, |cx, inner, _| {
                 let element = cx.val(body, inner, None)?;
                 match cx.bit_of(&element, &members)? {
-                    Some(bit) => cx.bitset_set_bit(&dst, bit),
-                    None => {
-                        let always = cx.b.konst(1);
-                        cx.soft_violation(always);
+                    Some(bit) if strict => cx.bitset_set_bit(&dst, bit),
+                    Some(bit) => cx.bitset_set_bit_if(&dst, bit, one),
+                    None if strict => {
+                        cx.soft_violation(one);
                         Ok(())
                     }
+                    None => Ok(()),
                 }
             })?;
             return Ok(Sv::Place(dst));
@@ -116,12 +128,13 @@ impl Cx<'_> {
         self.looped(&bound, sym, env, |cx, inner, _| {
             let element = cx.val(body, inner, None)?;
             let merged = match cx.bit_of(&element, &members)? {
-                Some(bit) => cx.bit_set(out, bit),
-                None => {
+                Some(bit) => cx.bit_set_mode(out, bit, strict),
+                None if strict => {
                     let always = cx.b.konst(1);
                     cx.soft_violation(always);
                     out
                 }
+                None => out,
             };
             cx.b.assign(out, merged);
             Ok(())

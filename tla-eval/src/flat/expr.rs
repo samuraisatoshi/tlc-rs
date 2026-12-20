@@ -488,7 +488,9 @@ pub(super) fn join_ty(
             let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
             return FiniteType::subset(elem, merged).map_err(|error| error.to_string());
         }
-        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
+        return want
+            .cloned()
+            .ok_or_else(|| "a set union exceeds the supported bitset limit".to_string());
     }
     if left.slots() != 1 || right.slots() != 1 {
         return Ok(want.cloned().unwrap_or_else(|| left.clone()));

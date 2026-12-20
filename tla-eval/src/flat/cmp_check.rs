@@ -433,3 +433,49 @@ pub(super) fn check_elems_comparable(elems: &[Sv]) -> Res<()> {
     }
     Ok(())
 }
+
+fn check_slice_self_comparable(items: &[Value]) -> Res<()> {
+    let samples = slice_samples(items);
+    for i in 0..samples.len() {
+        for j in (i + 1)..samples.len() {
+            values_comparable(&samples[i], &samples[j])?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_type_self_comparable(ty: &FiniteType) -> Res<()> {
+    match ty.kind() {
+        Kind::Bool | Kind::Int { .. } => Ok(()),
+        Kind::Enum(u) => check_slice_self_comparable(u.elems()),
+        Kind::Subset { elem, members } => {
+            validate_type_self_comparable(elem)?;
+            check_slice_self_comparable(members)
+        }
+        Kind::Record(fields) => {
+            for field in fields {
+                validate_type_self_comparable(&field.ty)?;
+            }
+            Ok(())
+        }
+        Kind::Tuple(elems) => {
+            for elem in elems {
+                validate_type_self_comparable(elem)?;
+            }
+            Ok(())
+        }
+        Kind::Seq { elem, .. } => validate_type_self_comparable(elem),
+        Kind::Fcn { domain, range } => {
+            if let Domain::Keys(u) = domain {
+                check_slice_self_comparable(u.elems())?;
+            }
+            validate_type_self_comparable(range)
+        }
+        Kind::Union(variants) => {
+            for variant in variants {
+                validate_type_self_comparable(variant)?;
+            }
+            Ok(())
+        }
+    }
+}

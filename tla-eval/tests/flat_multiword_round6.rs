@@ -131,3 +131,90 @@ Spec == Init /\ [][Next]_<<s, u, ok>>
         "R6EmptySetOpUnion must refuse"
     );
 }
+
+#[test]
+fn round7_asymmetric_join_and_incomparable_layout_refuse() {
+    const JOIN_ASYM_SUBSET: &str = r#"---- MODULE R7JoinAsymSubset ----
+EXTENDS Integers
+VARIABLES s, c1, c2, ok
+TypeOK == s \in SUBSET ((0..64) \X {1}) /\ c1 \in BOOLEAN /\ c2 \in BOOLEAN /\ ok \in BOOLEAN
+Init == s = { <<0, 1>> } /\ c1 = TRUE /\ c2 = FALSE /\ ok = TRUE
+Next == s' = s /\ c1' = c1 /\ c2' = c2 /\ ok' = ((IF c1 THEN {"abc"} ELSE s) = (IF c2 THEN {"abc"} ELSE s))
+Spec == Init /\ [][Next]_<<s, c1, c2, ok>>
+====
+"#;
+    const TYPED_MODEL_JOIN: &str = r#"---- MODULE R7TypedModelJoin ----
+EXTENDS Integers
+CONSTANTS A, B
+VARIABLES x, c, ok
+TypeOK == x \in {A} /\ c \in BOOLEAN /\ ok \in BOOLEAN
+Init == x = A /\ c = FALSE /\ ok = TRUE
+Next == x' = x /\ c' = c /\ ok' = ((IF c THEN B ELSE x) = B)
+Spec == Init /\ [][Next]_<<x, c, ok>>
+====
+"#;
+    const SELF_INCOMP_SPEC: &str = r#"---- MODULE R7SelfIncompLayout ----
+EXTENDS Integers
+VARIABLES s, ok
+Init == s = { <<0, 1>> } /\ ok = TRUE
+Next == s' = s /\ ok' = (s = s)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    compile_expect_err("r7_join_asym_subset", "R7JoinAsymSubset", JOIN_ASYM_SUBSET);
+    let _gate = tla_intern::exclusive();
+    {
+        let cfg = "CONSTANT A = a_1\nCONSTANT B = b_1\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r7_typed_model_join",
+            "R7TypedModelJoin",
+            TYPED_MODEL_JOIN,
+            cfg,
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R7TypedModelJoin".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R7TypedModelJoin must refuse"
+        );
+    }
+    {
+        let (_tmp, tla_path, cfg_path) = write_spec(
+            "r7_self_incomp",
+            "R7SelfIncompLayout",
+            SELF_INCOMP_SPEC,
+            "SPECIFICATION Spec\n",
+        );
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: "R7SelfIncompLayout".to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let tup = tla_value::Value::tuple(vec![tla_value::Value::Int(0), tla_value::Value::Int(1)]);
+        let s_val = tla_value::Value::Str(tla_intern::intern("abc"));
+        let members = vec![tup, s_val];
+        let elem_ty = tla_layout::FiniteType::from_values(&members).expect("elem_ty");
+        let bad_sub = tla_layout::FiniteType::subset(elem_ty, members).expect("bad_sub");
+        let layout = tla_layout::StateLayout::new(vec![
+            (tla_intern::intern("s"), bad_sub),
+            (tla_intern::intern("ok"), tla_layout::FiniteType::bool()),
+        ])
+        .expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R7SelfIncompLayout must refuse"
+        );
+    }
+}

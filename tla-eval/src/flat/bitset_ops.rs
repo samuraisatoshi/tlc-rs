@@ -426,6 +426,7 @@ pub(super) fn join_ty(
     if let (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) =
         (left.kind(), right.kind())
     {
+        super::cmp_check::types_comparable(left, right)?;
         let mut merged = a.as_ref().clone();
         merged.extend(b.iter().cloned());
         let merged = tla_layout::enumerate(&tla_value::Value::set(merged, false))
@@ -453,7 +454,9 @@ pub(super) fn join_ty(
                 && right.slots() == 1
                 && matches!(w.kind(), Kind::Enum(_))
                 && super::convert::plan(left, w).is_some()
-                && super::convert::plan(right, w).is_some())
+                && super::convert::plan(right, w).is_some()
+                && super::cmp_check::types_comparable(left, right).is_ok()
+                && super::cmp_check::types_comparable(w, w).is_ok())
     };
     if left.slots() == 1 && right.slots() == 1 {
         match (left.kind(), right.kind()) {
@@ -461,6 +464,7 @@ pub(super) fn join_ty(
                 return Ok(FiniteType::int(*a.min(c), *b.max(d)));
             }
             (Kind::Enum(x), Kind::Enum(y)) => {
+                super::cmp_check::types_comparable(left, right)?;
                 let mut elems = x.elems().to_vec();
                 elems.extend(y.elems().iter().cloned());
                 let universe =

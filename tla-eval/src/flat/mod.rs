@@ -58,6 +58,11 @@ impl ToolInner {
                 "the layout and the specification disagree on the variables",
             )]);
         }
+        for var in layout.vars() {
+            if let Err(reason) = cmp_check::validate_type_self_comparable(&var.ty) {
+                return Err(vec![refuse("layout", reason)]);
+            }
+        }
         let substituted = crate::tool::collect_substituted_ops(&self.sema);
         let slots = layout.slots() as u32;
         let mut refusals = Vec::new();

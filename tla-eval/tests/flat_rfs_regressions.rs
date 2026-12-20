@@ -346,3 +346,109 @@ Spec == Init /\ [][Next]_<<x, y>>
     assert!(report.compiled, "ModRecFcnReg: {:?}", report.refusals);
     assert!(report.diffs.is_empty(), "ModRecFcnReg: {:?}", report.diffs);
 }
+
+#[test]
+fn n01_set_pred_hull_does_not_short_circuit_membership() {
+    let spec = r#"---- MODULE SetPredHullReg ----
+EXTENDS Integers, FiniteSets
+VARIABLES s, ok
+Pairs == {t \in SUBSET (1..4) : Cardinality(t) = 2}
+TypeOK == s \in SUBSET (1..4) /\ ok \in BOOLEAN
+Init == s = {} /\ ok = FALSE
+Next == s' = s /\ ok' = (s \in Pairs)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    check_inline_or_refused(
+        "n01",
+        "SetPredHullReg",
+        spec,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+        0,
+    );
+}
+
+#[test]
+fn n02_join_ty_keeps_subset_members_sorted() {
+    let spec = r#"---- MODULE JoinSortReg ----
+EXTENDS Integers
+VARIABLES a, b, ok
+TypeOK == a \in SUBSET {1} /\ b \in SUBSET {2, 3} /\ ok \in BOOLEAN
+Init == a = {1} /\ b = {3} /\ ok = FALSE
+Next == a' = a /\ b' = b /\ ok' = ((IF FALSE THEN b ELSE a) = {1})
+Spec == Init /\ [][Next]_<<a, b, ok>>
+====
+"#;
+    let _guard = SHAPE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (_tmp, tla_path, cfg_path) = write_spec(
+        "n02",
+        "JoinSortReg",
+        spec,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+    );
+    let out = layout_probe(LayoutProbeRequest {
+        tla: tla_path,
+        cfg: cfg_path,
+        max_states: 16,
+        learn: 0,
+        flat: true,
+        engine: Some(capture_engine),
+        bench: 0,
+    });
+    let LayoutProbe::Checked { flat, .. } = out else {
+        panic!("JoinSortReg did not check: {out:?}");
+    };
+    let report = flat.expect("flat report");
+    assert!(report.compiled, "JoinSortReg: {:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "JoinSortReg: {:?}", report.diffs);
+}
+
+#[test]
+fn n03_rfs_does_not_seed_narrow_subset_from_caller_want() {
+    let spec = r#"---- MODULE RfsNarrowSeedReg ----
+EXTENDS Integers
+VARIABLES k, s
+TypeOK == k \in 1..3 /\ s \in SUBSET {1, 2}
+Init == k = 3 /\ s = {1}
+Next ==
+    LET F[i \in 0..1] ==
+            IF i = 0 THEN {k} ELSE IF 3 \in F[0] THEN {1} ELSE {2}
+    IN /\ k' = k
+       /\ \/ (s' = (IF s = F[1] THEN {1} ELSE {2}) /\ s' = {1})
+          \/ s' = {2}
+Spec == Init /\ [][Next]_<<k, s>>
+====
+"#;
+    check_inline_or_refused(
+        "n03",
+        "RfsNarrowSeedReg",
+        spec,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+        0,
+    );
+}
+
+#[test]
+fn n04_cap_with_huge_set1_fails_closed_without_oom() {
+    let _gate = tla_intern::exclusive();
+    let spec = r#"---- MODULE CapHugeReg ----
+EXTENDS Integers
+VARIABLES s, ok
+Big == {t \in ((SUBSET (1..30)) \cap {{1}}) : TRUE}
+TypeOK == s \in SUBSET (1..2) /\ ok \in BOOLEAN
+Init == s = {} /\ ok = FALSE
+Next == s' = {1} /\ ok' = (s' \in Big)
+Spec == Init /\ [][Next]_<<s, ok>>
+====
+"#;
+    let (_tmp, compiled) = compile_direct(
+        "n04",
+        "CapHugeReg",
+        spec,
+        "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+    );
+    assert!(
+        compiled.is_err(),
+        "Cap with huge enumerable set1 must refuse"
+    );
+}

@@ -492,14 +492,9 @@ pub(super) fn join_ty(
         }
         (Kind::Subset { members: a, .. }, Kind::Subset { members: b, .. }) => {
             let mut merged = a.as_ref().clone();
-            for value in b.iter() {
-                if !merged
-                    .iter()
-                    .any(|known| known.equals(value).unwrap_or(false))
-                {
-                    merged.push(value.clone());
-                }
-            }
+            merged.extend(b.iter().cloned());
+            let merged = tla_layout::enumerate(&Value::set(merged, false))
+                .map_err(|error| error.to_string())?;
             if merged.len() <= 64 {
                 let elem = FiniteType::from_values(&merged).map_err(|error| error.to_string())?;
                 FiniteType::subset(elem, merged).map_err(|error| error.to_string())

@@ -20,7 +20,7 @@ pub(super) fn bounded_set_size(value: &Value, budget: usize) -> Option<usize> {
         Value::Set(set) => (set.raw_len() <= budget).then_some(set.raw_len()),
         Value::Interval(interval) => {
             let count = (i64::from(interval.high) - i64::from(interval.low) + 1).max(0);
-            (count as usize <= budget).then_some(count as usize)
+            usize::try_from(count).ok().filter(|&n| n <= budget)
         }
         Value::Cup(cup) => {
             let a = bounded_set_size(&cup.set1, budget)?;
@@ -29,7 +29,11 @@ pub(super) fn bounded_set_size(value: &Value, budget: usize) -> Option<usize> {
         }
         Value::Diff(diff) => bounded_set_size(&diff.set1, budget),
         Value::Cap(cap) => {
-            bounded_set_size(&cap.set1, budget).or_else(|| bounded_set_size(&cap.set2, budget))
+            if cap.set1.is_enumerable() {
+                bounded_set_size(&cap.set1, budget)
+            } else {
+                bounded_set_size(&cap.set2, budget)
+            }
         }
         Value::Subset(subset) => {
             let n = bounded_set_size(&subset.set, 12)?;

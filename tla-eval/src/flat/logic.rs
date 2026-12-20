@@ -247,12 +247,37 @@ impl Cx<'_> {
         }
     }
 
+    fn is_exact_carrier(set: &Value) -> bool {
+        match set {
+            Value::Interval(_) => true,
+            Value::Subset(subset) => Self::is_exact_carrier(&subset.set),
+            Value::SetOfFcns(fcns) => {
+                Self::is_exact_carrier(&fcns.domain) && Self::is_exact_carrier(&fcns.range)
+            }
+            Value::SetOfRcds(rcds) => rcds.values.iter().all(Self::is_exact_carrier),
+            Value::SetOfTuples(tuples) => tuples.sets.iter().all(Self::is_exact_carrier),
+            Value::Set(listed) => {
+                let Ok(elems) = listed.normalized_elems() else {
+                    return false;
+                };
+                match elems.first() {
+                    Some(Value::Bool(_)) => elems.iter().all(|e| matches!(e, Value::Bool(_))),
+                    Some(Value::Str(_)) | Some(Value::Model(_)) => elems
+                        .iter()
+                        .all(|e| matches!(e, Value::Str(_) | Value::Model(_))),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
     fn member_const(&mut self, sx: &Sv, set: &Value) -> Res<Reg> {
         if let Sv::Const(value) = sx {
             let hit = set.member(value).map_err(|e| e.message.clone())?;
             return Ok(self.flag(hit));
         }
-        if super::fold::safe_for_from_set(set) {
+        if Self::is_exact_carrier(set) && super::fold::safe_for_from_set(set) {
             if let (Some(ty), Ok(from)) = (type_of(sx), FiniteType::from_set(set)) {
                 if from.same_as(&ty) {
                     return Ok(self.flag(true));

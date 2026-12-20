@@ -223,10 +223,10 @@ impl Cx<'_> {
         let target_sv = self.val(arg, caller_env, arg_want.as_ref())?;
         let target_idx = self.rfs_index(&domain, &target_sv)?;
         let seeded_ty = want
-            .filter(|ty| ty.slots() == 1 && scalar_kind(ty))
-            .map(|ty| match ty.kind() {
-                Kind::Int { .. } => FiniteType::int(i32::MIN, i32::MAX),
-                _ => ty.clone(),
+            .and_then(|ty| match ty.kind() {
+                Kind::Bool => Some(FiniteType::bool()),
+                Kind::Int { .. } => Some(FiniteType::int(i32::MIN, i32::MAX)),
+                _ => None,
             })
             .or_else(|| self.probe_rfs_val_ty(body, def_env, fname));
         self.with_scratch_scope(|cx| {

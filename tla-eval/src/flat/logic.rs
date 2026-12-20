@@ -31,7 +31,7 @@ impl Cx<'_> {
     ) -> Res<(Sv, Sv)> {
         let unwrap = |cx: &mut Self, sv: Sv| -> Res<Sv> {
             if sets {
-                cx.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))
+                cx.pick(&sv, super::unions::is_set_variant)
             } else {
                 Ok(sv)
             }
@@ -190,7 +190,7 @@ impl Cx<'_> {
         if let Sv::Const(set_val) = &ss {
             return self.member_const(sx, set_val);
         }
-        let ss = self.pick(&ss, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+        let ss = self.pick(&ss, super::unions::is_set_variant)?;
         if let Sv::Place(place) = &ss {
             if place.ty.slots() > 1 {
                 return self.bitset_member_sv(sx, place);

@@ -129,7 +129,7 @@ impl Cx<'_> {
             } else {
                 None
             };
-        let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+        let sv = self.pick(&sv, super::unions::is_set_variant)?;
         if let Sv::Place(place) = &sv {
             if place.ty.slots() > 1 {
                 Self::subset_members_any(&place.ty)?;

@@ -417,9 +417,11 @@ Spec == Init /\ [][Next]_<<s, u, ok>>
         let layout = tool.infer_layout().layout.expect("inferred layout");
         assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
     }
-    let sub_zero =
-        tla_layout::FiniteType::subset(tla_layout::FiniteType::int(0, 0), vec![tla_value::Value::Int(0)])
-            .expect("sub");
+    let sub_zero = tla_layout::FiniteType::subset(
+        tla_layout::FiniteType::int(0, 0),
+        vec![tla_value::Value::Int(0)],
+    )
+    .expect("sub");
     let nil_ty = tla_layout::FiniteType::enumeration(
         tla_layout::Universe::new(vec![tla_value::Value::Str(tla_intern::intern("nil"))])
             .expect("nil_u"),

@@ -320,7 +320,7 @@ impl<'a> Cx<'a> {
             Sv::Const(Value::Bool(flag)) => Ok(self.b.konst(i64::from(*flag))),
             Sv::Const(_) => Err("a non-boolean constant used as a condition".to_string()),
             other => {
-                let other = self.pick(other, |ty| matches!(ty.kind(), Kind::Bool))?;
+                let other = self.pick(other, super::unions::is_bool_variant)?;
                 let (reg, ty) = self.reg_of(&other)?;
                 if let Kind::Enum(universe) = ty.kind() {
                     let words: Vec<u64> = universe

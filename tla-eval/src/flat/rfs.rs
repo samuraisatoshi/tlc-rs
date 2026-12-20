@@ -19,7 +19,12 @@ impl Cx<'_> {
         if let Data::OpAppl(appl) = &self.tool.sema.node(range).data {
             if self.tool.op_code_of(appl.operator) == OPCODE_SUBSET && appl.operands.len() == 1 {
                 let sv = self.val(appl.operands[0], def_env, None)?;
-                let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+                if self.is_unnarrowed_union(&sv) {
+                    return Err(
+                        "recursive function SUBSET domain over a union is not compiled".to_string(),
+                    );
+                }
+                let sv = self.pick(&sv, super::unions::is_set_variant)?;
                 let (mask, ty) = self.reg_of(&sv)?;
                 let (_, members) = Self::subset_members(&ty)?;
                 if members.len() > MAX_RFS_SUBSET_BITS {

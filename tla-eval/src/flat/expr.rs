@@ -449,12 +449,9 @@ impl Cx<'_> {
                 .map(Index::Static)
                 .ok_or_else(|| "a constant argument outside the function domain".to_string()),
             other => {
-                let other = match domain {
-                    Domain::Keys(_) => self.pick(other, |ty| matches!(ty.kind(), Kind::Enum(_)))?,
-                    Domain::Interval { .. } => {
-                        self.pick(other, |ty| matches!(ty.kind(), Kind::Int { .. }))?
-                    }
-                };
+                let other = self.pick(other, |ty| {
+                    super::unions::domain_accepts_variant(domain, ty)
+                })?;
                 let (reg, ty) = self.reg_of(&other)?;
                 match (domain, ty.kind()) {
                     (Domain::Interval { low, high }, Kind::Int { low: lo, high: hi }) => {

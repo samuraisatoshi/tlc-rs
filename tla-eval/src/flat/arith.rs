@@ -114,7 +114,7 @@ impl Cx<'_> {
                     let value = set.size().map_err(|e| e.message.clone())?;
                     return Ok(Some(Sv::Const(Value::Int(value))));
                 }
-                let sv = self.pick(&sv, |ty| matches!(ty.kind(), Kind::Subset { .. }))?;
+                let sv = self.pick(&sv, super::unions::is_set_variant)?;
                 if let Sv::Place(place) = &sv {
                     if place.ty.slots() > 1 {
                         return self.bitset_cardinality(place).map(Some);
@@ -164,7 +164,7 @@ impl Cx<'_> {
                 high: i64::from(*number),
             });
         }
-        let sv = self.pick(sv, |ty| matches!(ty.kind(), Kind::Int { .. }))?;
+        let sv = self.pick(sv, super::unions::is_int_variant)?;
         let (reg, ty) = self.reg_of(&sv)?;
         if let Kind::Enum(universe) = ty.kind() {
             let numbers: Option<Vec<i32>> = universe

@@ -19,12 +19,7 @@ fn write_spec(tag: &str, name: &str, tla: &str, cfg: &str) -> (TempDir, PathBuf,
     (TempDir(dir), tla_path, cfg_path)
 }
 
-fn construct_tool(
-    tag: &str,
-    name: &str,
-    tla: &str,
-    cfg: &str,
-) -> (TempDir, tla_eval::tool::Tool) {
+fn construct_tool(tag: &str, name: &str, tla: &str, cfg: &str) -> (TempDir, tla_eval::tool::Tool) {
     let (tmp, tla_path, cfg_path) = write_spec(tag, name, tla, cfg);
     let source = tla_eval::spec::SpecSource {
         spec_dir: tla_path.parent().expect("dir").to_path_buf(),
@@ -186,6 +181,159 @@ Spec == Init /\ [][Next]_<<f, ok>>
         assert!(
             tool.compile_flat(&layout).is_err(),
             "R10EncodeFcnDomainAsym must refuse"
+        );
+    }
+}
+
+#[test]
+fn round11_seq_str_spurious_trap_and_nested_union_overlap_refuse() {
+    const SEQ_RCD: &str = r#"---- MODULE R11UnionSeqRecordSpuriousTrap ----
+EXTENDS Integers
+VARIABLES u, step, ok
+Init == u = <<>> /\ step = 0 /\ ok = TRUE
+Next ==
+    \/ /\ step = 0 /\ u' = <<0, 1>> /\ step' = 1 /\ ok' = (u # [a |-> 0])
+    \/ /\ step = 1 /\ u' = [a |-> 0] /\ step' = 2 /\ ok' = (u # [a |-> 0])
+    \/ /\ step = 2 /\ UNCHANGED <<u, step>> /\ ok' = (u = [a |-> 0])
+Spec == Init /\ [][Next]_<<u, step, ok>>
+====
+"#;
+    const STR_TUP: &str = r#"---- MODULE R11UnionStrLenTupleSpuriousTrap ----
+EXTENDS Integers
+VARIABLES u, step, ok
+TypeOK == u \in { "ab", "a", <<0, 1>> } /\ step \in 0..1 /\ ok \in BOOLEAN
+Init == u = "a" /\ step = 0 /\ ok = TRUE
+Next ==
+    \/ /\ step = 0 /\ u' = <<0, 1>> /\ step' = 1 /\ ok' = (<<0, 1>> # u)
+    \/ /\ step = 1 /\ UNCHANGED <<u, step>> /\ ok' = (<<0, 1>> = u)
+Spec == Init /\ [][Next]_<<u, step, ok>>
+====
+"#;
+    const NESTED_OVERLAP: &str = r#"---- MODULE R11NestedUnionVariantOverlap ----
+VARIABLES u, v, step, ok
+Init == u = 0 /\ v = 0 /\ step = 0 /\ ok = TRUE
+Next ==
+    \/ /\ step = 0 /\ u' = v /\ v' = v /\ step' = 1 /\ ok' = TRUE
+    \/ /\ step = 1 /\ UNCHANGED <<u, v, step>> /\ ok' = (u = 0)
+Spec == Init /\ [][Next]_<<u, v, step, ok>>
+====
+"#;
+    let _gate = tla_intern::exclusive();
+    {
+        let (_tmp, tool) = construct_tool(
+            "r11_seq_rcd",
+            "R11UnionSeqRecordSpuriousTrap",
+            SEQ_RCD,
+            "SPECIFICATION Spec\n",
+        );
+        let seq_ty = tla_layout::FiniteType::seq(tla_layout::FiniteType::int(0, 1), 2).expect("s");
+        let rcd_ty = tla_layout::FiniteType::record(vec![tla_layout::Field {
+            name: tla_intern::intern("a"),
+            ty: tla_layout::FiniteType::int(0, 0),
+        }])
+        .expect("r");
+        let u_ty = tla_layout::FiniteType::union(vec![seq_ty, rcd_ty]).expect("u");
+        let u_tok = tla_intern::intern("u");
+        let step_tok = tla_intern::intern("step");
+        let vars = tool
+            .variable_toks()
+            .into_iter()
+            .map(|tok| {
+                if tok == u_tok {
+                    (tok, u_ty.clone())
+                } else if tok == step_tok {
+                    (tok, tla_layout::FiniteType::int(0, 2))
+                } else {
+                    (tok, tla_layout::FiniteType::bool())
+                }
+            })
+            .collect();
+        let layout = tla_layout::StateLayout::new(vars).expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R11UnionSeqRecordSpuriousTrap must refuse"
+        );
+    }
+    {
+        let (_tmp, tool) = construct_tool(
+            "r11_str_tup",
+            "R11UnionStrLenTupleSpuriousTrap",
+            STR_TUP,
+            "SPECIFICATION Spec\nINVARIANT TypeOK\n",
+        );
+        if let Some(layout) = tool.infer_layout().layout {
+            assert!(
+                tool.compile_flat(&layout).is_err(),
+                "R11UnionStrLenTupleSpuriousTrap inferred layout must refuse"
+            );
+        }
+        let str_ty = tla_layout::FiniteType::enumeration(
+            tla_layout::Universe::new(vec![
+                tla_value::Value::Str(tla_intern::intern("ab")),
+                tla_value::Value::Str(tla_intern::intern("a")),
+            ])
+            .expect("str_u"),
+        );
+        let tup_ty = tla_layout::FiniteType::tuple(vec![
+            tla_layout::FiniteType::int(0, 0),
+            tla_layout::FiniteType::int(1, 1),
+        ])
+        .expect("tup");
+        let u_ty = tla_layout::FiniteType::union(vec![str_ty, tup_ty]).expect("u");
+        let u_tok = tla_intern::intern("u");
+        let step_tok = tla_intern::intern("step");
+        let vars = tool
+            .variable_toks()
+            .into_iter()
+            .map(|tok| {
+                if tok == u_tok {
+                    (tok, u_ty.clone())
+                } else if tok == step_tok {
+                    (tok, tla_layout::FiniteType::int(0, 1))
+                } else {
+                    (tok, tla_layout::FiniteType::bool())
+                }
+            })
+            .collect();
+        let layout = tla_layout::StateLayout::new(vars).expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R11UnionStrLenTupleSpuriousTrap must refuse"
+        );
+    }
+    {
+        let (_tmp, tool) = construct_tool(
+            "r11_nested_overlap",
+            "R11NestedUnionVariantOverlap",
+            NESTED_OVERLAP,
+            "SPECIFICATION Spec\n",
+        );
+        let i0 = tla_layout::FiniteType::int(0, 0);
+        let i1 = tla_layout::FiniteType::int(1, 1);
+        let inner = tla_layout::FiniteType::union(vec![i1, i0.clone()]).expect("inner");
+        let outer = tla_layout::FiniteType::union(vec![i0, inner.clone()]).expect("outer");
+        let u_tok = tla_intern::intern("u");
+        let v_tok = tla_intern::intern("v");
+        let step_tok = tla_intern::intern("step");
+        let vars = tool
+            .variable_toks()
+            .into_iter()
+            .map(|tok| {
+                if tok == u_tok {
+                    (tok, outer.clone())
+                } else if tok == v_tok {
+                    (tok, inner.clone())
+                } else if tok == step_tok {
+                    (tok, tla_layout::FiniteType::int(0, 1))
+                } else {
+                    (tok, tla_layout::FiniteType::bool())
+                }
+            })
+            .collect();
+        let layout = tla_layout::StateLayout::new(vars).expect("layout");
+        assert!(
+            tool.compile_flat(&layout).is_err(),
+            "R11NestedUnionVariantOverlap must refuse"
         );
     }
 }

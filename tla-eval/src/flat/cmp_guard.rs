@@ -25,6 +25,8 @@ fn domain_is_one_to_n(domain: &Domain, n: usize) -> bool {
 
 fn variants_may_overlap(a: &FiniteType, b: &FiniteType) -> bool {
     match (a.kind(), b.kind()) {
+        (Kind::Union(va), _) => va.iter().any(|v| variants_may_overlap(v, b)),
+        (_, Kind::Union(vb)) => vb.iter().any(|v| variants_may_overlap(a, v)),
         (Kind::Subset { .. }, Kind::Subset { .. })
         | (Kind::Bool, Kind::Bool)
         | (Kind::Seq { .. }, Kind::Seq { .. }) => true,
@@ -50,10 +52,14 @@ fn variants_may_overlap(a: &FiniteType, b: &FiniteType) -> bool {
                 )
             })
         }
-        (Kind::Enum(u), Kind::Record(_)) | (Kind::Record(_), Kind::Enum(u)) => u
-            .elems()
-            .iter()
-            .any(|e| matches!(e, Value::Record(_) | Value::Fcn(_))),
+        (Kind::Enum(u), Kind::Record(fields)) | (Kind::Record(fields), Kind::Enum(u)) => {
+            u.elems().iter().any(|e| {
+                matches!(e, Value::Record(_) | Value::Fcn(_))
+                    || (fields.is_empty()
+                        && (matches!(e, Value::Tuple(t) if t.elems.is_empty())
+                            || matches!(e, Value::Str(s) if tla_intern::text_of(*s).as_deref() == Some(""))))
+            })
+        }
         (Kind::Enum(u), Kind::Subset { .. }) | (Kind::Subset { .. }, Kind::Enum(u)) => {
             u.elems().iter().any(is_set_value)
         }
@@ -67,6 +73,12 @@ fn variants_may_overlap(a: &FiniteType, b: &FiniteType) -> bool {
                     .iter()
                     .enumerate()
                     .all(|(i, f)| matches!(domain.key_at(i), Value::Str(t) if t == f.name))
+        }
+        (Kind::Record(fields), Kind::Tuple(tup)) | (Kind::Tuple(tup), Kind::Record(fields)) => {
+            fields.is_empty() && tup.is_empty()
+        }
+        (Kind::Record(fields), Kind::Seq { .. }) | (Kind::Seq { .. }, Kind::Record(fields)) => {
+            fields.is_empty()
         }
         (Kind::Tuple(ta), Kind::Tuple(tb)) => ta.len() == tb.len(),
         (Kind::Seq { cap, .. }, Kind::Tuple(tup)) | (Kind::Tuple(tup), Kind::Seq { cap, .. }) => {
@@ -123,13 +135,11 @@ fn type_family(ty: &FiniteType) -> Option<u8> {
         Kind::Bool => Some(0),
         Kind::Int { .. } => Some(1),
         Kind::Subset { .. } => Some(2),
-        Kind::Record(_) => Some(3),
-        Kind::Tuple(_) | Kind::Seq { .. } => Some(4),
-        Kind::Fcn { .. } => Some(5),
+        Kind::Record(_) | Kind::Tuple(_) | Kind::Seq { .. } | Kind::Fcn { .. } => Some(3),
         Kind::Enum(u)
             if !u.elems().is_empty() && u.elems().iter().all(|v| matches!(v, Value::Str(_))) =>
         {
-            Some(6)
+            Some(3)
         }
         _ => None,
     }
@@ -140,10 +150,7 @@ fn value_family(value: &Value) -> Option<u8> {
         Value::Bool(_) => Some(0),
         Value::Int(_) => Some(1),
         v if is_set_value(v) => Some(2),
-        Value::Record(_) => Some(3),
-        Value::Tuple(_) => Some(4),
-        Value::Fcn(_) => Some(5),
-        Value::Str(_) => Some(6),
+        Value::Record(_) | Value::Tuple(_) | Value::Fcn(_) | Value::Str(_) => Some(3),
         _ => None,
     }
 }

@@ -26,6 +26,8 @@ fn class(kind: &Kind) -> u8 {
 
 fn overlaps(a: &FiniteType, b: &FiniteType) -> bool {
     match (a.kind(), b.kind()) {
+        (Kind::Union(va), _) => va.iter().any(|v| overlaps(v, b)),
+        (_, Kind::Union(vb)) => vb.iter().any(|v| overlaps(a, v)),
         (Kind::Bool, Kind::Bool) => true,
         (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => a <= d && c <= b,
         (Kind::Enum(x), Kind::Enum(y)) => x.elems().iter().any(|v| y.index_of(v).is_some()),

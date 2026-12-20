@@ -85,16 +85,30 @@ impl Cx<'_> {
     }
 
     pub fn set_map(&mut self, node: Nid, env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let strict = !self.lenient_set;
+        let lenient = self.lenient_set;
+        let strict = !lenient;
         let (sym, range, body) = self.single(node)?;
         let bound = self.with_lenient_set(false, |cx| cx.bound_of(range, env))?;
         let natural;
-        let ty = match want {
-            Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) => ty,
-            _ => {
-                natural =
-                    self.with_lenient_set(false, |cx| cx.probe_set_type(&bound, sym, body, env))?;
-                &natural
+        let ty = if lenient {
+            match want {
+                Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) => ty,
+                _ => {
+                    natural = self
+                        .with_lenient_set(false, |cx| cx.probe_set_type(&bound, sym, body, env))?;
+                    &natural
+                }
+            }
+        } else {
+            match self.with_lenient_set(false, |cx| cx.probe_set_type(&bound, sym, body, env)) {
+                Ok(found) => {
+                    natural = found;
+                    &natural
+                }
+                Err(err) => match want {
+                    Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) => ty,
+                    _ => return Err(err),
+                },
             }
         };
         let (_, members) = Self::subset_members_any(ty)?;

@@ -1,8 +1,9 @@
 use tla_flat::{Addr, BinOp, Op, Region, UnOp};
 
-use super::convert::{canonical_words, const_words, encode_opt};
+use super::convert::{const_words, domain_matches, encode_opt};
 use super::cx::Cx;
 use super::seqs::seq_shape;
+use super::set_lit::{domain_key_sample, type_samples};
 use super::unions::variants_of;
 use super::value::{Place, Res, Sv};
 use tla_layout::{Domain, FiniteType, Kind};
@@ -18,8 +19,9 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
             Ok(())
         }
         Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => {
-            let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
-            let _ = rep.equals(value).map_err(|e| e.message.clone())?;
+            for sample in type_samples(ty)? {
+                let _ = sample.equals(value).map_err(|e| e.message.clone())?;
+            }
             Ok(())
         }
         Kind::Record(fields) => match value {
@@ -35,11 +37,7 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
                 }
                 Ok(())
             }
-            _ => {
-                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
-                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
-                Ok(())
-            }
+            _ => Err("incomparable or cross-form record constant".to_string()),
         },
         Kind::Tuple(elems) => match value {
             Value::Tuple(tup) => {
@@ -51,16 +49,18 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
                 }
                 Ok(())
             }
-            _ => {
-                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
-                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
-                Ok(())
-            }
+            _ => Err("incomparable or cross-form tuple constant".to_string()),
         },
         Kind::Fcn { domain, range } => match value {
             Value::Fcn(fcn) => {
-                let dom_val = Value::set(fcn.domain_vec(), false);
-                if !super::convert::domain_matches(domain, &dom_val) {
+                let dom_vec = fcn.domain_vec();
+                if let Some(sample_key) = domain_key_sample(domain) {
+                    for key in &dom_vec {
+                        let _ = sample_key.equals(key).map_err(|e| e.message.clone())?;
+                    }
+                }
+                let dom_val = Value::set(dom_vec, false);
+                if !domain_matches(domain, &dom_val) {
                     return Ok(());
                 }
                 for i in 0..domain.len() {
@@ -74,12 +74,7 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
                 }
                 Ok(())
             }
-            Value::Record(_) | Value::Tuple(_) => Ok(()),
-            _ => {
-                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
-                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
-                Ok(())
-            }
+            _ => Err("incomparable or cross-form function constant".to_string()),
         },
         Kind::Seq { elem, .. } => match value {
             Value::Tuple(tup) => {
@@ -88,12 +83,7 @@ pub(super) fn const_comparable(ty: &FiniteType, value: &Value) -> Res<()> {
                 }
                 Ok(())
             }
-            Value::Fcn(_) | Value::Record(_) => Ok(()),
-            _ => {
-                let rep = ty.decode(&canonical_words(ty)).map_err(|e| e.to_string())?;
-                let _ = rep.equals(value).map_err(|e| e.message.clone())?;
-                Ok(())
-            }
+            _ => Err("incomparable or cross-form sequence constant".to_string()),
         },
         Kind::Union(variants) => {
             for variant in variants {

@@ -332,6 +332,10 @@ impl Cx<'_> {
         let (then_ops, then_sv) = self.capture_into(|cx| cx.val(args[1], env, want))?;
         let (else_ops, else_sv) = self.capture_into(|cx| cx.val(args[2], env, want))?;
         let ty = Self::join_types(want, &then_sv, &else_sv)?;
+        if ty.slots() == 0 && matches!(ty.kind(), Kind::Subset { .. }) {
+            self.push_if(cond, then_ops, else_ops);
+            return Ok(Sv::Const(Value::set(Vec::new(), true)));
+        }
         if ty.slots() == 1 && super::cx::scalar_kind(&ty) {
             let out = self.b.reg();
             let mut then_ops = then_ops;

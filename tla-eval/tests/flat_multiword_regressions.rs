@@ -234,3 +234,90 @@ fn empty_subseteq_oob_traps_at_runtime() {
         "empty subseteq must still evaluate RHS and trap on f[2]"
     );
 }
+
+#[test]
+fn round3_equal_ite_empty_and_wrappers_match_interpreter() {
+    const SPEC: &str = r#"---- MODULE Round3Parity ----
+EXTENDS Integers, FiniteSets
+VARIABLES s, mid, x, c, ok
+SMod == {x}
+Wrap(v) == {v}
+MidU == 60..130
+TypeOK == s \in SUBSET {0, 1} /\ mid \in SUBSET MidU /\ x \in {0, 63} /\ c \in BOOLEAN /\ ok \in BOOLEAN
+Init == s = {0, 1} /\ mid = {63, 64, 128} /\ x = 0 /\ c = TRUE /\ ok = TRUE
+Next ==
+    /\ s' = s
+    /\ mid' = mid
+    /\ x' = IF x = 0 THEN 63 ELSE 0
+    /\ c' = ~c
+    /\ ok' = ((mid # {y * 100 : y \in s}) /\ (mid # {x}) /\ (Cardinality(mid \cup (IF c THEN {y * 100 : y \in s} ELSE {})) = IF c THEN 5 ELSE 3) /\ (((IF c THEN {x} ELSE {}) \subseteq mid) = (IF c THEN x # 0 ELSE TRUE)) /\ (((IF c THEN {} ELSE {}) \cup s) = s) /\ (Cardinality(IF c THEN {} ELSE {}) = 0) /\ ((((LET S == {x} IN S) \cap mid) = {}) = (x = 0)) /\ ((Wrap(x) \subseteq mid) = (x # 0)) /\ (((Wrap(x) \cap mid) = {}) = (x = 0)) /\ (((SMod \cap mid) = {}) = (x = 0)))
+Spec == Init /\ [][Next]_<<s, mid, x, c, ok>>
+====
+"#;
+    probe_clean("r3_parity", "Round3Parity", SPEC, 16);
+}
+
+#[test]
+fn round3_invalid_subset_and_cross_form_constants_refuse() {
+    const EMPTY_NONSET: &str = "---- MODULE EmptyNonSet ----\nEXTENDS Integers\nVARIABLES k, ok\nTypeOK == k \\in 0..2 /\\ ok \\in BOOLEAN\nInit == k = 0 /\\ ok = TRUE\nNext == k' = k /\\ ok' = ({} \\subseteq k)\nSpec == Init /\\ [][Next]_<<k, ok>>\n====\n";
+    const NIL_HET: &str = "---- MODULE NilHet ----\nEXTENDS Integers\nCONSTANT Nil\nVARIABLES x, ok\nTypeOK == x \\in 0..2 /\\ ok \\in BOOLEAN\nInit == x = 0 /\\ ok = TRUE\nNext == x' = x /\\ ok' = ({Nil, x, \"hello\"} \\subseteq {})\nSpec == Init /\\ [][Next]_<<x, ok>>\n====\n";
+    const ENUM_HET: &str = "---- MODULE EnumHet ----\nEXTENDS Integers\nCONSTANT Nil\nVARIABLES u, ok\nTypeOK == u \\in {Nil, 0} /\\ ok \\in BOOLEAN\nInit == u = 0 /\\ ok = TRUE\nNext == u' = u /\\ ok' = ({u, \"hello\"} \\subseteq {})\nSpec == Init /\\ [][Next]_<<u, ok>>\n====\n";
+    const SUB_HET: &str = "---- MODULE SubHet ----\nEXTENDS Integers\nVARIABLES s, ok\nTypeOK == s \\in SUBSET (0..10) /\\ ok \\in BOOLEAN\nInit == s = {0} /\\ ok = TRUE\nNext == s' = s /\\ ok' = ({s, {\"hello\"}} \\subseteq {})\nSpec == Init /\\ [][Next]_<<s, ok>>\n====\n";
+    const FCN_TUP: &str = "---- MODULE FcnTup ----\nEXTENDS Integers\nVARIABLES f, ok\nTypeOK == f \\in [1..2 -> SUBSET (0..143)] /\\ ok \\in BOOLEAN\nInit == f = [i \\in 1..2 |-> {0}] /\\ ok = TRUE\nNext == f' = f /\\ ok' = (f # <<42, 42>>)\nSpec == Init /\\ [][Next]_<<f, ok>>\n====\n";
+    const FCN_RCD: &str = "---- MODULE FcnRcd ----\nEXTENDS Integers\nVARIABLES f, ok\nTypeOK == f \\in [{\"a\", \"b\"} -> SUBSET (0..143)] /\\ ok \\in BOOLEAN\nInit == f = [k \\in {\"a\", \"b\"} |-> {0}] /\\ ok = TRUE\nNext == f' = f /\\ ok' = (f # [a |-> 42, b |-> 42])\nSpec == Init /\\ [][Next]_<<f, ok>>\n====\n";
+    const FCN_DOM: &str = "---- MODULE FcnDom ----\nEXTENDS Integers\nVARIABLES f, ok\nTypeOK == f \\in [1..2 -> SUBSET (0..143)] /\\ ok \\in BOOLEAN\nInit == f = [i \\in 1..2 |-> {0}] /\\ ok = TRUE\nNext == f' = f /\\ ok' = (f # [k \\in {\"a\", \"b\"} |-> {0}])\nSpec == Init /\\ [][Next]_<<f, ok>>\n====\n";
+    const SEQ_FCN: &str = "---- MODULE SeqFcn ----\nEXTENDS Integers, Sequences\nVARIABLES s, ok\nInit == s = <<{0}>> /\\ ok = TRUE\nNext == s' = s /\\ ok' = (s # [i \\in 1..1 |-> 42])\nSpec == Init /\\ [][Next]_<<s, ok>>\n====\n";
+    const SEQ_STR: &str = "---- MODULE SeqStr ----\nEXTENDS Integers, Sequences\nVARIABLES s, ok\nInit == s = <<{0}>> /\\ ok = TRUE\nNext == s' = s /\\ ok' = (s # \"a\")\nSpec == Init /\\ [][Next]_<<s, ok>>\n====\n";
+    compile_expect_err("r3_empty_nonset", "EmptyNonSet", EMPTY_NONSET);
+    compile_expect_err("r3_sub_het", "SubHet", SUB_HET);
+    compile_expect_err("r3_fcn_tup", "FcnTup", FCN_TUP);
+    compile_expect_err("r3_fcn_rcd", "FcnRcd", FCN_RCD);
+    compile_expect_err("r3_fcn_dom", "FcnDom", FCN_DOM);
+    for (tag, name, tla) in [
+        ("r3_seq_fcn", "SeqFcn", SEQ_FCN),
+        ("r3_seq_str", "SeqStr", SEQ_STR),
+    ] {
+        let _gate = tla_intern::exclusive();
+        let (_tmp, tla_path, cfg_path) = write_spec(tag, name, tla, "SPECIFICATION Spec\n");
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: name.to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let sub_ty = tla_layout::FiniteType::subset(
+            tla_layout::FiniteType::int(0, 143),
+            (0..=143).map(tla_value::Value::Int).collect(),
+        )
+        .expect("sub_ty");
+        let seq_ty = tla_layout::FiniteType::seq(sub_ty, 2).expect("seq_ty");
+        let layout = tla_layout::StateLayout::new(vec![
+            (tla_intern::intern("s"), seq_ty),
+            (tla_intern::intern("ok"), tla_layout::FiniteType::bool()),
+        ])
+        .expect("layout");
+        assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
+    }
+    for (tag, name, tla) in [
+        ("r3_nil_het", "NilHet", NIL_HET),
+        ("r3_enum_het", "EnumHet", ENUM_HET),
+    ] {
+        let _gate = tla_intern::exclusive();
+        let cfg = "CONSTANT Nil = Nil\nSPECIFICATION Spec\nINVARIANT TypeOK\n";
+        let (_tmp, tla_path, cfg_path) = write_spec(tag, name, tla, cfg);
+        let source = tla_eval::spec::SpecSource {
+            spec_dir: tla_path.parent().expect("dir").to_path_buf(),
+            root_name: name.to_string(),
+            config_text: std::fs::read_to_string(&cfg_path).expect("read cfg"),
+            standard_modules: None,
+        };
+        let tool =
+            tla_eval::spec::construct(&source, tla_value::Fp64::from_index(0).expect("fp64"))
+                .expect("construct");
+        let layout = tool.infer_layout().layout.expect("layout");
+        assert!(tool.compile_flat(&layout).is_err(), "{name} must refuse");
+    }
+}

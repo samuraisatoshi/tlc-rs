@@ -410,6 +410,16 @@ pub(super) fn join_ty(
     left: &FiniteType,
     right: &FiniteType,
 ) -> Res<FiniteType> {
+    if matches!(left.kind(), Kind::Subset { members, .. } if members.is_empty())
+        && matches!(right.kind(), Kind::Subset { members, .. } if members.is_empty())
+    {
+        if let Some(w) = want {
+            if matches!(w.kind(), Kind::Subset { .. }) && w.slots() >= 1 {
+                return Ok(w.clone());
+            }
+        }
+        return Ok(left.clone());
+    }
     if left.same_as(right) {
         return Ok(left.clone());
     }

@@ -33,8 +33,8 @@ impl Cx<'_> {
                 Ok(sv)
             }
         };
-        let a_enum = self.is_enum_node_env(a, env, 0);
-        let b_enum = self.is_enum_node_env(b, env, 0);
+        let a_enum = self.is_enum_node_env(a, env)?;
+        let b_enum = self.is_enum_node_env(b, env)?;
         if a_enum && !b_enum {
             let sb = self.with_lenient_set(false, |cx| cx.val(b, env, None))?;
             let sb = unwrap(self, sb)?;
@@ -45,7 +45,9 @@ impl Cx<'_> {
         } else {
             let sa = self.with_lenient_set(false, |cx| cx.val(a, env, None))?;
             let sa = unwrap(self, sa)?;
-            let want = if !sets || b_enum || !strict_b {
+            let sa_is_subset =
+                type_of(&sa).is_some_and(|t| matches!(t.kind(), Kind::Subset { .. }));
+            let want = if (!sets && !sa_is_subset) || b_enum || (sets && !strict_b) {
                 type_of(&sa)
             } else {
                 None
@@ -66,6 +68,9 @@ impl Cx<'_> {
     }
 
     pub fn equal(&mut self, a: Nid, b: Nid, env: &Env, negate: bool) -> Res<Reg> {
+        if let Some(reg) = self.equal_enum_side(a, b, env, negate)? {
+            return Ok(reg);
+        }
         let (sa, sb) = self.pair(a, b, env, false)?;
         self.eq_sv(&sa, &sb, negate)
     }

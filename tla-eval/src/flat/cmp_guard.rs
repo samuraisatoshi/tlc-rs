@@ -1,7 +1,9 @@
 use tla_layout::{enumerate, Domain, FiniteType, Kind};
 use tla_value::Value;
 
-use super::cmp_check::{fcn_normalized_kv, slice_samples, values_comparable};
+use super::cmp_check::{
+    fcn_normalized_kv, slice_samples, type_samples, types_comparable, values_comparable,
+};
 use super::convert::const_words;
 use super::set_lit::is_set_value;
 use super::value::Res;
@@ -14,6 +16,170 @@ pub(super) fn check_slice_self_comparable(items: &[Value]) -> Res<()> {
         }
     }
     Ok(())
+}
+
+fn domain_is_one_to_n(domain: &Domain, n: usize) -> bool {
+    domain.len() == n
+        && (0..n).all(|i| matches!(domain.key_at(i), Value::Int(v) if v == (i + 1) as i32))
+}
+
+fn variants_may_overlap(a: &FiniteType, b: &FiniteType) -> bool {
+    match (a.kind(), b.kind()) {
+        (Kind::Subset { .. }, Kind::Subset { .. })
+        | (Kind::Bool, Kind::Bool)
+        | (Kind::Seq { .. }, Kind::Seq { .. }) => true,
+        (Kind::Int { low: x, high: y }, Kind::Int { low: p, high: q }) => x <= q && p <= y,
+        (Kind::Enum(x), Kind::Enum(y)) => x.elems().iter().any(|vx| {
+            y.elems()
+                .iter()
+                .any(|vy| matches!(vx.equals(vy), Ok(true)) || matches!(vy.equals(vx), Ok(true)))
+        }),
+        (Kind::Enum(u), Kind::Int { low, high }) | (Kind::Int { low, high }, Kind::Enum(u)) => u
+            .elems()
+            .iter()
+            .any(|v| matches!(v, Value::Int(n) if n >= low && n <= high)),
+        (Kind::Enum(u), Kind::Bool) | (Kind::Bool, Kind::Enum(u)) => {
+            u.elems().iter().any(|v| matches!(v, Value::Bool(_)))
+        }
+        (Kind::Enum(u), Kind::Tuple(_) | Kind::Seq { .. } | Kind::Fcn { .. })
+        | (Kind::Tuple(_) | Kind::Seq { .. } | Kind::Fcn { .. }, Kind::Enum(u)) => {
+            u.elems().iter().any(|e| {
+                matches!(
+                    e,
+                    Value::Str(_) | Value::Tuple(_) | Value::Fcn(_) | Value::Record(_)
+                )
+            })
+        }
+        (Kind::Enum(u), Kind::Record(_)) | (Kind::Record(_), Kind::Enum(u)) => u
+            .elems()
+            .iter()
+            .any(|e| matches!(e, Value::Record(_) | Value::Fcn(_))),
+        (Kind::Enum(u), Kind::Subset { .. }) | (Kind::Subset { .. }, Kind::Enum(u)) => {
+            u.elems().iter().any(is_set_value)
+        }
+        (Kind::Record(fa), Kind::Record(fb)) => {
+            fa.len() == fb.len() && fa.iter().zip(fb).all(|(x, y)| x.name == y.name)
+        }
+        (Kind::Record(fields), Kind::Fcn { domain, .. })
+        | (Kind::Fcn { domain, .. }, Kind::Record(fields)) => {
+            domain.len() == fields.len()
+                && fields
+                    .iter()
+                    .enumerate()
+                    .all(|(i, f)| matches!(domain.key_at(i), Value::Str(t) if t == f.name))
+        }
+        (Kind::Tuple(ta), Kind::Tuple(tb)) => ta.len() == tb.len(),
+        (Kind::Seq { cap, .. }, Kind::Tuple(tup)) | (Kind::Tuple(tup), Kind::Seq { cap, .. }) => {
+            tup.len() <= *cap
+        }
+        (Kind::Fcn { domain: da, .. }, Kind::Fcn { domain: db, .. }) => {
+            da.len() == db.len()
+                && (0..da.len()).all(|i| matches!(da.key_at(i).equals(&db.key_at(i)), Ok(true)))
+        }
+        (Kind::Fcn { domain, .. }, Kind::Tuple(tup))
+        | (Kind::Tuple(tup), Kind::Fcn { domain, .. }) => domain_is_one_to_n(domain, tup.len()),
+        (Kind::Fcn { domain, .. }, Kind::Seq { cap, .. })
+        | (Kind::Seq { cap, .. }, Kind::Fcn { domain, .. }) => {
+            domain.len() <= *cap && domain_is_one_to_n(domain, domain.len())
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn check_nested_unions_comparable(ty: &FiniteType) -> Res<()> {
+    match ty.kind() {
+        Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => Ok(()),
+        Kind::Subset { elem, .. } => check_nested_unions_comparable(elem),
+        Kind::Record(fields) => {
+            for field in fields {
+                check_nested_unions_comparable(&field.ty)?;
+            }
+            Ok(())
+        }
+        Kind::Tuple(elems) => {
+            for elem in elems {
+                check_nested_unions_comparable(elem)?;
+            }
+            Ok(())
+        }
+        Kind::Seq { elem, .. } => check_nested_unions_comparable(elem),
+        Kind::Fcn { range, .. } => check_nested_unions_comparable(range),
+        Kind::Union(variants) => {
+            for variant in variants {
+                check_nested_unions_comparable(variant)?;
+            }
+            for i in 0..variants.len() {
+                for j in (i + 1)..variants.len() {
+                    types_comparable(&variants[i], &variants[j])?;
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+fn type_family(ty: &FiniteType) -> Option<u8> {
+    match ty.kind() {
+        Kind::Bool => Some(0),
+        Kind::Int { .. } => Some(1),
+        Kind::Subset { .. } => Some(2),
+        Kind::Record(_) => Some(3),
+        Kind::Tuple(_) | Kind::Seq { .. } => Some(4),
+        Kind::Fcn { .. } => Some(5),
+        Kind::Enum(u)
+            if !u.elems().is_empty() && u.elems().iter().all(|v| matches!(v, Value::Str(_))) =>
+        {
+            Some(6)
+        }
+        _ => None,
+    }
+}
+
+fn value_family(value: &Value) -> Option<u8> {
+    match value {
+        Value::Bool(_) => Some(0),
+        Value::Int(_) => Some(1),
+        v if is_set_value(v) => Some(2),
+        Value::Record(_) => Some(3),
+        Value::Tuple(_) => Some(4),
+        Value::Fcn(_) => Some(5),
+        Value::Str(_) => Some(6),
+        _ => None,
+    }
+}
+
+pub(super) fn guaranteed_incomparable_const(ty: &FiniteType, value: &Value) -> bool {
+    let (Some(fa), Some(fb)) = (type_family(ty), value_family(value)) else {
+        return false;
+    };
+    if fa == fb {
+        return false;
+    }
+    let Ok(samples) = type_samples(ty) else {
+        return false;
+    };
+    !samples.is_empty()
+        && samples
+            .iter()
+            .all(|va| va.equals(value).is_err() && value.equals(va).is_err())
+}
+
+pub(super) fn guaranteed_incomparable_types(a: &FiniteType, b: &FiniteType) -> bool {
+    let (Some(fa), Some(fb)) = (type_family(a), type_family(b)) else {
+        return false;
+    };
+    if fa == fb {
+        return false;
+    }
+    let (Ok(sa), Ok(sb)) = (type_samples(a), type_samples(b)) else {
+        return false;
+    };
+    !sa.is_empty()
+        && !sb.is_empty()
+        && sa.iter().all(|va| {
+            sb.iter()
+                .all(|vb| va.equals(vb).is_err() && vb.equals(va).is_err())
+        })
 }
 
 pub(super) fn validate_type_self_comparable(ty: &FiniteType) -> Res<()> {
@@ -46,6 +212,13 @@ pub(super) fn validate_type_self_comparable(ty: &FiniteType) -> Res<()> {
         Kind::Union(variants) => {
             for variant in variants {
                 validate_type_self_comparable(variant)?;
+            }
+            for i in 0..variants.len() {
+                for j in (i + 1)..variants.len() {
+                    if variants_may_overlap(&variants[i], &variants[j]) {
+                        return Err("union type has overlapping variants".to_string());
+                    }
+                }
             }
             Ok(())
         }
@@ -123,22 +296,33 @@ pub(super) fn check_encoded_subsets_comparable(ty: &FiniteType, value: &Value) -
             }
             Ok(())
         }
-        Kind::Fcn { range, .. } => {
+        Kind::Fcn { domain, range } => {
             match value {
                 Value::Fcn(fcn) => {
-                    let (_, vals) = fcn_normalized_kv(fcn)?;
+                    let (keys, vals) = fcn_normalized_kv(fcn)?;
+                    for (i, key) in keys.iter().enumerate() {
+                        if i < domain.len() {
+                            values_comparable(key, &domain.key_at(i))?;
+                        }
+                    }
                     for val in &vals {
                         check_encoded_subsets_comparable(range, val)?;
                     }
                 }
                 Value::Tuple(tup) => {
-                    for ev in tup.elems.iter() {
+                    for (i, ev) in tup.elems.iter().enumerate() {
+                        if i < domain.len() {
+                            values_comparable(&Value::Int((i + 1) as i32), &domain.key_at(i))?;
+                        }
                         check_encoded_subsets_comparable(range, ev)?;
                     }
                 }
                 Value::Record(rcd) => {
-                    let (_, vals) = rcd.normalized_parts().map_err(|e| e.message.clone())?;
-                    for val in vals {
+                    let (names, vals) = rcd.normalized_parts().map_err(|e| e.message.clone())?;
+                    for (i, (name, val)) in names.iter().zip(vals).enumerate() {
+                        if i < domain.len() {
+                            values_comparable(&Value::Str(*name), &domain.key_at(i))?;
+                        }
                         check_encoded_subsets_comparable(range, val)?;
                     }
                 }

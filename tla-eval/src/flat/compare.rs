@@ -33,6 +33,7 @@ impl Cx<'_> {
             }
             if let (Some((le, lc)), Some((re, rc))) = (seq_shape(&left.ty), seq_shape(&right.ty)) {
                 if le.same_as(&re) && lc != rc {
+                    super::cmp_guard::check_nested_unions_comparable(&le)?;
                     return Ok(Some(self.seq_eq_cross(left, right, le.slots(), negate)?));
                 }
             }
@@ -64,7 +65,7 @@ impl Cx<'_> {
             }
             _ => return Err("a comparison between composite values of unrelated types".to_string()),
         };
-        self.guard_union_eq(left, other);
+        self.guard_union_eq(left, other)?;
         let differs = self.b.konst(0);
         let (var, low) = (self.b.reg(), self.b.konst(0));
         let high = self.b.konst(left.ty.slots() as i64 - 1);
@@ -131,15 +132,24 @@ impl Cx<'_> {
         })
     }
 
-    fn guard_union_eq(&mut self, left: &Place, other: &Sv) {
+    fn guard_union_eq(&mut self, left: &Place, other: &Sv) -> Res<()> {
         let Some(variants) = variants_of(&left.ty) else {
-            return;
+            return super::cmp_guard::check_nested_unions_comparable(&left.ty);
         };
+        for variant in variants {
+            super::cmp_guard::check_nested_unions_comparable(variant)?;
+        }
         let left_tag = self.b.load(left.addr());
         match other {
             Sv::Const(value) => {
                 for (tag, variant) in variants.iter().enumerate() {
                     if const_comparable(variant, value).is_err() {
+                        if !super::cmp_guard::guaranteed_incomparable_const(variant, value) {
+                            return Err(
+                                "incomparable or cross-form union comparison is not compiled"
+                                    .to_string(),
+                            );
+                        }
                         let expected = self.b.konst(tag as i64);
                         let bad = self.b.bin(BinOp::Eq, left_tag, expected);
                         self.b.trap_if(bad, "incomparable union comparison");
@@ -151,6 +161,12 @@ impl Cx<'_> {
                 for (i, va) in variants.iter().enumerate() {
                     for (j, vb) in variants.iter().enumerate() {
                         if i != j && super::cmp_check::types_comparable(va, vb).is_err() {
+                            if !super::cmp_guard::guaranteed_incomparable_types(va, vb) {
+                                return Err(
+                                    "incomparable or cross-form union comparison is not compiled"
+                                        .to_string(),
+                                );
+                            }
                             let ti = self.b.konst(i as i64);
                             let tj = self.b.konst(j as i64);
                             let li = self.b.bin(BinOp::Eq, left_tag, ti);
@@ -164,6 +180,12 @@ impl Cx<'_> {
             Sv::Reg(_, other_ty) | Sv::Place(Place { ty: other_ty, .. }) => {
                 for (tag, variant) in variants.iter().enumerate() {
                     if super::cmp_check::types_comparable(variant, other_ty).is_err() {
+                        if !super::cmp_guard::guaranteed_incomparable_types(variant, other_ty) {
+                            return Err(
+                                "incomparable or cross-form union comparison is not compiled"
+                                    .to_string(),
+                            );
+                        }
                         let expected = self.b.konst(tag as i64);
                         let bad = self.b.bin(BinOp::Eq, left_tag, expected);
                         self.b.trap_if(bad, "incomparable union comparison");
@@ -171,6 +193,7 @@ impl Cx<'_> {
                 }
             }
         }
+        Ok(())
     }
 
     fn slot_by(&mut self, place: &Place, var: tla_flat::Reg) -> Addr {

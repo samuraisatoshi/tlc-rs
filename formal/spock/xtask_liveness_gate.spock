@@ -9,8 +9,10 @@ struct State {
     absent_count: Int,
     equal_count: Int,
     fp: Int,
+    has_whole_exclusion: Bool,
     has_fp_exclusion: Bool,
     is_trace_gap_exclusion: Bool,
+    run_incomplete: Bool,
     verdict_matches: Bool,
     text_matches: Bool,
     exclusion_matched: Bool,
@@ -25,10 +27,12 @@ impl State {
             phase: 0,
             unfiltered: true,
             absent_count: 0,
-            equal_count: 1,
+            equal_count: 0,
             fp: 0,
+            has_whole_exclusion: false,
             has_fp_exclusion: false,
             is_trace_gap_exclusion: false,
+            run_incomplete: false,
             verdict_matches: true,
             text_matches: true,
             exclusion_matched: false,
@@ -42,27 +46,31 @@ impl State {
         self,
         unfiltered: Bool,
         absent_count: Int,
-        equal_count: Int,
         fp: Int,
+        has_whole_exclusion: Bool,
         has_fp_exclusion: Bool,
         is_trace_gap_exclusion: Bool,
+        run_incomplete: Bool,
         verdict_matches: Bool,
         text_matches: Bool,
     ) -> State {
         require self.phase == 0;
         require absent_count == 0 || absent_count == 1;
-        require equal_count == 0 || equal_count == 1;
         require fp == 0 || fp == 12;
         require !is_trace_gap_exclusion || has_fp_exclusion;
+        require !(has_whole_exclusion && has_fp_exclusion);
         require !text_matches || verdict_matches;
+        require !run_incomplete || (!verdict_matches && !text_matches);
         State {
             phase: 1,
             unfiltered,
             absent_count,
-            equal_count,
+            equal_count: 0,
             fp,
+            has_whole_exclusion,
             has_fp_exclusion,
             is_trace_gap_exclusion,
+            run_incomplete,
             verdict_matches,
             text_matches,
             exclusion_matched: false,
@@ -74,55 +82,80 @@ impl State {
 
     action evaluate_case(self) -> State {
         require self.phase == 1;
-        let lookup_ok = self.has_fp_exclusion && (self.fp != 0 || !BUG_SKIP_FP0_EXCLUSION_LOOKUP);
-        let run_both = !lookup_ok || (self.is_trace_gap_exclusion && !BUG_SKIP_FPN_VERDICT_CHECK);
-        let stale = lookup_ok && self.is_trace_gap_exclusion && run_both && self.text_matches && !BUG_IGNORE_STALE_EXCLUSION;
-        let verdict_fail = run_both && !self.verdict_matches;
-        let text_fail = run_both && !lookup_ok && !self.text_matches;
-        let corpus_fail = (self.absent_count > 0 || (self.unfiltered && self.equal_count == 0)) && !BUG_ALLOW_ABSENT_CORPUS;
-        let next_exit = if corpus_fail || verdict_fail || text_fail || stale { 1 } else { 0 };
+        let fp_lookup_hit = self.has_fp_exclusion
+        && (self.fp != 0 || !BUG_SKIP_FP0_EXCLUSION_LOOKUP);
+        let matched = self.has_whole_exclusion || fp_lookup_hit;
+        let run_both = !self.has_whole_exclusion
+        && (!fp_lookup_hit || (self.is_trace_gap_exclusion && !BUG_SKIP_FPN_VERDICT_CHECK));
+        let incomplete_fail = run_both && self.run_incomplete;
+        let next_equal = if run_both
+        && !self.run_incomplete
+        && !fp_lookup_hit
+        && self.text_matches {
+            1
+        } else {
+            0
+        };
+        let stale = fp_lookup_hit
+        && self.is_trace_gap_exclusion
+        && run_both
+        && !self.run_incomplete
+        && self.text_matches
+        && !BUG_IGNORE_STALE_EXCLUSION;
+        let verdict_fail = run_both && !self.run_incomplete && !self.verdict_matches;
+        let text_fail = run_both && !self.run_incomplete && !fp_lookup_hit && !self.text_matches;
+        let corpus_fail = (
+            self.absent_count > 0
+            || (self.unfiltered && next_equal == 0 && !matched)
+        )
+        && !BUG_ALLOW_ABSENT_CORPUS;
+        let next_exit = if corpus_fail || incomplete_fail || verdict_fail || text_fail || stale {
+            1
+        } else {
+            0
+        };
         State {
             phase: 2,
             unfiltered: self.unfiltered,
             absent_count: self.absent_count,
-            equal_count: self.equal_count,
+            equal_count: next_equal,
             fp: self.fp,
+            has_whole_exclusion: self.has_whole_exclusion,
             has_fp_exclusion: self.has_fp_exclusion,
             is_trace_gap_exclusion: self.is_trace_gap_exclusion,
+            run_incomplete: self.run_incomplete,
             verdict_matches: self.verdict_matches,
             text_matches: self.text_matches,
-            exclusion_matched: lookup_ok,
+            exclusion_matched: matched,
             sides_executed: run_both,
             exit_code: next_exit,
             stale_flagged: stale,
         }
     }
 
-    action finish(self) -> State {
-        require self.phase == 2;
-        self
-    }
-
     action next(self) -> State {
-        match self.phase {
-            0 => any unfiltered: Bool {
+        if self.phase == 0 {
+            any unfiltered: Bool {
                 any absent_count in 0..=1 {
-                    any equal_count in 0..=1 {
-                        any fp in {0, 12} {
+                    any fp in {0, 12} {
+                        any has_whole_exclusion: Bool {
                             any has_fp_exclusion: Bool {
                                 any is_trace_gap_exclusion: Bool {
-                                    any verdict_matches: Bool {
-                                        any text_matches: Bool {
-                                            self.configure(
-                                                unfiltered,
-                                                absent_count,
-                                                equal_count,
-                                                fp,
-                                                has_fp_exclusion,
-                                                is_trace_gap_exclusion,
-                                                verdict_matches,
-                                                text_matches,
-                                            )
+                                    any run_incomplete: Bool {
+                                        any verdict_matches: Bool {
+                                            any text_matches: Bool {
+                                                self.configure(
+                                                    unfiltered,
+                                                    absent_count,
+                                                    fp,
+                                                    has_whole_exclusion,
+                                                    has_fp_exclusion,
+                                                    is_trace_gap_exclusion,
+                                                    run_incomplete,
+                                                    verdict_matches,
+                                                    text_matches,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -130,52 +163,124 @@ impl State {
                         }
                     }
                 }
-            },
-            1 => self.evaluate_case(),
-            _ => self.finish(),
+            }
+        } else if self.phase == 1 {
+            self.evaluate_case()
+        } else {
+            self
         }
     }
 
     fn inv_phase_shape(self) -> Bool {
-        self.phase >= 0 && self.phase <= 2
-            && (self.absent_count == 0 || self.absent_count == 1)
-            && (self.equal_count == 0 || self.equal_count == 1)
-            && (self.fp == 0 || self.fp == 12)
-            && (!self.is_trace_gap_exclusion || self.has_fp_exclusion)
-            && (!self.text_matches || self.verdict_matches)
-            && (self.exit_code == 0 || self.exit_code == 1)
+        self.phase >= 0
+        && self.phase <= 2
+        && (self.absent_count == 0 || self.absent_count == 1)
+        && (self.equal_count == 0 || self.equal_count == 1)
+        && (self.fp == 0 || self.fp == 12)
+        && (!self.is_trace_gap_exclusion || self.has_fp_exclusion)
+        && !(self.has_whole_exclusion && self.has_fp_exclusion)
+        && (!self.text_matches || self.verdict_matches)
+        && (!self.run_incomplete || (!self.verdict_matches && !self.text_matches))
+        && (self.exit_code == 0 || self.exit_code == 1)
+        && (
+            self.phase == 2
+            || (
+                self.equal_count == 0
+                && !self.exclusion_matched
+                && !self.sides_executed
+                && self.exit_code == 0
+                && !self.stale_flagged
+            )
+        )
+    }
+
+    fn expected_matched(self) -> Bool {
+        self.has_whole_exclusion || self.has_fp_exclusion
+    }
+
+    fn expected_executed(self) -> Bool {
+        !self.has_whole_exclusion && (!self.has_fp_exclusion || self.is_trace_gap_exclusion)
+    }
+
+    fn expected_equal(self) -> Int {
+        if !self.has_whole_exclusion
+        && !self.has_fp_exclusion
+        && !self.run_incomplete
+        && self.text_matches {
+            1
+        } else {
+            0
+        }
+    }
+
+    fn expected_stale(self) -> Bool {
+        self.is_trace_gap_exclusion && !self.run_incomplete && self.text_matches
+    }
+
+    fn expected_exit(self) -> Int {
+        let should_fail = self.absent_count > 0
+        || (self.unfiltered && self.expected_equal() == 0 && !self.expected_matched())
+        || (self.expected_executed() && self.run_incomplete)
+        || (self.expected_executed() && !self.run_incomplete && !self.verdict_matches)
+        || (!self.expected_matched() && !self.run_incomplete && !self.text_matches)
+        || self.expected_stale();
+        if should_fail { 1 } else { 0 }
+    }
+
+    fn inv_exclusion_and_exec_exact(self) -> Bool {
+        self.phase != 2
+        || (
+            self.exclusion_matched == self.expected_matched()
+            && self.sides_executed == self.expected_executed()
+            && self.equal_count == self.expected_equal()
+            && self.stale_flagged == self.expected_stale()
+        )
     }
 
     fn inv_absent_corpus_fails(self) -> Bool {
         self.phase != 2
-            || ((self.absent_count == 0 && !(self.unfiltered && self.equal_count == 0))
-                || self.exit_code == 1)
+        || (
+            (
+                self.absent_count == 0
+                && !(self.unfiltered && self.expected_equal() == 0 && !self.expected_matched())
+            )
+            || self.exit_code == 1
+        )
     }
 
     fn inv_fp0_exclusion_reachable(self) -> Bool {
-        self.phase != 2
-            || !(self.fp == 0 && self.has_fp_exclusion)
-            || self.exclusion_matched
+        self.phase != 2 || (self.exclusion_matched == self.expected_matched())
     }
 
     fn inv_fpn_trace_gap_checks_verdict(self) -> Bool {
         self.phase != 2
-            || !self.is_trace_gap_exclusion
-            || (self.sides_executed && (self.verdict_matches || self.exit_code == 1))
+        || !self.is_trace_gap_exclusion
+        || (
+            self.sides_executed
+            && ((!self.run_incomplete && self.verdict_matches) || self.exit_code == 1)
+        )
     }
 
     fn inv_stale_exclusion_detected(self) -> Bool {
         self.phase != 2
-            || !(self.is_trace_gap_exclusion && self.text_matches)
-            || (self.stale_flagged && self.exit_code == 1)
+        || (
+            self.stale_flagged == self.expected_stale()
+            && (!self.expected_stale() || self.exit_code == 1)
+        )
+    }
+
+    fn inv_exit_biconditional(self) -> Bool {
+        self.phase != 2 || self.exit_code == self.expected_exit()
     }
 
     fn all_inductive(self) -> Bool {
         self.inv_phase_shape()
-            && self.inv_absent_corpus_fails()
-            && self.inv_fp0_exclusion_reachable()
-            && self.inv_fpn_trace_gap_checks_verdict()
-            && self.inv_stale_exclusion_detected()
+        && self.inv_exclusion_and_exec_exact()
+        && self.inv_absent_corpus_fails()
+        && self.inv_fp0_exclusion_reachable()
+        && self.inv_fpn_trace_gap_checks_verdict()
+        && self.inv_stale_exclusion_detected()
+        && self.inv_exit_biconditional()
     }
 }
 
@@ -236,10 +341,12 @@ model fixed_xtask_liveness_gate {
     next = State::next;
     invariants = [
         State::all_inductive,
+        State::inv_exclusion_and_exec_exact,
         State::inv_absent_corpus_fails,
         State::inv_fp0_exclusion_reachable,
         State::inv_fpn_trace_gap_checks_verdict,
         State::inv_stale_exclusion_detected,
+        State::inv_exit_biconditional,
     ];
     deadlock = false;
     expect = ok;

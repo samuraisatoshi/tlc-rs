@@ -94,11 +94,53 @@ fn oracle_first_error(
     }
 }
 
+fn fast_first_error(
+    expr_kind: Int,
+    fa_fcn_is_non_function: Bool,
+    fa_arg_fails: Bool,
+    can_enter_eager: Bool,
+    fa_arg_strict: Bool,
+    sym_pure: Bool,
+    arg_reads: Int,
+    arg_kind: Int,
+    lazy_cached: Bool,
+    lazy_uncachable: Bool,
+    s1_present: Bool,
+    in_enabled: Bool,
+    is_primed: Bool,
+    state_is_fun_partial: Bool,
+) -> Int {
+    if can_enter_eager && fa_arg_strict && fa_arg_fails {
+        err_arg_error()
+    } else if expr_kind == expr_fa() && fa_fcn_is_non_function {
+        err_non_function()
+    } else if expr_kind == expr_fa() && fa_arg_fails {
+        err_arg_error()
+    } else if arg_reads == 0
+    && sym_pure
+    && (arg_kind == bind_non_lazy_ext() || arg_kind == bind_undef()) {
+        err_arg_error()
+    } else if arg_reads == 0
+    && sym_pure
+    && arg_kind == bind_lazy()
+    && lazy_cached
+    && (!s1_present || lazy_uncachable || in_enabled || is_primed) {
+        err_arg_error()
+    } else if sym_pure && state_is_fun_partial && arg_kind == bind_unbound_var() {
+        err_undef_var()
+    } else if arg_reads > 0 && state_is_fun_partial && arg_kind == bind_unbound_var() {
+        err_undef_var()
+    } else {
+        err_none()
+    }
+}
+
 struct State {
     phase: Int,
     in_enabled: Bool,
     is_primed: Bool,
     s1_present: Bool,
+    prior_arg_lazy: Bool,
     arg_kind: Int,
     arg_reads: Int,
     arg_is_action_level: Bool,
@@ -125,6 +167,7 @@ impl State {
             in_enabled: false,
             is_primed: false,
             s1_present: true,
+            prior_arg_lazy: false,
             arg_kind: bind_concrete(),
             arg_reads: 1,
             arg_is_action_level: false,
@@ -150,6 +193,7 @@ impl State {
         in_enabled: Bool,
         is_primed: Bool,
         s1_present: Bool,
+        prior_arg_lazy: Bool,
         arg_kind: Int,
         arg_reads: Int,
         arg_is_action_level: Bool,
@@ -160,10 +204,6 @@ impl State {
         fa_fcn_is_non_function: Bool,
         fa_arg_fails: Bool,
     ) -> State {
-        require self.phase == 0;
-        require arg_kind >= bind_concrete() && arg_kind <= bind_unbound_var();
-        require arg_reads >= 0 && arg_reads <= 2;
-        require expr_kind == expr_other() || expr_kind == expr_fa();
         require !lazy_cached || arg_kind == bind_lazy();
         require !lazy_uncachable || arg_kind == bind_lazy();
         require !arg_is_action_level || arg_kind != bind_concrete();
@@ -174,6 +214,7 @@ impl State {
             in_enabled,
             is_primed,
             s1_present,
+            prior_arg_lazy,
             arg_kind,
             arg_reads,
             arg_is_action_level,
@@ -195,8 +236,8 @@ impl State {
     }
 
     action evaluate(self) -> State {
-        require self.phase == 1;
         let can_enter_eager = self.s1_present
+        && !self.prior_arg_lazy
         && (!self.state_is_fun_partial || BUG_STATE_FUN_ALWAYS_ASSIGNED);
         let reread_safe = if self.in_enabled {
             BUG_EAGER_ENABLED_REREAD || self.arg_kind == bind_concrete()
@@ -251,31 +292,28 @@ impl State {
             self.arg_kind,
             self.arg_reads,
         );
-        let f_err = if arg_strict && self.fa_arg_fails {
-            err_arg_error()
-        } else if self.expr_kind == expr_fa() && self.fa_fcn_is_non_function {
-            err_non_function()
-        } else if self.expr_kind == expr_fa() && self.fa_arg_fails {
-            err_arg_error()
-        } else if self.arg_reads == 0
-        && sym_pure
-        && self.state_is_fun_partial
-        && self.arg_kind == bind_unbound_var() {
-            err_undef_var()
-        } else if self.arg_reads == 0
-        && sym_pure
-        && self.arg_kind == bind_lazy()
-        && self.lazy_cached
-        && (!self.s1_present || self.lazy_uncachable || self.in_enabled || self.is_primed) {
-            err_arg_error()
-        } else {
-            o_err
-        };
+        let f_err = fast_first_error(
+            self.expr_kind,
+            self.fa_fcn_is_non_function,
+            self.fa_arg_fails,
+            can_enter_eager,
+            arg_strict,
+            sym_pure,
+            self.arg_reads,
+            self.arg_kind,
+            self.lazy_cached,
+            self.lazy_uncachable,
+            self.s1_present,
+            self.in_enabled,
+            self.is_primed,
+            self.state_is_fun_partial,
+        );
         State {
             phase: 2,
             in_enabled: self.in_enabled,
             is_primed: self.is_primed,
             s1_present: self.s1_present,
+            prior_arg_lazy: self.prior_arg_lazy,
             arg_kind: self.arg_kind,
             arg_reads: self.arg_reads,
             arg_is_action_level: self.arg_is_action_level,
@@ -301,29 +339,32 @@ impl State {
             any in_enabled: Bool {
                 any is_primed: Bool {
                     any s1_present: Bool {
-                        any arg_kind in 0..=4 {
-                            any arg_reads in 0..=2 {
-                                any arg_is_action_level: Bool {
-                                    any lazy_cached: Bool {
-                                        any lazy_uncachable: Bool {
-                                            any state_is_fun_partial: Bool {
-                                                any expr_kind in {0, 1} {
-                                                    any fa_fcn_is_non_function: Bool {
-                                                        any fa_arg_fails: Bool {
-                                                            self.configure(
-                                                                in_enabled,
-                                                                is_primed,
-                                                                s1_present,
-                                                                arg_kind,
-                                                                arg_reads,
-                                                                arg_is_action_level,
-                                                                lazy_cached,
-                                                                lazy_uncachable,
-                                                                state_is_fun_partial,
-                                                                expr_kind,
-                                                                fa_fcn_is_non_function,
-                                                                fa_arg_fails,
-                                                            )
+                        any prior_arg_lazy: Bool {
+                            any arg_kind in 0..=4 {
+                                any arg_reads in 0..=2 {
+                                    any arg_is_action_level: Bool {
+                                        any lazy_cached: Bool {
+                                            any lazy_uncachable: Bool {
+                                                any state_is_fun_partial: Bool {
+                                                    any expr_kind in {0, 1} {
+                                                        any fa_fcn_is_non_function: Bool {
+                                                            any fa_arg_fails: Bool {
+                                                                self.configure(
+                                                                    in_enabled,
+                                                                    is_primed,
+                                                                    s1_present,
+                                                                    prior_arg_lazy,
+                                                                    arg_kind,
+                                                                    arg_reads,
+                                                                    arg_is_action_level,
+                                                                    lazy_cached,
+                                                                    lazy_uncachable,
+                                                                    state_is_fun_partial,
+                                                                    expr_kind,
+                                                                    fa_fcn_is_non_function,
+                                                                    fa_arg_fails,
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -401,20 +442,26 @@ impl State {
     fn inv_ext_and_undef_not_pure(self) -> Bool {
         self.phase != 2
         || !(self.arg_kind == bind_non_lazy_ext() || self.arg_kind == bind_undef())
-        || !self.fast_pure
+        || (!self.fast_pure && self.fast_error == self.oracle_error)
     }
 
     fn inv_fa_error_order_equiv(self) -> Bool {
         self.phase != 2
         || self.expr_kind != expr_fa()
-        || (self.fa_fcn_strict && !self.fa_arg_strict && self.fast_error == self.oracle_error)
+        || (self.fa_fcn_strict && self.fast_error == self.oracle_error)
+    }
+
+    fn inv_eager_prefix_respects_prior_lazy(self) -> Bool {
+        self.phase != 2 || !self.prior_arg_lazy || !self.eager_taken
     }
 
     fn inv_observational_equiv_and_completeness(self) -> Bool {
         let safe_concrete = self.s1_present
+        && !self.prior_arg_lazy
         && !self.state_is_fun_partial
         && self.arg_kind == bind_concrete();
         let safe_lazy = self.s1_present
+        && !self.prior_arg_lazy
         && !self.state_is_fun_partial
         && self.arg_kind == bind_lazy()
         && self.lazy_cached
@@ -436,6 +483,7 @@ impl State {
         && self.inv_partial_state_fun_safe()
         && self.inv_ext_and_undef_not_pure()
         && self.inv_fa_error_order_equiv()
+        && self.inv_eager_prefix_respects_prior_lazy()
         && self.inv_observational_equiv_and_completeness()
     }
 }
@@ -520,6 +568,7 @@ model fixed_eval_strict_lazy {
         State::inv_partial_state_fun_safe,
         State::inv_ext_and_undef_not_pure,
         State::inv_fa_error_order_equiv,
+        State::inv_eager_prefix_respects_prior_lazy,
         State::inv_observational_equiv_and_completeness,
     ];
     deadlock = false;

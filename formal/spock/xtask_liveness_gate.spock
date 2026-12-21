@@ -6,6 +6,7 @@ const BUG_IGNORE_STALE_EXCLUSION: Bool;
 struct State {
     phase: Int,
     unfiltered: Bool,
+    in_liveness_class: Bool,
     absent_count: Int,
     equal_count: Int,
     fp: Int,
@@ -26,6 +27,7 @@ impl State {
         State {
             phase: 0,
             unfiltered: true,
+            in_liveness_class: true,
             absent_count: 0,
             equal_count: 0,
             fp: 0,
@@ -45,6 +47,7 @@ impl State {
     action configure(
         self,
         unfiltered: Bool,
+        in_liveness_class: Bool,
         absent_count: Int,
         fp: Int,
         has_whole_exclusion: Bool,
@@ -54,16 +57,15 @@ impl State {
         verdict_matches: Bool,
         text_matches: Bool,
     ) -> State {
-        require self.phase == 0;
-        require absent_count == 0 || absent_count == 1;
-        require fp == 0 || fp == 12;
         require !is_trace_gap_exclusion || has_fp_exclusion;
         require !(has_whole_exclusion && has_fp_exclusion);
+        require in_liveness_class || (!has_whole_exclusion && !has_fp_exclusion);
         require !text_matches || verdict_matches;
         require !run_incomplete || (!verdict_matches && !text_matches);
         State {
             phase: 1,
             unfiltered,
+            in_liveness_class,
             absent_count,
             equal_count: 0,
             fp,
@@ -81,11 +83,12 @@ impl State {
     }
 
     action evaluate_case(self) -> State {
-        require self.phase == 1;
-        let fp_lookup_hit = self.has_fp_exclusion
+        let fp_lookup_hit = self.in_liveness_class
+        && self.has_fp_exclusion
         && (self.fp != 0 || !BUG_SKIP_FP0_EXCLUSION_LOOKUP);
-        let matched = self.has_whole_exclusion || fp_lookup_hit;
-        let run_both = !self.has_whole_exclusion
+        let matched = self.in_liveness_class && (self.has_whole_exclusion || fp_lookup_hit);
+        let run_both = self.in_liveness_class
+        && !self.has_whole_exclusion
         && (!fp_lookup_hit || (self.is_trace_gap_exclusion && !BUG_SKIP_FPN_VERDICT_CHECK));
         let incomplete_fail = run_both && self.run_incomplete;
         let next_equal = if run_both
@@ -117,6 +120,7 @@ impl State {
         State {
             phase: 2,
             unfiltered: self.unfiltered,
+            in_liveness_class: self.in_liveness_class,
             absent_count: self.absent_count,
             equal_count: next_equal,
             fp: self.fp,
@@ -136,25 +140,28 @@ impl State {
     action next(self) -> State {
         if self.phase == 0 {
             any unfiltered: Bool {
-                any absent_count in 0..=1 {
-                    any fp in {0, 12} {
-                        any has_whole_exclusion: Bool {
-                            any has_fp_exclusion: Bool {
-                                any is_trace_gap_exclusion: Bool {
-                                    any run_incomplete: Bool {
-                                        any verdict_matches: Bool {
-                                            any text_matches: Bool {
-                                                self.configure(
-                                                    unfiltered,
-                                                    absent_count,
-                                                    fp,
-                                                    has_whole_exclusion,
-                                                    has_fp_exclusion,
-                                                    is_trace_gap_exclusion,
-                                                    run_incomplete,
-                                                    verdict_matches,
-                                                    text_matches,
-                                                )
+                any in_liveness_class: Bool {
+                    any absent_count in 0..=1 {
+                        any fp in {0, 12} {
+                            any has_whole_exclusion: Bool {
+                                any has_fp_exclusion: Bool {
+                                    any is_trace_gap_exclusion: Bool {
+                                        any run_incomplete: Bool {
+                                            any verdict_matches: Bool {
+                                                any text_matches: Bool {
+                                                    self.configure(
+                                                        unfiltered,
+                                                        in_liveness_class,
+                                                        absent_count,
+                                                        fp,
+                                                        has_whole_exclusion,
+                                                        has_fp_exclusion,
+                                                        is_trace_gap_exclusion,
+                                                        run_incomplete,
+                                                        verdict_matches,
+                                                        text_matches,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -179,6 +186,7 @@ impl State {
         && (self.fp == 0 || self.fp == 12)
         && (!self.is_trace_gap_exclusion || self.has_fp_exclusion)
         && !(self.has_whole_exclusion && self.has_fp_exclusion)
+        && (self.in_liveness_class || (!self.has_whole_exclusion && !self.has_fp_exclusion))
         && (!self.text_matches || self.verdict_matches)
         && (!self.run_incomplete || (!self.verdict_matches && !self.text_matches))
         && (self.exit_code == 0 || self.exit_code == 1)
@@ -195,15 +203,18 @@ impl State {
     }
 
     fn expected_matched(self) -> Bool {
-        self.has_whole_exclusion || self.has_fp_exclusion
+        self.in_liveness_class && (self.has_whole_exclusion || self.has_fp_exclusion)
     }
 
     fn expected_executed(self) -> Bool {
-        !self.has_whole_exclusion && (!self.has_fp_exclusion || self.is_trace_gap_exclusion)
+        self.in_liveness_class
+        && !self.has_whole_exclusion
+        && (!self.has_fp_exclusion || self.is_trace_gap_exclusion)
     }
 
     fn expected_equal(self) -> Int {
-        if !self.has_whole_exclusion
+        if self.in_liveness_class
+        && !self.has_whole_exclusion
         && !self.has_fp_exclusion
         && !self.run_incomplete
         && self.text_matches {
@@ -222,7 +233,10 @@ impl State {
         || (self.unfiltered && self.expected_equal() == 0 && !self.expected_matched())
         || (self.expected_executed() && self.run_incomplete)
         || (self.expected_executed() && !self.run_incomplete && !self.verdict_matches)
-        || (!self.expected_matched() && !self.run_incomplete && !self.text_matches)
+        || (
+            self.in_liveness_class && !self.expected_matched() && !self.run_incomplete
+            && !self.text_matches
+        )
         || self.expected_stale();
         if should_fail { 1 } else { 0 }
     }
@@ -249,7 +263,7 @@ impl State {
     }
 
     fn inv_fp0_exclusion_reachable(self) -> Bool {
-        self.phase != 2 || (self.exclusion_matched == self.expected_matched())
+        self.phase != 2 || self.exclusion_matched == self.expected_matched()
     }
 
     fn inv_fpn_trace_gap_checks_verdict(self) -> Bool {

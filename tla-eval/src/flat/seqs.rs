@@ -113,7 +113,7 @@ impl Cx<'_> {
     }
 
     fn seq_tail(&mut self, arg: Nid, env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let seq = self.seq_arg(arg, env, want)?;
+        let seq = self.with_no_flags(|cx| cx.seq_arg(arg, env, want))?;
         let len = self.non_empty(&seq, "Tail applied to the empty sequence");
         let dst = self.scratch_place(&seq.place.ty);
         let width = seq.elem.slots();
@@ -134,8 +134,13 @@ impl Cx<'_> {
     }
 
     fn seq_append(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let seq = self.seq_arg(args[0], env, want)?;
-        let item = if super::cmp_check::contains_subset(&seq.elem) {
+        let seq = if want.is_none() {
+            self.with_no_flags(|cx| cx.seq_arg(args[0], env, want))?
+        } else {
+            self.seq_arg(args[0], env, want)?
+        };
+        let no_flags = want.is_none() || super::cmp_check::contains_subset(&seq.elem);
+        let item = if no_flags {
             self.with_no_flags(|cx| cx.val(args[1], env, Some(&seq.elem)))?
         } else {
             self.val(args[1], env, Some(&seq.elem))?
@@ -154,7 +159,11 @@ impl Cx<'_> {
             seq.elem.slots(),
             seq.elem.clone(),
         );
-        self.store_sv(&target, &item)?;
+        if no_flags {
+            self.with_no_flags(|cx| cx.store_sv(&target, &item))?;
+        } else {
+            self.store_sv(&target, &item)?;
+        }
         let one = self.b.konst(1);
         let longer = self.b.bin(BinOp::AddW, len, one);
         self.b.store(slot_at(&dst, 0), longer);

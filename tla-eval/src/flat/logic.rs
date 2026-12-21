@@ -166,12 +166,10 @@ impl Cx<'_> {
     }
 
     pub fn member(&mut self, x: Nid, set: Nid, env: &Env, negate: bool) -> Res<Reg> {
-        let sx = self.val(x, env, None)?;
-        let reg = self.member_sv(&sx, set, env)?;
-        Ok(if negate {
-            self.b.un(UnOp::Not, reg)
-        } else {
-            reg
+        self.with_no_flags(|cx| {
+            let sx = cx.val(x, env, None)?;
+            let reg = cx.member_sv(&sx, set, env)?;
+            Ok(if negate { cx.b.un(UnOp::Not, reg) } else { reg })
         })
     }
 
@@ -444,23 +442,25 @@ impl Cx<'_> {
     }
 
     pub fn subseteq(&mut self, a: Nid, b: Nid, env: &Env) -> Res<Reg> {
-        if let Some(reg) = self.subseteq_enum_lhs(a, b, env)? {
-            return Ok(reg);
-        }
-        let (sa, sb) = self.pair_mode(a, b, env, true, true, false, false, true)?;
-        let ty = Self::reference_type(&sa, &sb)?;
-        if Self::subset_needs_multiword(&sa, &sb, &ty) {
-            return self.bitset_subseteq(&sa, &sb);
-        }
-        let (ma, ea) = self.mask_in(&sa, &ty)?;
-        let (mb, _) = self.mask_in(&sb, &ty)?;
-        if !ea {
-            return Ok(self.flag(false));
-        }
-        let inverse = self.b.un(UnOp::BitNot, mb);
-        let spill = self.b.bin(BinOp::And, ma, inverse);
-        let zero = self.b.konst(0);
-        Ok(self.b.bin(BinOp::Eq, spill, zero))
+        self.with_no_flags(|cx| {
+            if let Some(reg) = cx.subseteq_enum_lhs(a, b, env)? {
+                return Ok(reg);
+            }
+            let (sa, sb) = cx.pair_mode(a, b, env, true, true, false, false, true)?;
+            let ty = Self::reference_type(&sa, &sb)?;
+            if Self::subset_needs_multiword(&sa, &sb, &ty) {
+                return cx.bitset_subseteq(&sa, &sb);
+            }
+            let (ma, ea) = cx.mask_in(&sa, &ty)?;
+            let (mb, _) = cx.mask_in(&sb, &ty)?;
+            if !ea {
+                return Ok(cx.flag(false));
+            }
+            let inverse = cx.b.un(UnOp::BitNot, mb);
+            let spill = cx.b.bin(BinOp::And, ma, inverse);
+            let zero = cx.b.konst(0);
+            Ok(cx.b.bin(BinOp::Eq, spill, zero))
+        })
     }
 
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {

@@ -136,12 +136,14 @@ impl Cx<'_> {
 
     pub fn except_into(&mut self, args: &[Nid], env: &Env, dst: &Place) -> Res<()> {
         self.with_scratch_scope(|cx| {
-            let base = cx.val(args[0], env, Some(&dst.ty))?;
-            match &base {
-                Sv::Place(place) if same_place(place, dst) => {}
-                other => cx.with_no_flags(|cx| cx.store_sv(dst, other))?,
-            }
-            Ok(())
+            cx.with_no_flags(|cx| {
+                let base = cx.val(args[0], env, Some(&dst.ty))?;
+                match &base {
+                    Sv::Place(place) if same_place(place, dst) => {}
+                    other => cx.store_sv(dst, other)?,
+                }
+                Ok(())
+            })
         })?;
         let clause_sels: Vec<Vec<Nid>> = args[1..]
             .iter()
@@ -161,7 +163,7 @@ impl Cx<'_> {
                     if matches!(place.ty.kind(), Kind::Union(_)) {
                         return Err("an EXCEPT selector through a union value".to_string());
                     }
-                    let key = cx.val(selector, env, None)?;
+                    let key = cx.with_no_flags(|cx| cx.val(selector, env, None))?;
                     match cx.apply(&Sv::Place(place), &key)? {
                         Sv::Place(next) => place = next,
                         _ => {

@@ -250,3 +250,177 @@ Spec == Init /\ [][Next]_<<q, x, ok>>
         }
     }
 }
+
+#[test]
+fn round17_except_base_and_non_subset_rvalue_never_trap_spuriously() {
+    const FULL: &str = r#"---- MODULE R17MultiwordExceptBaseAndNonSubsetRvalueTrap ----
+EXTENDS Integers
+VARIABLES mid, r, ro, x, ok
+MidU == 60..130
+TypeOK ==
+    /\ mid \in SUBSET MidU
+    /\ r \in [a : 0..0, b : BOOLEAN]
+    /\ ro \in [inner : [a : 0..0], s : SUBSET MidU]
+    /\ x \in 0..1
+    /\ ok \in BOOLEAN
+Init ==
+    /\ mid = {63, 129}
+    /\ r = [a |-> 0, b |-> TRUE]
+    /\ ro = [inner |-> [a |-> 0], s |-> {63, 129}]
+    /\ x = 1
+    /\ ok = TRUE
+Sub == [r EXCEPT !.a = x].b /\ UNCHANGED <<mid, r, ro, x, ok>>
+Next ==
+    /\ mid' = mid
+    /\ r' = r
+    /\ ro' = [ro EXCEPT !.inner = [[a |-> x] EXCEPT !.a = 0]]
+    /\ x' = 1 - x
+    /\ ok' = ([r EXCEPT !.a = x].b /\ ENABLED Sub)
+Spec == Init /\ [][Next]_<<mid, r, ro, x, ok>>
+====
+"#;
+    const BASE_OVERWRITE: &str = r#"---- MODULE R17ExceptBaseOverwrite ----
+EXTENDS Integers
+VARIABLES mid, ro, x
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ ro \in [inner : [a : 0..0], s : SUBSET MidU] /\ x \in 0..1
+Init == mid = {63, 129} /\ ro = [inner |-> [a |-> 0], s |-> {63, 129}] /\ x = 1
+Next == mid' = mid /\ ro' = [ro EXCEPT !.inner = [[a |-> x] EXCEPT !.a = 0]] /\ x' = 1 - x
+Spec == Init /\ [][Next]_<<mid, ro, x>>
+====
+"#;
+    const RVALUE_NON_SUBSET: &str = r#"---- MODULE R17ExceptRvalueNonSubset ----
+EXTENDS Integers
+VARIABLES mid, r, x, ok
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ r \in [a : 0..0, b : BOOLEAN] /\ x \in 0..1 /\ ok \in BOOLEAN
+Init == mid = {63, 129} /\ r = [a |-> 0, b |-> TRUE] /\ x = 1 /\ ok = TRUE
+Next == mid' = mid /\ r' = r /\ x' = 1 - x /\ ok' = [r EXCEPT !.a = x].b
+Spec == Init /\ [][Next]_<<mid, r, x, ok>>
+====
+"#;
+    const ENABLED_SUB: &str = r#"---- MODULE R17ExceptEnabledSub ----
+EXTENDS Integers
+VARIABLES mid, r, x, ok
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ r \in [a : 0..0, b : BOOLEAN] /\ x \in 0..1 /\ ok \in BOOLEAN
+Init == mid = {63, 129} /\ r = [a |-> 0, b |-> TRUE] /\ x = 1 /\ ok = TRUE
+Sub == [r EXCEPT !.a = x].b /\ UNCHANGED <<mid, r, x, ok>>
+Next == mid' = mid /\ r' = r /\ x' = 1 - x /\ ok' = ENABLED Sub
+Spec == Init /\ [][Next]_<<mid, r, x, ok>>
+====
+"#;
+    const RECORD_BASE_WRAP: &str = r#"---- MODULE R17ExceptRecordBaseWrap ----
+EXTENDS Integers
+VARIABLES ro, x
+MidU == 60..130
+TypeOK == ro \in [inner : [a : 0..0], s : SUBSET MidU] /\ x \in 0..1
+Init == ro = [inner |-> [a |-> 0], s |-> {63}] /\ x = 1
+Next == ro' = [inner |-> [[a |-> x] EXCEPT !.a = 0], s |-> {63}] /\ x' = 1 - x
+Spec == Init /\ [][Next]_<<ro, x>>
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    for (tag, name, tla) in [
+        (
+            "r17_full_exc",
+            "R17MultiwordExceptBaseAndNonSubsetRvalueTrap",
+            FULL,
+        ),
+        ("r17_base_ov", "R17ExceptBaseOverwrite", BASE_OVERWRITE),
+        ("r17_rval_ns", "R17ExceptRvalueNonSubset", RVALUE_NON_SUBSET),
+        ("r17_en_sub", "R17ExceptEnabledSub", ENABLED_SUB),
+        ("r17_rec_wrap", "R17ExceptRecordBaseWrap", RECORD_BASE_WRAP),
+    ] {
+        let LayoutProbe::Checked { flat, .. } = probe(tag, name, tla, cfg, 0) else {
+            panic!("{name} probe did not check");
+        };
+        let report = flat.expect("flat report");
+        if report.compiled {
+            assert!(report.diffs.is_empty(), "{name}: {:?}", report.diffs);
+            assert_eq!(report.skipped, 0, "{name}: {report:?}");
+        }
+    }
+}
+
+#[test]
+fn round17_wrapped_seq_tail_and_member_never_trap_spuriously() {
+    const FULL: &str = r#"---- MODULE R17WrappedSeqTailAndMemberSpuriousTrap ----
+EXTENDS Integers, Sequences
+VARIABLES mid, q, x, y, ok
+MidU == 60..130
+Push(s, v) == Append(s, v)
+TypeOK == mid \in SUBSET MidU /\ x \in 0..1 /\ y \in 0..0 /\ ok \in BOOLEAN
+Init == mid = {63, 129} /\ q = <<0>> /\ x = 1 /\ y = 0 /\ ok = TRUE
+Next ==
+    /\ mid' = mid
+    /\ q' = (IF Len(q) = 1 THEN <<0, 0>> ELSE Tail(Append(<<x>>, 0)))
+    /\ x' = 1 - x
+    /\ y' = (IF Len(q) = 1 THEN Push(q, x)[1] ELSE 0)
+    /\ ok' = (IF Len(q) = 1 THEN (Append(q, x) \in {<<0, 1>>}) ELSE TRUE)
+Spec == Init /\ [][Next]_<<mid, q, x, y, ok>>
+====
+"#;
+    const PUSH_IDX: &str = r#"---- MODULE R17SeqPushIdx ----
+EXTENDS Integers, Sequences
+VARIABLES mid, q, x, y
+MidU == 60..130
+Push(s, v) == Append(s, v)
+TypeOK == mid \in SUBSET MidU /\ x \in 0..1 /\ y \in 0..0
+Init == mid = {63, 129} /\ q = <<0>> /\ x = 1 /\ y = 0
+Next ==
+    /\ mid' = mid
+    /\ q' = (IF Len(q) = 1 THEN <<0, 0>> ELSE <<0>>)
+    /\ x' = 1 - x
+    /\ y' = (IF Len(q) = 1 THEN Push(q, x)[1] ELSE 0)
+Spec == Init /\ [][Next]_<<mid, q, x, y>>
+====
+"#;
+    const TAIL_APPEND: &str = r#"---- MODULE R17SeqTailAppend ----
+EXTENDS Integers, Sequences
+VARIABLES mid, q, x
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ x \in 0..1
+Init == mid = {63, 129} /\ q = <<0>> /\ x = 1
+Next ==
+    /\ mid' = mid
+    /\ q' = (IF Len(q) = 1 THEN <<0, 0>> ELSE Tail(Append(<<x>>, 0)))
+    /\ x' = 1 - x
+Spec == Init /\ [][Next]_<<mid, q, x>>
+====
+"#;
+    const APPEND_MEMBER: &str = r#"---- MODULE R17SeqAppendMember ----
+EXTENDS Integers, Sequences
+VARIABLES mid, q, x, ok
+MidU == 60..130
+TypeOK == mid \in SUBSET MidU /\ x \in 0..1 /\ ok \in BOOLEAN
+Init == mid = {63, 129} /\ q = <<0>> /\ x = 1 /\ ok = TRUE
+Next ==
+    /\ mid' = mid
+    /\ q' = (IF Len(q) = 1 THEN <<0, 0>> ELSE <<0>>)
+    /\ x' = 1 - x
+    /\ ok' = (IF Len(q) = 1 THEN (Append(q, x) \in {<<0, 1>>}) ELSE TRUE)
+Spec == Init /\ [][Next]_<<mid, q, x, ok>>
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    for (tag, name, tla) in [
+        (
+            "r17_seq_full",
+            "R17WrappedSeqTailAndMemberSpuriousTrap",
+            FULL,
+        ),
+        ("r17_push_idx", "R17SeqPushIdx", PUSH_IDX),
+        ("r17_tail_app", "R17SeqTailAppend", TAIL_APPEND),
+        ("r17_app_mem", "R17SeqAppendMember", APPEND_MEMBER),
+    ] {
+        let LayoutProbe::Checked { flat, .. } = probe(tag, name, tla, cfg, 5000) else {
+            panic!("{name} probe did not check");
+        };
+        let report = flat.expect("flat report");
+        if report.compiled {
+            assert!(report.diffs.is_empty(), "{name}: {:?}", report.diffs);
+            assert_eq!(report.skipped, 0, "{name}: {report:?}");
+        }
+    }
+}

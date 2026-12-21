@@ -110,17 +110,11 @@ impl Cx<'_> {
                     return Ok(sv);
                 }
                 self.with_lenient_set(false, |cx| {
-                    let is_std_seq_op = matches!(
-                        &cx.tool.sema.node(args[0]).data,
-                        Data::OpAppl(a) if cx.std_method(a.operator).is_some()
-                    );
-                    let f = if is_std_seq_op {
-                        cx.with_no_flags(|cx| cx.val(args[0], env, None))?
-                    } else {
-                        cx.val(args[0], env, None)?
-                    };
-                    let a = cx.val(args[1], env, None)?;
-                    cx.apply(&f, &a)
+                    cx.with_no_flags(|cx| {
+                        let f = cx.val(args[0], env, None)?;
+                        let a = cx.val(args[1], env, None)?;
+                        cx.apply(&f, &a)
+                    })
                 })
             }
             _ => {
@@ -198,18 +192,18 @@ impl Cx<'_> {
                 let reg = self.enabled(args[0], env)?;
                 Ok(Sv::Reg(reg, Self::bool_ty()))
             }
-            OPCODE_RS if args.len() == 2 => {
-                let record = self.val(args[0], env, None)?;
-                let field = self.val(args[1], env, None)?;
-                self.apply(&record, &field)
-            }
+            OPCODE_RS if args.len() == 2 => self.with_no_flags(|cx| {
+                let record = cx.val(args[0], env, None)?;
+                let field = cx.val(args[1], env, None)?;
+                cx.apply(&record, &field)
+            }),
             OPCODE_EXC if args.len() >= 2 => {
-                let base = self.val(args[0], env, want)?;
+                let base = self.with_no_flags(|cx| cx.val(args[0], env, want))?;
                 let Sv::Place(place) = &base else {
                     return Err("EXCEPT over a value that is not stored in the state".to_string());
                 };
                 let dst = self.scratch_place(&place.ty.clone());
-                if super::cmp_check::contains_subset(&place.ty) {
+                if want.is_none() || super::cmp_check::contains_subset(&place.ty) {
                     self.with_no_flags(|cx| cx.except_into(args, env, &dst))?;
                 } else {
                     self.except_into(args, env, &dst)?;
@@ -289,8 +283,11 @@ impl Cx<'_> {
         };
         let mut callee = def_env;
         for (&(sym, range), &actual) in pairs.iter().zip(&actuals) {
-            let sv = self.with_lenient_set(false, |cx| cx.val(actual, env, None))?;
-            let inside = self.with_lenient_set(false, |cx| cx.member_sv(&sv, range, &callee))?;
+            let sv = self
+                .with_lenient_set(false, |cx| cx.with_no_flags(|cx| cx.val(actual, env, None)))?;
+            let inside = self.with_lenient_set(false, |cx| {
+                cx.with_no_flags(|cx| cx.member_sv(&sv, range, &callee))
+            })?;
             let outside = self.b.un(UnOp::Not, inside);
             self.b
                 .trap_if(outside, "function applied outside its domain");
@@ -308,9 +305,11 @@ impl Cx<'_> {
     }
 
     pub fn boolean(&mut self, node: Nid, env: &Env) -> Res<Reg> {
-        self.with_scratch_scope(|cx| {
-            let sv = cx.val(node, env, Some(&Self::bool_ty()))?;
-            cx.bool_reg(&sv)
+        self.with_no_flags(|cx| {
+            cx.with_scratch_scope(|cx| {
+                let sv = cx.val(node, env, Some(&Self::bool_ty()))?;
+                cx.bool_reg(&sv)
+            })
         })
     }
 

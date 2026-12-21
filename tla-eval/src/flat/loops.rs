@@ -119,7 +119,7 @@ impl Cx<'_> {
                 None,
             ));
         }
-        let sv = self.val(range, env, None)?;
+        let sv = self.with_no_flags(|cx| cx.val(range, env, None))?;
         if reject_union && self.is_unnarrowed_union(&sv) {
             return Err("set comprehension over a union range is not compiled".to_string());
         }

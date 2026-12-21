@@ -66,6 +66,10 @@ impl Cx<'_> {
             if let Some(&flag) = self.flags.last() {
                 let marked = self.b.bin(BinOp::Or, flag, cond);
                 self.b.assign(flag, marked);
+                if let Some(var_flag) = self.active_var.and_then(|i| self.var_flags[i]) {
+                    let vmarked = self.b.bin(BinOp::Or, var_flag, cond);
+                    self.b.assign(var_flag, vmarked);
+                }
                 return;
             }
         }

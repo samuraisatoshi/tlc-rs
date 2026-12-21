@@ -424,3 +424,57 @@ Spec == Init /\ [][Next]_<<mid, q, x, ok>>
         }
     }
 }
+
+#[test]
+fn round18_dead_branch_at_and_primed_never_trap_spuriously() {
+    const SPEC: &str = r#"---- MODULE R18DeadBranchAtAndPrimedSpuriousTrap ----
+EXTENDS Integers
+VARIABLES mid, r, x
+MidU == 60..130
+TypeOK ==
+    /\ mid \in SUBSET MidU
+    /\ r \in [s : SUBSET MidU, a : 0..1]
+    /\ x \in 0..1
+Init ==
+    /\ mid = {63, 129}
+    /\ r = [s |-> {63, 129}, a |-> 1]
+    /\ x = 1
+Next ==
+    \/ /\ mid' = {0}
+       /\ r' = [r EXCEPT !.a = 1 - @]
+       /\ x' = x
+       /\ FALSE
+    \/ /\ mid' = {0}
+       /\ [r EXCEPT !.a = 1 - @].a = 2
+       /\ r' = r
+       /\ x' = x
+    \/ /\ mid' = {0}
+       /\ r' = r
+       /\ x' = x
+       /\ x' = 2
+    \/ /\ r' = [r EXCEPT !.s = {0}, !.a = 1 - @]
+       /\ mid' = mid
+       /\ x' = x
+       /\ FALSE
+    \/ /\ mid' = {63}
+       /\ r' = [r EXCEPT !.a = 1 - @]
+       /\ x' = 1 - x
+Spec == Init /\ [][Next]_<<mid, r, x>>
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    let LayoutProbe::Checked { states, flat, .. } = probe(
+        "r18_at_primed",
+        "R18DeadBranchAtAndPrimedSpuriousTrap",
+        SPEC,
+        cfg,
+        0,
+    ) else {
+        panic!("R18DeadBranchAtAndPrimedSpuriousTrap probe did not check");
+    };
+    let report = flat.expect("flat report");
+    assert_eq!(states, 3);
+    assert!(report.compiled, "{:?}", report.refusals);
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert_eq!(report.skipped, 0, "{report:?}");
+}

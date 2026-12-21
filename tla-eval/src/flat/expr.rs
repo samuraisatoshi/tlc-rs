@@ -28,12 +28,10 @@ impl Cx<'_> {
                 let inner = self.bind_lets(let_in, env)?;
                 self.val(let_in.body, &inner, want)
             }
-            Data::At { .. } => {
-                self.check_flags();
-                env.find(AT)
-                    .cloned()
-                    .ok_or_else(|| "the @ of an EXCEPT outside of one".to_string())
-            }
+            Data::At { .. } => env
+                .find(AT)
+                .cloned()
+                .ok_or_else(|| "the @ of an EXCEPT outside of one".to_string()),
             Data::OpAppl(appl) => self.val_appl(node, appl.operator, &appl.operands, env, want),
             _ => Err("a node the flat compiler does not know".to_string()),
         }
@@ -330,7 +328,6 @@ impl Cx<'_> {
     }
 
     fn primed(&mut self, node: Nid) -> Res<Sv> {
-        self.check_flags();
         let Data::OpAppl(appl) = &self.tool.sema.node(node).data else {
             return Err("a prime on something that is not a variable".to_string());
         };
@@ -338,7 +335,12 @@ impl Cx<'_> {
             return Err("a prime on something that is not a variable".to_string());
         }
         match self.resolve(appl.operator, &Env::default(), true)? {
-            Resolved::Value(sv) => Ok(sv),
+            Resolved::Value(sv) => {
+                if let Some(index) = self.var_index(appl.operator) {
+                    self.check_var_flag(index);
+                }
+                Ok(sv)
+            }
             Resolved::Body(..) => Err("a prime on an operator".to_string()),
         }
     }

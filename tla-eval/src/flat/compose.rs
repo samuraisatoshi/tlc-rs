@@ -25,6 +25,31 @@ impl Cx<'_> {
         !self.suppress_soft && !self.flags.is_empty()
     }
 
+    pub(super) fn with_var_flag<T>(
+        &mut self,
+        index: usize,
+        body: impl FnOnce(&mut Self) -> Res<T>,
+    ) -> Res<T> {
+        let flag = self.b.reg();
+        self.b.push(Op::Const {
+            dst: flag,
+            value: 0,
+        });
+        self.var_flags[index] = Some(flag);
+        let saved = self.active_var;
+        self.active_var = Some(index);
+        let out = body(self);
+        self.active_var = saved;
+        out
+    }
+
+    pub(super) fn check_var_flag(&mut self, index: usize) {
+        if let Some(flag) = self.var_flags.get(index).copied().flatten() {
+            let message = format!("a value left the state layout in {}", self.label);
+            self.b.trap_if(flag, &message);
+        }
+    }
+
     pub fn write_canonical(&mut self, dst: &Place) {
         let words = canonical_words(&dst.ty);
         if words.is_empty() {

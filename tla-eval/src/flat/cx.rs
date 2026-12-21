@@ -44,6 +44,8 @@ pub(super) struct Cx<'a> {
     pub lenient_set: bool,
     pub suppress_soft: bool,
     pub subset_vars: u64,
+    pub var_flags: Vec<Option<Reg>>,
+    pub active_var: Option<usize>,
     pub purity: super::purity::FoldPurity,
 }
 
@@ -54,6 +56,7 @@ impl<'a> Cx<'a> {
         vars: Vec<Nid>,
         substituted: HashSet<Nid>,
     ) -> Cx<'a> {
+        let var_count = vars.len();
         let purity = super::purity::FoldPurity::build(tool, &substituted);
         Cx {
             tool,
@@ -74,6 +77,8 @@ impl<'a> Cx<'a> {
             lenient_set: false,
             suppress_soft: false,
             subset_vars: 0,
+            var_flags: vec![None; var_count],
+            active_var: None,
             purity,
         }
     }

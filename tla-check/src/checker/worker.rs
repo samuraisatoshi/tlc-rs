@@ -175,7 +175,6 @@ impl Checker {
                     }
                 }
             };
-            let _ = prev_state.replace(Arc::clone(&current.state));
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
             tla_eval::modules::set_current_state(Some((
@@ -208,6 +207,7 @@ impl Checker {
             if !handled || outcome.is_err() || deadlocked || self.liveness.is_some() {
                 self.materialize(&mut current);
             }
+            let _ = prev_state.replace(Arc::clone(&current.state));
             let state = State::Mut(Arc::clone(&current.state));
             let successors = if handled {
                 flat_successors

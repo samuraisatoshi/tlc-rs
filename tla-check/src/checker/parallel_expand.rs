@@ -133,7 +133,7 @@ pub(super) fn expand(
             local.add_sample(unseen);
             if shared.check_deadlock && added == 0 {
                 if row_live {
-                    let worker = flat.as_deref().expect("a slot row needs a flat worker");
+                    let worker = flat.as_deref_mut().expect("a slot row needs a flat worker");
                     current.state = worker.decode_row();
                     row_live = false;
                 }
@@ -146,7 +146,7 @@ pub(super) fn expand(
             } else if let Some((plan, scratch, multiplier)) = live_ctx {
                 if !shared.stop.load(Ordering::Acquire) {
                     if row_live {
-                        let worker = flat.as_deref().expect("a slot row needs a flat worker");
+                        let worker = flat.as_deref_mut().expect("a slot row needs a flat worker");
                         current.state = worker.decode_row();
                         tla_eval::modules::set_current_state(Some((
                             Arc::as_ptr(&current.state) as usize,
@@ -186,7 +186,7 @@ pub(super) fn expand(
                     shared.fail(Fault::Limit);
                 } else {
                     if row_live {
-                        let worker = flat.as_deref().expect("a slot row needs a flat worker");
+                        let worker = flat.as_deref_mut().expect("a slot row needs a flat worker");
                         current.state = worker.decode_row();
                         tla_eval::modules::set_current_state(Some((
                             Arc::as_ptr(&current.state) as usize,
@@ -308,7 +308,7 @@ impl NextStateFunctor for Adapter<'_> {
 }
 
 impl Adapter<'_> {
-    fn materialize_current(&mut self, worker: &FlatWorker) {
+    fn materialize_current(&mut self, worker: &mut FlatWorker) {
         if !self.row_live {
             return;
         }

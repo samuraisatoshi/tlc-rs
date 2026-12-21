@@ -420,18 +420,9 @@ Prop == []<>(x = 0)
 #[test]
 fn metal_and_level_batch_gpu_refuse_liveness_cleanly() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let tla = r#"---- MODULE LiveGpuPolicy ----
-EXTENDS Naturals
-VARIABLE x
-TypeOK == x \in 0..1
-Init == x = 0
-Next == x' = 1 - x
-Spec == Init /\ [][Next]_x /\ WF_x(Next)
-Prop == []<>(x = 0)
-====
-"#;
+    let tla = "---- MODULE LiveGpuPolicy ----\nEXTENDS Naturals\nVARIABLE x\nTypeOK == x \\in 0..1\nInit == x = 0\nNext == x' = 1 - x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == []<>(x = 0)\n====\n";
     let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\nPROPERTY Prop\n";
-    let metal = run_spec(
+    let m = run_spec(
         "LiveGpuPolicy",
         tla,
         cfg,
@@ -440,15 +431,10 @@ Prop == []<>(x = 0)
         Some(mock_ref_factory),
     );
     assert!(
-        matches!(
-            metal.outcome,
-            Outcome::Refused(ref msg) if msg.contains("temporal properties on Metal GPU are not supported yet")
-        ),
-        "{:?}",
-        metal.outcome
+        matches!(m.outcome, Outcome::Refused(ref msg) if msg.contains("Metal GPU are not supported"))
     );
     for factory in [mock_level_factory as EngineFactory, mock_visited_factory] {
-        let gpu_flat = run_spec(
+        let gf = run_spec(
             "LiveGpuPolicy",
             tla,
             cfg,
@@ -457,14 +443,9 @@ Prop == []<>(x = 0)
             Some(factory),
         );
         assert!(
-            matches!(
-                gpu_flat.outcome,
-                Outcome::Refused(ref msg) if msg.contains("temporal properties on level-batch GPU engines are not supported yet")
-            ),
-            "{:?}",
-            gpu_flat.outcome
+            matches!(gf.outcome, Outcome::Refused(ref msg) if msg.contains("level-batch GPU engines"))
         );
-        let gpu_auto = run_spec(
+        let ga = run_spec(
             "LiveGpuPolicy",
             tla,
             cfg,
@@ -472,10 +453,52 @@ Prop == []<>(x = 0)
             1,
             Some(factory),
         );
-        assert_eq!(gpu_auto.outcome, Outcome::Finished(0));
-        assert_eq!(gpu_auto.flat_states, 0);
-        assert!(gpu_auto.refusals.iter().any(|msg| {
-            msg.contains("temporal properties on level-batch GPU engines are not supported yet")
-        }));
+        assert_eq!(ga.outcome, Outcome::Finished(0));
+        assert_eq!(ga.flat_states, 0);
+        assert!(ga
+            .refusals
+            .iter()
+            .any(|msg| msg.contains("level-batch GPU engines")));
+    }
+}
+
+#[test]
+fn flat_liveness_random_and_seen_stats_match_interpreter() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let rand_tla = "---- MODULE LiveRandomAba ----\nEXTENDS Naturals, TLC\nVARIABLE x\nTypeOK == x \\in 0..5\nInit == x = 0\nNext == x' = (x + 1) % 6\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == []<>(PrintT(<<x, RandomElement(0..999999)>>) /\\ x >= 0)\n====\n";
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\nPROPERTY Prop\n";
+    let draws = |lines: &[String]| -> Vec<String> {
+        let mut v: Vec<_> = lines
+            .iter()
+            .filter(|l| l.starts_with("<<"))
+            .cloned()
+            .collect();
+        v.sort();
+        v
+    };
+    let ri = run_spec("LiveRandomAba", rand_tla, cfg, EngineKind::Interp, 1, None);
+    assert_eq!(ri.outcome, Outcome::Finished(0));
+    let expected = draws(&ri.lines);
+    assert!(expected.len() >= 6, "{expected:?}");
+    for kind in [EngineKind::Flat, EngineKind::Auto] {
+        for pool in [1, 4] {
+            let got = run_spec("LiveRandomAba", rand_tla, cfg, kind, pool, None);
+            assert_eq!(got.outcome, ri.outcome, "{kind:?} pool={pool}");
+            assert_eq!(draws(&got.lines), expected, "{kind:?} pool={pool}");
+            assert!(got.flat_states > 0 && got.interpreted_states == 0);
+        }
+    }
+    let stats_tla = "---- MODULE LiveSeenStats ----\nEXTENDS Naturals, TLC\nVARIABLE x\nTypeOK == x \\in 0..1\nInit == x = 0\nNext == x' = 1 - x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == (x = 1) ~> (x = 1 /\\ PrintT(<<x, TLCGet(\"stats\").generated>>) /\\ TLCGet(\"stats\").generated = 3)\n====\n";
+    let si = run_spec("LiveSeenStats", stats_tla, cfg, EngineKind::Interp, 1, None);
+    let expected_stats = draws(&si.lines);
+    assert!(
+        expected_stats.iter().any(|l| l == "<<1, 3>>"),
+        "{expected_stats:?}"
+    );
+    for kind in [EngineKind::Flat, EngineKind::Auto] {
+        let got = run_spec("LiveSeenStats", stats_tla, cfg, kind, 1, None);
+        assert_eq!(got.outcome, si.outcome, "{kind:?}");
+        assert_eq!(draws(&got.lines), expected_stats, "{kind:?}");
+        assert!(got.flat_states > 0 && got.interpreted_states == 0);
     }
 }

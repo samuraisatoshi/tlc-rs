@@ -150,6 +150,7 @@ impl NextAdapter<'_> {
                 .push((Arc::new(StateMut::from_values(values)), fingerprint));
         }
         if seen {
+            self.checker.publish();
             return Ok(());
         }
         let parent = self.current.loc;

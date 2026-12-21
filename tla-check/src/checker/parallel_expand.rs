@@ -148,6 +148,11 @@ pub(super) fn expand(
                     if row_live {
                         let worker = flat.as_deref().expect("a slot row needs a flat worker");
                         current.state = worker.decode_row();
+                        tla_eval::modules::set_current_state(Some((
+                            Arc::as_ptr(&current.state) as usize,
+                            current.fingerprint,
+                            current.level,
+                        )));
                         row_live = false;
                     }
                     let state = State::Mut(Arc::clone(&current.state));
@@ -183,6 +188,11 @@ pub(super) fn expand(
                     if row_live {
                         let worker = flat.as_deref().expect("a slot row needs a flat worker");
                         current.state = worker.decode_row();
+                        tla_eval::modules::set_current_state(Some((
+                            Arc::as_ptr(&current.state) as usize,
+                            current.fingerprint,
+                            current.level,
+                        )));
                         row_live = false;
                     }
                     match stage {

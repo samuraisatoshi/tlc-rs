@@ -251,6 +251,11 @@ fn successor(worker: &mut FlatWorker, adapter: &mut Adapter<'_>, inside: bool) -
             Err(error) => panic!("the flat engine produced a bad state: {error}"),
         };
         let seen = adapter.shared.put(fingerprint);
+        if adapter.collect_live {
+            adapter
+                .live_successors
+                .push((worker.decode_scratch(), fingerprint));
+        }
         if !seen {
             let next_level = adapter.current.level.saturating_add(1);
             if adapter.unseen == 0 && next_level > adapter.shared.max_level.load(Ordering::Relaxed)

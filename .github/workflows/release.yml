@@ -180,6 +180,7 @@ jobs:
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Smoke.cfg"
           TLCRS_ENGINE=flat "${JIT_BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
+          grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
           grep -F "tlc-rs engine: flat-jit" "${SMOKE_DIR}/err.txt"
 
       - name: Package release archives

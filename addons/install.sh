@@ -254,16 +254,15 @@ fetch_asset "$BASE_URL" "$BIN_ARCHIVE" "$WORK_DIR/$BIN_ARCHIVE"
 verify_sha256 "$WORK_DIR/SHA256SUMS.txt" "$BIN_ARCHIVE" "$WORK_DIR/$BIN_ARCHIVE"
 
 mkdir -p -- "$WORK_DIR/unpack" "$PREFIX/bin"
-[ ! -L "$PREFIX/bin/tlc-rs" ] || { echo "Error: refusing symlinked $PREFIX/bin/tlc-rs" >&2; exit 1; }
+for chk in "$PREFIX/bin/tlc-rs" "$PREFIX/bin/tlc-rs.new"; do
+  if [ -L "$chk" ]; then
+    echo "Error: refusing symlinked path: $chk" >&2
+    exit 1
+  fi
+done
 safe_untar "$WORK_DIR/$BIN_ARCHIVE" "$WORK_DIR/unpack" 0
 BIN_SRC="$WORK_DIR/unpack/tlc-rs-${TAG}-${TARGET}/tlc-rs"
 [ -f "$BIN_SRC" ] || { echo "Error: binary missing in archive" >&2; exit 1; }
-
-rm -f -- "$PREFIX/bin/tlc-rs.new"
-cp -- "$BIN_SRC" "$PREFIX/bin/tlc-rs.new"
-chmod 0755 "$PREFIX/bin/tlc-rs.new"
-mv -f -- "$PREFIX/bin/tlc-rs.new" "$PREFIX/bin/tlc-rs"
-echo "[tlc-rs] installed $PREFIX/bin/tlc-rs ($TAG, $TARGET)"
 
 if [ "$WITH_JIT" = "1" ]; then
   JIT_ARCHIVE="tlc-rs-jit-${TAG}-${TARGET}.tar.gz"
@@ -279,7 +278,15 @@ if [ "$WITH_JIT" = "1" ]; then
   safe_untar "$WORK_DIR/$JIT_ARCHIVE" "$WORK_DIR/unpack-jit" 0
   JIT_SRC="$WORK_DIR/unpack-jit/tlc-rs-jit-${TAG}-${TARGET}/tlc-rs-jit"
   [ -f "$JIT_SRC" ] || { echo "Error: tlc-rs-jit binary missing in archive" >&2; exit 1; }
+fi
 
+rm -f -- "$PREFIX/bin/tlc-rs.new"
+cp -- "$BIN_SRC" "$PREFIX/bin/tlc-rs.new"
+chmod 0755 "$PREFIX/bin/tlc-rs.new"
+mv -f -- "$PREFIX/bin/tlc-rs.new" "$PREFIX/bin/tlc-rs"
+echo "[tlc-rs] installed $PREFIX/bin/tlc-rs ($TAG, $TARGET)"
+
+if [ "$WITH_JIT" = "1" ]; then
   rm -f -- "$PREFIX/bin/tlc-rs-jit.new"
   cp -- "$JIT_SRC" "$PREFIX/bin/tlc-rs-jit.new"
   chmod 0755 "$PREFIX/bin/tlc-rs-jit.new"

@@ -143,9 +143,37 @@ fn render_formulas_generates_all_three_formulas_and_fails_closed_when_jit_asset_
         }
     }
 
+    let out_auto = dir.join("out-auto");
+    let auto_ok = Command::new("python3")
+        .arg(root.join("addons/homebrew/render-formulas.py"))
+        .args(["--repo", "samuraisatoshi/tlc-rs", "--tag", tag, "--sums"])
+        .arg(rel_ok.join("SHA256SUMS.txt"))
+        .arg("--out-dir")
+        .arg(&out_auto)
+        .output()
+        .expect("render auto");
+    assert_eq!(
+        auto_ok.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&auto_ok.stderr)
+    );
+    assert!(out_auto.join("tlc-rs-jit.rb").is_file());
+
     let rel_missing = dir.join("rel-missing");
     let out_missing = dir.join("out-missing");
     stage_dual_release(&rel_missing, tag, true, "x86_64-apple-darwin");
+    let auto_missing = Command::new("python3")
+        .arg(root.join("addons/homebrew/render-formulas.py"))
+        .args(["--repo", "samuraisatoshi/tlc-rs", "--tag", tag, "--sums"])
+        .arg(rel_missing.join("SHA256SUMS.txt"))
+        .arg("--out-dir")
+        .arg(&out_missing)
+        .output()
+        .expect("render auto missing");
+    assert_ne!(auto_missing.status.code(), Some(0));
+    assert!(!out_missing.join("tlc-rs-jit.rb").exists());
+
     let missing = Command::new("python3")
         .arg(root.join("addons/homebrew/render-formulas.py"))
         .args(["--repo", "samuraisatoshi/tlc-rs", "--tag", tag, "--sums"])
@@ -215,6 +243,34 @@ fn installer_keeps_jit_opt_in_installs_both_binaries_and_rejects_symlinks_and_ba
         .expect("bad env install");
     assert_ne!(bad_env.status.code(), Some(0));
 
+    let env_zero_prefix = dir.join("prefix-env-zero");
+    let env_zero = Command::new("sh")
+        .arg(rel.join("install.sh"))
+        .args(["--version", tag, "--prefix"])
+        .arg(&env_zero_prefix)
+        .env("TLCRS_RELEASE_BASE_URL", &base_url)
+        .env("TLCRS_WITH_JIT", "0")
+        .env("HOME", &home)
+        .output()
+        .expect("env zero install");
+    assert_eq!(env_zero.status.code(), Some(0));
+    assert!(env_zero_prefix.join("bin/tlc-rs").is_file());
+    assert!(!env_zero_prefix.join("bin/tlc-rs-jit").exists());
+
+    let env_one_prefix = dir.join("prefix-env-one");
+    let env_one = Command::new("sh")
+        .arg(rel.join("install.sh"))
+        .args(["--version", tag, "--prefix"])
+        .arg(&env_one_prefix)
+        .env("TLCRS_RELEASE_BASE_URL", &base_url)
+        .env("TLCRS_WITH_JIT", "1")
+        .env("HOME", &home)
+        .output()
+        .expect("env one install");
+    assert_eq!(env_one.status.code(), Some(0));
+    assert!(env_one_prefix.join("bin/tlc-rs").is_file());
+    assert!(env_one_prefix.join("bin/tlc-rs-jit").is_file());
+
     let jit_prefix = dir.join("prefix-jit");
     let jit_run = Command::new("sh")
         .arg(rel.join("install.sh"))
@@ -283,6 +339,7 @@ fn installer_keeps_jit_opt_in_installs_both_binaries_and_rejects_symlinks_and_ba
         .output()
         .expect("bad jit sum install");
     assert_ne!(bad_run.status.code(), Some(0));
+    assert!(!bad_prefix.join("bin/tlc-rs").exists());
     assert!(!bad_prefix.join("bin/tlc-rs-jit").exists());
 
     let _ = fs::remove_dir_all(&dir);

@@ -92,7 +92,7 @@ def render_tlc_rs_jit_rb(repo: str, tag: str, version: str, sums: dict[str, str]
     s_lin_x64 = req_sha(sums, lin_x64)
 
     return f'''class TlcRsJit < Formula
-  desc "Optional tlc-rs binary with the compiled Cranelift CPU JIT (and opt-in Metal GPU on Apple Silicon)"
+  desc "Optional tlc-rs binary with Cranelift CPU JIT and opt-in Apple Silicon Metal"
   homepage "https://github.com/{repo}"
   version "{version}"
   license "MIT"
@@ -212,12 +212,19 @@ def main() -> int:
         return 1
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "tlc-rs.rb").write_text(core_rb, encoding="utf-8")
-    (out_dir / "tlc-rs-addons.rb").write_text(addons_rb, encoding="utf-8")
-    written = [str(out_dir / "tlc-rs.rb"), str(out_dir / "tlc-rs-addons.rb")]
+    targets = [
+        (out_dir / "tlc-rs.rb", core_rb),
+        (out_dir / "tlc-rs-addons.rb", addons_rb),
+    ]
     if jit_rb is not None:
-        (out_dir / "tlc-rs-jit.rb").write_text(jit_rb, encoding="utf-8")
-        written.append(str(out_dir / "tlc-rs-jit.rb"))
+        targets.append((out_dir / "tlc-rs-jit.rb", jit_rb))
+    for path, _ in targets:
+        if path.is_symlink():
+            sys.stderr.write(f"Error: output file must not be a symlink: {path}\n")
+            return 1
+    for path, content in targets:
+        path.write_text(content, encoding="utf-8")
+    written = [str(path) for path, _ in targets]
     print(f"[render-formulas] wrote {', '.join(written)}")
     return 0
 

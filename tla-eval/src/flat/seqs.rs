@@ -64,7 +64,12 @@ impl Cx<'_> {
     }
 
     fn seq_arg(&mut self, node: Nid, env: &Env, want: Option<&FiniteType>) -> Res<SeqRef> {
-        let sv = self.val(node, env, want)?;
+        let no_flags = want.is_some_and(super::cmp_check::contains_subset);
+        let sv = if no_flags {
+            self.with_no_flags(|cx| cx.val(node, env, want))?
+        } else {
+            self.val(node, env, want)?
+        };
         if let Sv::Place(place) = &sv {
             if let Some((elem, cap)) = seq_shape(&place.ty) {
                 return Ok(SeqRef {
@@ -79,7 +84,11 @@ impl Cx<'_> {
             .ok_or_else(|| "a sequence without a typed context".to_string())?;
         let (elem, cap) = seq_shape(ty).ok_or_else(|| "internal: sequence type".to_string())?;
         let place = self.scratch_place(ty);
-        self.store_sv(&place, &sv)?;
+        if no_flags {
+            self.with_no_flags(|cx| cx.store_sv(&place, &sv))?;
+        } else {
+            self.store_sv(&place, &sv)?;
+        }
         Ok(SeqRef { place, elem, cap })
     }
 
@@ -126,7 +135,11 @@ impl Cx<'_> {
 
     fn seq_append(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
         let seq = self.seq_arg(args[0], env, want)?;
-        let item = self.val(args[1], env, Some(&seq.elem))?;
+        let item = if super::cmp_check::contains_subset(&seq.elem) {
+            self.with_no_flags(|cx| cx.val(args[1], env, Some(&seq.elem)))?
+        } else {
+            self.val(args[1], env, Some(&seq.elem))?
+        };
         let dst = self.scratch_place(&seq.place.ty);
         self.store_sv(&dst, &Sv::Place(seq.place.clone()))?;
         let len = self.b.load(slot_at(&seq.place, 0));
@@ -254,8 +267,14 @@ impl Cx<'_> {
             return Err("a sequence literal longer than the capacity of its layout".to_string());
         }
         let mut parts = Vec::with_capacity(args.len());
+        let no_flags = super::cmp_check::contains_subset(&elem);
         for &arg in args {
-            parts.push(self.val(arg, env, Some(&elem))?);
+            let part = if no_flags {
+                self.with_no_flags(|cx| cx.val(arg, env, Some(&elem)))?
+            } else {
+                self.val(arg, env, Some(&elem))?
+            };
+            parts.push(part);
         }
         let dst = self.scratch_place(ty);
         self.zeroed(&dst, 0, ty.slots());

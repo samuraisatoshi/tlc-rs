@@ -91,7 +91,11 @@ impl Cx<'_> {
                     .map(|field| field.ty.clone()),
                 _ => None,
             };
-            let sv = self.val(value, env, hint.as_ref())?;
+            let sv = if hint.as_ref().is_some_and(super::cmp_check::contains_subset) {
+                self.with_no_flags(|cx| cx.val(value, env, hint.as_ref()))?
+            } else {
+                self.val(value, env, hint.as_ref())?
+            };
             named.push((name, sv));
         }
         let want_fits = match want {
@@ -116,7 +120,9 @@ impl Cx<'_> {
         };
         let use_want = want_fits
             || (!self.flags.is_empty()
-                && want.is_some_and(|ty| matches!(ty.kind(), Kind::Record(_))));
+                && want.is_some_and(|ty| {
+                    matches!(ty.kind(), Kind::Record(_)) && !super::cmp_check::contains_subset(ty)
+                }));
         let ty = if use_want {
             want.cloned()
                 .ok_or_else(|| "internal: record type".to_string())?
@@ -168,7 +174,12 @@ impl Cx<'_> {
                 Some(Kind::Tuple(elems)) => elems.get(at).cloned(),
                 _ => None,
             };
-            parts.push(self.val(arg, env, hint.as_ref())?);
+            let part = if hint.as_ref().is_some_and(super::cmp_check::contains_subset) {
+                self.with_no_flags(|cx| cx.val(arg, env, hint.as_ref()))?
+            } else {
+                self.val(arg, env, hint.as_ref())?
+            };
+            parts.push(part);
         }
         let want_fits = match want {
             Some(ty) => match ty.kind() {
@@ -188,7 +199,9 @@ impl Cx<'_> {
         };
         let use_want = want_fits
             || (!self.flags.is_empty()
-                && want.is_some_and(|ty| matches!(ty.kind(), Kind::Tuple(_))));
+                && want.is_some_and(|ty| {
+                    matches!(ty.kind(), Kind::Tuple(_)) && !super::cmp_check::contains_subset(ty)
+                }));
         let ty = if use_want {
             want.cloned()
                 .ok_or_else(|| "internal: tuple type".to_string())?

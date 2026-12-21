@@ -20,16 +20,31 @@ impl Cx<'_> {
         out
     }
 
+    fn is_sink_place(&self, dst: &Place) -> bool {
+        let Some((_, base)) = self.sink else {
+            return false;
+        };
+        let end = base + self.layout.slots() as u32;
+        dst.region == Region::Scratch && dst.base >= base && dst.base < end
+    }
+
+    fn is_rvalue_subset_scratch(&self, dst: &Place) -> bool {
+        dst.region == Region::Scratch
+            && !self.is_sink_place(dst)
+            && super::cmp_check::contains_subset(&dst.ty)
+    }
+
     pub(super) fn allows_soft_store(&self, dst: &Place) -> bool {
-        !self.flags.is_empty()
-            && !(dst.region == Region::Scratch
-                && self.sink.is_none()
-                && matches!(dst.ty.kind(), Kind::Subset { .. }))
+        !self.flags.is_empty() && !self.is_rvalue_subset_scratch(dst)
     }
 
     pub fn write_into(&mut self, node: Nid, env: &Env, dst: &Place) -> Res<()> {
         self.deeper()?;
-        let out = self.with_scratch_scope(|cx| cx.write_node(node, env, dst));
+        let out = if self.is_rvalue_subset_scratch(dst) {
+            self.with_no_flags(|cx| cx.with_scratch_scope(|cx| cx.write_node(node, env, dst)))
+        } else {
+            self.with_scratch_scope(|cx| cx.write_node(node, env, dst))
+        };
         self.shallower();
         out
     }

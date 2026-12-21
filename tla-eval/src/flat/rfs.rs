@@ -219,13 +219,13 @@ impl Cx<'_> {
             );
         }
         let (sym, range) = pairs[0];
-        let domain = self.rfs_domain(range, def_env)?;
+        let domain = self.with_no_flags(|cx| cx.rfs_domain(range, def_env))?;
         let count = Self::rfs_len(&domain);
         let arg_want = match &domain {
             RfsDomain::Subset { ty, .. } | RfsDomain::Values { ty, .. } => Some(ty.clone()),
             RfsDomain::Range { low, high } => Some(FiniteType::int(*low, *high)),
         };
-        let target_sv = self.val(arg, caller_env, arg_want.as_ref())?;
+        let target_sv = self.with_no_flags(|cx| cx.val(arg, caller_env, arg_want.as_ref()))?;
         let target_idx = self.rfs_index(&domain, &target_sv)?;
         let seeded_ty = want
             .and_then(|ty| match ty.kind() {
@@ -361,7 +361,7 @@ impl Cx<'_> {
             RfsDomain::Subset { ty, .. } | RfsDomain::Values { ty, .. } => Some(ty.clone()),
             RfsDomain::Range { low, high } => Some(FiniteType::int(*low, *high)),
         };
-        let dep_sv = self.val(arg, env, arg_want.as_ref())?;
+        let dep_sv = self.with_no_flags(|cx| cx.val(arg, env, arg_want.as_ref()))?;
         let dep_idx = self.rfs_index(&binding.domain, &dep_sv)?;
         let bit = self.rfs_bit_of(dep_idx);
         let zero = self.b.konst(0);

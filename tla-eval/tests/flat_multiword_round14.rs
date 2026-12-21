@@ -187,3 +187,145 @@ Spec == Init /\ [][Next]_<<r0, x, ok>>
         }
     }
 }
+
+#[test]
+fn round15_subset_scratch_rvalues_and_enabled_never_trap_spuriously() {
+    const FULL: &str = r#"---- MODULE R15MultiwordScratchRvalueTrap ----
+EXTENDS Integers, Sequences
+VARIABLES r, ro, q, s, x, ok
+MidU == 60..130
+TypeOK ==
+    /\ r \in [s : SUBSET MidU, b : BOOLEAN]
+    /\ ro \in [inner : [s : SUBSET MidU], b : BOOLEAN]
+    /\ s \in SUBSET {0, 63}
+    /\ x \in {0, 63}
+    /\ ok \in BOOLEAN
+Init ==
+    /\ r = [s |-> {63}, b |-> TRUE]
+    /\ ro = [inner |-> [s |-> {63}], b |-> TRUE]
+    /\ q = <<60..125>>
+    /\ s = {0}
+    /\ x = 0
+    /\ ok = TRUE
+Sub == [r EXCEPT !.s = s].b /\ UNCHANGED <<r, ro, q, s, x, ok>>
+Next ==
+    /\ r' = r /\ ro' = ro
+    /\ q' = (IF x = 0 THEN <<{63, 130}>> ELSE <<60..125, {63}>>)
+    /\ s' = (IF s = {0} THEN {63} ELSE {0})
+    /\ x' = (IF x = 0 THEN 63 ELSE 0)
+    /\ ok' =
+        /\ [r EXCEPT !.s = {x}].b
+        /\ [ro EXCEPT !.inner = [s |-> {0}]].b
+        /\ ((Len(q) < 2) => (Len(Append(q, {x})) > 1))
+        /\ ENABLED Sub
+Spec == Init /\ [][Next]_<<r, ro, q, s, x, ok>>
+====
+"#;
+    const EXC_ELEM: &str = r#"---- MODULE R15ExcElem ----
+EXTENDS Integers
+VARIABLES r, x, ok
+MidU == 60..130
+TypeOK == r \in [s : SUBSET MidU, b : BOOLEAN] /\ x \in {0, 63} /\ ok \in BOOLEAN
+Init == r = [s |-> {63}, b |-> TRUE] /\ x = 0 /\ ok = TRUE
+Next == r' = r /\ x' = (IF x = 0 THEN 63 ELSE 0) /\ ok' = [r EXCEPT !.s = {x}].b
+Spec == Init /\ [][Next]_<<r, x, ok>>
+====
+"#;
+    const NESTED_REC: &str = r#"---- MODULE R15NestedRec ----
+EXTENDS Integers
+VARIABLES ro, ok
+MidU == 60..130
+TypeOK == ro \in [inner : [s : SUBSET MidU], b : BOOLEAN] /\ ok \in BOOLEAN
+Init == ro = [inner |-> [s |-> {63}], b |-> TRUE] /\ ok = TRUE
+Next == ro' = ro /\ ok' = [ro EXCEPT !.inner = [s |-> {0}]].b
+Spec == Init /\ [][Next]_<<ro, ok>>
+====
+"#;
+    const APPEND_ELEM: &str = r#"---- MODULE R15AppendElem ----
+EXTENDS Integers, Sequences
+VARIABLES q, x, ok
+TypeOK == x \in {0, 63} /\ ok \in BOOLEAN
+Init == q = <<60..125>> /\ x = 0 /\ ok = TRUE
+Next ==
+    /\ q' = (IF x = 0 THEN <<{63, 130}>> ELSE <<60..125, {63}>>)
+    /\ x' = (IF x = 0 THEN 63 ELSE 0)
+    /\ ok' = ((Len(q) < 2) => (Len(Append(q, {x})) > 1))
+Spec == Init /\ [][Next]_<<q, x, ok>>
+====
+"#;
+    const ENABLED_SUB: &str = r#"---- MODULE R15EnabledSub ----
+EXTENDS Integers
+VARIABLES r, s, ok
+MidU == 60..130
+TypeOK == r \in [s : SUBSET MidU, b : BOOLEAN] /\ s \in SUBSET {0, 63} /\ ok \in BOOLEAN
+Init == r = [s |-> {63}, b |-> TRUE] /\ s = {0} /\ ok = TRUE
+Sub == [r EXCEPT !.s = s].b /\ UNCHANGED <<r, s, ok>>
+Next == r' = r /\ s' = (IF s = {0} THEN {63} ELSE {0}) /\ ok' = ENABLED Sub
+Spec == Init /\ [][Next]_<<r, s, ok>>
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    for (tag, name, tla) in [
+        ("r15_full", "R15MultiwordScratchRvalueTrap", FULL),
+        ("r15_exc_elem", "R15ExcElem", EXC_ELEM),
+        ("r15_nested_rec", "R15NestedRec", NESTED_REC),
+        ("r15_append", "R15AppendElem", APPEND_ELEM),
+        ("r15_enabled", "R15EnabledSub", ENABLED_SUB),
+    ] {
+        let LayoutProbe::Checked { flat, .. } = probe(tag, name, tla, cfg, 5000) else {
+            panic!("{name} probe did not check");
+        };
+        let report = flat.expect("flat report");
+        if report.compiled {
+            assert!(report.diffs.is_empty(), "{name}: {:?}", report.diffs);
+            assert_eq!(report.skipped, 0, "{name}: {report:?}");
+        }
+    }
+}
+
+#[test]
+fn round15_rfs_subset_domain_oob_is_not_swallowed_by_skip() {
+    const SPEC: &str = r#"---- MODULE R15RfsSubsetDomainSwallowed ----
+EXTENDS Integers, FiniteSets
+VARIABLES base, m
+f[S \in SUBSET base] == Cardinality(S)
+TypeOK == base \in SUBSET {1, 2} /\ m \in 0..2
+Init == base = {1, 2} /\ m = 0
+Next ==
+    \E v \in {0, 1} :
+        /\ m' = f[{v}]
+        /\ v = 1
+        /\ base' = base
+Spec == Init /\ [][Next]_<<base, m>>
+====
+"#;
+    let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
+    let _gate = tla_intern::exclusive();
+    let (_tmp, tool) = construct_tool("r15_rfs_oob", "R15RfsSubsetDomainSwallowed", SPEC, cfg);
+    let layout = tool.infer_layout().layout.expect("inferred layout");
+    if let Ok(compiled) = tool.compile_flat(&layout) {
+        let base_tok = tla_intern::intern("base");
+        let init_vals: Vec<tla_value::Value> = tool
+            .variable_toks()
+            .into_iter()
+            .map(|tok| {
+                if tok == base_tok {
+                    tla_value::Value::set(
+                        vec![tla_value::Value::Int(1), tla_value::Value::Int(2)],
+                        true,
+                    )
+                } else {
+                    tla_value::Value::Int(0)
+                }
+            })
+            .collect();
+        let mut state = vec![0u64; layout.slots()];
+        layout.encode(&init_vals, &mut state).expect("encode init");
+        let mut machine = tla_flat::Machine::new(compiled.next);
+        let mut out = Vec::new();
+        assert!(
+            machine.successors(&state, &mut out).is_err(),
+            "R15RfsSubsetDomainSwallowed must trap instead of swallowing v=0 domain error"
+        );
+    }
+}

@@ -46,12 +46,12 @@ impl Cx<'_> {
     ) -> Res<Option<Sv>> {
         let sv = match (name, args.len()) {
             ("Len", 1) => {
-                let seq = self.seq_arg(args[0], env, want)?;
+                let seq = self.with_no_flags(|cx| cx.seq_arg(args[0], env, want))?;
                 let len = self.b.load(slot_at(&seq.place, 0));
                 Sv::Reg(len, FiniteType::int(0, seq.cap as i32))
             }
             ("Head", 1) => {
-                let seq = self.seq_arg(args[0], env, want)?;
+                let seq = self.with_no_flags(|cx| cx.seq_arg(args[0], env, want))?;
                 self.non_empty(&seq, "Head applied to the empty sequence");
                 Sv::Place(elements_of(&seq.place, &seq.elem))
             }
@@ -162,71 +162,74 @@ impl Cx<'_> {
     }
 
     fn seq_concat(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let first = self.seq_arg(args[0], env, want)?;
-        let second = self.seq_arg(args[1], env, want.or(Some(&first.place.ty)))?;
-        if !first.elem.same_as(&second.elem) {
-            return Err("sequences with different element types".to_string());
-        }
-        let target_ty = match want {
-            Some(ty) if seq_shape(ty).is_some_and(|(e, _)| e.same_as(&first.elem)) => ty.clone(),
-            _ => FiniteType::seq(first.elem.clone(), first.cap + second.cap)
-                .map_err(|err| err.to_string())?,
-        };
-        let target_cap = seq_shape(&target_ty)
-            .map(|(_, cap)| cap)
-            .unwrap_or(first.cap);
-        let dst = self.scratch_place(&target_ty);
-        self.zeroed(&dst, 0, target_ty.slots());
-        let left = self.b.load(slot_at(&first.place, 0));
-        let right = self.b.load(slot_at(&second.place, 0));
-        let total = self.b.bin(BinOp::AddW, left, right);
-        let cap = self.b.konst(target_cap as i64);
-        let over = self.b.bin(BinOp::Gt, total, cap);
-        self.b
-            .trap_if(over, "a sequence outgrew the capacity of its layout");
-        let width = first.elem.slots();
-        let (copy_l, ()) = self.capture_into(|cx| {
-            let var = cx.b.reg();
-            let lo = cx.b.konst(0);
+        self.with_no_flags(|cx| {
+            let first = cx.seq_arg(args[0], env, want)?;
+            let second = cx.seq_arg(args[1], env, want.or(Some(&first.place.ty)))?;
+            if !first.elem.same_as(&second.elem) {
+                return Err("sequences with different element types".to_string());
+            }
+            let target_ty = match want {
+                Some(ty) if seq_shape(ty).is_some_and(|(e, _)| e.same_as(&first.elem)) => {
+                    ty.clone()
+                }
+                _ => FiniteType::seq(first.elem.clone(), first.cap + second.cap)
+                    .map_err(|err| err.to_string())?,
+            };
+            let target_cap = seq_shape(&target_ty)
+                .map(|(_, cap)| cap)
+                .unwrap_or(first.cap);
+            let dst = cx.scratch_place(&target_ty);
+            cx.zeroed(&dst, 0, target_ty.slots());
+            let left = cx.b.load(slot_at(&first.place, 0));
+            let right = cx.b.load(slot_at(&second.place, 0));
+            let total = cx.b.bin(BinOp::AddW, left, right);
+            let cap = cx.b.konst(target_cap as i64);
+            let over = cx.b.bin(BinOp::Gt, total, cap);
+            cx.b.trap_if(over, "a sequence outgrew the capacity of its layout");
+            let width = first.elem.slots();
+            let (copy_l, ()) = cx.capture_into(|cx| {
+                let var = cx.b.reg();
+                let lo = cx.b.konst(0);
+                let minus = cx.b.konst(-1);
+                let hi = cx.b.bin(BinOp::AddW, left, minus);
+                let (body, ()) = cx.capture_into(|cx| {
+                    let out = elements_of(&dst, &first.elem);
+                    let to = cx.place_at(&out, Index::Dynamic(var), width, first.elem.clone());
+                    let inn = elements_of(&first.place, &first.elem);
+                    let from = cx.place_at(&inn, Index::Dynamic(var), width, first.elem.clone());
+                    cx.b.copy(to.addr(), from.addr(), width as u32);
+                    Ok(())
+                })?;
+                cx.b.push(Op::ForRange {
+                    var,
+                    low: lo,
+                    high: hi,
+                    body,
+                });
+                Ok(())
+            })?;
+            cx.b.push(Op::Branch { body: copy_l });
+            let (var, low) = (cx.b.reg(), cx.b.konst(0));
             let minus = cx.b.konst(-1);
-            let hi = cx.b.bin(BinOp::AddW, left, minus);
+            let high = cx.b.bin(BinOp::AddW, right, minus);
             let (body, ()) = cx.capture_into(|cx| {
+                let at = cx.b.bin(BinOp::AddW, left, var);
                 let out = elements_of(&dst, &first.elem);
-                let to = cx.place_at(&out, Index::Dynamic(var), width, first.elem.clone());
-                let inn = elements_of(&first.place, &first.elem);
-                let from = cx.place_at(&inn, Index::Dynamic(var), width, first.elem.clone());
+                let to = cx.place_at(&out, Index::Dynamic(at), width, first.elem.clone());
+                let inn = elements_of(&second.place, &second.elem);
+                let from = cx.place_at(&inn, Index::Dynamic(var), width, second.elem.clone());
                 cx.b.copy(to.addr(), from.addr(), width as u32);
                 Ok(())
             })?;
             cx.b.push(Op::ForRange {
                 var,
-                low: lo,
-                high: hi,
+                low,
+                high,
                 body,
             });
-            Ok(())
-        })?;
-        self.b.push(Op::Branch { body: copy_l });
-        let (var, low) = (self.b.reg(), self.b.konst(0));
-        let minus = self.b.konst(-1);
-        let high = self.b.bin(BinOp::AddW, right, minus);
-        let (body, ()) = self.capture_into(|cx| {
-            let at = cx.b.bin(BinOp::AddW, left, var);
-            let out = elements_of(&dst, &first.elem);
-            let to = cx.place_at(&out, Index::Dynamic(at), width, first.elem.clone());
-            let inn = elements_of(&second.place, &second.elem);
-            let from = cx.place_at(&inn, Index::Dynamic(var), width, second.elem.clone());
-            cx.b.copy(to.addr(), from.addr(), width as u32);
-            Ok(())
-        })?;
-        self.b.push(Op::ForRange {
-            var,
-            low,
-            high,
-            body,
-        });
-        self.b.store(slot_at(&dst, 0), total);
-        Ok(Sv::Place(dst))
+            cx.b.store(slot_at(&dst, 0), total);
+            Ok(Sv::Place(dst))
+        })
     }
 
     pub fn seq_index(&mut self, place: &Place, key: &Sv) -> Res<Sv> {

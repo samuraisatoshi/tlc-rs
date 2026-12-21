@@ -19,11 +19,13 @@ impl Cx<'_> {
                 std::mem::take(&mut cx.flags),
                 cx.in_action,
                 cx.mult,
+                cx.suppress_soft,
             );
             cx.sink = Some((found, base));
             cx.assigned = 0;
             cx.in_action = true;
             cx.mult = None;
+            cx.suppress_soft = false;
             let work = vec![Pend {
                 node: arg,
                 env: env.clone(),
@@ -36,6 +38,7 @@ impl Cx<'_> {
             cx.flags = saved.1;
             cx.in_action = saved.2;
             cx.mult = saved.3;
+            cx.suppress_soft = saved.4;
             let (ops, ()) = outcome?;
             Ok(ops)
         })?;

@@ -207,7 +207,7 @@ impl Cx<'_> {
             for element in &elems {
                 match cx.bit_of(element, &members)? {
                     Some(bit) if strict => {
-                        if cx.flags.is_empty() && !Self::sv_fits_members(element, &members)? {
+                        if !cx.allows_soft() && !Self::sv_fits_members(element, &members)? {
                             return Err(
                                 "set element may lie outside the typed universe".to_string()
                             );
@@ -216,7 +216,7 @@ impl Cx<'_> {
                     }
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one)?,
                     None if strict => {
-                        if cx.flags.is_empty() {
+                        if !cx.allows_soft() {
                             return Err(
                                 "set element may lie outside the typed universe".to_string()
                             );

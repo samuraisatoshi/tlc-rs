@@ -175,7 +175,7 @@ impl Cx<'_> {
                         break;
                     }
                 }
-                (all_fit || !self.flags.is_empty()).then(|| ty.clone())
+                (all_fit || self.allows_soft()).then(|| ty.clone())
             }
             _ => None,
         };
@@ -190,7 +190,7 @@ impl Cx<'_> {
             let one = self.b.konst(1);
             for element in &elems {
                 match self.bit_of(element, &members)? {
-                    Some(bit) if self.flags.is_empty() => {
+                    Some(bit) if !self.allows_soft() => {
                         if !Self::sv_fits_members(element, &members)? {
                             return Err(
                                 "set element may lie outside the typed universe".to_string()
@@ -199,7 +199,7 @@ impl Cx<'_> {
                         self.bitset_set_bit(&dst, bit)?;
                     }
                     Some(bit) => self.bitset_set_bit(&dst, bit)?,
-                    None if self.flags.is_empty() => {
+                    None if !self.allows_soft() => {
                         return Err("set element may lie outside the typed universe".to_string());
                     }
                     None => self.soft_violation(one),
@@ -210,14 +210,14 @@ impl Cx<'_> {
         let mut mask = self.b.konst(0);
         for element in &elems {
             let next = match self.bit_of(element, &members)? {
-                Some(bit) if self.flags.is_empty() => {
+                Some(bit) if !self.allows_soft() => {
                     if !Self::sv_fits_members(element, &members)? {
                         return Err("set element may lie outside the typed universe".to_string());
                     }
                     self.bit_set_mode(mask, bit, true)
                 }
                 Some(bit) => self.bit_set_mode(mask, bit, true),
-                None if self.flags.is_empty() => {
+                None if !self.allows_soft() => {
                     return Err("set element may lie outside the typed universe".to_string());
                 }
                 None => {

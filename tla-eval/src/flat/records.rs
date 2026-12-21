@@ -119,7 +119,7 @@ impl Cx<'_> {
             None => false,
         };
         let use_want = want_fits
-            || (!self.flags.is_empty()
+            || (self.allows_soft()
                 && want.is_some_and(|ty| {
                     matches!(ty.kind(), Kind::Record(_)) && !super::cmp_check::contains_subset(ty)
                 }));
@@ -198,7 +198,7 @@ impl Cx<'_> {
             None => false,
         };
         let use_want = want_fits
-            || (!self.flags.is_empty()
+            || (self.allows_soft()
                 && want.is_some_and(|ty| {
                     matches!(ty.kind(), Kind::Tuple(_)) && !super::cmp_check::contains_subset(ty)
                 }));

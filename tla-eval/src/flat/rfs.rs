@@ -80,12 +80,7 @@ impl Cx<'_> {
                         let (reg, arg_ty) = self.reg_of(other)?;
                         match plan(&arg_ty, ty) {
                             Some(Conv::Id) => reg,
-                            _ => {
-                                let saved = std::mem::take(&mut self.flags);
-                                let remapped = self.remap_mask(reg, &arg_ty, ty);
-                                self.flags = saved;
-                                remapped?
-                            }
+                            _ => self.with_no_flags(|cx| cx.remap_mask(reg, &arg_ty, ty))?,
                         }
                     }
                 };
@@ -279,11 +274,8 @@ impl Cx<'_> {
                         }
                         let sym_sv = Self::rfs_elem_sv(&domain, idx, cx);
                         let iter_env = rec_env.bind(sym, sym_sv);
-                        let iter_flag = cx.b.konst(0);
-                        cx.flags.push(iter_flag);
-                        let res_out = cx.val(body, &iter_env, inferred_ty.as_ref());
-                        cx.flags.pop();
-                        let res_sv = res_out?;
+                        let res_sv =
+                            cx.with_no_flags(|cx| cx.val(body, &iter_env, inferred_ty.as_ref()))?;
                         let res_ty = Self::rfs_val_ty(&res_sv)?;
                         if binding.assumed_int.get() && !matches!(res_ty.kind(), Kind::Int { .. }) {
                             return Err("recursive function result type mismatch".to_string());
@@ -305,15 +297,16 @@ impl Cx<'_> {
                         let target_ty = inferred_ty
                             .as_ref()
                             .ok_or_else(|| "recursive function has no result type".to_string())?;
-                        let res_reg = cx.reg_in(&res_sv, target_ty)?.ok_or_else(|| {
-                            "recursive function result lies outside its type".to_string()
-                        })?;
+                        let res_reg = cx
+                            .with_no_flags(|cx| cx.reg_in(&res_sv, target_ty))?
+                            .ok_or_else(|| {
+                                "recursive function result lies outside its type".to_string()
+                            })?;
                         cx.b.store(Addr::indexed(Region::Scratch, vals_base, idx, 1), res_reg);
                         let next_ready = cx.b.bin(BinOp::Or, ready, bit);
                         cx.b.assign(ready, next_ready);
                         let one = cx.b.konst(1);
                         cx.b.assign(changed, one);
-                        cx.soft_violation(iter_flag);
                         Ok(())
                     })?;
                     cx.b.push(Op::Branch { body: branch_ops });

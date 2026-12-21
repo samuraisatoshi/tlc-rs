@@ -103,7 +103,7 @@ impl Cx<'_> {
             || place.ty.slots() <= 1
             || !matches!(ty.kind(), Kind::Subset { .. })
             || ty.slots() != 1
-            || (!Self::subset_fits(&place.ty, ty) && self.flags.is_empty())
+            || (!Self::subset_fits(&place.ty, ty) && !self.allows_soft())
         {
             return Ok(None);
         }

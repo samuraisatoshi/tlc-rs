@@ -106,9 +106,7 @@ impl Cx<'_> {
                     &natural
                 }
                 Err(err) => match want {
-                    Some(ty)
-                        if matches!(ty.kind(), Kind::Subset { .. }) && !self.flags.is_empty() =>
-                    {
+                    Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) && self.allows_soft() => {
                         ty
                     }
                     _ => return Err(err),
@@ -125,7 +123,7 @@ impl Cx<'_> {
                 super::cmp_check::sv_comparable(&element, &element)?;
                 match cx.bit_of(&element, &members)? {
                     Some(bit) if strict => {
-                        if cx.flags.is_empty() && !Self::sv_fits_members(&element, &members)? {
+                        if !cx.allows_soft() && !Self::sv_fits_members(&element, &members)? {
                             return Err(
                                 "set map element may lie outside the typed universe".to_string()
                             );
@@ -134,7 +132,7 @@ impl Cx<'_> {
                     }
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one),
                     None if strict => {
-                        if cx.flags.is_empty() {
+                        if !cx.allows_soft() {
                             return Err(
                                 "set map element may lie outside the typed universe".to_string()
                             );
@@ -152,7 +150,7 @@ impl Cx<'_> {
             let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
             super::cmp_check::sv_comparable(&element, &element)?;
             let merged = match cx.bit_of(&element, &members)? {
-                Some(bit) if strict && cx.flags.is_empty() => {
+                Some(bit) if strict && !cx.allows_soft() => {
                     if !Self::sv_fits_members(&element, &members)? {
                         return Err(
                             "set map element may lie outside the typed universe".to_string()
@@ -162,7 +160,7 @@ impl Cx<'_> {
                 }
                 Some(bit) => cx.bit_set_mode(out, bit, strict),
                 None if strict => {
-                    if cx.flags.is_empty() {
+                    if !cx.allows_soft() {
                         return Err(
                             "set map element may lie outside the typed universe".to_string()
                         );

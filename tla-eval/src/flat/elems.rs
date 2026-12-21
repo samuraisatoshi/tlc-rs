@@ -62,15 +62,15 @@ pub(super) fn position_of(members: &[Value], value: &Value) -> Res<u64> {
 
 impl Cx<'_> {
     pub fn soft_violation(&mut self, cond: Reg) {
-        match self.flags.last() {
-            Some(&flag) => {
+        if self.allows_soft() {
+            if let Some(&flag) = self.flags.last() {
                 let marked = self.b.bin(BinOp::Or, flag, cond);
                 self.b.assign(flag, marked);
+                return;
             }
-            None => self
-                .b
-                .trap_if(cond, "an element outside the typed universe"),
         }
+        self.b
+            .trap_if(cond, "an element outside the typed universe");
     }
 
     pub fn subset_fits(from: &FiniteType, to: &FiniteType) -> bool {

@@ -8,8 +8,7 @@ use tla_value::Value;
 
 use super::builder::Builder;
 use super::convert::{
-    canonical_scalar, canonical_words, encode_all, encode_one, encode_opt, partial, plan, Conv,
-    ABSENT,
+    canonical_scalar, encode_all, encode_one, encode_opt, partial, plan, Conv, ABSENT,
 };
 use super::fold::{is_foldable_value, materialize_foldable};
 use super::value::{Env, Place, Res, Sv};
@@ -43,6 +42,7 @@ pub(super) struct Cx<'a> {
     pub label: String,
     pub loop_depth: usize,
     pub lenient_set: bool,
+    pub suppress_soft: bool,
     pub subset_vars: u64,
     pub purity: super::purity::FoldPurity,
 }
@@ -72,6 +72,7 @@ impl<'a> Cx<'a> {
             label: String::new(),
             loop_depth: 0,
             lenient_set: false,
+            suppress_soft: false,
             subset_vars: 0,
             purity,
         }
@@ -265,17 +266,17 @@ impl<'a> Cx<'a> {
                 }
                 let (reg, from) = self.reg_of(other)?;
                 match plan(&from, ty) {
-                    Some(Conv::Range(..)) if self.flags.is_empty() => {
+                    Some(Conv::Range(..)) if !self.allows_soft() => {
                         Err(format!("the value of type {from} does not fit {ty}"))
                     }
                     Some(conv) => Ok(Some(self.convert(reg, conv))),
                     None if matches!(from.kind(), Kind::Subset { .. })
                         && matches!(ty.kind(), Kind::Subset { .. })
-                        && (Self::subset_fits(&from, ty) || !self.flags.is_empty()) =>
+                        && (Self::subset_fits(&from, ty) || self.allows_soft()) =>
                     {
                         Ok(Some(self.remap_mask(reg, &from, ty)?))
                     }
-                    None if !self.flags.is_empty() => {
+                    None if self.allows_soft() => {
                         let conv = partial(&from, ty)
                             .ok_or_else(|| format!("the value of type {from} does not fit {ty}"))?;
                         let index = self.convert(reg, conv);
@@ -433,24 +434,6 @@ impl<'a> Cx<'a> {
                     ty,
                 }
             }
-        }
-    }
-
-    pub fn write_canonical(&mut self, dst: &Place) {
-        let words = canonical_words(&dst.ty);
-        if words.is_empty() {
-            return;
-        }
-        if let [word] = words[..] {
-            let reg = self.b.konst(word as i64);
-            self.b.store(dst.addr(), reg);
-        } else {
-            let base = self.b.table(&words);
-            self.b.copy(
-                dst.addr(),
-                tla_flat::Addr::at(Region::Const, base),
-                words.len() as u32,
-            );
         }
     }
 

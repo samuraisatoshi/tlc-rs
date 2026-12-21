@@ -1,0 +1,323 @@
+const BUG_EAGER_ENABLED_REREAD: Bool;
+const BUG_STALE_LAZY_CACHE_ON_PRIMING: Bool;
+const BUG_STATE_FUN_ALWAYS_ASSIGNED: Bool;
+const BUG_EXT_SYMBOL_MARKED_PURE: Bool;
+const BUG_FA_SCANS_ARG_BEFORE_FCN: Bool;
+
+struct State {
+    phase: Int,
+    in_enabled: Bool,
+    is_primed: Bool,
+    s1_present: Bool,
+    arg_is_concrete: Bool,
+    arg_has_multiple_reads: Bool,
+    arg_is_lazy: Bool,
+    lazy_cached: Bool,
+    lazy_uncachable: Bool,
+    state_is_fun_partial: Bool,
+    sym_is_ext_or_undef: Bool,
+    is_fa_expr: Bool,
+    fa_fcn_is_non_function: Bool,
+    fa_arg_falls: Bool,
+    eager_enabled_collapsed: Bool,
+    arg_treated_pure: Bool,
+    fa_arg_marked_strict: Bool,
+    error_is_non_function: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            in_enabled: false,
+            is_primed: false,
+            s1_present: true,
+            arg_is_concrete: true,
+            arg_has_multiple_reads: false,
+            arg_is_lazy: false,
+            lazy_cached: false,
+            lazy_uncachable: false,
+            state_is_fun_partial: false,
+            sym_is_ext_or_undef: false,
+            is_fa_expr: false,
+            fa_fcn_is_non_function: false,
+            fa_arg_falls: false,
+            eager_enabled_collapsed: false,
+            arg_treated_pure: false,
+            fa_arg_marked_strict: false,
+            error_is_non_function: true,
+        }
+    }
+
+    action configure(
+        self,
+        in_enabled: Bool,
+        is_primed: Bool,
+        s1_present: Bool,
+        arg_is_concrete: Bool,
+        arg_has_multiple_reads: Bool,
+        arg_is_lazy: Bool,
+        lazy_cached: Bool,
+        lazy_uncachable: Bool,
+        state_is_fun_partial: Bool,
+        sym_is_ext_or_undef: Bool,
+        is_fa_expr: Bool,
+        fa_fcn_is_non_function: Bool,
+        fa_arg_falls: Bool,
+    ) -> State {
+        require self.phase == 0;
+        require !arg_is_lazy || !arg_is_concrete;
+        require !lazy_cached || arg_is_lazy;
+        require !lazy_uncachable || arg_is_lazy;
+        require !sym_is_ext_or_undef || !arg_is_concrete;
+        require !sym_is_ext_or_undef || !arg_is_lazy;
+        require !fa_fcn_is_non_function || is_fa_expr;
+        require !fa_arg_falls || is_fa_expr;
+        State {
+            phase: 1,
+            in_enabled,
+            is_primed,
+            s1_present,
+            arg_is_concrete,
+            arg_has_multiple_reads,
+            arg_is_lazy,
+            lazy_cached,
+            lazy_uncachable,
+            state_is_fun_partial,
+            sym_is_ext_or_undef,
+            is_fa_expr,
+            fa_fcn_is_non_function,
+            fa_arg_falls,
+            eager_enabled_collapsed: false,
+            arg_treated_pure: false,
+            fa_arg_marked_strict: false,
+            error_is_non_function: true,
+        }
+    }
+
+    action analyze(self) -> State {
+        require self.phase == 1;
+        let collapsed = self.in_enabled
+            && self.arg_has_multiple_reads
+            && !self.arg_is_concrete
+            && BUG_EAGER_ENABLED_REREAD;
+        let lazy_ok = self.arg_is_lazy
+            && self.lazy_cached
+            && (BUG_STALE_LAZY_CACHE_ON_PRIMING
+                || (self.s1_present && !self.lazy_uncachable && !self.in_enabled && !self.is_primed));
+        let ext_ok = self.sym_is_ext_or_undef && BUG_EXT_SYMBOL_MARKED_PURE;
+        let state_ok = !self.state_is_fun_partial || BUG_STATE_FUN_ALWAYS_ASSIGNED;
+        let treated_pure = state_ok && (self.arg_is_concrete || lazy_ok || ext_ok);
+        let fa_strict = self.is_fa_expr && BUG_FA_SCANS_ARG_BEFORE_FCN;
+        let err_ok = !(self.is_fa_expr && self.fa_fcn_is_non_function && self.fa_arg_falls && fa_strict);
+        State {
+            phase: 2,
+            in_enabled: self.in_enabled,
+            is_primed: self.is_primed,
+            s1_present: self.s1_present,
+            arg_is_concrete: self.arg_is_concrete,
+            arg_has_multiple_reads: self.arg_has_multiple_reads,
+            arg_is_lazy: self.arg_is_lazy,
+            lazy_cached: self.lazy_cached,
+            lazy_uncachable: self.lazy_uncachable,
+            state_is_fun_partial: self.state_is_fun_partial,
+            sym_is_ext_or_undef: self.sym_is_ext_or_undef,
+            is_fa_expr: self.is_fa_expr,
+            fa_fcn_is_non_function: self.fa_fcn_is_non_function,
+            fa_arg_falls: self.fa_arg_falls,
+            eager_enabled_collapsed: collapsed,
+            arg_treated_pure: treated_pure,
+            fa_arg_marked_strict: fa_strict,
+            error_is_non_function: err_ok,
+        }
+    }
+
+    action finish(self) -> State {
+        require self.phase == 2;
+        self
+    }
+
+    action next(self) -> State {
+        match self.phase {
+            0 => any in_enabled: Bool {
+                any is_primed: Bool {
+                    any s1_present: Bool {
+                        any arg_is_concrete: Bool {
+                            any arg_has_multiple_reads: Bool {
+                                any arg_is_lazy: Bool {
+                                    any lazy_cached: Bool {
+                                        any lazy_uncachable: Bool {
+                                            any state_is_fun_partial: Bool {
+                                                any sym_is_ext_or_undef: Bool {
+                                                    any is_fa_expr: Bool {
+                                                        any fa_fcn_is_non_function: Bool {
+                                                            any fa_arg_falls: Bool {
+                                                                self.configure(
+                                                                    in_enabled,
+                                                                    is_primed,
+                                                                    s1_present,
+                                                                    arg_is_concrete,
+                                                                    arg_has_multiple_reads,
+                                                                    arg_is_lazy,
+                                                                    lazy_cached,
+                                                                    lazy_uncachable,
+                                                                    state_is_fun_partial,
+                                                                    sym_is_ext_or_undef,
+                                                                    is_fa_expr,
+                                                                    fa_fcn_is_non_function,
+                                                                    fa_arg_falls,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            1 => self.analyze(),
+            _ => self.finish(),
+        }
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        self.phase >= 0 && self.phase <= 2
+            && (!self.arg_is_lazy || !self.arg_is_concrete)
+            && (!self.lazy_cached || self.arg_is_lazy)
+            && (!self.lazy_uncachable || self.arg_is_lazy)
+            && (!self.sym_is_ext_or_undef || !self.arg_is_concrete)
+            && (!self.sym_is_ext_or_undef || !self.arg_is_lazy)
+            && (!self.fa_fcn_is_non_function || self.is_fa_expr)
+            && (!self.fa_arg_falls || self.is_fa_expr)
+    }
+
+    fn inv_enabled_reread_preserved(self) -> Bool {
+        self.phase != 2
+            || !(self.in_enabled && self.arg_has_multiple_reads && !self.arg_is_concrete)
+            || !self.eager_enabled_collapsed
+    }
+
+    fn inv_lazy_cache_requires_fresh_context(self) -> Bool {
+        self.phase != 2
+            || !(self.arg_is_lazy && self.lazy_cached
+                && (!self.s1_present || self.lazy_uncachable || self.in_enabled || self.is_primed))
+            || !self.arg_treated_pure
+    }
+
+    fn inv_partial_state_fun_not_pure(self) -> Bool {
+        self.phase != 2
+            || !self.state_is_fun_partial
+            || !self.arg_treated_pure
+    }
+
+    fn inv_ext_symbol_not_pure(self) -> Bool {
+        self.phase != 2
+            || !self.sym_is_ext_or_undef
+            || !self.arg_treated_pure
+    }
+
+    fn inv_fa_checks_fcn_before_arg(self) -> Bool {
+        self.phase != 2
+            || !(self.is_fa_expr && self.fa_fcn_is_non_function && self.fa_arg_falls)
+            || (!self.fa_arg_marked_strict && self.error_is_non_function)
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_enabled_reread_preserved()
+            && self.inv_lazy_cache_requires_fresh_context()
+            && self.inv_partial_state_fun_not_pure()
+            && self.inv_ext_symbol_not_pure()
+            && self.inv_fa_checks_fcn_before_arg()
+    }
+}
+
+model bug_eager_enabled_reread {
+    const BUG_EAGER_ENABLED_REREAD = true;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = false;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = false;
+    const BUG_EXT_SYMBOL_MARKED_PURE = false;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_enabled_reread_preserved];
+    deadlock = false;
+    expect = invariant(State::inv_enabled_reread_preserved);
+}
+
+model bug_stale_lazy_cache_on_priming {
+    const BUG_EAGER_ENABLED_REREAD = false;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = true;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = false;
+    const BUG_EXT_SYMBOL_MARKED_PURE = false;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_lazy_cache_requires_fresh_context];
+    deadlock = false;
+    expect = invariant(State::inv_lazy_cache_requires_fresh_context);
+}
+
+model bug_state_fun_always_assigned {
+    const BUG_EAGER_ENABLED_REREAD = false;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = false;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = true;
+    const BUG_EXT_SYMBOL_MARKED_PURE = false;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_partial_state_fun_not_pure];
+    deadlock = false;
+    expect = invariant(State::inv_partial_state_fun_not_pure);
+}
+
+model bug_ext_symbol_marked_pure {
+    const BUG_EAGER_ENABLED_REREAD = false;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = false;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = false;
+    const BUG_EXT_SYMBOL_MARKED_PURE = true;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_ext_symbol_not_pure];
+    deadlock = false;
+    expect = invariant(State::inv_ext_symbol_not_pure);
+}
+
+model bug_fa_scans_arg_before_fcn {
+    const BUG_EAGER_ENABLED_REREAD = false;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = false;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = false;
+    const BUG_EXT_SYMBOL_MARKED_PURE = false;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_fa_checks_fcn_before_arg];
+    deadlock = false;
+    expect = invariant(State::inv_fa_checks_fcn_before_arg);
+}
+
+model fixed_eval_strict_lazy {
+    const BUG_EAGER_ENABLED_REREAD = false;
+    const BUG_STALE_LAZY_CACHE_ON_PRIMING = false;
+    const BUG_STATE_FUN_ALWAYS_ASSIGNED = false;
+    const BUG_EXT_SYMBOL_MARKED_PURE = false;
+    const BUG_FA_SCANS_ARG_BEFORE_FCN = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_enabled_reread_preserved,
+        State::inv_lazy_cache_requires_fresh_context,
+        State::inv_partial_state_fun_not_pure,
+        State::inv_ext_symbol_not_pure,
+        State::inv_fa_checks_fcn_before_arg,
+    ];
+    deadlock = false;
+    expect = ok;
+}

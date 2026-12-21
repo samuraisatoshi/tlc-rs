@@ -163,7 +163,7 @@ EXTENDS Integers
 VARIABLES x, y
 Use(a, b) == b + 1
 Init == x = 0 /\ y = 0
-Next == x = 0 /\ ENABLED (x' = 1 /\ UNCHANGED (Use(y, 1)) /\ y' = 1) /\ x' = 1 /\ y' = 1
+Next == x = 0 /\ ENABLED (x' = 1 /\ UNCHANGED (ENABLED (Use(y, 1) = 2 /\ x' = 2)) /\ y' = 1) /\ x' = 1 /\ y' = 1
 ====
 "#;
 
@@ -179,15 +179,27 @@ Next == x = 0 /\ ENABLED (Use(10 \div x, 1) = 2 /\ x' = 1) /\ x' = 1
 #[test]
 fn unused_arguments_in_enabled_and_partial_state_fun_succeed() {
     let cfg = "INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\n";
+    let expected_counts = "2 states generated, 2 distinct states found, 0 states left on queue.";
     for (label, spec) in [
         ("unused-state-fun-unchanged", UNUSED_STATE_FUN_UNCHANGED),
         ("unused-failing-arg-enabled", UNUSED_FAILING_ARG_IN_ENABLED),
     ] {
-        let (code, text) = assert_eager_matches_lazy(label, spec, cfg);
+        let folder = Folder::new(label, spec, cfg);
+        let (code, text) = folder.run(&[]);
+        let (lazy_code, lazy_text) = folder.run(&["-coverage", "1"]);
         assert_eq!(code, Some(0), "{label}\n{text}");
-        assert!(
-            text.contains("Model checking completed. No error has been found."),
-            "{label}\n{text}"
+        assert_eq!(lazy_code, Some(0), "{label} -coverage 1\n{lazy_text}");
+        assert_eq!(
+            first_error(&text),
+            first_error(&lazy_text),
+            "{label}\n{text}\n{lazy_text}"
         );
+        for (mode, out) in [("default", &text), ("-coverage 1", &lazy_text)] {
+            assert!(
+                out.contains("Model checking completed. No error has been found."),
+                "{label} {mode}\n{out}"
+            );
+            assert!(out.contains(expected_counts), "{label} {mode}\n{out}");
+        }
     }
 }

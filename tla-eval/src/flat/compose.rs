@@ -1,4 +1,4 @@
-use tla_flat::Op;
+use tla_flat::{Op, Region};
 use tla_layout::{Domain, FiniteType, Kind, Universe};
 use tla_sema::graph::{Data, Nid};
 
@@ -13,6 +13,20 @@ fn same_place(a: &Place, b: &Place) -> bool {
 }
 
 impl Cx<'_> {
+    pub(super) fn with_no_flags<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let saved = std::mem::take(&mut self.flags);
+        let out = body(self);
+        self.flags = saved;
+        out
+    }
+
+    pub(super) fn allows_soft_store(&self, dst: &Place) -> bool {
+        !self.flags.is_empty()
+            && !(dst.region == Region::Scratch
+                && self.sink.is_none()
+                && matches!(dst.ty.kind(), Kind::Subset { .. }))
+    }
+
     pub fn write_into(&mut self, node: Nid, env: &Env, dst: &Place) -> Res<()> {
         self.deeper()?;
         let out = self.with_scratch_scope(|cx| cx.write_node(node, env, dst));

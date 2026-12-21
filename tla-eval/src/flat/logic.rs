@@ -45,7 +45,7 @@ impl Cx<'_> {
             }
             let sb = unwrap(self, sb)?;
             let sb_has_subset = type_of(&sb).is_some_and(|t| super::cmp_check::contains_subset(&t));
-            let want = if sets || !sb_has_subset {
+            let want = if (sets && !strict_a) || (!sets && !sb_has_subset) {
                 type_of(&sb)
             } else {
                 None
@@ -63,7 +63,7 @@ impl Cx<'_> {
             }
             let sa = unwrap(self, sa)?;
             let sa_has_subset = type_of(&sa).is_some_and(|t| super::cmp_check::contains_subset(&t));
-            let want = if sets || !sa_has_subset {
+            let want = if (sets && !strict_b) || (!sets && !sa_has_subset) {
                 type_of(&sa)
             } else {
                 None
@@ -87,11 +87,13 @@ impl Cx<'_> {
     }
 
     pub fn equal(&mut self, a: Nid, b: Nid, env: &Env, negate: bool) -> Res<Reg> {
-        if let Some(reg) = self.equal_enum_side(a, b, env, negate)? {
-            return Ok(reg);
-        }
-        let (sa, sb) = self.pair(a, b, env, false)?;
-        self.eq_sv(&sa, &sb, negate)
+        self.with_no_flags(|cx| {
+            if let Some(reg) = cx.equal_enum_side(a, b, env, negate)? {
+                return Ok(reg);
+            }
+            let (sa, sb) = cx.pair(a, b, env, false)?;
+            cx.eq_sv(&sa, &sb, negate)
+        })
     }
 
     pub fn eq_sv(&mut self, sa: &Sv, sb: &Sv, negate: bool) -> Res<Reg> {
@@ -462,66 +464,40 @@ impl Cx<'_> {
     }
 
     pub fn set_op(&mut self, opcode: i32, a: Nid, b: Nid, env: &Env) -> Res<Sv> {
-        let strict_a = opcode != OPCODE_CAP;
-        let strict_b = opcode == OPCODE_CUP;
-        let (sa, sb) = self.pair_mode(a, b, env, true, strict_a, strict_b, true, true)?;
-        let ty = Self::reference_type(&sa, &sb)?;
-        if Self::subset_needs_multiword(&sa, &sb, &ty) {
-            return self.bitset_op(opcode, &sa, &sb);
-        }
-        let (ma, ea) = self.mask_in(&sa, &ty)?;
-        let (mb, eb) = self.mask_in(&sb, &ty)?;
-        let reg = match opcode {
-            OPCODE_CUP => {
-                if !(ea && eb) {
-                    return Err(
-                        "a constant set holds elements outside the typed universe".to_string()
-                    );
-                }
-                self.b.bin(BinOp::Or, ma, mb)
+        self.with_no_flags(|cx| {
+            let strict_a = opcode != OPCODE_CAP;
+            let strict_b = opcode == OPCODE_CUP;
+            let (sa, sb) = cx.pair_mode(a, b, env, true, strict_a, strict_b, true, true)?;
+            let ty = Self::reference_type(&sa, &sb)?;
+            if Self::subset_needs_multiword(&sa, &sb, &ty) {
+                return cx.bitset_op(opcode, &sa, &sb);
             }
-            OPCODE_CAP => self.b.bin(BinOp::And, ma, mb),
-            _ => {
-                if !ea {
-                    return Err(
-                        "a constant set holds elements outside the typed universe".to_string()
-                    );
-                }
-                let inverse = self.b.un(UnOp::BitNot, mb);
-                self.b.bin(BinOp::And, ma, inverse)
-            }
-        };
-        Ok(Sv::Reg(reg, ty))
+            let (ma, ea) = cx.mask_in(&sa, &ty)?;
+            let (mb, eb) = cx.mask_in(&sb, &ty)?;
+            let reg =
+                match opcode {
+                    OPCODE_CUP => {
+                        if !(ea && eb) {
+                            return Err("a constant set holds elements outside the typed universe"
+                                .to_string());
+                        }
+                        cx.b.bin(BinOp::Or, ma, mb)
+                    }
+                    OPCODE_CAP => cx.b.bin(BinOp::And, ma, mb),
+                    _ => {
+                        if !ea {
+                            return Err("a constant set holds elements outside the typed universe"
+                                .to_string());
+                        }
+                        let inverse = cx.b.un(UnOp::BitNot, mb);
+                        cx.b.bin(BinOp::And, ma, inverse)
+                    }
+                };
+            Ok(Sv::Reg(reg, ty))
+        })
     }
 
     pub fn set_enum(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let strict = !self.lenient_set;
-        let ty = want.ok_or_else(|| "a set enumeration without a typed context".to_string())?;
-        if ty.slots() > 1 {
-            return self.bitset_enum_mode(args, env, ty, strict);
-        }
-        let (_, members) = Self::subset_members(ty)?;
-        let mask = self.with_scratch_scope(|cx| {
-            let mut elems = Vec::with_capacity(args.len());
-            for &arg in args {
-                elems.push(cx.with_lenient_set(false, |cx| cx.val(arg, env, None))?);
-            }
-            super::cmp_check::check_elems_comparable(&elems)?;
-            let mut mask = cx.b.konst(0);
-            for element in &elems {
-                let next = match cx.bit_of(element, &members)? {
-                    Some(bit) => cx.bit_set_mode(mask, bit, strict),
-                    None if strict => {
-                        let always = cx.b.konst(1);
-                        cx.soft_violation(always);
-                        mask
-                    }
-                    None => mask,
-                };
-                mask = next;
-            }
-            Ok(mask)
-        })?;
-        Ok(Sv::Reg(mask, ty.clone()))
+        self.eval_set_enum(args, env, want)
     }
 }

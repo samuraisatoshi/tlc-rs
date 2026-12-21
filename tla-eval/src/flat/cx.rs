@@ -265,6 +265,9 @@ impl<'a> Cx<'a> {
                 }
                 let (reg, from) = self.reg_of(other)?;
                 match plan(&from, ty) {
+                    Some(Conv::Range(..)) if self.flags.is_empty() => {
+                        Err(format!("the value of type {from} does not fit {ty}"))
+                    }
                     Some(conv) => Ok(Some(self.convert(reg, conv))),
                     None if matches!(from.kind(), Kind::Subset { .. })
                         && matches!(ty.kind(), Kind::Subset { .. })
@@ -357,7 +360,7 @@ impl<'a> Cx<'a> {
             Sv::Const(value) => {
                 let words = match encode_opt(&dst.ty, value)? {
                     Some(words) => words,
-                    None if !self.flags.is_empty() => {
+                    None if self.allows_soft_store(dst) => {
                         self.write_canonical(dst);
                         let always = self.b.konst(1);
                         self.soft_violation(always);

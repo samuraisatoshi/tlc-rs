@@ -117,7 +117,7 @@ impl Cx<'_> {
         {
             return Err("a value of another type cannot fill a set place".to_string());
         }
-        if !Self::subset_fits(&from, &dst.ty) && self.flags.is_empty() {
+        if !Self::subset_fits(&from, &dst.ty) && !self.allows_soft_store(dst) {
             return Err(format!("the value of type {from} does not fit {}", dst.ty));
         }
         if dst.ty.slots() == 1 {

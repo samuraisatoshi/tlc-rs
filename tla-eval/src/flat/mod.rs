@@ -23,6 +23,7 @@ mod purity;
 mod records;
 mod rfs;
 mod seqs;
+mod set_enum;
 mod set_lit;
 mod unions;
 mod value;

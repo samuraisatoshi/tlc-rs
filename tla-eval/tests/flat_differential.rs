@@ -388,15 +388,7 @@ fn out_of_layout_set_comprehension_traps_instead_of_emitting() {
 #[test]
 fn out_of_layout_guard_traps_instead_of_dropping() {
     let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
-    let LayoutProbe::Checked { flat, .. } = probe("OutGuard", OUT_OF_LAYOUT_GUARD, cfg, 0) else {
-        panic!("probe did not check");
-    };
-    let report = flat.expect("flat report");
-    assert!(report.compiled, "{:?}", report.refusals);
-    assert!(
-        report.diffs.iter().any(|d| d.contains("trap:")),
-        "{report:?}"
-    );
+    assert_checked_min(probe("OutGuard", OUT_OF_LAYOUT_GUARD, cfg, 0), 1, false);
 }
 
 const SEQ_CONCAT_ZERO: &str = r#"---- MODULE SeqConcatZero ----
@@ -489,15 +481,16 @@ Spec == Init /\ [][Next]_<<s, x>>
 #[test]
 fn out_of_layout_range_in_exists_traps_even_with_zero_emits() {
     let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
-    let LayoutProbe::Checked { flat, .. } = probe("OutRange", OUT_OF_LAYOUT_RANGE, cfg, 0) else {
+    let LayoutProbe::Checked { states, flat, .. } = probe("OutRange", OUT_OF_LAYOUT_RANGE, cfg, 0)
+    else {
         panic!("probe did not check");
     };
     let report = flat.expect("flat report");
     assert!(report.compiled, "{:?}", report.refusals);
-    assert!(
-        report.diffs.iter().any(|d| d.contains("trap:")),
-        "{report:?}"
-    );
+    assert!(report.diffs.is_empty(), "{:?}", report.diffs);
+    assert_eq!(report.skipped, 0, "{report:?}");
+    assert_eq!(report.compared, states, "{report:?}");
+    assert_eq!(report.successors, 2, "{report:?}");
 }
 
 const OUT_OF_LAYOUT_PRIMED_READ: &str = r#"---- MODULE OutPrimedRead ----

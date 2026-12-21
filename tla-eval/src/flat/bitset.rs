@@ -206,9 +206,21 @@ impl Cx<'_> {
             super::cmp_check::check_elems_comparable(&elems)?;
             for element in &elems {
                 match cx.bit_of(element, &members)? {
-                    Some(bit) if strict => cx.bitset_set_bit(&dst, bit)?,
+                    Some(bit) if strict => {
+                        if cx.flags.is_empty() && !Self::sv_fits_members(element, &members)? {
+                            return Err(
+                                "set element may lie outside the typed universe".to_string()
+                            );
+                        }
+                        cx.bitset_set_bit(&dst, bit)?
+                    }
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one)?,
                     None if strict => {
+                        if cx.flags.is_empty() {
+                            return Err(
+                                "set element may lie outside the typed universe".to_string()
+                            );
+                        }
                         cx.soft_violation(one);
                     }
                     None => {}

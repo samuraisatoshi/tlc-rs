@@ -366,8 +366,8 @@ Spec == Init /\ [][Next]_<<x, ok>>
 ====
 "#;
     probe_clean("r4_ite_eq", "Round4IteEq", ITE_EQ, 16);
-    compile_expect_err("r4_ite_both", "Round4IteBoth", ITE_FALLBACK_BOTH);
-    compile_expect_err("r4_enum_const", "Round4EnumConst", ENUM_CONST_FALLBACK);
+    probe_clean("r4_ite_both", "Round4IteBoth", ITE_FALLBACK_BOTH, 16);
+    probe_clean("r4_enum_const", "Round4EnumConst", ENUM_CONST_FALLBACK, 16);
     probe_clean("r4_nrfs_set", "Round4NrfsSet", NRFS_SET, 16);
     probe_clean("r4_let_rec", "Round4LetRec", LET_REC, 16);
 }

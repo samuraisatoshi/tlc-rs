@@ -106,7 +106,11 @@ impl Cx<'_> {
                     &natural
                 }
                 Err(err) => match want {
-                    Some(ty) if matches!(ty.kind(), Kind::Subset { .. }) => ty,
+                    Some(ty)
+                        if matches!(ty.kind(), Kind::Subset { .. }) && !self.flags.is_empty() =>
+                    {
+                        ty
+                    }
                     _ => return Err(err),
                 },
             }
@@ -120,9 +124,21 @@ impl Cx<'_> {
                 let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
                 super::cmp_check::sv_comparable(&element, &element)?;
                 match cx.bit_of(&element, &members)? {
-                    Some(bit) if strict => cx.bitset_set_bit(&dst, bit),
+                    Some(bit) if strict => {
+                        if cx.flags.is_empty() && !Self::sv_fits_members(&element, &members)? {
+                            return Err(
+                                "set map element may lie outside the typed universe".to_string()
+                            );
+                        }
+                        cx.bitset_set_bit(&dst, bit)
+                    }
                     Some(bit) => cx.bitset_set_bit_if(&dst, bit, one),
                     None if strict => {
+                        if cx.flags.is_empty() {
+                            return Err(
+                                "set map element may lie outside the typed universe".to_string()
+                            );
+                        }
                         cx.soft_violation(one);
                         Ok(())
                     }
@@ -136,8 +152,21 @@ impl Cx<'_> {
             let element = cx.with_lenient_set(false, |cx| cx.val(body, inner, None))?;
             super::cmp_check::sv_comparable(&element, &element)?;
             let merged = match cx.bit_of(&element, &members)? {
+                Some(bit) if strict && cx.flags.is_empty() => {
+                    if !Self::sv_fits_members(&element, &members)? {
+                        return Err(
+                            "set map element may lie outside the typed universe".to_string()
+                        );
+                    }
+                    cx.bit_set_mode(out, bit, true)
+                }
                 Some(bit) => cx.bit_set_mode(out, bit, strict),
                 None if strict => {
+                    if cx.flags.is_empty() {
+                        return Err(
+                            "set map element may lie outside the typed universe".to_string()
+                        );
+                    }
                     let always = cx.b.konst(1);
                     cx.soft_violation(always);
                     out
@@ -166,19 +195,12 @@ impl Cx<'_> {
             Sv::Place(place) => place.ty.clone(),
             Sv::Const(_) => return Err("a set map without a typed context".to_string()),
         };
-        let members: Vec<Value> = match ty.kind() {
-            Kind::Int { low, high }
-                if i64::from(*high) - i64::from(*low) < MAX_COMPREHENSION_BITS as i64 =>
-            {
-                (*low..=*high).map(Value::Int).collect()
-            }
-            Kind::Enum(universe) if universe.len() <= MAX_COMPREHENSION_BITS => {
-                universe.elems().to_vec()
-            }
-            Kind::Bool => vec![Value::Bool(false), Value::Bool(true)],
-            _ => return Err("a set map whose elements have no small universe".to_string()),
+        let Some(raw) = Self::ty_domain_values(&ty, MAX_COMPREHENSION_BITS) else {
+            return Err("a set map whose elements have no small universe".to_string());
         };
-        FiniteType::subset(ty, members).map_err(|error| error.to_string())
+        let members = tla_layout::enumerate(&Value::set(raw, false)).map_err(|e| e.to_string())?;
+        let elem_ty = super::cmp_guard::checked_from_values(&members)?;
+        FiniteType::subset(elem_ty, members).map_err(|error| error.to_string())
     }
 
     pub fn choose(&mut self, node: Nid, env: &Env, want: Option<&FiniteType>) -> Res<Sv> {

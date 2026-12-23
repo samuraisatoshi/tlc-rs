@@ -195,14 +195,16 @@ pub(super) fn schedule_def_use(
     let mut order = Vec::with_capacity(n);
     while order.len() < n {
         let first = (0..n).find(|&i| !scheduled[i]);
-        let needed = first.map(|f| needed_vars(deps, &scheduled, &bound, f));
+        let needed = first.map(|f| needed_vars(deps, &scheduled, &bound, &may_bound, f));
         let next = (0..n).find(|&j| {
             if scheduled[j] || !deps[j].uses.is_subset(&bound) {
                 return false;
             }
             let earlier_unscheduled = (0..j).any(|i| !scheduled[i]);
             if earlier_unscheduled {
-                let skipped_guard = (0..j).any(|i| !scheduled[i] && deps[i].has_guard);
+                let skipped_guard = (0..j).any(|i| {
+                    !scheduled[i] && (deps[i].has_guard || deps[i].uses.is_subset(&may_bound))
+                });
                 let rebinds_may_bound = deps[j].defs.iter().any(|v| may_bound.contains(v))
                     || deps[j].may_defs.iter().any(|v| may_bound.contains(v));
                 if deps[j].defs.is_empty()
@@ -253,6 +255,7 @@ fn needed_vars(
     deps: &[ConjunctDeps],
     scheduled: &[bool],
     bound: &HashSet<Nid>,
+    may_bound: &HashSet<Nid>,
     first: usize,
 ) -> HashSet<Nid> {
     let mut need: HashSet<Nid> = deps[first]
@@ -264,7 +267,19 @@ fn needed_vars(
     loop {
         let before = need.len();
         for (i, dep) in deps.iter().enumerate() {
-            if scheduled[i] {
+            if scheduled[i] || dep.defs.is_empty() {
+                continue;
+            }
+            let rebinds_may_bound = dep.defs.iter().any(|v| may_bound.contains(v))
+                || dep.may_defs.iter().any(|v| may_bound.contains(v));
+            let conflicts_may_def = (0..i).any(|k| {
+                !scheduled[k] && dep.may_defs.iter().any(|v| deps[k].may_defs.contains(v))
+            });
+            let behind_guard = dep.has_partial
+                && (0..i).any(|k| {
+                    !scheduled[k] && (deps[k].has_guard || deps[k].uses.is_subset(may_bound))
+                });
+            if rebinds_may_bound || conflicts_may_def || behind_guard {
                 continue;
             }
             if dep.defs.iter().any(|v| need.contains(v)) {

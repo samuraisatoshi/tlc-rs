@@ -111,3 +111,16 @@ fn schedule_does_not_hoist_zero_def_guard_ahead_of_unscheduled() {
         Some(vec![2, 0, 1])
     );
 }
+
+#[test]
+fn schedule_does_not_hoist_partial_past_may_bound_guard() {
+    let mut partial = deps(&[2], &[]);
+    partial.has_partial = true;
+    let items = vec![
+        deps_may(&[], &[3], &[]),
+        deps(&[], &[3]),
+        deps(&[3], &[2]),
+        partial,
+    ];
+    assert_eq!(schedule_def_use(&items, &HashSet::new()), None);
+}

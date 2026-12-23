@@ -2,7 +2,9 @@
 mod oracle;
 
 use oracle::{action_expr, assert_matches_oracle, mk_edge, mk_graph, state_expr, OracleGraph};
-use tla_check::liveness::machine_closure::check_machine_closure;
+use tla_check::liveness::machine_closure::{
+    check_machine_closure, check_machine_closure_with_budget, MachineClosureResult,
+};
 use tla_check::liveness::solution::process_liveness;
 use tla_check::liveness::LiveExpr;
 
@@ -11,10 +13,13 @@ fn empty_init_and_empty_solutions_behave_as_specified() {
     let formula = LiveExpr::All(Box::new(LiveExpr::Even(Box::new(action_expr(0)))));
     let solutions = process_liveness(&formula).unwrap();
     let empty = mk_graph(&[], &[], &[], vec![]);
-    assert_matches_oracle(&empty, &solutions, "empty_init");
+    assert!(assert_matches_oracle(&empty, &solutions, "empty_init").is_none());
 
     let two = mk_graph(&[10, 20], &[0], &[&[], &[]], vec![mk_edge(0, 1, &[])]);
-    let got = check_machine_closure(&[], &two.to_compact(&[])).unwrap();
+    let got = match check_machine_closure(&[], &two.to_compact(&[])) {
+        MachineClosureResult::Violated(v) => v,
+        other => panic!("expected Violated, got {other:?}"),
+    };
     assert_eq!(got.witness_path, vec![10]);
     assert_eq!(got.dead_fp, 10);
     assert_eq!(got.dead_state, 0);
@@ -23,7 +28,7 @@ fn empty_init_and_empty_solutions_behave_as_specified() {
 }
 
 #[test]
-fn machine_closed_wf_and_sf_with_ea_action_pass() {
+fn machine_closed_wf_sf_and_dup_back_edges_pass() {
     let wf_sol = process_liveness(&LiveExpr::All(Box::new(LiveExpr::Even(Box::new(
         action_expr(0),
     )))))
@@ -40,6 +45,18 @@ fn machine_closed_wf_and_sf_with_ea_action_pass() {
         ],
     );
     assert_matches_oracle(&wf_graph, &wf_sol, "machine_closed_wf");
+
+    let dup_back = mk_graph(
+        &[11, 22],
+        &[0],
+        &[&[], &[]],
+        vec![
+            mk_edge(0, 1, &[false]),
+            mk_edge(1, 0, &[false]),
+            mk_edge(1, 0, &[true]),
+        ],
+    );
+    assert!(assert_matches_oracle(&dup_back, &wf_sol, "dup_back").is_none());
 
     let ea_ae = LiveExpr::Conj(vec![
         LiveExpr::Even(Box::new(LiveExpr::All(Box::new(action_expr(0))))),
@@ -61,7 +78,7 @@ fn machine_closed_wf_and_sf_with_ea_action_pass() {
 }
 
 #[test]
-fn contradictory_fairness_deadlock_and_shortest_witness_fail() {
+fn contradictory_fairness_deadlock_and_acyclic_dag_fail() {
     let formula = LiveExpr::Conj(vec![
         LiveExpr::All(Box::new(LiveExpr::Even(Box::new(action_expr(0))))),
         LiveExpr::All(Box::new(LiveExpr::Even(Box::new(action_expr(1))))),
@@ -89,15 +106,116 @@ fn contradictory_fairness_deadlock_and_shortest_witness_fail() {
         vec![mk_edge(0, 0, &[true, true]), mk_edge(0, 1, &[true, true])],
     );
     assert_matches_oracle(&deadlock, &solutions, "deadlock_blocked");
+
+    let ev_p = process_liveness(&LiveExpr::Even(Box::new(state_expr(0)))).unwrap();
+    let dag = mk_graph(
+        &[10, 20, 30, 40],
+        &[0],
+        &[&[false], &[false], &[true], &[false]],
+        vec![mk_edge(0, 2, &[]), mk_edge(2, 1, &[]), mk_edge(1, 3, &[])],
+    );
+    let v = assert_matches_oracle(&dag, &ev_p, "acyclic_dag").expect("dag must violate");
+    assert_eq!(v.dead_fp, 10);
+    assert_eq!(v.fair_reachable_count, 0);
+    assert_eq!(v.reachable_count, 4);
 }
 
 #[test]
-fn tableau_eventually_p_cases_match_oracle() {
-    let solutions = process_liveness(&LiveExpr::Even(Box::new(state_expr(0)))).unwrap();
-    let non_mc = mk_graph(
+fn disjunction_of_two_tableaux_and_leads_to_dead_prefix_match_oracle() {
+    let disj_pq = LiveExpr::Disj(vec![
+        LiveExpr::Even(Box::new(state_expr(0))),
+        LiveExpr::Even(Box::new(state_expr(1))),
+    ]);
+    let disj_sol = process_liveness(&disj_pq).unwrap();
+    let disj_graph = mk_graph(
+        &[1, 2, 3, 4],
+        &[0],
+        &[
+            &[false, false],
+            &[true, false],
+            &[false, true],
+            &[false, false],
+        ],
+        vec![
+            mk_edge(0, 1, &[]),
+            mk_edge(0, 2, &[]),
+            mk_edge(1, 3, &[]),
+            mk_edge(2, 3, &[]),
+            mk_edge(3, 3, &[]),
+        ],
+    );
+    assert!(assert_matches_oracle(&disj_graph, &disj_sol, "disj_pq").is_none());
+
+    let leads_to = LiveExpr::All(Box::new(LiveExpr::Disj(vec![
+        LiveExpr::Neg(Box::new(state_expr(0))),
+        LiveExpr::Even(Box::new(state_expr(1))),
+    ])));
+    let lt_sol = process_liveness(&leads_to).unwrap();
+    let lt_graph = mk_graph(
+        &[10, 20, 30, 40],
+        &[0],
+        &[
+            &[false, false],
+            &[true, false],
+            &[false, false],
+            &[false, true],
+        ],
+        vec![
+            mk_edge(0, 2, &[]),
+            mk_edge(0, 1, &[]),
+            mk_edge(1, 2, &[]),
+            mk_edge(1, 3, &[]),
+            mk_edge(2, 2, &[]),
+            mk_edge(3, 3, &[]),
+        ],
+    );
+    let v = assert_matches_oracle(&lt_graph, &lt_sol, "leads_to_dead_prefix")
+        .expect("leads_to must violate");
+    assert_eq!(v.witness_path, vec![10, 20, 30]);
+    assert_eq!(v.dead_fp, 30);
+}
+
+#[test]
+fn budget_exceeded_never_silently_passes_and_wide_tableau_works() {
+    let formula = LiveExpr::Conj(vec![
+        LiveExpr::Even(Box::new(state_expr(0))),
+        LiveExpr::Even(Box::new(state_expr(1))),
+        LiveExpr::Even(Box::new(state_expr(2))),
+        LiveExpr::Even(Box::new(state_expr(3))),
+    ]);
+    let solutions = process_liveness(&formula).unwrap();
+    let tb_len = solutions[0].tableau().expect("tableau").len();
+    assert!(tb_len > 64, "expected wide tableau > 64, got {tb_len}");
+
+    let closed_wide = mk_graph(
+        &[1, 2],
+        &[0],
+        &[&[false, false, false, false], &[true, true, true, true]],
+        vec![mk_edge(0, 1, &[]), mk_edge(1, 1, &[])],
+    );
+    assert_eq!(
+        check_machine_closure(&solutions, &closed_wide.to_compact(&solutions)),
+        MachineClosureResult::Closed
+    );
+
+    let budget_res =
+        check_machine_closure_with_budget(&solutions, &closed_wide.to_compact(&solutions), 1);
+    assert_eq!(
+        budget_res,
+        MachineClosureResult::BudgetExceeded {
+            visited: 1,
+            limit: 1
+        }
+    );
+
+    let bad_wide = mk_graph(
         &[1, 2, 3],
         &[0],
-        &[&[false], &[false], &[true]],
+        &[
+            &[false, false, false, false],
+            &[true, true, true, true],
+            &[false, false, false, false],
+        ],
         vec![
             mk_edge(0, 1, &[]),
             mk_edge(1, 1, &[]),
@@ -105,68 +223,13 @@ fn tableau_eventually_p_cases_match_oracle() {
             mk_edge(2, 2, &[]),
         ],
     );
-    assert_matches_oracle(&non_mc, &solutions, "tableau_non_mc");
-
-    let shared_dead = mk_graph(
-        &[10, 20, 30, 40],
-        &[0],
-        &[&[false], &[true], &[false], &[true]],
-        vec![
-            mk_edge(0, 1, &[]),
-            mk_edge(1, 2, &[]),
-            mk_edge(0, 2, &[]),
-            mk_edge(2, 2, &[]),
-            mk_edge(0, 3, &[]),
-            mk_edge(3, 3, &[]),
-        ],
-    );
-    assert_matches_oracle(&shared_dead, &solutions, "tableau_shared_dead_prefix");
-
-    let closed = mk_graph(
-        &[7, 8],
-        &[0],
-        &[&[false], &[true]],
-        vec![mk_edge(0, 1, &[]), mk_edge(1, 0, &[]), mk_edge(1, 1, &[])],
-    );
-    assert_matches_oracle(&closed, &solutions, "tableau_closed");
-}
-
-#[test]
-fn disjunction_tableau_and_dup_edges_match_oracle() {
-    let disj = LiveExpr::Disj(vec![
-        LiveExpr::Even(Box::new(state_expr(0))),
-        LiveExpr::All(Box::new(LiveExpr::Even(Box::new(action_expr(0))))),
-    ]);
-    let solutions = process_liveness(&disj).unwrap();
-    let graph = mk_graph(
-        &[1, 2, 3],
-        &[0],
-        &[&[false], &[false], &[true]],
-        vec![
-            mk_edge(0, 1, &[false]),
-            mk_edge(1, 1, &[true]),
-            mk_edge(0, 2, &[false]),
-            mk_edge(2, 2, &[true]),
-        ],
-    );
-    assert_matches_oracle(&graph, &solutions, "disj_tableau_free_saves");
-
-    let wf_sol = process_liveness(&LiveExpr::All(Box::new(LiveExpr::Even(Box::new(
-        action_expr(0),
-    )))))
-    .unwrap();
-    let dup = mk_graph(
-        &[11, 22],
-        &[0],
-        &[&[], &[]],
-        vec![
-            mk_edge(0, 1, &[false]),
-            mk_edge(0, 1, &[true]),
-            mk_edge(1, 0, &[false]),
-        ],
-    );
-    assert!(check_machine_closure(&wf_sol, &dup.to_compact(&wf_sol)).is_none());
-    assert_matches_oracle(&dup, &wf_sol, "dup_edges");
+    match check_machine_closure(&solutions, &bad_wide.to_compact(&solutions)) {
+        MachineClosureResult::Violated(v) => {
+            assert_eq!(v.witness_path, vec![1, 3]);
+            assert_eq!(v.dead_fp, 3);
+        }
+        other => panic!("expected Violated on wide tableau, got {other:?}"),
+    }
 }
 
 #[test]
@@ -182,6 +245,10 @@ fn exhaustive_generated_graph_sweep_matches_oracle() {
             LiveExpr::All(Box::new(LiveExpr::Even(Box::new(state_expr(1))))),
         ]),
         LiveExpr::Even(Box::new(state_expr(0))),
+        LiveExpr::Disj(vec![
+            LiveExpr::Even(Box::new(state_expr(0))),
+            LiveExpr::Even(Box::new(state_expr(1))),
+        ]),
     ];
     let mut seed: u64 = 0x5EED_CAFE_1234_5678;
     let mut next_bit = || {

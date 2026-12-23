@@ -1,8 +1,10 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use tla_check::liveness::bt_graph::CheckBits;
 use tla_check::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
-use tla_check::liveness::machine_closure::{check_machine_closure, MachineClosureViolation};
+use tla_check::liveness::machine_closure::{
+    check_machine_closure, MachineClosureResult, MachineClosureViolation,
+};
 use tla_check::liveness::solution::OrderOfSolution;
 use tla_check::liveness::tb_graph::TBGraph;
 use tla_check::liveness::LiveExpr;
@@ -175,134 +177,177 @@ fn floyd_warshall(n: usize, edges: &[(usize, usize)]) -> Vec<Vec<bool>> {
     reach
 }
 
-fn oracle_good_states(graph: &OracleGraph, solutions: &[OrderOfSolution]) -> Vec<bool> {
-    let mut fair_state = vec![false; graph.nodes];
-    for sol in solutions {
-        let tab = sol.tableau();
-        let tab_len = tab.map_or(1, |t| t.len());
-        let prod_n = graph.nodes * tab_len;
-        let pid = |s: usize, t: usize| s * tab_len + t;
-        let mut init_tabs = vec![0u64; graph.nodes];
-        let mut valid = vec![false; prod_n];
-        for s in 0..graph.nodes {
-            for t in 0..tab_len {
-                let ok = tab.is_none_or(|tb| tableau_matches(&graph.state_labels[s], tb, t));
-                valid[pid(s, t)] = ok;
-                if ok && tab.is_none_or(|tb| t < tb.get_init_cnt()) {
-                    init_tabs[s] |= 1u64 << t;
-                }
-            }
-        }
-        for pem in sol.pems() {
-            let mut all_edges = Vec::new();
-            let mut ea_edges = Vec::new();
-            for edge in &graph.edges {
-                let passes_ea = pem
-                    .ea_action
-                    .iter()
-                    .all(|&idx| eval_action(&edge.actions, &sol.check_action()[idx]));
-                let aflags: Vec<bool> = sol
-                    .check_action()
-                    .iter()
-                    .map(|e| eval_action(&edge.actions, e))
-                    .collect();
-                for t in 0..tab_len {
-                    if !valid[pid(edge.from, t)] {
-                        continue;
-                    }
-                    let next_len = tab.map_or(1, |tb| tb.get_node(t).next_size());
-                    for k in 0..next_len {
-                        let nt = tab.map_or(0, |tb| tb.get_node(t).next_at(k));
-                        if !valid[pid(edge.to, nt)] {
-                            continue;
-                        }
-                        let (u, v) = (pid(edge.from, t), pid(edge.to, nt));
-                        all_edges.push((u, v));
-                        if passes_ea {
-                            ea_edges.push((u, v, aflags.clone()));
-                        }
-                    }
-                }
-            }
-            let ea_pairs: Vec<(usize, usize)> = ea_edges.iter().map(|&(u, v, _)| (u, v)).collect();
-            let reach_ea = floyd_warshall(prod_n, &ea_pairs);
-            let reach_all = floyd_warshall(prod_n, &all_edges);
-            let accepting: Vec<bool> = (0..prod_n)
-                .map(|u| {
-                    if !reach_ea[u][u] {
-                        return false;
-                    }
-                    let cyc: Vec<usize> = (0..prod_n)
-                        .filter(|&x| reach_ea[u][x] && reach_ea[x][u])
-                        .collect();
-                    let ae_s = pem.ae_state.iter().all(|&c| {
-                        cyc.iter().any(|&x| {
-                            eval_state(&graph.state_labels[x / tab_len], &sol.check_state()[c])
-                        })
-                    });
-                    let prom = sol.promises().iter().all(|p| {
-                        let tb = tab.expect("promise needs tableau");
-                        cyc.iter()
-                            .any(|&x| tb.get_node(x % tab_len).get_par().is_fulfilling(p))
-                    });
-                    let ae_a = pem.ae_action.iter().all(|&c| {
-                        ea_edges
-                            .iter()
-                            .any(|(a, b, f)| cyc.contains(a) && cyc.contains(b) && f[c])
-                    });
-                    ae_s && prom && ae_a
-                })
-                .collect();
-            let good_prod: Vec<bool> = (0..prod_n)
-                .map(|p| accepting[p] || (0..prod_n).any(|q| accepting[q] && reach_all[p][q]))
-                .collect();
-            if tab.is_none() {
-                for (s, slot) in fair_state.iter_mut().enumerate() {
-                    *slot |= good_prod[pid(s, 0)];
-                }
-            } else {
-                mark_oracle_tableau(
-                    graph,
-                    tab,
-                    tab_len,
-                    &init_tabs,
-                    &valid,
-                    &good_prod,
-                    &mut fair_state,
-                );
-            }
-        }
-    }
-    fair_state
+struct SolOracle {
+    has_tableau: bool,
+    tab_len: usize,
+    offset: usize,
+    valid: Vec<bool>,
+    init_tabs: Vec<Vec<usize>>,
+    good_prod: Vec<bool>,
 }
 
-fn mark_oracle_tableau(
-    graph: &OracleGraph,
-    tab: Option<&TBGraph>,
-    tab_len: usize,
-    init_tabs: &[u64],
-    valid: &[bool],
-    good_prod: &[bool],
-    fair_state: &mut [bool],
-) {
+fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -> SolOracle {
+    let tab = sol.tableau();
+    let tab_len = tab.map_or(1, |t| t.len());
+    let prod_n = graph.nodes * tab_len;
     let pid = |s: usize, t: usize| s * tab_len + t;
-    let mut seen: Vec<(usize, u64)> = Vec::new();
-    let mut q: VecDeque<(usize, u64)> = VecDeque::new();
-    let mut has_good = vec![false; graph.nodes];
-    let mut has_dead = vec![false; graph.nodes];
-    for &init in &graph.inits {
-        let pair = (init, init_tabs[init]);
-        if !seen.contains(&pair) {
-            seen.push(pair);
-            q.push_back(pair);
+    let mut valid = vec![false; prod_n];
+    let mut init_tabs = vec![Vec::new(); graph.nodes];
+    for s in 0..graph.nodes {
+        for t in 0..tab_len {
+            let ok = tab.is_none_or(|tb| tableau_matches(&graph.state_labels[s], tb, t));
+            valid[pid(s, t)] = ok;
+            if ok && tab.is_none_or(|tb| t < tb.get_init_cnt()) {
+                init_tabs[s].push(t);
+            }
         }
     }
-    while let Some((s, mask)) = q.pop_front() {
-        let ok = (0..tab_len).any(|t| ((mask >> t) & 1) != 0 && good_prod[pid(s, t)]);
+    let mut union_good = vec![false; prod_n];
+    for pem in sol.pems() {
+        let mut all_edges = Vec::new();
+        let mut ea_edges = Vec::new();
+        for edge in &graph.edges {
+            let passes_ea = pem
+                .ea_action
+                .iter()
+                .all(|&idx| eval_action(&edge.actions, &sol.check_action()[idx]));
+            let aflags: Vec<bool> = sol
+                .check_action()
+                .iter()
+                .map(|e| eval_action(&edge.actions, e))
+                .collect();
+            for t in 0..tab_len {
+                if !valid[pid(edge.from, t)] {
+                    continue;
+                }
+                let next_len = tab.map_or(1, |tb| tb.get_node(t).next_size());
+                for k in 0..next_len {
+                    let nt = tab.map_or(0, |tb| tb.get_node(t).next_at(k));
+                    if !valid[pid(edge.to, nt)] {
+                        continue;
+                    }
+                    let (u, v) = (pid(edge.from, t), pid(edge.to, nt));
+                    all_edges.push((u, v));
+                    if passes_ea {
+                        ea_edges.push((u, v, aflags.clone()));
+                    }
+                }
+            }
+        }
+        let ea_pairs: Vec<(usize, usize)> = ea_edges.iter().map(|&(u, v, _)| (u, v)).collect();
+        let reach_ea = floyd_warshall(prod_n, &ea_pairs);
+        let reach_all = floyd_warshall(prod_n, &all_edges);
+        let accepting: Vec<bool> = (0..prod_n)
+            .map(|u| {
+                if !reach_ea[u][u] {
+                    return false;
+                }
+                let cyc: Vec<usize> = (0..prod_n)
+                    .filter(|&x| reach_ea[u][x] && reach_ea[x][u])
+                    .collect();
+                let ae_s = pem.ae_state.iter().all(|&c| {
+                    cyc.iter().any(|&x| {
+                        eval_state(&graph.state_labels[x / tab_len], &sol.check_state()[c])
+                    })
+                });
+                let prom = sol.promises().iter().all(|p| {
+                    let tb = tab.expect("promise needs tableau");
+                    cyc.iter()
+                        .any(|&x| tb.get_node(x % tab_len).get_par().is_fulfilling(p))
+                });
+                let ae_a = pem.ae_action.iter().all(|&c| {
+                    ea_edges
+                        .iter()
+                        .any(|(a, b, f)| cyc.contains(a) && cyc.contains(b) && f[c])
+                });
+                ae_s && prom && ae_a
+            })
+            .collect();
+        for (p, slot) in union_good.iter_mut().enumerate() {
+            *slot |= accepting[p] || (0..prod_n).any(|q| accepting[q] && reach_all[p][q]);
+        }
+    }
+    SolOracle {
+        has_tableau: tab.is_some(),
+        tab_len,
+        offset,
+        valid,
+        init_tabs,
+        good_prod: union_good,
+    }
+}
+
+fn oracle_check(
+    graph: &OracleGraph,
+    solutions: &[OrderOfSolution],
+) -> (Option<(usize, usize, usize)>, Vec<SolOracle>) {
+    let mut oracles = Vec::new();
+    let mut total_bits = 0usize;
+    for sol in solutions {
+        let off = total_bits;
+        let o = build_sol_oracle(graph, sol, off);
+        if o.has_tableau {
+            total_bits += o.tab_len;
+        }
+        oracles.push(o);
+    }
+    if graph.inits.is_empty() {
+        return (None, oracles);
+    }
+    let reachable = count_oracle_reachable(graph);
+    if solutions.is_empty() {
+        return (Some((0, reachable, 0)), oracles);
+    }
+    let words = total_bits.div_ceil(64);
+    let mut free_good = vec![false; graph.nodes];
+    let mut good_masks = vec![vec![0u64; words].into_boxed_slice(); graph.nodes];
+    let mut init_masks = vec![vec![0u64; words].into_boxed_slice(); graph.nodes];
+    for o in &oracles {
+        if !o.has_tableau {
+            for (s, slot) in free_good.iter_mut().enumerate() {
+                *slot |= o.good_prod[s];
+            }
+            continue;
+        }
+        for s in 0..graph.nodes {
+            for t in 0..o.tab_len {
+                if o.good_prod[s * o.tab_len + t] {
+                    let bit = o.offset + t;
+                    good_masks[s][bit >> 6] |= 1u64 << (bit & 63);
+                }
+            }
+            for &t in &o.init_tabs[s] {
+                let bit = o.offset + t;
+                init_masks[s][bit >> 6] |= 1u64 << (bit & 63);
+            }
+        }
+    }
+    let mut visited: HashMap<(usize, Box<[u64]>), usize> = HashMap::new();
+    let mut queue: VecDeque<(usize, Box<[u64]>, usize)> = VecDeque::new();
+    let mut has_good = vec![false; graph.nodes];
+    let mut has_dead = vec![false; graph.nodes];
+    let mut first_dist: Option<usize> = None;
+    for &init in &graph.inits {
+        let key = (init, init_masks[init].clone());
+        if visited.contains_key(&key) {
+            continue;
+        }
+        visited.insert(key.clone(), 0);
+        queue.push_back((init, key.1, 0));
+    }
+    while let Some((s, mask, dist)) = queue.pop_front() {
+        let ok = free_good[s]
+            || mask
+                .iter()
+                .zip(good_masks[s].iter())
+                .any(|(&a, &b)| (a & b) != 0);
         if ok {
             has_good[s] = true;
         } else {
             has_dead[s] = true;
+            if first_dist.is_none() {
+                first_dist = Some(dist);
+            }
         }
         let mut nexts = Vec::new();
         for edge in &graph.edges {
@@ -311,112 +356,132 @@ fn mark_oracle_tableau(
             }
         }
         for ns in nexts {
-            let mut nm = 0u64;
-            if let Some(tb) = tab {
-                for t in 0..tab_len {
-                    if ((mask >> t) & 1) == 0 {
+            let mut nm = vec![0u64; words].into_boxed_slice();
+            for (sol, o) in solutions.iter().zip(oracles.iter()) {
+                if !o.has_tableau {
+                    continue;
+                }
+                let tb = sol.tableau().expect("tableau");
+                for t in 0..o.tab_len {
+                    let bit = o.offset + t;
+                    if ((mask[bit >> 6] >> (bit & 63)) & 1) == 0 || !o.valid[s * o.tab_len + t] {
                         continue;
                     }
                     for k in 0..tb.get_node(t).next_size() {
                         let nt = tb.get_node(t).next_at(k);
-                        if valid[pid(ns, nt)] {
-                            nm |= 1u64 << nt;
+                        if o.valid[ns * o.tab_len + nt] {
+                            let nbit = o.offset + nt;
+                            nm[nbit >> 6] |= 1u64 << (nbit & 63);
                         }
                     }
                 }
             }
-            let pair = (ns, nm);
-            if !seen.contains(&pair) {
-                seen.push(pair);
-                q.push_back(pair);
+            let key = (ns, nm.clone());
+            if let std::collections::hash_map::Entry::Vacant(e) = visited.entry(key) {
+                e.insert(dist + 1);
+                queue.push_back((ns, nm, dist + 1));
             }
         }
     }
-    for s in 0..graph.nodes {
-        if has_good[s] && !has_dead[s] {
-            fair_state[s] = true;
-        }
-    }
+    let fair = (0..graph.nodes)
+        .filter(|&s| has_good[s] && !has_dead[s])
+        .count();
+    (first_dist.map(|d| (d, reachable, fair)), oracles)
 }
 
-fn oracle_shortest_violation(
+fn count_oracle_reachable(graph: &OracleGraph) -> usize {
+    let mut seen = vec![false; graph.nodes];
+    let mut q = VecDeque::new();
+    for &init in &graph.inits {
+        if !seen[init] {
+            seen[init] = true;
+            q.push_back(init);
+        }
+    }
+    while let Some(s) = q.pop_front() {
+        for edge in &graph.edges {
+            if edge.from == s && !seen[edge.to] {
+                seen[edge.to] = true;
+                q.push_back(edge.to);
+            }
+        }
+    }
+    seen.into_iter().filter(|&v| v).count()
+}
+
+fn assert_prefix_is_dead(
     graph: &OracleGraph,
     solutions: &[OrderOfSolution],
-) -> Option<(usize, usize, usize)> {
-    if graph.inits.is_empty() {
-        return None;
-    }
-    let mut dist = vec![usize::MAX; graph.nodes];
-    let mut queue = VecDeque::new();
-    for &init in &graph.inits {
-        if dist[init] == usize::MAX {
-            dist[init] = 0;
-            queue.push_back(init);
-        }
-    }
-    while let Some(s) = queue.pop_front() {
-        for edge in &graph.edges {
-            if edge.from == s && dist[edge.to] == usize::MAX {
-                dist[edge.to] = dist[s] + 1;
-                queue.push_back(edge.to);
-            }
-        }
-    }
-    let reachable = dist.iter().filter(|&&d| d != usize::MAX).count();
-    if solutions.is_empty() {
-        return Some((0, reachable, 0));
-    }
-    let good = oracle_good_states(graph, solutions);
-    let fair = (0..graph.nodes)
-        .filter(|&s| dist[s] != usize::MAX && good[s])
-        .count();
-    let best = (0..graph.nodes)
-        .filter(|&s| dist[s] != usize::MAX && !good[s])
-        .min_by_key(|&s| dist[s])?;
-    Some((dist[best], reachable, fair))
-}
-
-fn assert_witness_valid(
-    graph: &OracleGraph,
-    compact: &CompactBehaviorGraph,
-    v: &MachineClosureViolation,
-) -> usize {
-    assert!(!v.witness_path.is_empty());
-    let init_fps: Vec<u64> = graph.inits.iter().map(|&s| graph.fps[s]).collect();
-    assert!(init_fps.contains(&v.witness_path[0]));
-    assert_eq!(v.witness_path.last(), Some(&v.dead_fp));
-    assert_eq!(compact.node_fp(v.dead_state), v.dead_fp);
-    for pair in v.witness_path.windows(2) {
-        let has_edge = graph
-            .edges
-            .iter()
-            .any(|e| graph.fps[e.from] == pair[0] && graph.fps[e.to] == pair[1]);
-        assert!(has_edge, "witness step {:?} is not a real edge", pair);
-    }
-    graph
-        .fps
+    oracles: &[SolOracle],
+    witness_path: &[u64],
+) {
+    let path: Vec<usize> = witness_path
         .iter()
-        .position(|&fp| fp == v.dead_fp)
-        .expect("dead_fp exists in oracle graph")
+        .map(|&fp| graph.fps.iter().position(|&x| x == fp).expect("fp"))
+        .collect();
+    for (sol, o) in solutions.iter().zip(oracles.iter()) {
+        if !o.has_tableau {
+            assert!(!o.good_prod[*path.last().expect("non-empty")]);
+            continue;
+        }
+        let tb = sol.tableau().expect("tableau");
+        let mut active: Vec<bool> = vec![false; o.tab_len];
+        for &t in &o.init_tabs[path[0]] {
+            active[t] = true;
+        }
+        for &ns in &path[1..] {
+            let mut next_active = vec![false; o.tab_len];
+            for (t, &is_active) in active.iter().enumerate().take(o.tab_len) {
+                if !is_active {
+                    continue;
+                }
+                for k in 0..tb.get_node(t).next_size() {
+                    let nt = tb.get_node(t).next_at(k);
+                    if o.valid[ns * o.tab_len + nt] {
+                        next_active[nt] = true;
+                    }
+                }
+            }
+            active = next_active;
+        }
+        let end = *path.last().expect("non-empty");
+        for (t, &live) in active.iter().enumerate() {
+            assert!(
+                !(live && o.good_prod[end * o.tab_len + t]),
+                "prefix {witness_path:?} can still extend to fair cycle via tab {t}"
+            );
+        }
+    }
 }
 
-pub fn assert_matches_oracle(graph: &OracleGraph, solutions: &[OrderOfSolution], name: &str) {
+pub fn assert_matches_oracle(
+    graph: &OracleGraph,
+    solutions: &[OrderOfSolution],
+    name: &str,
+) -> Option<MachineClosureViolation> {
     let compact = graph.to_compact(solutions);
     let got = check_machine_closure(solutions, &compact);
-    let expected = oracle_shortest_violation(graph, solutions);
+    let (expected, oracles) = oracle_check(graph, solutions);
     match (got, expected) {
-        (None, None) => {}
-        (Some(v), Some((exp_dist, exp_reach, exp_fair))) => {
-            let dead_node = assert_witness_valid(graph, &compact, &v);
+        (MachineClosureResult::Closed, None) => None,
+        (MachineClosureResult::Violated(v), Some((exp_dist, exp_reach, exp_fair))) => {
+            assert!(!v.witness_path.is_empty());
+            let init_fps: Vec<u64> = graph.inits.iter().map(|&s| graph.fps[s]).collect();
+            assert!(init_fps.contains(&v.witness_path[0]), "{name}: init fp");
+            assert_eq!(v.witness_path.last(), Some(&v.dead_fp), "{name}: last fp");
+            assert_eq!(compact.node_fp(v.dead_state), v.dead_fp, "{name}: dead_fp");
+            for pair in v.witness_path.windows(2) {
+                let has_edge = graph
+                    .edges
+                    .iter()
+                    .any(|e| graph.fps[e.from] == pair[0] && graph.fps[e.to] == pair[1]);
+                assert!(has_edge, "{name}: witness step {pair:?} not a real edge");
+            }
             assert_eq!(v.reachable_count, exp_reach, "{name}: reachable_count");
             assert_eq!(v.fair_reachable_count, exp_fair, "{name}: fair_count");
             assert_eq!(v.witness_path.len() - 1, exp_dist, "{name}: witness dist");
-            let good = oracle_good_states(graph, solutions);
-            assert!(
-                solutions.is_empty() || !good[dead_node],
-                "{name}: oracle node {dead_node} (fp {}) must be dead",
-                v.dead_fp
-            );
+            assert_prefix_is_dead(graph, solutions, &oracles, &v.witness_path);
+            Some(v)
         }
         (g, e) => panic!("{name}: verdict mismatch: got={g:?} expected={e:?}"),
     }

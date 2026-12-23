@@ -1,15 +1,13 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
-use super::bt_graph::CheckMask;
 use super::compact_bits::BitVec;
-use super::compact_check::is_counterexample_view;
 use super::compact_graph::CompactBehaviorGraph;
-use super::compact_product::{build_compact_from_behavior, build_compact_product};
-use super::compact_view::{CompactProductView, DirectBehaviorView, ProductView};
-use super::pem::PossibleErrorModel;
+use super::compact_view::{DirectBehaviorView, ProductView};
+use super::machine_closure_product::ExactTableauProduct;
+use super::machine_closure_scc::compute_solution_good_nodes;
 use super::solution::OrderOfSolution;
-use super::tb_graph::TBGraph;
-use super::LiveExpr;
+
+pub const MAX_SUBSET_STATES: usize = 250_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MachineClosureViolation {
@@ -20,18 +18,39 @@ pub struct MachineClosureViolation {
     pub fair_reachable_count: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MachineClosureResult {
+    Closed,
+    Violated(MachineClosureViolation),
+    BudgetExceeded { visited: usize, limit: usize },
+}
+
+struct TableauBranch<'a> {
+    product: ExactTableauProduct<'a>,
+    good_prod: Vec<bool>,
+    bit_offset: usize,
+}
+
 pub fn check_machine_closure(
     solutions: &[OrderOfSolution],
     behavior: &CompactBehaviorGraph,
-) -> Option<MachineClosureViolation> {
+) -> MachineClosureResult {
+    check_machine_closure_with_budget(solutions, behavior, MAX_SUBSET_STATES)
+}
+
+pub fn check_machine_closure_with_budget(
+    solutions: &[OrderOfSolution],
+    behavior: &CompactBehaviorGraph,
+    subset_budget: usize,
+) -> MachineClosureResult {
     if behavior.init_nodes().is_empty() {
-        return None;
+        return MachineClosureResult::Closed;
     }
     if solutions.is_empty() {
         let reachable_count = count_reachable(behavior);
         let init = behavior.init_nodes()[0] as usize;
         let init_fp = behavior.node_fp(init);
-        return Some(MachineClosureViolation {
+        return MachineClosureResult::Violated(MachineClosureViolation {
             witness_path: vec![init_fp],
             dead_fp: init_fp,
             dead_state: init,
@@ -44,244 +63,106 @@ pub fn check_machine_closure(
         solutions.len(),
         "behavior graph branch count must match solutions length"
     );
-    let mut fair_reachable = vec![false; behavior.node_count()];
+
+    let mut free_good = vec![false; behavior.node_count()];
+    let mut tableau_branches: Vec<TableauBranch<'_>> = Vec::new();
+    let mut total_bits = 0usize;
+
     for (sol_idx, solution) in solutions.iter().enumerate() {
         if let Some(tableau) = solution.tableau() {
-            let product = build_compact_product(behavior, sol_idx, tableau, solution.state_bin());
-            let view = CompactProductView::new(behavior, sol_idx, &product);
-            mark_solution_fair_reachable(behavior, solution, &view, &mut fair_reachable);
-        } else if behavior.has_dup_edges() {
-            let product = build_compact_from_behavior(behavior, sol_idx);
-            let view = CompactProductView::new(behavior, sol_idx, &product);
-            mark_solution_fair_reachable(behavior, solution, &view, &mut fair_reachable);
+            let product =
+                ExactTableauProduct::build(behavior, sol_idx, tableau, solution.state_bin());
+            let good_prod = compute_solution_good_nodes(&product, solution);
+            let width = tableau.len();
+            tableau_branches.push(TableauBranch {
+                product,
+                good_prod,
+                bit_offset: total_bits,
+            });
+            total_bits += width;
         } else {
             let view = DirectBehaviorView::new(behavior, sol_idx);
-            mark_solution_fair_reachable(behavior, solution, &view, &mut fair_reachable);
+            let good = compute_solution_good_nodes(&view, solution);
+            for (dst, src) in free_good.iter_mut().zip(good) {
+                *dst |= src;
+            }
         }
     }
-    find_shortest_dead_witness(behavior, &fair_reachable)
+
+    if tableau_branches.is_empty() {
+        return match find_shortest_dead_state(behavior, &free_good) {
+            Some(violation) => MachineClosureResult::Violated(violation),
+            None => MachineClosureResult::Closed,
+        };
+    }
+
+    check_joint_tableau(
+        behavior,
+        &free_good,
+        &tableau_branches,
+        total_bits,
+        subset_budget,
+    )
 }
 
-fn mark_solution_fair_reachable<V: ProductView>(
+#[inline]
+fn set_bit(words: &mut [u64], bit: usize) {
+    words[bit >> 6] |= 1u64 << (bit & 63);
+}
+
+#[inline]
+fn get_bit(words: &[u64], bit: usize) -> bool {
+    ((words[bit >> 6] >> (bit & 63)) & 1) != 0
+}
+
+#[inline]
+fn intersects(a: &[u64], b: &[u64]) -> bool {
+    a.iter().zip(b.iter()).any(|(&x, &y)| (x & y) != 0)
+}
+
+fn check_joint_tableau(
     behavior: &CompactBehaviorGraph,
-    solution: &OrderOfSolution,
-    view: &V,
-    fair_reachable: &mut [bool],
-) {
-    let tableau = solution.tableau();
-    let use_subset_tracking = tableau.is_some_and(|tb| !tb.is_empty() && tb.len() <= 64);
-    for pem in solution.pems() {
-        let good_prod = compute_good_product_nodes(view, pem, tableau, solution.promises());
-        if use_subset_tracking {
-            mark_tableau_fair_reachable(behavior, view, &good_prod, fair_reachable);
-        } else {
-            for (node, &is_good) in good_prod.iter().enumerate() {
-                if is_good {
-                    fair_reachable[view.node_state(node)] = true;
-                }
-            }
-        }
-    }
-}
-
-fn compute_good_product_nodes<V: ProductView>(
-    view: &V,
-    pem: &PossibleErrorModel,
-    tableau: Option<&TBGraph>,
-    promises: &[LiveExpr],
-) -> Vec<bool> {
-    let count = view.node_count();
-    assert!(count < u32::MAX as usize, "compact product node overflow");
-    let reachable = compute_reachable_product(view);
-    let ea_mask = CheckMask::from_indices(&pem.ea_action);
-    let ae_state_mask = CheckMask::from_indices(&pem.ae_state);
-    let ae_action_mask = CheckMask::from_indices(&pem.ae_action);
-    let has_ae_state = !pem.ae_state.is_empty();
-    let has_ae_action = !pem.ae_action.is_empty();
-
-    let mut good_prod = vec![false; count];
-    let mut index = vec![u32::MAX; count];
-    let mut low = vec![0u32; count];
-    let mut on_stack = BitVec::new_zeroed(count);
-    let mut component_stack: Vec<u32> = Vec::new();
-    let mut component: Vec<usize> = Vec::new();
-    let mut members: Option<BitVec> = None;
-    let mut frames: Vec<(u32, u32)> = Vec::new();
-    let mut discovered = 0u32;
-
-    for root in 0..count {
-        if !reachable.get(root) || index[root] != u32::MAX {
-            continue;
-        }
-        index[root] = discovered;
-        low[root] = discovered;
-        discovered += 1;
-        on_stack.set(root);
-        component_stack.push(root as u32);
-        frames.push((root as u32, 0));
-
-        while let Some(&(node_u32, visited_u32)) = frames.last() {
-            let node = node_u32 as usize;
-            let visited = visited_u32 as usize;
-            let link_len = view.link_count(node);
-            if visited < link_len {
-                frames.last_mut().expect("dfs frame").1 += 1;
-                let pos = link_len - 1 - visited;
-                let target = view.link_target(node, pos);
-                if !reachable.get(target) || !view.link_passes_mask(node, pos, &ea_mask) {
-                    continue;
-                }
-                let target_index = index[target];
-                if target_index == u32::MAX {
-                    index[target] = discovered;
-                    low[target] = discovered;
-                    discovered += 1;
-                    on_stack.set(target);
-                    component_stack.push(target as u32);
-                    frames.push((target as u32, 0));
-                } else if on_stack.get(target) {
-                    low[node] = low[node].min(target_index);
-                }
-                continue;
-            }
-            frames.pop();
-            if low[node] == index[node] {
-                component.clear();
-                loop {
-                    let member = component_stack.pop().expect("component stack") as usize;
-                    on_stack.clear(member);
-                    component.push(member);
-                    if member == node {
-                        break;
-                    }
-                }
-                if is_counterexample_view(
-                    tableau,
-                    view,
-                    &component,
-                    &ea_mask,
-                    &ae_state_mask,
-                    &ae_action_mask,
-                    has_ae_state,
-                    has_ae_action,
-                    promises,
-                    &mut members,
-                ) {
-                    for &member in &component {
-                        good_prod[member] = true;
-                    }
-                }
-            }
-            if let Some(&(parent_u32, _)) = frames.last() {
-                let parent = parent_u32 as usize;
-                low[parent] = low[parent].min(low[node]);
-            }
-        }
-    }
-
-    propagate_backward(view, &reachable, &mut good_prod);
-    good_prod
-}
-
-fn compute_reachable_product<V: ProductView>(view: &V) -> BitVec {
-    let count = view.node_count();
-    let mut reachable = BitVec::new_zeroed(count);
-    let mut queue = VecDeque::new();
-    for &init in view.init_nodes() {
-        let idx = init as usize;
-        if !reachable.get(idx) {
-            reachable.set(idx);
-            queue.push_back(idx);
-        }
-    }
-    while let Some(node) = queue.pop_front() {
-        for pos in 0..view.link_count(node) {
-            let target = view.link_target(node, pos);
-            if !reachable.get(target) {
-                reachable.set(target);
-                queue.push_back(target);
-            }
-        }
-    }
-    reachable
-}
-
-fn propagate_backward<V: ProductView>(view: &V, reachable: &BitVec, good_prod: &mut [bool]) {
-    let count = view.node_count();
-    let mut in_deg = vec![0usize; count];
-    for node in 0..count {
-        if !reachable.get(node) {
-            continue;
-        }
-        for pos in 0..view.link_count(node) {
-            let target = view.link_target(node, pos);
-            if reachable.get(target) {
-                in_deg[target] += 1;
-            }
-        }
-    }
-    let mut offsets = vec![0usize; count + 1];
-    for node in 0..count {
-        offsets[node + 1] = offsets[node] + in_deg[node];
-    }
-    let mut cursor = offsets[..count].to_vec();
-    let mut rev_targets = vec![0u32; offsets[count]];
-    for node in 0..count {
-        if !reachable.get(node) {
-            continue;
-        }
-        for pos in 0..view.link_count(node) {
-            let target = view.link_target(node, pos);
-            if reachable.get(target) {
-                rev_targets[cursor[target]] = node as u32;
-                cursor[target] += 1;
-            }
-        }
-    }
-    let mut queue = VecDeque::new();
-    for (node, &is_good) in good_prod.iter().enumerate() {
-        if is_good && reachable.get(node) {
-            queue.push_back(node);
-        }
-    }
-    while let Some(node) = queue.pop_front() {
-        for &prev_u32 in &rev_targets[offsets[node]..offsets[node + 1]] {
-            let prev = prev_u32 as usize;
-            if !good_prod[prev] {
-                good_prod[prev] = true;
-                queue.push_back(prev);
-            }
-        }
-    }
-}
-
-fn mark_tableau_fair_reachable<V: ProductView>(
-    behavior: &CompactBehaviorGraph,
-    view: &V,
-    good_prod: &[bool],
-    fair_reachable: &mut [bool],
-) {
+    free_good: &[bool],
+    branches: &[TableauBranch<'_>],
+    total_bits: usize,
+    subset_budget: usize,
+) -> MachineClosureResult {
     let state_count = behavior.node_count();
-    let mut state_prod_nodes: Vec<Vec<usize>> = vec![Vec::new(); state_count];
-    let mut good_tab_mask = vec![0u64; state_count];
-    for (node, &is_good) in good_prod.iter().enumerate().take(view.node_count()) {
-        let state = view.node_state(node);
-        state_prod_nodes[state].push(node);
-        if is_good {
-            good_tab_mask[state] |= 1u64 << view.node_tableau(node);
+    let words = total_bits.div_ceil(64);
+    let mut state_prod_nodes: Vec<Vec<Vec<u32>>> =
+        vec![vec![Vec::new(); state_count]; branches.len()];
+    let mut good_masks: Vec<Box<[u64]>> = vec![vec![0u64; words].into_boxed_slice(); state_count];
+    let mut init_masks: Vec<Box<[u64]>> = vec![vec![0u64; words].into_boxed_slice(); state_count];
+
+    for (b_idx, branch) in branches.iter().enumerate() {
+        for (node, &is_good) in branch.good_prod.iter().enumerate() {
+            let state = branch.product.node_state(node);
+            state_prod_nodes[b_idx][state].push(node as u32);
+            if is_good {
+                set_bit(
+                    &mut good_masks[state],
+                    branch.bit_offset + branch.product.node_tableau(node),
+                );
+            }
+        }
+        for &init_u32 in branch.product.init_nodes() {
+            let node = init_u32 as usize;
+            let state = branch.product.node_state(node);
+            set_bit(
+                &mut init_masks[state],
+                branch.bit_offset + branch.product.node_tableau(node),
+            );
         }
     }
-    let mut init_mask = vec![0u64; state_count];
-    for &node_u32 in view.init_nodes() {
-        let node = node_u32 as usize;
-        init_mask[view.node_state(node)] |= 1u64 << view.node_tableau(node);
-    }
 
-    let mut has_good_prefix = vec![false; state_count];
-    let mut has_dead_prefix = vec![false; state_count];
-    let mut visited: HashSet<(usize, u64)> = HashSet::new();
-    let mut queue: VecDeque<(usize, u64)> = VecDeque::new();
+    let mut has_good = vec![false; state_count];
+    let mut has_dead = vec![false; state_count];
+    let mut visited: HashMap<(usize, Box<[u64]>), u32> = HashMap::new();
+    let mut entry_state: Vec<u32> = Vec::new();
+    let mut entry_parent: Vec<u32> = Vec::new();
+    let mut queue: VecDeque<(u32, usize, Box<[u64]>)> = VecDeque::new();
     let mut seen_init = BitVec::new_zeroed(state_count);
+    let mut first_dead: Option<u32> = None;
 
     for &init_u32 in behavior.init_nodes() {
         let state = init_u32 as usize;
@@ -289,21 +170,34 @@ fn mark_tableau_fair_reachable<V: ProductView>(
             continue;
         }
         seen_init.set(state);
-        let closed = close_same_state(view, &state_prod_nodes[state], state, init_mask[state]);
-        if visited.insert((state, closed)) {
-            queue.push_back((state, closed));
+        if visited.len() >= subset_budget {
+            return MachineClosureResult::BudgetExceeded {
+                visited: visited.len(),
+                limit: subset_budget,
+            };
         }
+        let mask = init_masks[state].clone();
+        let entry_id = entry_state.len() as u32;
+        entry_state.push(init_u32);
+        entry_parent.push(u32::MAX);
+        visited.insert((state, mask.clone()), entry_id);
+        queue.push_back((entry_id, state, mask));
     }
 
     let mut next_seen_gen = vec![0u32; state_count];
     let mut gen = 0u32;
     let mut unique_next: Vec<usize> = Vec::new();
+    let mut truncated = false;
 
-    while let Some((state, mask)) = queue.pop_front() {
-        if (mask & good_tab_mask[state]) != 0 {
-            has_good_prefix[state] = true;
+    'bfs: while let Some((entry_id, state, mask)) = queue.pop_front() {
+        let is_good = free_good[state] || intersects(&mask, &good_masks[state]);
+        if is_good {
+            has_good[state] = true;
         } else {
-            has_dead_prefix[state] = true;
+            has_dead[state] = true;
+            if first_dead.is_none() {
+                first_dead = Some(entry_id);
+            }
         }
         gen = gen.wrapping_add(1);
         if gen == 0 {
@@ -319,63 +213,74 @@ fn mark_tableau_fair_reachable<V: ProductView>(
             }
         }
         for &next_state in &unique_next {
-            let mut raw_next_mask = 0u64;
-            for &node in &state_prod_nodes[state] {
-                if ((mask >> view.node_tableau(node)) & 1) == 0 {
-                    continue;
-                }
-                for pos in 0..view.link_count(node) {
-                    let target = view.link_target(node, pos);
-                    if view.node_state(target) == next_state {
-                        raw_next_mask |= 1u64 << view.node_tableau(target);
+            let mut next_mask = vec![0u64; words].into_boxed_slice();
+            for (b_idx, branch) in branches.iter().enumerate() {
+                for &node_u32 in &state_prod_nodes[b_idx][state] {
+                    let node = node_u32 as usize;
+                    let src_bit = branch.bit_offset + branch.product.node_tableau(node);
+                    if !get_bit(&mask, src_bit) {
+                        continue;
+                    }
+                    for pos in 0..branch.product.link_count(node) {
+                        let target = branch.product.link_target(node, pos);
+                        if branch.product.node_state(target) == next_state {
+                            let dst_bit = branch.bit_offset + branch.product.node_tableau(target);
+                            set_bit(&mut next_mask, dst_bit);
+                        }
                     }
                 }
             }
-            let closed_next = close_same_state(
-                view,
-                &state_prod_nodes[next_state],
-                next_state,
-                raw_next_mask,
-            );
-            if visited.insert((next_state, closed_next)) {
-                queue.push_back((next_state, closed_next));
-            }
-        }
-    }
-
-    for state in 0..state_count {
-        if has_good_prefix[state] && !has_dead_prefix[state] {
-            fair_reachable[state] = true;
-        }
-    }
-}
-
-fn close_same_state<V: ProductView>(
-    view: &V,
-    state_nodes: &[usize],
-    state: usize,
-    mut mask: u64,
-) -> u64 {
-    if mask == 0 {
-        return 0;
-    }
-    loop {
-        let prev = mask;
-        for &node in state_nodes {
-            if ((mask >> view.node_tableau(node)) & 1) == 0 {
+            let key = (next_state, next_mask.clone());
+            if visited.contains_key(&key) {
                 continue;
             }
-            for pos in 0..view.link_count(node) {
-                let target = view.link_target(node, pos);
-                if view.node_state(target) == state {
-                    mask |= 1u64 << view.node_tableau(target);
+            if visited.len() >= subset_budget {
+                if first_dead.is_none() {
+                    return MachineClosureResult::BudgetExceeded {
+                        visited: visited.len(),
+                        limit: subset_budget,
+                    };
                 }
+                truncated = true;
+                break 'bfs;
             }
-        }
-        if mask == prev {
-            return mask;
+            let next_id = entry_state.len() as u32;
+            entry_state.push(next_state as u32);
+            entry_parent.push(entry_id);
+            visited.insert(key, next_id);
+            queue.push_back((next_id, next_state, next_mask));
         }
     }
+
+    let Some(dead_entry) = first_dead else {
+        return MachineClosureResult::Closed;
+    };
+    let mut witness_path = Vec::new();
+    let mut cur = dead_entry as usize;
+    loop {
+        witness_path.push(behavior.node_fp(entry_state[cur] as usize));
+        if entry_parent[cur] == u32::MAX {
+            break;
+        }
+        cur = entry_parent[cur] as usize;
+    }
+    witness_path.reverse();
+    let dead_state = entry_state[dead_entry as usize] as usize;
+    let reachable_count = count_reachable(behavior);
+    let fair_reachable_count = if truncated {
+        0
+    } else {
+        (0..state_count)
+            .filter(|&s| has_good[s] && !has_dead[s])
+            .count()
+    };
+    MachineClosureResult::Violated(MachineClosureViolation {
+        witness_path,
+        dead_fp: behavior.node_fp(dead_state),
+        dead_state,
+        reachable_count,
+        fair_reachable_count,
+    })
 }
 
 fn count_reachable(behavior: &CompactBehaviorGraph) -> usize {
@@ -404,7 +309,7 @@ fn count_reachable(behavior: &CompactBehaviorGraph) -> usize {
     reachable_count
 }
 
-fn find_shortest_dead_witness(
+fn find_shortest_dead_state(
     behavior: &CompactBehaviorGraph,
     fair_reachable: &[bool],
 ) -> Option<MachineClosureViolation> {

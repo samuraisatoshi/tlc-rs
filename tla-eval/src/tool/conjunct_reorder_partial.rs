@@ -325,7 +325,7 @@ impl ToolInner {
                         self.is_total_finite_set(args[0], c, depth + 1, visited)
                     }
                     OPCODE_SE => match args.len() {
-                        0 => true,
+                        0 => false,
                         1 => !self.has_partial_expr(args[0], c, depth + 1, visited),
                         _ => self.are_homogeneous_primitive_literals(args, c),
                     },
@@ -343,10 +343,11 @@ impl ToolInner {
                             false
                         }
                         Obj::Value(val) => match &val {
-                            Value::Interval(_) => true,
+                            Value::Interval(iv) => iv.low <= iv.high,
                             Value::Set(se) => {
                                 let elems = se.with_raw_elems(|e| e.to_vec());
-                                (se.is_normalized() || elems.len() <= 1)
+                                !elems.is_empty()
+                                    && (se.is_normalized() || elems.len() == 1)
                                     && elems.iter().all(|v| {
                                         !self.value_has_effect_or_partial(
                                             v,
@@ -376,8 +377,15 @@ impl ToolInner {
                             if let Some(method) = MethodValue::of(&val) {
                                 return (method.signature.contains("tlc2.module.Naturals.DotDot(")
                                     || method.signature.contains("tlc2.module.Integers.DotDot("))
-                                    && matches!(self.sema.node(args[0]).data, Data::Numeral(_))
-                                    && matches!(self.sema.node(args[1]).data, Data::Numeral(_));
+                                    && match (
+                                        &self.sema.node(args[0]).data,
+                                        &self.sema.node(args[1]).data,
+                                    ) {
+                                        (Data::Numeral(a), Data::Numeral(b)) => {
+                                            a.big.is_none() && b.big.is_none() && a.value <= b.value
+                                        }
+                                        _ => false,
+                                    };
                             }
                         }
                         false

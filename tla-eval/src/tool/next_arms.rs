@@ -413,33 +413,21 @@ impl ToolInner {
                         if !rval.is_enumerable() {
                             return self.next_not_enumerable(pred);
                         }
-                        let stop_after_max = self.ext_mode()
-                            && matches!(&rval, Value::Interval(iv) if iv.high == i32::MAX);
                         let mut elements = rval.elements()?.expect("enumerável");
                         match slot {
                             Some(loc) => {
                                 while let Some(elem) = elements.next_element()? {
-                                    let last = stop_after_max
-                                        && matches!(&elem, Value::Int(v) if *v == i32::MAX);
                                     s1.make_mut().bind_at(loc, elem);
                                     self.get_next_states_acts(action, acts, s0, s1, nss)?;
                                     s1.make_mut().unbind_at(loc);
-                                    if last {
-                                        break;
-                                    }
                                 }
                             }
                             None => {
                                 let var_name = self.name_tok(var);
                                 while let Some(elem) = elements.next_element()? {
-                                    let last = stop_after_max
-                                        && matches!(&elem, Value::Int(v) if *v == i32::MAX);
                                     s1.make_mut().bind(var_name, elem);
                                     self.get_next_states_acts(action, acts, s0, s1, nss)?;
                                     s1.make_mut().unbind(var_name);
-                                    if last {
-                                        break;
-                                    }
                                 }
                             }
                         }

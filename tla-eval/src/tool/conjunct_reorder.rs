@@ -85,8 +85,7 @@ impl ToolInner {
                 return None;
             }
             let mut item = self.collect_conjunct_deps(node, c, cutoff)?;
-            let mut p_visited = HashSet::new();
-            item.has_partial = self.has_partial_op(node, c, 0, &mut p_visited);
+            item.has_partial = self.has_partial_conjunct(node, c, initial_bound);
             item.has_guard = self.has_short_circuit_guard(node, c, 0);
             deps.push(item);
         }

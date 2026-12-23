@@ -51,10 +51,6 @@ impl ToolInner {
 
     fn appl_domain_kind(&self, node: Nid, c: &Context, depth: usize) -> DomKind {
         let appl = self.sema.op_appl(node);
-        let name = self.sema.name(appl.operator);
-        if matches!(&*name, "Nat" | "Int" | "Real" | "STRING" | "ANY" | "Seq") {
-            return DomKind::InfiniteSet;
-        }
         let code = self.resolved_opcode(appl.operator, c, false);
         let args = &appl.operands;
         match code {
@@ -139,28 +135,38 @@ impl ToolInner {
                 }
                 if let Some(method) = MethodValue::of(&value) {
                     let sig = method.signature;
-                    if sig.contains("Sequences.Seq")
-                        || sig.contains(".Nat(")
-                        || sig.contains(".Int(")
-                        || sig.contains(".Real(")
-                        || sig.contains(".STRING(")
-                        || sig.contains(".ANY(")
-                        || sig.contains(".Any(")
+                    if sig.contains("tlc2.module.Sequences.Seq(") {
+                        return if args.len() == 1
+                            && self.domain_kind(args[0], c, depth + 1).is_set()
+                        {
+                            DomKind::InfiniteSet
+                        } else {
+                            DomKind::Unknown
+                        };
+                    }
+                    if sig.contains("tlc2.module.Naturals.Nat(")
+                        || sig.contains("tlc2.module.Integers.Nat(")
+                        || sig.contains("tlc2.module.Integers.Int(")
+                        || sig.contains("tlc2.module.Strings.STRING(")
+                        || sig.contains("tlc2.module.AnySet.ANY(")
+                        || sig.contains("tlc2.module.TLC.Any(")
                     {
                         return DomKind::InfiniteSet;
                     }
-                    if sig.contains(".DotDot(") {
-                        return DomKind::FiniteSet;
+                    if sig.contains("tlc2.module.Naturals.DotDot(")
+                        || sig.contains("tlc2.module.Integers.DotDot(")
+                    {
+                        return if args.len() == 2 {
+                            DomKind::FiniteSet
+                        } else {
+                            DomKind::Unknown
+                        };
                     }
                     return DomKind::Unknown;
                 }
                 self.value_domain_kind(&value, depth + 1)
             }
             Obj::Node(def) if self.sema.kind(def) == USER_DEFINED_OP_KIND => {
-                let dname = self.sema.name(def);
-                if matches!(&*dname, "Nat" | "Int" | "Real" | "STRING" | "ANY" | "Seq") {
-                    return DomKind::InfiniteSet;
-                }
                 let arity = self.sema.arity(def);
                 if arity == 0 {
                     return self.domain_kind(self.op_body(def), c, depth + 1);
@@ -215,9 +221,10 @@ impl ToolInner {
             return DomKind::Unknown;
         }
         match value {
-            Value::Set(se) => se.with_raw_elems(|elems| {
+            Value::Set(se) => {
+                let elems = se.with_raw_elems(|e| e.to_vec());
                 combine_all_finite(elems.iter().map(|v| self.value_domain_kind(v, depth + 1)))
-            }),
+            }
             _ => DomKind::Unknown,
         }
     }
@@ -264,6 +271,13 @@ impl ToolInner {
             Value::Ext(_) => {
                 if let Some(sp) = SetPredValue::of(value) {
                     return self.value_domain_kind(&sp.base_set(), depth + 1);
+                }
+                if let Some(seq) = UserValue::obj_of::<crate::modules::SeqSet>(value) {
+                    return if self.value_domain_kind(seq.range(), depth + 1).is_set() {
+                        DomKind::InfiniteSet
+                    } else {
+                        DomKind::Unknown
+                    };
                 }
                 if UserValue::of(value).is_some() {
                     return DomKind::InfiniteSet;

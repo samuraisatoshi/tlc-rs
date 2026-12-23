@@ -15,6 +15,7 @@ mod conjunct_reorder;
 mod conjunct_reorder_analyze;
 mod conjunct_reorder_guard;
 mod conjunct_reorder_partial;
+mod conjunct_reorder_sc;
 #[cfg(test)]
 mod conjunct_reorder_tests;
 mod conjunct_reorder_walk;

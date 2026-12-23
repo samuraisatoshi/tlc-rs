@@ -335,11 +335,18 @@ impl ToolInner {
                                 self.node_text(pred)
                             ));
                         }
+                        let stop_after_max = self.ext_mode()
+                            && matches!(&rval, Value::Interval(iv) if iv.high == i32::MAX);
                         let mut elements = rval.elements()?.expect("enumerável");
                         while let Some(val) = elements.next_element()? {
+                            let last =
+                                stop_after_max && matches!(&val, Value::Int(v) if *v == i32::MAX);
                             let s2 = s1.bind(var, var_name, val);
                             if let Some(found) = self.enabled_acts(acts, s0, &s2)? {
                                 return Ok(Some(found));
+                            }
+                            if last {
+                                break;
                             }
                         }
                         return Ok(None);

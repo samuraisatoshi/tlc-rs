@@ -343,7 +343,7 @@ impl ToolInner {
                             false
                         }
                         Obj::Value(val) => match &val {
-                            Value::Interval(iv) => iv.low <= iv.high,
+                            Value::Interval(iv) => is_safe_interval(iv.low, iv.high),
                             Value::Set(se) => {
                                 let elems = se.with_raw_elems(|e| e.to_vec());
                                 !elems.is_empty()
@@ -382,7 +382,9 @@ impl ToolInner {
                                         &self.sema.node(args[1]).data,
                                     ) {
                                         (Data::Numeral(a), Data::Numeral(b)) => {
-                                            a.big.is_none() && b.big.is_none() && a.value <= b.value
+                                            a.big.is_none()
+                                                && b.big.is_none()
+                                                && is_safe_interval(a.value, b.value)
                                         }
                                         _ => false,
                                     };
@@ -468,4 +470,8 @@ impl ToolInner {
             Obj::Value(val) => self.value_has_effect_or_partial(&val, depth + 1, visited, true),
         }
     }
+}
+
+fn is_safe_interval(low: i32, high: i32) -> bool {
+    low <= high && high < i32::MAX && i64::from(high) - i64::from(low) < 1_000_000
 }

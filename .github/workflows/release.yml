@@ -108,15 +108,15 @@ jobs:
             ext: ""
             native: true
           - target: aarch64-apple-darwin
-            os: macos-latest
-            archive: tar.gz
-            ext: ""
-            native: true
-          - target: x86_64-apple-darwin
-            os: macos-latest
+            os: macos-15-intel
             archive: tar.gz
             ext: ""
             native: false
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+            archive: tar.gz
+            ext: ""
+            native: true
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             archive: zip

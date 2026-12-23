@@ -208,6 +208,11 @@ fn llm_5w2h_and_trace_json_render_violation_witness() {
         llm.stdout
     );
     assert!(
+        llm.stdout.contains("WHY\tMachine closure violated:"),
+        "llm stdout:\n{}",
+        llm.stdout
+    );
+    assert!(
         llm.stdout.contains("STEP_DELTA"),
         "llm stdout:\n{}",
         llm.stdout
@@ -264,4 +269,75 @@ fn env_var_and_cli_off_override_behave_cleanly() {
     );
     assert_eq!(off.code, 0, "stdout:\n{}", off.stdout);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn unsupported_modes_and_early_exit_and_rng_replay_f1_f2_f3() {
+    let dir_f1 = temp_dir("f1-modes");
+    let tla_f1 = "---- MODULE F1 ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ x' = 1\nSpec == Init /\\ [][Next]_x /\\ <>(x = 99)\n====\n";
+    let cfg_f1 = "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_f1, "F1", tla_f1, cfg_f1);
+    for extra in [
+        vec!["-simulate", "num=5", "--tlcrs-check-machine-closure"],
+        vec!["-dfid", "2", "--tlcrs-check-machine-closure"],
+        vec!["-recover", "missing-dir", "--tlcrs-check-machine-closure"],
+    ] {
+        let r = run_tlc_rs(&dir_f1, "F1.tla", "F1.cfg", "1", &extra, &[]);
+        assert_ne!(r.code, 0, "{extra:?} should refuse:\n{}", r.stdout);
+        assert!(
+            r.stdout.contains("requires breadth-first model checking")
+                || r.stdout
+                    .contains("does not support checking liveness properties")
+                || r.stdout.contains("vars.chkpt")
+                || r.stderr.contains("requires breadth-first model checking"),
+            "{extra:?} stdout:\n{}\nstderr:\n{}",
+            r.stdout,
+            r.stderr
+        );
+    }
+    let _ = fs::remove_dir_all(&dir_f1);
+
+    let dir_f2 = temp_dir("f2-exit");
+    let tla_f2 = "---- MODULE F2 ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = 0 /\\ TLCSet(\"exit\", TRUE)\nNext == x' = 1 - x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\n====\n";
+    write_case(&dir_f2, "F2", tla_f2, cfg_f1);
+    let r2 = run_tlc_rs(
+        &dir_f2,
+        "F2.tla",
+        "F2.cfg",
+        "1",
+        &["--tlcrs-check-machine-closure"],
+        &[],
+    );
+    assert_eq!(
+        r2.code, 255,
+        "F2 stdout:\n{}\nstderr:\n{}",
+        r2.stdout, r2.stderr
+    );
+    assert!(
+        r2.stdout.contains("requires a complete state graph"),
+        "F2 stdout:\n{}",
+        r2.stdout
+    );
+    let _ = fs::remove_dir_all(&dir_f2);
+
+    let dir_f3 = temp_dir("f3-rng");
+    let tla_f3 = "---- MODULE F3 ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = RandomElement(1..100)\nNext == x \\in 1..100 /\\ x' = 101\nSpec == Init /\\ [][Next]_x /\\ <>(x = 999)\n====\n";
+    write_case(&dir_f3, "F3", tla_f3, cfg_f1);
+    for workers in ["1", "2"] {
+        let r3 = run_tlc_rs(
+            &dir_f3,
+            "F3.tla",
+            "F3.cfg",
+            workers,
+            &["--tlcrs-check-machine-closure"],
+            &[],
+        );
+        assert_eq!(r3.code, 13, "F3 w{workers} stdout:\n{}", r3.stdout);
+        assert!(
+            r3.stdout.contains("State 1: <Initial predicate>"),
+            "F3 w{workers} missing <Initial predicate>:\n{}",
+            r3.stdout
+        );
+    }
+    let _ = fs::remove_dir_all(&dir_f3);
 }

@@ -7,24 +7,23 @@ use crate::liveness::machine_closure::MachineClosureResult;
 use crate::replay::{self, Replayed};
 use crate::report;
 
-struct McRandomGuard(bool);
-
-impl McRandomGuard {
-    fn enter() -> Self {
-        let previous = tla_eval::modules::random_worker();
-        tla_eval::modules::set_random_worker(true);
-        Self(previous)
-    }
-}
-
-impl Drop for McRandomGuard {
-    fn drop(&mut self) {
-        tla_eval::modules::set_random_worker(self.0);
-    }
-}
-
 impl Checker {
     pub(super) fn run_machine_closure_check(&mut self) -> VResult<()> {
+        if self
+            .liveness
+            .as_ref()
+            .is_none_or(|live| !live.has_machine_closure())
+        {
+            return Ok(());
+        }
+        if tla_eval::modules::stop_requested() || !self.queue.is_empty() {
+            let msg =
+                "Machine closure check requires a complete state graph (search stopped early)."
+                    .to_string();
+            sink::print_error(ec::GENERAL, &[msg]);
+            self.error_code = ec::GENERAL;
+            return Ok(());
+        }
         let Some(result) = self
             .liveness
             .as_ref()
@@ -37,7 +36,7 @@ impl Checker {
             MachineClosureResult::Closed => Ok(()),
             MachineClosureResult::BudgetExceeded { visited, limit } => {
                 let msg = format!(
-                    "Machine closure check exceeded subset state budget ({visited} > {limit})."
+                    "Machine closure check exceeded subset state budget ({visited} >= {limit})."
                 );
                 sink::print_error(ec::GENERAL, &[msg]);
                 self.error_code = ec::GENERAL;
@@ -48,8 +47,8 @@ impl Checker {
                     "Machine closure violated: reachable state has no fair continuation (reachable={}, fair_reachable={}).",
                     violation.reachable_count, violation.fair_reachable_count
                 );
-                sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
                 sink::print_error(ec::GENERAL, &[msg]);
+                sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
                 sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
                 self.print_machine_closure_witness(&violation.witness_path)?;
                 self.error_code = ec::TLC_TEMPORAL_PROPERTY_VIOLATED;
@@ -59,39 +58,49 @@ impl Checker {
     }
 
     fn print_machine_closure_witness(&self, witness_path: &[u64]) -> VResult<()> {
-        let _random_guard = McRandomGuard::enter();
-        tla_eval::modules::reset_random();
-        let mut previous: Option<Replayed> = None;
-        for (index, &fingerprint) in witness_path.iter().enumerate() {
-            let number = index as u64 + 1;
-            let replayed = match &previous {
-                None => replay::initial_by_fingerprint(&self.tool, fingerprint)?,
-                Some(prev) => {
-                    replay::next_by_fingerprint(&self.tool, fingerprint, &prev.state, index as u32)?
-                }
-            };
-            match replayed {
-                Some(step) => {
-                    let text = self.tool.state_text_using(&step.state, self.use_view)?;
-                    let fp = if step.state.all_assigned() {
-                        self.tool.state_fingerprint(&step.state)?
-                    } else {
-                        u64::MAX
-                    };
-                    report::state(number, &step.info, &text, fp);
-                    previous = Some(step);
-                }
-                None => {
-                    report::state(
-                        number,
-                        "<State>",
-                        &format!("/\\ fp = {fingerprint}"),
-                        fingerprint,
-                    );
-                    previous = None;
+        tla_eval::modules::with_saved_random(|| {
+            tla_eval::modules::set_random_worker(true);
+            tla_eval::modules::set_current_state(None);
+            tla_eval::modules::reset_random();
+            let mut previous: Option<Replayed> = None;
+            for (index, &fingerprint) in witness_path.iter().enumerate() {
+                let number = index as u64 + 1;
+                let replayed = if index == 0 {
+                    replay::initial_by_fingerprint(&self.tool, fingerprint)?
+                } else {
+                    match &previous {
+                        Some(prev) => replay::next_by_fingerprint(
+                            &self.tool,
+                            fingerprint,
+                            &prev.state,
+                            index as u32,
+                        )?,
+                        None => None,
+                    }
+                };
+                match replayed {
+                    Some(step) => {
+                        let text = self.tool.state_text_using(&step.state, self.use_view)?;
+                        let fp = if step.state.all_assigned() {
+                            self.tool.state_fingerprint(&step.state)?
+                        } else {
+                            u64::MAX
+                        };
+                        report::state(number, &step.info, &text, fp);
+                        previous = Some(step);
+                    }
+                    None => {
+                        report::state(
+                            number,
+                            "<State>",
+                            &format!("/\\ fp = {fingerprint}"),
+                            fingerprint,
+                        );
+                        previous = None;
+                    }
                 }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 }

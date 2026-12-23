@@ -8,7 +8,6 @@ use tla_check::liveness::machine_closure::{
 use tla_check::liveness::solution::OrderOfSolution;
 use tla_check::liveness::tb_graph::TBGraph;
 use tla_check::liveness::LiveExpr;
-use tla_eval::context::Context;
 use tla_sema::graph::Nid;
 
 #[derive(Clone)]
@@ -16,6 +15,7 @@ pub struct OracleEdge {
     pub from: usize,
     pub to: usize,
     pub actions: Vec<bool>,
+    pub target_labels: Option<Vec<bool>>,
 }
 
 #[derive(Clone)]
@@ -25,37 +25,6 @@ pub struct OracleGraph {
     pub inits: Vec<usize>,
     pub state_labels: Vec<Vec<bool>>,
     pub edges: Vec<OracleEdge>,
-}
-
-pub fn mk_edge(from: usize, to: usize, actions: &[bool]) -> OracleEdge {
-    OracleEdge {
-        from,
-        to,
-        actions: actions.to_vec(),
-    }
-}
-
-pub fn mk_graph(
-    fps: &[u64],
-    inits: &[usize],
-    labels: &[&[bool]],
-    edges: Vec<OracleEdge>,
-) -> OracleGraph {
-    OracleGraph {
-        nodes: fps.len(),
-        fps: fps.to_vec(),
-        inits: inits.to_vec(),
-        state_labels: labels.iter().map(|row| row.to_vec()).collect(),
-        edges,
-    }
-}
-
-pub fn state_expr(id: u32) -> LiveExpr {
-    LiveExpr::State(Nid(id), Context::empty(), 0, None)
-}
-
-pub fn action_expr(id: u32) -> LiveExpr {
-    LiveExpr::Action(Nid(id), Context::empty(), 0, None)
 }
 
 fn eval_state(labels: &[bool], expr: &LiveExpr) -> bool {
@@ -100,7 +69,8 @@ fn to_check_bits(exprs: &[LiveExpr], labels: &[bool], is_action: bool) -> CheckB
 
 impl OracleGraph {
     pub fn to_compact(&self, solutions: &[OrderOfSolution]) -> CompactBehaviorGraph {
-        let mut graph = CompactBehaviorGraph::from_solutions(solutions, false);
+        let per_edge = self.edges.iter().any(|e| e.target_labels.is_some());
+        let mut graph = CompactBehaviorGraph::from_solutions(solutions, per_edge);
         let state_bits_for = |node: usize| -> Vec<CheckBits> {
             solutions
                 .iter()
@@ -134,8 +104,12 @@ impl OracleGraph {
                     Some(tb) => out
                         .iter()
                         .map(|e| {
+                            let labels = e
+                                .target_labels
+                                .as_deref()
+                                .unwrap_or(&self.state_labels[e.to]);
                             let flags: Vec<bool> = (0..tb.len())
-                                .map(|idx| tableau_matches(&self.state_labels[e.to], tb, idx))
+                                .map(|idx| tableau_matches(labels, tb, idx))
                                 .collect();
                             CheckBits::from_bools(&flags)
                         })
@@ -181,9 +155,16 @@ struct SolOracle {
     has_tableau: bool,
     tab_len: usize,
     offset: usize,
-    valid: Vec<bool>,
     init_tabs: Vec<Vec<usize>>,
     good_prod: Vec<bool>,
+}
+
+fn edge_tab_ok(graph: &OracleGraph, edge: &OracleEdge, tb: Option<&TBGraph>, nt: usize) -> bool {
+    let labels = edge
+        .target_labels
+        .as_deref()
+        .unwrap_or(&graph.state_labels[edge.to]);
+    tb.is_none_or(|t| tableau_matches(labels, t, nt))
 }
 
 fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -> SolOracle {
@@ -191,14 +172,37 @@ fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -
     let tab_len = tab.map_or(1, |t| t.len());
     let prod_n = graph.nodes * tab_len;
     let pid = |s: usize, t: usize| s * tab_len + t;
-    let mut valid = vec![false; prod_n];
     let mut init_tabs = vec![Vec::new(); graph.nodes];
     for s in 0..graph.nodes {
         for t in 0..tab_len {
             let ok = tab.is_none_or(|tb| tableau_matches(&graph.state_labels[s], tb, t));
-            valid[pid(s, t)] = ok;
             if ok && tab.is_none_or(|tb| t < tb.get_init_cnt()) {
                 init_tabs[s].push(t);
+            }
+        }
+    }
+    let mut reach_tabs = vec![false; prod_n];
+    for &init in &graph.inits {
+        for &t in &init_tabs[init] {
+            reach_tabs[pid(init, t)] = true;
+        }
+    }
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for edge in &graph.edges {
+            for t in 0..tab_len {
+                if !reach_tabs[pid(edge.from, t)] {
+                    continue;
+                }
+                let next_len = tab.map_or(1, |tb| tb.get_node(t).next_size());
+                for k in 0..next_len {
+                    let nt = tab.map_or(0, |tb| tb.get_node(t).next_at(k));
+                    if edge_tab_ok(graph, edge, tab, nt) && !reach_tabs[pid(edge.to, nt)] {
+                        reach_tabs[pid(edge.to, nt)] = true;
+                        changed = true;
+                    }
+                }
             }
         }
     }
@@ -217,13 +221,13 @@ fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -
                 .map(|e| eval_action(&edge.actions, e))
                 .collect();
             for t in 0..tab_len {
-                if !valid[pid(edge.from, t)] {
+                if !reach_tabs[pid(edge.from, t)] {
                     continue;
                 }
                 let next_len = tab.map_or(1, |tb| tb.get_node(t).next_size());
                 for k in 0..next_len {
                     let nt = tab.map_or(0, |tb| tb.get_node(t).next_at(k));
-                    if !valid[pid(edge.to, nt)] {
+                    if !edge_tab_ok(graph, edge, tab, nt) {
                         continue;
                     }
                     let (u, v) = (pid(edge.from, t), pid(edge.to, nt));
@@ -271,10 +275,37 @@ fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -
         has_tableau: tab.is_some(),
         tab_len,
         offset,
-        valid,
         init_tabs,
         good_prod: union_good,
     }
+}
+
+fn step_joint_mask(
+    graph: &OracleGraph,
+    solutions: &[OrderOfSolution],
+    oracles: &[SolOracle],
+    edge: &OracleEdge,
+    mask: &[u64],
+    words: usize,
+) -> Box<[u64]> {
+    let mut nm = vec![0u64; words].into_boxed_slice();
+    for (sol, o) in solutions.iter().zip(oracles.iter()) {
+        let Some(tb) = sol.tableau() else { continue };
+        for t in 0..o.tab_len {
+            let bit = o.offset + t;
+            if ((mask[bit >> 6] >> (bit & 63)) & 1) == 0 {
+                continue;
+            }
+            for k in 0..tb.get_node(t).next_size() {
+                let nt = tb.get_node(t).next_at(k);
+                if edge_tab_ok(graph, edge, Some(tb), nt) {
+                    let nbit = o.offset + nt;
+                    nm[nbit >> 6] |= 1u64 << (nbit & 63);
+                }
+            }
+        }
+    }
+    nm
 }
 
 fn oracle_check(
@@ -349,37 +380,12 @@ fn oracle_check(
                 first_dist = Some(dist);
             }
         }
-        let mut nexts = Vec::new();
-        for edge in &graph.edges {
-            if edge.from == s && !nexts.contains(&edge.to) {
-                nexts.push(edge.to);
-            }
-        }
-        for ns in nexts {
-            let mut nm = vec![0u64; words].into_boxed_slice();
-            for (sol, o) in solutions.iter().zip(oracles.iter()) {
-                if !o.has_tableau {
-                    continue;
-                }
-                let tb = sol.tableau().expect("tableau");
-                for t in 0..o.tab_len {
-                    let bit = o.offset + t;
-                    if ((mask[bit >> 6] >> (bit & 63)) & 1) == 0 || !o.valid[s * o.tab_len + t] {
-                        continue;
-                    }
-                    for k in 0..tb.get_node(t).next_size() {
-                        let nt = tb.get_node(t).next_at(k);
-                        if o.valid[ns * o.tab_len + nt] {
-                            let nbit = o.offset + nt;
-                            nm[nbit >> 6] |= 1u64 << (nbit & 63);
-                        }
-                    }
-                }
-            }
-            let key = (ns, nm.clone());
+        for edge in graph.edges.iter().filter(|e| e.from == s) {
+            let nm = step_joint_mask(graph, solutions, &oracles, edge, &mask, words);
+            let key = (edge.to, nm.clone());
             if let std::collections::hash_map::Entry::Vacant(e) = visited.entry(key) {
                 e.insert(dist + 1);
-                queue.push_back((ns, nm, dist + 1));
+                queue.push_back((edge.to, nm, dist + 1));
             }
         }
     }
@@ -419,39 +425,52 @@ fn assert_prefix_is_dead(
         .iter()
         .map(|&fp| graph.fps.iter().position(|&x| x == fp).expect("fp"))
         .collect();
-    for (sol, o) in solutions.iter().zip(oracles.iter()) {
-        if !o.has_tableau {
-            assert!(!o.good_prod[*path.last().expect("non-empty")]);
-            continue;
-        }
-        let tb = sol.tableau().expect("tableau");
-        let mut active: Vec<bool> = vec![false; o.tab_len];
+    let total_bits: usize = oracles
+        .iter()
+        .filter(|o| o.has_tableau)
+        .map(|o| o.tab_len)
+        .sum();
+    let words = total_bits.div_ceil(64);
+    let mut init_mask = vec![0u64; words].into_boxed_slice();
+    for o in oracles.iter().filter(|o| o.has_tableau) {
         for &t in &o.init_tabs[path[0]] {
-            active[t] = true;
-        }
-        for &ns in &path[1..] {
-            let mut next_active = vec![false; o.tab_len];
-            for (t, &is_active) in active.iter().enumerate().take(o.tab_len) {
-                if !is_active {
-                    continue;
-                }
-                for k in 0..tb.get_node(t).next_size() {
-                    let nt = tb.get_node(t).next_at(k);
-                    if o.valid[ns * o.tab_len + nt] {
-                        next_active[nt] = true;
-                    }
-                }
-            }
-            active = next_active;
-        }
-        let end = *path.last().expect("non-empty");
-        for (t, &live) in active.iter().enumerate() {
-            assert!(
-                !(live && o.good_prod[end * o.tab_len + t]),
-                "prefix {witness_path:?} can still extend to fair cycle via tab {t}"
-            );
+            let bit = o.offset + t;
+            init_mask[bit >> 6] |= 1u64 << (bit & 63);
         }
     }
+    let mut masks = vec![init_mask];
+    for pair in path.windows(2) {
+        let mut next_masks = Vec::new();
+        for edge in graph
+            .edges
+            .iter()
+            .filter(|e| e.from == pair[0] && e.to == pair[1])
+        {
+            for mask in &masks {
+                let nm = step_joint_mask(graph, solutions, oracles, edge, mask, words);
+                if !next_masks.contains(&nm) {
+                    next_masks.push(nm);
+                }
+            }
+        }
+        masks = next_masks;
+    }
+    let end = *path.last().expect("non-empty");
+    let any_dead = masks.iter().any(|mask| {
+        solutions.iter().zip(oracles.iter()).all(|(_, o)| {
+            if !o.has_tableau {
+                return !o.good_prod[end];
+            }
+            !(0..o.tab_len).any(|t| {
+                let bit = o.offset + t;
+                ((mask[bit >> 6] >> (bit & 63)) & 1) != 0 && o.good_prod[end * o.tab_len + t]
+            })
+        })
+    });
+    assert!(
+        any_dead,
+        "prefix {witness_path:?} has no dead concrete edge chain"
+    );
 }
 
 pub fn assert_matches_oracle(

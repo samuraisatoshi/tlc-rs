@@ -184,9 +184,6 @@ fn check_joint_tableau(
         queue.push_back((entry_id, state, mask));
     }
 
-    let mut next_seen_gen = vec![0u32; state_count];
-    let mut gen = 0u32;
-    let mut unique_next: Vec<usize> = Vec::new();
     let mut truncated = false;
 
     'bfs: while let Some((entry_id, state, mask)) = queue.pop_front() {
@@ -199,37 +196,28 @@ fn check_joint_tableau(
                 first_dead = Some(entry_id);
             }
         }
-        gen = gen.wrapping_add(1);
-        if gen == 0 {
-            next_seen_gen.fill(0);
-            gen = 1;
+        let (edge_start, edge_len) = behavior.edge_range(state);
+        if edge_len == 0 {
+            continue;
         }
-        unique_next.clear();
-        for &target_u32 in behavior.edge_targets_slice(state) {
-            let target = target_u32 as usize;
-            if next_seen_gen[target] != gen {
-                next_seen_gen[target] = gen;
-                unique_next.push(target);
-            }
-        }
-        for &next_state in &unique_next {
-            let mut next_mask = vec![0u64; words].into_boxed_slice();
-            for (b_idx, branch) in branches.iter().enumerate() {
-                for &node_u32 in &state_prod_nodes[b_idx][state] {
-                    let node = node_u32 as usize;
-                    let src_bit = branch.bit_offset + branch.product.node_tableau(node);
-                    if !get_bit(&mask, src_bit) {
-                        continue;
-                    }
-                    for pos in 0..branch.product.link_count(node) {
-                        let target = branch.product.link_target(node, pos);
-                        if branch.product.node_state(target) == next_state {
-                            let dst_bit = branch.bit_offset + branch.product.node_tableau(target);
-                            set_bit(&mut next_mask, dst_bit);
-                        }
-                    }
+        let mut edge_masks: Vec<Box<[u64]>> = vec![vec![0u64; words].into_boxed_slice(); edge_len];
+        for (b_idx, branch) in branches.iter().enumerate() {
+            for &node_u32 in &state_prod_nodes[b_idx][state] {
+                let node = node_u32 as usize;
+                let src_bit = branch.bit_offset + branch.product.node_tableau(node);
+                if !get_bit(&mask, src_bit) {
+                    continue;
+                }
+                for pos in 0..branch.product.link_count(node) {
+                    let edge_idx = branch.product.link_edge(node, pos);
+                    let target = branch.product.link_target(node, pos);
+                    let dst_bit = branch.bit_offset + branch.product.node_tableau(target);
+                    set_bit(&mut edge_masks[edge_idx - edge_start], dst_bit);
                 }
             }
+        }
+        for (offset, next_mask) in edge_masks.into_iter().enumerate() {
+            let next_state = behavior.edge_target(edge_start + offset);
             let key = (next_state, next_mask.clone());
             if visited.contains_key(&key) {
                 continue;

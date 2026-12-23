@@ -1,12 +1,55 @@
 #[path = "ext_machine_closure/oracle.rs"]
 mod oracle;
 
-use oracle::{action_expr, assert_matches_oracle, mk_edge, mk_graph, state_expr, OracleGraph};
+use oracle::{assert_matches_oracle, OracleEdge, OracleGraph};
 use tla_check::liveness::machine_closure::{
     check_machine_closure, check_machine_closure_with_budget, MachineClosureResult,
 };
 use tla_check::liveness::solution::process_liveness;
 use tla_check::liveness::LiveExpr;
+use tla_eval::context::Context;
+use tla_sema::graph::Nid;
+
+fn mk_edge(from: usize, to: usize, actions: &[bool]) -> OracleEdge {
+    OracleEdge {
+        from,
+        to,
+        actions: actions.to_vec(),
+        target_labels: None,
+    }
+}
+
+fn mk_edge_with_labels(from: usize, to: usize, actions: &[bool], labels: &[bool]) -> OracleEdge {
+    OracleEdge {
+        from,
+        to,
+        actions: actions.to_vec(),
+        target_labels: Some(labels.to_vec()),
+    }
+}
+
+fn mk_graph(
+    fps: &[u64],
+    inits: &[usize],
+    labels: &[&[bool]],
+    edges: Vec<OracleEdge>,
+) -> OracleGraph {
+    OracleGraph {
+        nodes: fps.len(),
+        fps: fps.to_vec(),
+        inits: inits.to_vec(),
+        state_labels: labels.iter().map(|row| row.to_vec()).collect(),
+        edges,
+    }
+}
+
+fn state_expr(id: u32) -> LiveExpr {
+    LiveExpr::State(Nid(id), Context::empty(), 0, None)
+}
+
+fn action_expr(id: u32) -> LiveExpr {
+    LiveExpr::Action(Nid(id), Context::empty(), 0, None)
+}
 
 #[test]
 fn empty_init_and_empty_solutions_behave_as_specified() {
@@ -173,6 +216,25 @@ fn disjunction_of_two_tableaux_and_leads_to_dead_prefix_match_oracle() {
         .expect("leads_to must violate");
     assert_eq!(v.witness_path, vec![10, 20, 30]);
     assert_eq!(v.dead_fp, 30);
+}
+
+#[test]
+fn per_edge_tableau_parallel_dead_edge_is_detected() {
+    let ev_p = process_liveness(&LiveExpr::Even(Box::new(state_expr(0)))).unwrap();
+    let graph = mk_graph(
+        &[10, 20],
+        &[0],
+        &[&[false], &[false]],
+        vec![
+            mk_edge_with_labels(0, 1, &[], &[true]),
+            mk_edge_with_labels(0, 1, &[], &[false]),
+            mk_edge_with_labels(1, 1, &[], &[false]),
+        ],
+    );
+    let v = assert_matches_oracle(&graph, &ev_p, "per_edge_tableau_parallel_dead")
+        .expect("parallel dead edge must violate");
+    assert_eq!(v.dead_fp, 20);
+    assert_eq!(v.witness_path, vec![10, 20]);
 }
 
 #[test]

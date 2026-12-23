@@ -147,6 +147,11 @@ impl<'a> ExactTableauProduct<'a> {
             init,
         }
     }
+
+    #[inline]
+    pub(crate) fn link_edge(&self, node: usize, pos: usize) -> usize {
+        self.link_edges[self.link_offsets[node] + pos] as usize
+    }
 }
 
 impl ProductView for ExactTableauProduct<'_> {

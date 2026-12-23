@@ -12,7 +12,7 @@ use tla_msg::slow::Watch;
 use tla_sema::graph::Nid;
 use tla_value::error::{catch_throwable, fail, rethrow, ErrorClass, VResult};
 use tla_value::kind;
-use tla_value::{Elements, ElementsSource, ExtValue, Fp64, MVPerm, Value, ValueExcept};
+use tla_value::{Elements, ElementsSource, ExtKind, ExtValue, Fp64, MVPerm, Value, ValueExcept};
 
 use crate::context::Context;
 use crate::obj::Obj;
@@ -45,7 +45,7 @@ impl SetPredValue {
     /// O `SetPredValue` que o valor é, se é.
     pub fn of(value: &Value) -> Option<&SetPredValue> {
         match value {
-            Value::Ext(ext) => ext.as_any().downcast_ref::<SetPredValue>(),
+            Value::Ext(ext) => ext.cast::<SetPredValue>(),
             _ => None,
         }
     }
@@ -78,6 +78,10 @@ impl SetPredValue {
 
     fn in_val(&self) -> Value {
         crate::lock::lock(&self.in_val).clone()
+    }
+
+    pub fn base_set(&self) -> Value {
+        self.in_val()
     }
 
     /// O contexto do predicado para o elemento: liga a variável (ou as variáveis da tupla).
@@ -131,6 +135,10 @@ impl SetPredValue {
         self.converted.store(true, Ordering::Relaxed);
         Ok(set)
     }
+}
+
+impl ExtKind for SetPredValue {
+    const KIND: u8 = kind::SETPREDVALUE;
 }
 
 impl ExtValue for SetPredValue {

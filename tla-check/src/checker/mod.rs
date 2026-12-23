@@ -10,7 +10,10 @@ mod entry_queue;
 mod errors;
 mod fault;
 mod flat;
+mod flat_level;
 mod flat_plan;
+mod flat_queue;
+mod flat_trace;
 mod init;
 mod liveness;
 mod parallel;
@@ -20,6 +23,7 @@ mod replay_expansion;
 mod summary;
 mod thrown;
 mod worker;
+mod worker_queues;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -153,6 +157,7 @@ pub struct Checker {
     pub(crate) flat_request: crate::engine::EngineKind,
     pub(crate) flat_refusals: Vec<String>,
     pub(crate) flat_refused: Option<String>,
+    pub(crate) metal_trace_path: Option<std::path::PathBuf>,
 }
 
 impl Checker {
@@ -224,6 +229,7 @@ impl Checker {
             flat_request: options.engine.kind,
             flat_refusals: Vec::new(),
             flat_refused: None,
+            metal_trace_path: options.metal_trace,
         };
         checker.publish();
         Ok(checker)
@@ -297,6 +303,12 @@ impl Checker {
 
     /// `modelCheckImpl()`.
     fn model_check_impl(&mut self) -> i32 {
+        if self.flat_choice.kind == crate::engine::EngineKind::Metal
+            && self.flat_choice.factory.is_none()
+        {
+            self.flat_refused = Some("Error: Metal needs tlc-rs-jit on macOS aarch64.".into());
+            return ec::NO_ERROR;
+        }
         // `TLC.isBFS()`: com `-dfid` o jar constrói o `DFIDModelChecker`, e o caminho é outro.
         if let Some(max) = self.dfid {
             if let Err(msg) = self.arm_flat() {
@@ -389,6 +401,7 @@ impl Checker {
             }
             self.adopt_flat_rows();
             self.search();
+            self.sync_flat_visited();
         }
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();

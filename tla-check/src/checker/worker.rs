@@ -59,6 +59,10 @@ impl Checker {
             && self.dfid.is_none()
             && !self.continuation
             && !tla_msg::sink::has_user_output()
+            && !self
+                .flat
+                .as_ref()
+                .is_some_and(|plan| plan.engine.prefers_level())
     }
 
     fn search_loop(&mut self) {
@@ -93,6 +97,54 @@ impl Checker {
                 );
             }
             self.maybe_checkpoint();
+            if self
+                .flat
+                .as_ref()
+                .is_some_and(|plan| plan.engine.prefers_level())
+            {
+                let mut handled = false;
+                let mut outcome: Result<(), Thrown> = Ok(());
+                let dummy = Arc::clone(&self.flat.as_ref().expect("flat plan").dummy);
+                let (cause, mut failed_entry) = {
+                    let mut adapter = NextAdapter {
+                        checker: &mut *self,
+                        current: Entry {
+                            state: Arc::clone(&dummy),
+                            loc: 0,
+                            fingerprint: 0,
+                            level: 0,
+                        },
+                        cause: None,
+                        successors: Vec::new(),
+                    };
+                    match catch_throwable(|| adapter.flat_level_batch()) {
+                        Ok(true) => handled = true,
+                        Ok(false) => {}
+                        Err(error) => {
+                            handled = true;
+                            outcome = Err(error);
+                        }
+                    }
+                    (adapter.cause.take(), adapter.current.clone())
+                };
+                if handled {
+                    if let Err(error) = outcome {
+                        self.materialize(&mut failed_entry);
+                        let _ = self.worker_failed(&failed_entry, cause, error);
+                    }
+                    if self.done || tla_eval::modules::stop_requested() || self.queue.is_empty() {
+                        self.done = true;
+                        return;
+                    }
+                    progress.maybe_report(
+                        self.depth_for_reporting(),
+                        self.total_generated(),
+                        self.fps.len() as u64,
+                        self.queue.len() as u64,
+                    );
+                    continue;
+                }
+            }
             let taken = match self.flat.as_mut() {
                 Some(plan) => self.queue.dequeue_row(&mut plan.row),
                 None => self.queue.dequeue().map(Taken::State),
@@ -101,12 +153,13 @@ impl Checker {
                 self.done = true;
                 return;
             };
-            let mut current = match taken {
+            let (mut current, state_id) = match taken {
                 Taken::State(entry) => {
                     if let Some(plan) = self.flat.as_mut() {
                         plan.row_live = false;
                     }
-                    entry
+                    let id = tla_eval::modules::StateId::from_state(&entry.state);
+                    (entry, id)
                 }
                 Taken::Row {
                     loc,
@@ -115,28 +168,27 @@ impl Checker {
                 } => {
                     let plan = self.flat.as_mut().expect("a flat row needs the plan");
                     plan.row_live = true;
-                    Entry {
-                        state: Arc::clone(&plan.dummy),
-                        loc,
-                        fingerprint,
-                        level,
-                    }
+                    (
+                        Entry {
+                            state: Arc::clone(&plan.dummy),
+                            loc,
+                            fingerprint,
+                            level,
+                        },
+                        tla_eval::modules::StateId::from_flat(
+                            super::flat_plan::next_flat_state_id(),
+                        ),
+                    )
                 }
             };
-            let _ = prev_state.replace(Arc::clone(&current.state));
             let fingerprint = self.trace.record(current.loc).fingerprint;
             let level = self.trace.level(current.loc);
-            tla_eval::modules::set_current_state(Some((
-                Arc::as_ptr(&current.state) as usize,
-                fingerprint,
-                level,
-            )));
+            tla_eval::modules::set_current_state(Some((state_id, fingerprint, level)));
             self.publish();
             let before = self.generated;
             let mut handled = false;
             let mut outcome: Result<(), Thrown> = Ok(());
-            let mut successors = Vec::new();
-            let mut cause = {
+            let (mut cause, flat_successors) = {
                 let mut adapter = NextAdapter {
                     checker: &mut *self,
                     current: current.clone(),
@@ -151,14 +203,17 @@ impl Checker {
                         outcome = Err(error);
                     }
                 }
-                adapter.cause.take()
+                (adapter.cause.take(), adapter.successors)
             };
             let deadlocked = self.check_deadlock && before == self.generated;
-            if !handled || outcome.is_err() || deadlocked {
+            if !handled || outcome.is_err() || deadlocked || self.liveness.is_some() {
                 self.materialize(&mut current);
             }
+            let _ = prev_state.replace(Arc::clone(&current.state));
             let state = State::Mut(Arc::clone(&current.state));
-            if !handled {
+            let successors = if handled {
+                flat_successors
+            } else {
                 let mut adapter = NextAdapter {
                     checker: &mut *self,
                     current: current.clone(),
@@ -167,8 +222,8 @@ impl Checker {
                 };
                 outcome = catch_throwable(|| tool.get_next_states(&mut adapter, &state));
                 cause = adapter.cause.take();
-                successors = adapter.successors;
-            }
+                adapter.successors
+            };
             let sampled = match outcome {
                 Ok(()) => true,
                 Err(error) => self.worker_failed(&current, cause, error),

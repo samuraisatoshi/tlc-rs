@@ -10,9 +10,8 @@ use crate::obj::Obj;
 use crate::opcode::*;
 use crate::state::State;
 use crate::tool::bitset::BitSet64;
-use crate::tool::strict_analysis::{
-    expr_uses_only_mask, is_non_branching_guard, scan_infallible_prefix_u64,
-};
+use crate::tool::let_guards::{expr_uses_only_mask, is_non_branching_guard};
+use crate::tool::strict_analysis::{scan_infallible_prefix_u64, Leaves};
 use crate::tool::ToolInner;
 use crate::values::LazyValue;
 
@@ -89,6 +88,7 @@ pub(super) fn detect_let_plan(
     let_node: Nid,
     pure_mask: u64,
     strict_mask: u64,
+    substituted: &HashSet<Nid>,
 ) -> Option<LetGuardPlan> {
     let Data::LetIn(let_in) = &tool.sema.node(let_node).data else {
         return None;
@@ -97,10 +97,11 @@ pub(super) fn detect_let_plan(
         return None;
     }
     let defs = &let_in.op_defs;
-    let all_zero_arg_pure = defs
-        .iter()
-        .enumerate()
-        .all(|(i, &d)| tool.sema.arity(d) != 0 || (pure_mask & (1u64 << i)) != 0);
+    let all_zero_arg_pure = defs.iter().enumerate().all(|(i, &d)| {
+        tool.sema.kind(d) != USER_DEFINED_OP_KIND
+            || tool.sema.arity(d) != 0
+            || (pure_mask & (1u64 << i)) != 0
+    });
     let mut prefix_len = 0u16;
     let mut post_strict_mask = 0u64;
     let eligible = pure_mask & !strict_mask;
@@ -128,9 +129,12 @@ pub(super) fn detect_let_plan(
                     defs,
                     eligible | strict_mask,
                     &mut pm,
+                    Leaves::strict(substituted),
                 );
                 for idx in (0..defs.len()).rev() {
-                    if (pm & (1u64 << idx)) != 0 {
+                    if (pm & (1u64 << idx)) != 0
+                        && tool.sema.kind(defs[idx]) == USER_DEFINED_OP_KIND
+                    {
                         let body = tool.sema.op_def(defs[idx]).body;
                         let _ = scan_infallible_prefix_u64(
                             tool,
@@ -138,6 +142,7 @@ pub(super) fn detect_let_plan(
                             &defs[..idx],
                             eligible | strict_mask,
                             &mut pm,
+                            Leaves::strict(substituted),
                         );
                     }
                 }
@@ -156,7 +161,8 @@ pub(super) fn detect_let_plan(
         &mut ref_counts,
         &mut unsafe_skip,
     ) && defs.iter().enumerate().all(|(i, &d)| {
-        tool.sema.arity(d) != 0
+        tool.sema.kind(d) != USER_DEFINED_OP_KIND
+            || tool.sema.arity(d) != 0
             || count_let_refs(
                 tool,
                 tool.sema.op_def(d).body,
@@ -248,15 +254,13 @@ fn count_let_refs(
             Data::LetIn(li) => {
                 count_let_refs(tool, li.body, defs, in_loop, depth + 1, counts, unsafe_mask)
                     && li.op_defs.iter().all(|&d| {
-                        count_let_refs(
-                            tool,
-                            tool.sema.op_def(d).body,
-                            defs,
-                            true,
-                            depth + 1,
-                            counts,
-                            unsafe_mask,
-                        )
+                        let body = match &tool.sema.node(d).data {
+                            Data::OpDef(od) if od.body.is_null() => return true,
+                            Data::OpDef(od) => od.body,
+                            Data::ThmOrAssumpDef(t) => t.body,
+                            _ => return false,
+                        };
+                        count_let_refs(tool, body, defs, true, depth + 1, counts, unsafe_mask)
                     })
             }
             _ => false,

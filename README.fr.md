@@ -85,7 +85,7 @@ curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/ins
 Téléchargez sinon une archive de version et vérifiez manuellement `SHA256SUMS.txt` depuis [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (voir [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md)) :
 
 ```sh
-TAG="v0.4.0"
+TAG="v0.5.0"
 TARGET="x86_64-unknown-linux-gnu"   # ou aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"
@@ -151,7 +151,7 @@ Les `17` modèles Slow-17 de `tlaplus/Examples` correspondent à `jar v1.7.4` su
 | `check-check` | **`267 / 267`** | Totaux d'états BFS de sûreté, profondeurs et contre-exemples |
 | `eval-check` | **`297 / 297`** (`1` exclu) | Évaluateur BFS borné (`1,000` états) et ordre des successeurs |
 | `cli-check` | **`295 / 295`**, décisions **`294 / 294`**, dirigés **`87 / 0`** | Options CLI du processus, stdout/stderr et codes de sortie |
-| `liveness-check` | **`27 / 27`** (`1` exclu) | Propriétés temporelles, équité `WF`/`SF` et traces en lasso |
+| `liveness-check` | **`104 / 104`** exécutions à `-fp 0,3,12,46` (`1` spec et `4` paires spec/fp exclues) | Propriétés temporelles, équité `WF`/`SF` et traces en lasso |
 | `pcal-*` (`5` règles) | **`89/89`**, **`93/93`**, **`89/89`**, **`88/88`**, **`10/10`** | AST de l'analyseur PlusCal, `-reportLabels`, TLA+ généré et CRC-32 SANY |
 | `help-check` / `limits-check` | **`285 / 285`** · **`18 / 18`** (`0` diff) | Rubriques `--help-llm` scellées par SHA-256 et limites mémoire/temps/sortie/disque/signaux |
 | `robust-check` | **`699`** cas (**`671`** égaux, **`0`** diff, `0` panique) | `29` recettes d'entrées malformées plus `18` exécutions concurrentes |
@@ -241,7 +241,8 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 - **Train protégé `main` & `next`** : Les Pull Requests courantes de fonctionnalités et de correctifs ciblent `next` (ou `rc/vX.Y.Z` en stabilisation), requièrent l'approbation [`CODEOWNERS`](.github/CODEOWNERS) (`@samuraisatoshi`), passent toutes les portes CI et de parité Java TLC, et sont promues vers `main` protégé (ne faites pas de `force-push`).
 - **Divulgation responsable des vulnérabilités** : Signalez en privé tout défaut de sûreté mémoire ou de justesse de vérification conformément à [`SECURITY.md`](SECURITY.md).
-- **Contributeurs** : Consultez [`CONTRIBUTORS.md`](CONTRIBUTORS.md) pour la liste du mainteneur et des contributeurs de la communauté, dont **Staszek Paśko ([`@p88h`](https://github.com/p88h))**.
+- **Contributeurs** : Consultez [`CONTRIBUTORS.md`](CONTRIBUTORS.md). Merci à **Staszek Paśko ([`@p88h`](https://github.com/p88h))** et **`@BeLazy167`** pour leurs contributions et signalements sur `v0.5.0`.
+- **Notes de version et Benchmarks (`v0.5.0`)** : Voir [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md) et [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). Les versions incluent `tlc-rs` et `tlc-rs-jit`.
 
 `tlc-rs` utilise la **licence MIT** — voir [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE) :
 

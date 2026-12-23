@@ -75,6 +75,9 @@ impl Cx<'_> {
         if module == "Sequences" {
             return self.seq_appl(&name, args, env, want);
         }
+        if module == "FiniteSets" && args.len() == 1 {
+            return self.finite_set_appl(&name, args[0], env);
+        }
         if matches!(module.as_str(), "Naturals" | "Integers") && name == "Neg" && args.len() == 1 {
             let a = self.operand(args[0], env)?;
             let reg = self.b.un(UnOp::NegI32, a.reg);
@@ -86,6 +89,65 @@ impl Cx<'_> {
         let a = self.operand(args[0], env)?;
         let b = self.operand(args[1], env)?;
         Ok(Some(self.arith(kind, &a, &b)))
+    }
+
+    fn is_finite_ty(ty: &FiniteType) -> bool {
+        match ty.kind() {
+            Kind::Subset { .. }
+            | Kind::Record(_)
+            | Kind::Tuple(_)
+            | Kind::Fcn { .. }
+            | Kind::Seq { .. } => true,
+            Kind::Union(variants) => variants.iter().all(Self::is_finite_ty),
+            Kind::Bool | Kind::Int { .. } | Kind::Enum(_) => false,
+        }
+    }
+
+    fn finite_set_appl(&mut self, name: &str, arg: Nid, env: &Env) -> Res<Option<Sv>> {
+        self.with_no_flags(|cx| match name {
+            "Cardinality" => {
+                let sv = cx.val(arg, env, None)?;
+                if let Sv::Const(set) = &sv {
+                    if !set.is_enumerable() {
+                        return Err("set cardinality is not enumerable".to_string());
+                    }
+                    let value = set.size().map_err(|e| e.message.clone())?;
+                    return Ok(Some(Sv::Const(Value::Int(value))));
+                }
+                let sv = cx.pick(&sv, super::unions::is_set_variant)?;
+                if let Sv::Place(place) = &sv {
+                    if place.ty.slots() > 1 {
+                        return cx.bitset_cardinality(place).map(Some);
+                    }
+                }
+                let (mask, ty) = cx.reg_of(&sv)?;
+                let (_, members) = Self::subset_members(&ty)?;
+                let count = cx.b.un(UnOp::Popcnt, mask);
+                Ok(Some(Sv::Reg(
+                    count,
+                    FiniteType::int(0, members.len() as i32),
+                )))
+            }
+            "IsFiniteSet" => {
+                let sv = cx.val(arg, env, None)?;
+                match &sv {
+                    Sv::Const(set) => {
+                        let finite = set.is_finite().map_err(|e| e.message.clone())?;
+                        Ok(Some(Sv::Const(Value::Bool(finite))))
+                    }
+                    Sv::Reg(_, ty) if Self::is_finite_ty(ty) => {
+                        Ok(Some(Sv::Const(Value::Bool(true))))
+                    }
+                    Sv::Place(place) if Self::is_finite_ty(&place.ty) => {
+                        Ok(Some(Sv::Const(Value::Bool(true))))
+                    }
+                    _ => Err("IsFiniteSet argument is not a finite set".to_string()),
+                }
+            }
+            _ => Err(format!(
+                "the operator FiniteSets!{name} is not compiled yet"
+            )),
+        })
     }
 
     pub fn operand(&mut self, node: Nid, env: &Env) -> Res<Operand> {
@@ -102,7 +164,7 @@ impl Cx<'_> {
                 high: i64::from(*number),
             });
         }
-        let sv = self.pick(sv, |ty| matches!(ty.kind(), Kind::Int { .. }))?;
+        let sv = self.pick(sv, super::unions::is_int_variant)?;
         let (reg, ty) = self.reg_of(&sv)?;
         if let Kind::Enum(universe) = ty.kind() {
             let numbers: Option<Vec<i32>> = universe

@@ -15,6 +15,8 @@ struct Sampler<'a> {
     seen: HashSet<u64>,
     queue: VecDeque<Arc<StateMut>>,
     limit: usize,
+    deadline: Option<std::time::Instant>,
+    timed_out: bool,
     failure: Option<String>,
 }
 
@@ -28,6 +30,13 @@ fn values_of(state: &StateMut) -> Vec<Value> {
 
 impl Sampler<'_> {
     fn admit(&mut self, state: Arc<StateMut>) -> VResult<()> {
+        if self
+            .deadline
+            .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+        {
+            self.timed_out = true;
+            return Err(ValueError::stop());
+        }
         let view = State::Mut(Arc::clone(&state));
         if !self.tool.is_good_state(&view) {
             return Ok(());
@@ -67,6 +76,93 @@ impl NextStateFunctor for Sampler<'_> {
     }
 }
 
+fn domain_same(a: &tla_layout::Domain, b: &tla_layout::Domain) -> bool {
+    match (a, b) {
+        (
+            tla_layout::Domain::Interval { low: al, high: ah },
+            tla_layout::Domain::Interval { low: bl, high: bh },
+        ) => al == bl && ah == bh,
+        (tla_layout::Domain::Keys(ak), tla_layout::Domain::Keys(bk)) => {
+            ak.len() == bk.len()
+                && ak
+                    .elems()
+                    .iter()
+                    .zip(bk.elems())
+                    .all(|(x, y)| x.equals(y).unwrap_or(false))
+        }
+        _ => false,
+    }
+}
+
+fn type_subsumes(wider: &tla_layout::FiniteType, narrower: &tla_layout::FiniteType) -> bool {
+    use tla_layout::Kind;
+    if wider.same_as(narrower) {
+        return true;
+    }
+    match (wider.kind(), narrower.kind()) {
+        (Kind::Bool, Kind::Bool) => true,
+        (Kind::Int { low: wl, high: wh }, Kind::Int { low: nl, high: nh }) => {
+            *wl <= *nl && *nh <= *wh
+        }
+        (Kind::Enum(w), Kind::Enum(n)) => n
+            .elems()
+            .iter()
+            .all(|x| w.elems().iter().any(|y| x.equals(y).unwrap_or(false))),
+        (Kind::Subset { members: w, .. }, Kind::Subset { members: n, .. }) => n
+            .iter()
+            .all(|x| w.iter().any(|y| x.equals(y).unwrap_or(false))),
+        (Kind::Record(wf), Kind::Record(nf)) => {
+            wf.len() == nf.len()
+                && wf
+                    .iter()
+                    .zip(nf)
+                    .all(|(w, n)| w.name == n.name && type_subsumes(&w.ty, &n.ty))
+        }
+        (Kind::Tuple(we), Kind::Tuple(ne)) => {
+            we.len() == ne.len() && we.iter().zip(ne).all(|(w, n)| type_subsumes(w, n))
+        }
+        (
+            Kind::Fcn {
+                domain: wd,
+                range: wr,
+            },
+            Kind::Fcn {
+                domain: nd,
+                range: nr,
+            },
+        ) => domain_same(wd, nd) && type_subsumes(wr, nr),
+        (Kind::Union(wv), Kind::Union(nv)) => {
+            nv.iter().all(|n| wv.iter().any(|w| type_subsumes(w, n)))
+        }
+        (Kind::Union(wv), _) => wv.iter().any(|w| type_subsumes(w, narrower)),
+        _ => false,
+    }
+}
+
+pub fn merge_partial_layout(
+    partial: &[(tla_intern::Tok, Option<tla_layout::FiniteType>)],
+    learned: StateLayout,
+) -> StateLayout {
+    if partial.iter().all(|(_, ty)| ty.is_none()) {
+        return learned;
+    }
+    let merged: Vec<(tla_intern::Tok, tla_layout::FiniteType)> = learned
+        .vars()
+        .iter()
+        .map(|var| {
+            let ty = partial
+                .iter()
+                .find(|(tok, _)| *tok == var.name)
+                .and_then(|(_, inferred)| inferred.as_ref())
+                .filter(|inferred| type_subsumes(inferred, &var.ty))
+                .cloned()
+                .unwrap_or_else(|| var.ty.clone());
+            (var.name, ty)
+        })
+        .collect();
+    StateLayout::new(merged).unwrap_or(learned)
+}
+
 impl ToolInner {
     pub fn flat_blockers(&self) -> Vec<String> {
         let spec = crate::lock::lock(&self.spec);
@@ -78,12 +174,12 @@ impl ToolInner {
         };
         note(!spec.implied_actions.is_empty(), "action properties");
         note(!spec.action_constraints.is_empty(), "action constraints");
-        note(
-            spec.perms.as_ref().is_some_and(|p| !p.is_empty()),
-            "symmetry",
-        );
         note(spec.view.is_some(), "VIEW");
         found
+    }
+
+    pub fn flat_symmetry_perms(&self) -> Option<Vec<tla_value::MVPerm>> {
+        crate::lock::lock(&self.spec).perms.clone()
     }
 
     pub fn flat_constraint_count(&self) -> usize {
@@ -91,15 +187,24 @@ impl ToolInner {
     }
 
     pub fn flat_layout(&self, sample: usize) -> Result<StateLayout, Vec<String>> {
+        self.flat_layout_bounded(sample, None)
+    }
+
+    pub fn flat_layout_bounded(
+        &self,
+        sample: usize,
+        budget: Option<std::time::Duration>,
+    ) -> Result<StateLayout, Vec<String>> {
         let inferred = self.infer_layout();
         if let Some(layout) = inferred.layout {
             return Ok(layout);
         }
         crate::modules::with_isolated_checker_view(|| {
             crate::modules::with_saved_random(|| {
-                tla_msg::sink::silenced(|| self.learn_layout(sample))
+                tla_msg::sink::silenced(|| self.learn_layout_bounded(sample, budget))
             })
         })
+        .map(|learned| merge_partial_layout(&inferred.partial, learned))
         .map_err(|reason| {
             let mut reasons: Vec<String> = inferred
                 .refusals
@@ -112,16 +217,33 @@ impl ToolInner {
     }
 
     pub fn learn_layout(&self, sample: usize) -> Result<StateLayout, String> {
+        self.learn_layout_bounded(sample, None)
+    }
+
+    pub fn learn_layout_bounded(
+        &self,
+        sample: usize,
+        budget: Option<std::time::Duration>,
+    ) -> Result<StateLayout, String> {
+        let deadline = budget.map(|duration| std::time::Instant::now() + duration);
         let mut sampler = Sampler {
             tool: self,
             shape: StateShape::new(self.variable_toks()),
             seen: HashSet::new(),
             queue: VecDeque::new(),
             limit: sample.max(1),
+            deadline,
+            timed_out: false,
             failure: None,
         };
         let _ = catch_throwable(|| self.get_init_states(&mut sampler));
-        while sampler.failure.is_none() && sampler.seen.len() < sampler.limit {
+        while sampler.failure.is_none()
+            && !sampler.timed_out
+            && sampler.seen.len() < sampler.limit
+            && !sampler
+                .deadline
+                .is_some_and(|limit| std::time::Instant::now() >= limit)
+        {
             let Some(current) = sampler.queue.pop_front() else {
                 break;
             };
@@ -134,7 +256,11 @@ impl ToolInner {
             return Err(reason);
         }
         if sampler.seen.is_empty() {
-            return Err("no state was reached to learn a layout".to_string());
+            return Err(if sampler.timed_out {
+                "layout sampling exceeded auto budget".to_string()
+            } else {
+                "no state was reached to learn a layout".to_string()
+            });
         }
         sampler
             .shape

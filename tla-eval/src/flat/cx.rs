@@ -3,16 +3,17 @@ use std::collections::HashSet;
 use tla_flat::{BinOp, Op, Reg, Region, UnOp};
 use tla_layout::{FiniteType, Kind, StateLayout};
 use tla_sema::ast::*;
-use tla_sema::graph::{Data, Nid};
-use tla_value::error::catch_throwable;
+use tla_sema::graph::Nid;
 use tla_value::Value;
 
 use super::builder::Builder;
-use super::convert::{encode_all, encode_one, encode_opt, partial, plan, Conv, ABSENT};
+use super::convert::{
+    canonical_scalar, encode_all, encode_one, encode_opt, partial, plan, Conv, ABSENT,
+};
+use super::fold::{is_foldable_value, materialize_foldable};
 use super::value::{Env, Place, Res, Sv};
 use crate::context::Context;
 use crate::obj::Obj;
-use crate::opcode::eval_control;
 use crate::state::State;
 use crate::tool::ToolInner;
 
@@ -39,8 +40,13 @@ pub(super) struct Cx<'a> {
     pub in_action: bool,
     pub sink: Option<(Reg, u32)>,
     pub label: String,
-    pub purity: std::collections::HashMap<Nid, bool>,
-    pub visiting: HashSet<Nid>,
+    pub loop_depth: usize,
+    pub lenient_set: bool,
+    pub suppress_soft: bool,
+    pub subset_vars: u64,
+    pub var_flags: Vec<Option<Reg>>,
+    pub active_var: Option<usize>,
+    pub purity: super::purity::FoldPurity,
 }
 
 impl<'a> Cx<'a> {
@@ -50,6 +56,8 @@ impl<'a> Cx<'a> {
         vars: Vec<Nid>,
         substituted: HashSet<Nid>,
     ) -> Cx<'a> {
+        let var_count = vars.len();
+        let purity = super::purity::FoldPurity::build(tool, &substituted);
         Cx {
             tool,
             layout,
@@ -65,8 +73,13 @@ impl<'a> Cx<'a> {
             in_action: false,
             sink: None,
             label: String::new(),
-            purity: std::collections::HashMap::new(),
-            visiting: HashSet::new(),
+            loop_depth: 0,
+            lenient_set: false,
+            suppress_soft: false,
+            subset_vars: 0,
+            var_flags: vec![None; var_count],
+            active_var: None,
+            purity,
         }
     }
 
@@ -111,70 +124,21 @@ impl<'a> Cx<'a> {
         FiniteType::bool()
     }
 
-    pub fn fold(&mut self, node: Nid, env: &Env) -> Option<Value> {
-        if node.is_null() || self.tool.sema.node(node).lvl.level != CONSTANT_LEVEL {
-            return None;
-        }
-        if self.impure(node, 0) {
-            return None;
-        }
-        let runtime = env.runtime();
-        if self.mentions(node, &runtime, 0) {
-            return None;
-        }
-        let mut ctx = self.con.clone();
-        for (sym, value) in env.consts() {
-            ctx = ctx.cons(sym, Obj::Value(value));
-        }
-        let tool = self.tool;
-        let empty = self.empty.clone();
-        let value =
-            catch_throwable(|| tool.eval(node, &ctx, &empty, Some(&empty), eval_control::CLEAR))
-                .ok()?;
-        if matches!(value, Value::Ext(_) | Value::Undef | Value::Null) {
-            return None;
-        }
-        Some(value)
-    }
-
-    fn mentions(&self, node: Nid, runtime: &HashSet<Nid>, depth: usize) -> bool {
-        if node.is_null() {
-            return false;
-        }
-        if depth > MAX_DEPTH {
-            return true;
-        }
-        match &self.tool.sema.node(node).data {
-            Data::At { .. } => true,
-            Data::Label(label) => self.mentions(label.body, runtime, depth + 1),
-            Data::LetIn(let_in) => {
-                let_in
-                    .op_defs
-                    .iter()
-                    .any(|&def| self.mentions(self.tool.sema.op_def(def).body, runtime, depth + 1))
-                    || self.mentions(let_in.body, runtime, depth + 1)
-            }
-            Data::OpAppl(appl) => {
-                runtime.contains(&appl.operator)
-                    || appl
-                        .operands
-                        .iter()
-                        .chain(appl.ranges.iter())
-                        .any(|&child| self.mentions(child, runtime, depth + 1))
-            }
-            _ => false,
-        }
-    }
-
     pub fn resolve(&mut self, op: Nid, env: &Env, primed: bool) -> Res<Resolved> {
         if let Some((node, scope)) = env.lazy(op) {
             return Ok(Resolved::Body(node, scope));
+        }
+        if env.op(op).is_some() {
+            return Err(format!(
+                "the operator {} needs arguments",
+                self.tool.node_text(op)
+            ));
         }
         if let Some(sv) = env.find(op) {
             return Ok(Resolved::Value(sv.clone()));
         }
         if let Some(Obj::Value(value)) = self.con.lookup_ref(op) {
-            if !matches!(value, Value::Ext(_) | Value::Undef | Value::Null) {
+            if is_foldable_value(value) {
                 return Ok(Resolved::Value(Sv::Const(value.clone())));
             }
         }
@@ -191,8 +155,20 @@ impl<'a> Cx<'a> {
             return Err("the operator sits under an INSTANCE substitution".to_string());
         }
         match self.tool.lookup(op, &Context::empty(), false) {
-            Obj::Value(value) if !matches!(value, Value::Ext(_) | Value::Undef | Value::Null) => {
-                Ok(Resolved::Value(Sv::Const(value)))
+            Obj::Value(value) => {
+                let impure_sp =
+                    crate::values::SetPredValue::of(&value).is_some() && !self.purity.is_pure(op);
+                if !impure_sp {
+                    if let Some(value) = materialize_foldable(value) {
+                        if is_foldable_value(&value) {
+                            return Ok(Resolved::Value(Sv::Const(value)));
+                        }
+                    }
+                }
+                Err(format!(
+                    "the symbol {} has no value",
+                    self.tool.node_text(op)
+                ))
             }
             Obj::Node(node) => {
                 let target = if node == op { op } else { node };
@@ -203,6 +179,9 @@ impl<'a> Cx<'a> {
                     ));
                 }
                 let def = self.tool.sema.op_def(target);
+                if def.let_in_level > 0 && (def.in_recursive || def.in_recursive_section) {
+                    return Err("a recursive LET operator is not compiled yet".to_string());
+                }
                 if def.params.as_ref().is_some_and(|p| !p.is_empty()) || def.body.is_null() {
                     return Err(format!(
                         "the operator {} needs arguments",
@@ -211,14 +190,26 @@ impl<'a> Cx<'a> {
                 }
                 Ok(Resolved::Body(def.body, Env::default()))
             }
-            Obj::Value(_) => Err(format!(
-                "the symbol {} has no value",
-                self.tool.node_text(op)
-            )),
         }
     }
 
     pub fn user_op_body(&mut self, op: Nid, args: &[Nid], env: &Env) -> Res<(Nid, Env)> {
+        if let Some((params, body, scope)) = env.op(op) {
+            if params.len() != args.len() {
+                return Err(format!(
+                    "the operator {} got the wrong number of arguments",
+                    self.tool.node_text(op)
+                ));
+            }
+            let mut callee = scope;
+            for (param, &arg) in params.iter().zip(args) {
+                callee = match self.fold(arg, env) {
+                    Some(value) => callee.bind(*param, Sv::Const(value)),
+                    None => callee.bind_lazy(*param, arg, env.clone()),
+                };
+            }
+            return Ok((body, callee));
+        }
         if self.substituted.contains(&op) {
             return Err("the operator sits under an INSTANCE substitution".to_string());
         }
@@ -234,6 +225,9 @@ impl<'a> Cx<'a> {
             ));
         }
         let def = self.tool.sema.op_def(op);
+        if def.let_in_level > 0 && (def.in_recursive || def.in_recursive_section) {
+            return Err("a recursive LET operator is not compiled yet".to_string());
+        }
         let params = def.params.clone().unwrap_or_default();
         if params.len() != args.len()
             || def.body.is_null()
@@ -272,17 +266,30 @@ impl<'a> Cx<'a> {
         match sv {
             Sv::Const(value) => Ok(encode_one(ty, value)?.map(|word| self.b.konst(word as i64))),
             other => {
+                if let Some(reg) = self.try_bitset_reg_in(other, ty)? {
+                    return Ok(Some(reg));
+                }
                 let (reg, from) = self.reg_of(other)?;
                 match plan(&from, ty) {
+                    Some(Conv::Range(..)) if !self.allows_soft() => {
+                        Err(format!("the value of type {from} does not fit {ty}"))
+                    }
                     Some(conv) => Ok(Some(self.convert(reg, conv))),
-                    None if !self.flags.is_empty() => {
+                    None if matches!(from.kind(), Kind::Subset { .. })
+                        && matches!(ty.kind(), Kind::Subset { .. })
+                        && (Self::subset_fits(&from, ty) || self.allows_soft()) =>
+                    {
+                        Ok(Some(self.remap_mask(reg, &from, ty)?))
+                    }
+                    None if self.allows_soft() => {
                         let conv = partial(&from, ty)
                             .ok_or_else(|| format!("the value of type {from} does not fit {ty}"))?;
                         let index = self.convert(reg, conv);
                         let absent = self.b.konst(ABSENT as i64);
                         let outside = self.b.bin(BinOp::Eq, index, absent);
                         self.soft_violation(outside);
-                        Ok(Some(index))
+                        let fallback = self.b.konst(canonical_scalar(ty));
+                        Ok(Some(self.b.select(outside, fallback, index)))
                     }
                     None => Err(format!("the value of type {from} does not fit {ty}")),
                 }
@@ -312,7 +319,7 @@ impl<'a> Cx<'a> {
                 let above = self.b.bin(BinOp::Gt, reg, hi);
                 let either = self.b.bin(BinOp::Or, below, above);
                 self.soft_violation(either);
-                reg
+                self.b.select(either, lo, reg)
             }
         }
     }
@@ -322,7 +329,7 @@ impl<'a> Cx<'a> {
             Sv::Const(Value::Bool(flag)) => Ok(self.b.konst(i64::from(*flag))),
             Sv::Const(_) => Err("a non-boolean constant used as a condition".to_string()),
             other => {
-                let other = self.pick(other, |ty| matches!(ty.kind(), Kind::Bool))?;
+                let other = self.pick(other, super::unions::is_bool_variant)?;
                 let (reg, ty) = self.reg_of(&other)?;
                 if let Kind::Enum(universe) = ty.kind() {
                     let words: Vec<u64> = universe
@@ -359,7 +366,8 @@ impl<'a> Cx<'a> {
             Sv::Const(value) => {
                 let words = match encode_opt(&dst.ty, value)? {
                     Some(words) => words,
-                    None if !self.flags.is_empty() => {
+                    None if self.allows_soft_store(dst) => {
+                        self.write_canonical(dst);
                         let always = self.b.konst(1);
                         self.soft_violation(always);
                         return Ok(());
@@ -386,6 +394,12 @@ impl<'a> Cx<'a> {
             other => {
                 if matches!(dst.ty.kind(), Kind::Union(_)) {
                     return self.store_union(dst, other);
+                }
+                if matches!(dst.ty.kind(), Kind::Subset { .. })
+                    && super::logic::type_of(other)
+                        .is_some_and(|t| matches!(t.kind(), Kind::Subset { .. }))
+                {
+                    return self.bitset_store(dst, other);
                 }
                 if dst.ty.slots() != 1 {
                     return Err("a value of another type cannot fill a composite place".to_string());
@@ -431,6 +445,13 @@ impl<'a> Cx<'a> {
     pub fn scratch_place(&mut self, ty: &FiniteType) -> Place {
         let base = self.b.scratch(ty.slots());
         Place::new(Region::Scratch, base, ty.clone())
+    }
+
+    pub fn with_scratch_scope<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let mark = self.b.scratch_mark();
+        let out = body(self);
+        self.b.restore_scratch(mark);
+        out
     }
 
     pub fn not(&mut self, reg: Reg) -> Reg {

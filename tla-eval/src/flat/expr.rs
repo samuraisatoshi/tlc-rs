@@ -1,6 +1,7 @@
 use tla_flat::{BinOp, Op, Reg, UnOp};
 use tla_layout::{Domain, FiniteType, Kind};
-use tla_sema::graph::{Data, Nid};
+use tla_sema::ast::USER_DEFINED_OP_KIND;
+use tla_sema::graph::{Data, LetIn, Nid};
 use tla_value::Value;
 
 use super::convert::{domain_position, int_lookup, subset_parts, Conv, ABSENT};
@@ -24,7 +25,7 @@ impl Cx<'_> {
         match &tool.sema.node(node).data {
             Data::Label(label) => self.val(label.body, env, want),
             Data::LetIn(let_in) => {
-                let inner = self.bind_lets(&let_in.op_defs, env)?;
+                let inner = self.bind_lets(let_in, env)?;
                 self.val(let_in.body, &inner, want)
             }
             Data::At { .. } => env
@@ -36,14 +37,32 @@ impl Cx<'_> {
         }
     }
 
-    pub fn bind_lets(&mut self, defs: &[Nid], env: &Env) -> Res<Env> {
+    pub fn bind_lets(&mut self, let_in: &LetIn, env: &Env) -> Res<Env> {
+        if !let_in.insts.is_empty() {
+            return Err("a LET INSTANCE is not compiled yet".to_string());
+        }
         let mut inner = env.clone();
-        for &def in defs {
-            if self.tool.sema.arity(def) != 0 {
-                return Err("a LET operator with parameters".to_string());
+        for &def in &let_in.op_defs {
+            if self.tool.sema.kind(def) != USER_DEFINED_OP_KIND {
+                return Err("a LET definition is not an operator".to_string());
             }
-            let body = self.tool.sema.op_def(def).body;
-            inner = inner.bind_lazy(def, body, inner.clone());
+            let op_def = self.tool.sema.op_def(def);
+            if op_def.in_recursive || op_def.in_recursive_section {
+                return Err("a recursive LET operator is not compiled yet".to_string());
+            }
+            let body = op_def.body;
+            if body.is_null() {
+                return Err("a LET operator has no body".to_string());
+            }
+            let params = op_def.params.clone().unwrap_or_default();
+            if params.is_empty() {
+                inner = inner.bind_lazy(def, body, inner.clone());
+            } else {
+                if params.iter().any(|&p| self.tool.sema.arity(p) != 0) {
+                    return Err("a LET operator takes operator arguments".to_string());
+                }
+                inner = inner.bind_op(def, params, body, inner.clone());
+            }
         }
         Ok(inner)
     }
@@ -63,22 +82,60 @@ impl Cx<'_> {
                 Resolved::Body(body, inner) => self.val(body, &inner, want),
             },
             0 => {
-                if let Some(sv) = self.std_appl(op, args, env, want)? {
+                if let Some(sv) =
+                    self.with_lenient_set(false, |cx| cx.std_appl(op, args, env, want))?
+                {
                     return Ok(sv);
                 }
                 let (body, callee) = self.user_op_body(op, args, env)?;
                 self.val(body, &callee, want)
             }
-            OPCODE_PRIME if args.len() == 1 => self.primed(args[0]),
+            OPCODE_ITE if args.len() == 3 => self.if_val(args, env, want),
+            OPCODE_SE => self.set_enum(args, env, want),
+            OPCODE_SOA if args.len() == 1 => self.set_map(node, env, want),
             OPCODE_FA if args.len() == 2 => {
-                if let Some(sv) = self.fcn_call(args[0], args[1], env, want)? {
+                let lenient = self.lenient_set;
+                if let Data::OpAppl(head) = &self.tool.sema.node(args[0]).data {
+                    if head.operands.is_empty() && self.tool.op_code_of(head.operator) == 0 {
+                        if let Some(binding) = env.rfs(head.operator) {
+                            return self.with_lenient_set(false, |cx| {
+                                cx.rfs_self_call(&binding, args[1], env)
+                            });
+                        }
+                    }
+                }
+                if let Some(sv) = self.fcn_call(args[0], args[1], env, want, lenient)? {
                     return Ok(sv);
                 }
-                let f = self.val(args[0], env, None)?;
-                let a = self.val(args[1], env, None)?;
-                self.apply(&f, &a)
+                self.with_lenient_set(false, |cx| {
+                    cx.with_no_flags(|cx| {
+                        let f = cx.val(args[0], env, None)?;
+                        let a = cx.val(args[1], env, None)?;
+                        cx.apply(&f, &a)
+                    })
+                })
             }
-            OPCODE_ITE if args.len() == 3 => self.if_val(args, env, want),
+            _ => {
+                let next_want = if self.lenient_set { None } else { want };
+                self.with_lenient_set(false, |cx| {
+                    cx.val_appl_strict(node, opcode, args, env, next_want)
+                })
+            }
+        }
+    }
+
+    fn val_appl_strict(
+        &mut self,
+        node: Nid,
+        opcode: i32,
+        args: &[Nid],
+        env: &Env,
+        want: Option<&FiniteType>,
+    ) -> Res<Sv> {
+        match opcode {
+            OPCODE_PRIME if args.len() == 1 => self.primed(args[0]),
+            OPCODE_ITE if args.len() == 3 => unreachable!(),
+            OPCODE_FA if args.len() == 2 => unreachable!(),
             OPCODE_CL | OPCODE_LAND | OPCODE_DL | OPCODE_LOR => {
                 let and = matches!(opcode, OPCODE_CL | OPCODE_LAND);
                 let reg = self.chain(args, 0, and, env)?;
@@ -133,18 +190,22 @@ impl Cx<'_> {
                 let reg = self.enabled(args[0], env)?;
                 Ok(Sv::Reg(reg, Self::bool_ty()))
             }
-            OPCODE_RS if args.len() == 2 => {
-                let record = self.val(args[0], env, None)?;
-                let field = self.val(args[1], env, None)?;
-                self.apply(&record, &field)
-            }
+            OPCODE_RS if args.len() == 2 => self.with_no_flags(|cx| {
+                let record = cx.val(args[0], env, None)?;
+                let field = cx.val(args[1], env, None)?;
+                cx.apply(&record, &field)
+            }),
             OPCODE_EXC if args.len() >= 2 => {
-                let base = self.val(args[0], env, want)?;
+                let base = self.with_no_flags(|cx| cx.val(args[0], env, want))?;
                 let Sv::Place(place) = &base else {
                     return Err("EXCEPT over a value that is not stored in the state".to_string());
                 };
                 let dst = self.scratch_place(&place.ty.clone());
-                self.except_into(args, env, &dst)?;
+                if want.is_none() || super::cmp_check::contains_subset(&place.ty) {
+                    self.with_no_flags(|cx| cx.except_into(args, env, &dst))?;
+                } else {
+                    self.except_into(args, env, &dst)?;
+                }
                 Ok(Sv::Place(dst))
             }
             OPCODE_FC => {
@@ -167,26 +228,41 @@ impl Cx<'_> {
         arg: Nid,
         env: &Env,
         want: Option<&FiniteType>,
+        lenient: bool,
     ) -> Res<Option<Sv>> {
         let Data::OpAppl(head) = &self.tool.sema.node(f).data else {
             return Ok(None);
         };
         if !head.operands.is_empty()
             || self.tool.op_code_of(head.operator) != 0
-            || env.has(head.operator)
+            || env.find(head.operator).is_some()
+            || env.op(head.operator).is_some()
+            || env.rfs(head.operator).is_some()
             || self.var_index(head.operator).is_some()
         {
             return Ok(None);
         }
-        let def = match self.resolve(head.operator, env, false)? {
-            Resolved::Body(def, _) => def,
-            Resolved::Value(Sv::Const(fcn)) => return self.const_fcn_call(&fcn, arg, env),
-            Resolved::Value(_) => return Ok(None),
-        };
+        let (def, def_env) =
+            match self.with_lenient_set(false, |cx| cx.resolve(head.operator, env, false))? {
+                Resolved::Body(def, def_env) => (def, def_env),
+                Resolved::Value(Sv::Const(fcn)) => {
+                    return self.with_lenient_set(false, |cx| cx.const_fcn_call(&fcn, arg, env));
+                }
+                Resolved::Value(_) => return Ok(None),
+            };
         let Data::OpAppl(shape) = &self.tool.sema.node(def).data else {
             return Ok(None);
         };
-        if self.tool.op_code_of(shape.operator) != OPCODE_NRFS {
+        let opcode = self.tool.op_code_of(shape.operator);
+        if opcode == OPCODE_RFS {
+            let rfs_want = if lenient { None } else { want };
+            return self
+                .with_lenient_set(false, |cx| {
+                    cx.rfs_call(def, head.operator, &def_env, arg, env, rfs_want)
+                })
+                .map(Some);
+        }
+        if opcode != OPCODE_NRFS {
             return Ok(None);
         }
         let (pairs, body) = self.bound_pairs(def)?;
@@ -203,16 +279,20 @@ impl Cx<'_> {
                 _ => return Err("a function call with the wrong number of arguments".to_string()),
             }
         };
-        let mut callee = Env::default();
+        let mut callee = def_env;
         for (&(sym, range), &actual) in pairs.iter().zip(&actuals) {
-            let sv = self.val(actual, env, None)?;
-            let inside = self.member_sv(&sv, range, &callee)?;
+            let sv = self
+                .with_lenient_set(false, |cx| cx.with_no_flags(|cx| cx.val(actual, env, None)))?;
+            let inside = self.with_lenient_set(false, |cx| {
+                cx.with_no_flags(|cx| cx.member_sv(&sv, range, &callee))
+            })?;
             let outside = self.b.un(UnOp::Not, inside);
             self.b
                 .trap_if(outside, "function applied outside its domain");
             callee = callee.bind(sym, sv);
         }
-        self.val(body, &callee, want).map(Some)
+        self.with_lenient_set(lenient, |cx| cx.val(body, &callee, want))
+            .map(Some)
     }
 
     pub fn capture_into<T>(&mut self, body: impl FnOnce(&mut Self) -> Res<T>) -> Res<(Vec<Op>, T)> {
@@ -223,8 +303,12 @@ impl Cx<'_> {
     }
 
     pub fn boolean(&mut self, node: Nid, env: &Env) -> Res<Reg> {
-        let sv = self.val(node, env, Some(&Self::bool_ty()))?;
-        self.bool_reg(&sv)
+        self.with_no_flags(|cx| {
+            cx.with_scratch_scope(|cx| {
+                let sv = cx.val(node, env, Some(&Self::bool_ty()))?;
+                cx.bool_reg(&sv)
+            })
+        })
     }
 
     fn chain(&mut self, args: &[Nid], at: usize, and: bool, env: &Env) -> Res<Reg> {
@@ -244,7 +328,6 @@ impl Cx<'_> {
     }
 
     fn primed(&mut self, node: Nid) -> Res<Sv> {
-        self.check_flags();
         let Data::OpAppl(appl) = &self.tool.sema.node(node).data else {
             return Err("a prime on something that is not a variable".to_string());
         };
@@ -252,61 +335,76 @@ impl Cx<'_> {
             return Err("a prime on something that is not a variable".to_string());
         }
         match self.resolve(appl.operator, &Env::default(), true)? {
-            Resolved::Value(sv) => Ok(sv),
+            Resolved::Value(sv) => {
+                if let Some(index) = self.var_index(appl.operator) {
+                    self.check_var_flag(index);
+                }
+                Ok(sv)
+            }
             Resolved::Body(..) => Err("a prime on an operator".to_string()),
         }
     }
 
-    fn join_types(want: Option<&FiniteType>, a: &Sv, b: &Sv) -> Res<FiniteType> {
+    pub fn join_types(want: Option<&FiniteType>, a: &Sv, b: &Sv) -> Res<FiniteType> {
         let typed = |sv: &Sv| -> Res<FiniteType> {
             match sv {
                 Sv::Reg(_, ty) => Ok(ty.clone()),
                 Sv::Place(place) => Ok(place.ty.clone()),
-                Sv::Const(value) => FiniteType::from_set(&Value::set(vec![value.clone()], true))
-                    .map_err(|error| error.to_string()),
+                Sv::Const(value) => {
+                    let ty = FiniteType::from_set(&Value::set(vec![value.clone()], true))
+                        .map_err(|error| error.to_string())?;
+                    super::cmp_guard::validate_type_self_comparable(&ty)?;
+                    Ok(ty)
+                }
             }
         };
         join_ty(want, &typed(a)?, &typed(b)?)
     }
 
     fn if_val(&mut self, args: &[Nid], env: &Env, want: Option<&FiniteType>) -> Res<Sv> {
-        let cond = self.boolean(args[0], env)?;
+        let cond = self.with_lenient_set(false, |cx| cx.boolean(args[0], env))?;
         let (then_ops, then_sv) = self.capture_into(|cx| cx.val(args[1], env, want))?;
         let (else_ops, else_sv) = self.capture_into(|cx| cx.val(args[2], env, want))?;
         let ty = Self::join_types(want, &then_sv, &else_sv)?;
-        if ty.slots() == 1 {
-            let out = self.b.reg();
-            let mut then_ops = then_ops;
-            let mut else_ops = else_ops;
-            let (extra_then, ()) = self.capture_into(|cx| {
-                let reg = cx
-                    .reg_in(&then_sv, &ty)?
-                    .ok_or_else(|| "the value lies outside the target type".to_string())?;
-                cx.b.assign(out, reg);
-                Ok(())
-            })?;
-            then_ops.extend(extra_then);
-            let (extra_else, ()) = self.capture_into(|cx| {
-                let reg = cx
-                    .reg_in(&else_sv, &ty)?
-                    .ok_or_else(|| "the value lies outside the target type".to_string())?;
-                cx.b.assign(out, reg);
-                Ok(())
-            })?;
-            else_ops.extend(extra_else);
+        if ty.slots() == 0 && matches!(ty.kind(), Kind::Subset { .. }) {
             self.push_if(cond, then_ops, else_ops);
-            Ok(Sv::Reg(out, ty))
-        } else {
-            let dst = self.scratch_place(&ty);
-            let mut then_ops = then_ops;
-            let mut else_ops = else_ops;
-            let (extra_then, ()) = self.capture_into(|cx| cx.store_sv(&dst, &then_sv))?;
-            then_ops.extend(extra_then);
-            let (extra_else, ()) = self.capture_into(|cx| cx.store_sv(&dst, &else_sv))?;
-            else_ops.extend(extra_else);
-            self.push_if(cond, then_ops, else_ops);
-            Ok(Sv::Place(dst))
+            return Ok(Sv::Const(Value::set(Vec::new(), true)));
         }
+        self.with_no_flags(|cx| {
+            if ty.slots() == 1 && super::cx::scalar_kind(&ty) {
+                let out = cx.b.reg();
+                let mut then_ops = then_ops;
+                let mut else_ops = else_ops;
+                let (extra_then, ()) = cx.capture_into(|cx| {
+                    let reg = cx
+                        .reg_in(&then_sv, &ty)?
+                        .ok_or_else(|| "the value lies outside the target type".to_string())?;
+                    cx.b.assign(out, reg);
+                    Ok(())
+                })?;
+                then_ops.extend(extra_then);
+                let (extra_else, ()) = cx.capture_into(|cx| {
+                    let reg = cx
+                        .reg_in(&else_sv, &ty)?
+                        .ok_or_else(|| "the value lies outside the target type".to_string())?;
+                    cx.b.assign(out, reg);
+                    Ok(())
+                })?;
+                else_ops.extend(extra_else);
+                cx.push_if(cond, then_ops, else_ops);
+                Ok(Sv::Reg(out, ty))
+            } else {
+                let dst = cx.scratch_place(&ty);
+                let mut then_ops = then_ops;
+                let mut else_ops = else_ops;
+                let (extra_then, ()) = cx.capture_into(|cx| cx.store_sv(&dst, &then_sv))?;
+                then_ops.extend(extra_then);
+                let (extra_else, ()) = cx.capture_into(|cx| cx.store_sv(&dst, &else_sv))?;
+                else_ops.extend(extra_else);
+                cx.push_if(cond, then_ops, else_ops);
+                Ok(Sv::Place(dst))
+            }
+        })
     }
 
     pub fn apply(&mut self, f: &Sv, a: &Sv) -> Res<Sv> {
@@ -337,6 +435,18 @@ impl Cx<'_> {
                 }
                 Err("a record selection of a field the layout does not have".to_string())
             }
+            (Kind::Tuple(elems), Sv::Const(Value::Int(number))) => {
+                let target = usize::try_from(*number)
+                    .ok()
+                    .filter(|at| (1..=elems.len()).contains(at))
+                    .ok_or_else(|| "a constant index outside the tuple layout".to_string())?;
+                let mut at = 0usize;
+                for elem in &elems[..target - 1] {
+                    at += elem.slots();
+                }
+                let ty = elems[target - 1].clone();
+                Ok(Sv::Place(self.place_at(place, Index::Static(at), 1, ty)))
+            }
             (Kind::Seq { .. }, key) => self.seq_index(place, key),
             (Kind::Union(_), key) => self.union_apply(place, key),
             _ => Err("an application of a value that is neither function nor record".to_string()),
@@ -349,12 +459,9 @@ impl Cx<'_> {
                 .map(Index::Static)
                 .ok_or_else(|| "a constant argument outside the function domain".to_string()),
             other => {
-                let other = match domain {
-                    Domain::Keys(_) => self.pick(other, |ty| matches!(ty.kind(), Kind::Enum(_)))?,
-                    Domain::Interval { .. } => {
-                        self.pick(other, |ty| matches!(ty.kind(), Kind::Int { .. }))?
-                    }
-                };
+                let other = self.pick(other, |ty| {
+                    super::unions::domain_accepts_variant(domain, ty)
+                })?;
                 let (reg, ty) = self.reg_of(&other)?;
                 match (domain, ty.kind()) {
                     (Domain::Interval { low, high }, Kind::Int { low: lo, high: hi }) => {
@@ -422,25 +529,4 @@ impl Cx<'_> {
     }
 }
 
-pub(super) fn join_ty(
-    want: Option<&FiniteType>,
-    left: &FiniteType,
-    right: &FiniteType,
-) -> Res<FiniteType> {
-    if left.slots() != 1 || right.slots() != 1 {
-        return Ok(want.cloned().unwrap_or_else(|| left.clone()));
-    }
-    match (left.kind(), right.kind()) {
-        (Kind::Int { low: a, high: b }, Kind::Int { low: c, high: d }) => {
-            Ok(FiniteType::int(*a.min(c), *b.max(d)))
-        }
-        (Kind::Enum(x), Kind::Enum(y)) => {
-            let mut elems = x.elems().to_vec();
-            elems.extend(y.elems().iter().cloned());
-            let universe = tla_layout::Universe::new(elems).map_err(|error| error.to_string())?;
-            Ok(FiniteType::enumeration(universe))
-        }
-        _ if left.same_as(right) => Ok(left.clone()),
-        _ => Ok(want.cloned().unwrap_or_else(|| left.clone())),
-    }
-}
+pub(super) use super::bitset_ops::join_ty;

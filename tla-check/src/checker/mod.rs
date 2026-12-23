@@ -6,8 +6,14 @@
 mod behavior;
 mod chkpt;
 mod dfid;
+mod entry_queue;
 mod errors;
 mod fault;
+mod flat;
+mod flat_level;
+mod flat_plan;
+mod flat_queue;
+mod flat_trace;
 mod init;
 mod liveness;
 mod parallel;
@@ -17,6 +23,7 @@ mod replay_expansion;
 mod summary;
 mod thrown;
 mod worker;
+mod worker_queues;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,102 +36,14 @@ use tla_msg::{ec, sink};
 
 use crate::checkpoint;
 use crate::report;
-use crate::store::{
-    FingerprintSet, OutDegree, RamSlabBudget, RawQueueEntry, SideTable, SlabQueue, TraceLog,
-};
+use crate::store::{FingerprintSet, OutDegree, TraceLog};
 
 use crate::liveness::Counterexample;
 use init::InitEnd;
 pub(crate) use liveness::Liveness;
 
 pub(crate) use behavior::print_liveness_trace;
-
-/// Um estado na fila: o estado e a posição dele no traço (o `uid` do `TLCState`).
-#[derive(Clone)]
-pub(crate) struct Entry {
-    pub state: Arc<StateMut>,
-    pub loc: usize,
-    pub fingerprint: u64,
-    pub level: u32,
-}
-
-impl Entry {
-    #[inline]
-    pub(crate) fn into_raw(self) -> RawQueueEntry {
-        (self.loc, self.fingerprint, self.level, self.state)
-    }
-
-    #[inline]
-    pub(crate) fn from_raw(raw: RawQueueEntry) -> Entry {
-        Entry {
-            loc: raw.0,
-            fingerprint: raw.1,
-            level: raw.2,
-            state: raw.3,
-        }
-    }
-}
-
-pub(crate) struct EntryQueue {
-    inner: SlabQueue,
-}
-
-impl EntryQueue {
-    pub(crate) fn new() -> EntryQueue {
-        EntryQueue {
-            inner: SlabQueue::default(),
-        }
-    }
-
-    pub(crate) fn from_worker_queues(
-        queues: Vec<SlabQueue>,
-        budget: Arc<RamSlabBudget>,
-        side: Arc<SideTable>,
-    ) -> EntryQueue {
-        let mut combined = SlabQueue::new(budget, side);
-        for q in queues {
-            combined.absorb(q);
-        }
-        EntryQueue { inner: combined }
-    }
-
-    #[inline]
-    pub(crate) fn enqueue(&mut self, entry: Entry) {
-        self.inner.enqueue(entry.into_raw());
-    }
-
-    #[inline]
-    pub(crate) fn dequeue(&mut self) -> Option<Entry> {
-        self.inner.dequeue().map(Entry::from_raw)
-    }
-
-    #[inline]
-    pub(crate) fn len(&self) -> usize {
-        self.inner.len()
-    }
-
-    #[inline]
-    pub(crate) fn is_empty(&self) -> bool {
-        self.inner.is_empty()
-    }
-
-    #[inline]
-    pub(crate) fn front_level(&self) -> Option<u32> {
-        self.inner.front_level()
-    }
-
-    pub(crate) fn collect_locs(&self) -> Vec<usize> {
-        self.inner.collect_locs()
-    }
-
-    pub(crate) fn take_all(&mut self) -> std::collections::VecDeque<Entry> {
-        self.inner
-            .take_all_entries()
-            .into_iter()
-            .map(Entry::from_raw)
-            .collect()
-    }
-}
+pub(crate) use entry_queue::{Entry, EntryQueue};
 
 /// A parada guardada por `setErrState`: o estado que estava sendo expandido (`predErrState`) e se
 /// o jar refaz a expansão dele com a pilha de chamadas (`keepCallStack`).
@@ -145,6 +64,7 @@ pub struct CheckOutcome {
     pub queue: usize,
     /// O contraexemplo de liveness que a busca achou, se achou (a saída e o traço vêm do L3.5).
     pub liveness: Option<Counterexample>,
+    pub refused: Option<String>,
 }
 
 pub struct Checker {
@@ -222,6 +142,7 @@ pub struct Checker {
     pub(crate) workers: usize,
     pub(crate) pool: usize,
     pub(crate) pool_explicit: bool,
+    pub(crate) thread_cap: usize,
     /// `-seed N`: cada thread da busca em paralelo recomeça o sorteio desta semente, como o jar.
     pub(crate) seed: i64,
     /// `-nowarning`: as threads da busca em paralelo copiam a decisão da thread principal.
@@ -231,6 +152,12 @@ pub struct Checker {
     /// Quando os trabalhadores começaram: `AbstractChecker.runTLC` só faz o `wait(3000)` da
     /// checagem periódica depois de `startWorkers`, não na construção do checker.
     pub(crate) periodic_started: std::time::Instant,
+    pub(crate) flat: Option<flat_plan::FlatPlan>,
+    pub(crate) flat_choice: crate::engine::EngineChoice,
+    pub(crate) flat_request: crate::engine::EngineKind,
+    pub(crate) flat_refusals: Vec<String>,
+    pub(crate) flat_refused: Option<String>,
+    pub(crate) metal_trace_path: Option<std::path::PathBuf>,
 }
 
 impl Checker {
@@ -292,10 +219,17 @@ impl Checker {
             workers: options.workers,
             pool: options.pool,
             pool_explicit: options.pool_explicit,
+            thread_cap: crate::threads::cap_of(options.thread_cap),
             seed: options.seed,
             warnings: options.warnings,
             search_started: std::time::Instant::now(),
             periodic_started: std::time::Instant::now(),
+            flat: None,
+            flat_choice: options.engine,
+            flat_request: options.engine.kind,
+            flat_refusals: Vec::new(),
+            flat_refused: None,
+            metal_trace_path: options.metal_trace,
         };
         checker.publish();
         Ok(checker)
@@ -342,6 +276,7 @@ impl Checker {
             sink::debug_line("exiting modelCheck()");
         }
         tla_eval::modules::remove_checker();
+        self.finish_flat();
         CheckOutcome {
             limit: if self.stopped_by_limit {
                 tla_msg::limits::state().hit()
@@ -357,6 +292,7 @@ impl Checker {
             distinct: self.fps.len(),
             queue: self.reporting_queue(),
             liveness: self.live_counterexample.take(),
+            refused: self.flat_refused.take(),
         }
     }
 
@@ -367,8 +303,18 @@ impl Checker {
 
     /// `modelCheckImpl()`.
     fn model_check_impl(&mut self) -> i32 {
+        if self.flat_choice.kind == crate::engine::EngineKind::Metal
+            && self.flat_choice.factory.is_none()
+        {
+            self.flat_refused = Some("Error: Metal needs tlc-rs-jit on macOS aarch64.".into());
+            return ec::NO_ERROR;
+        }
         // `TLC.isBFS()`: com `-dfid` o jar constrói o `DFIDModelChecker`, e o caminho é outro.
         if let Some(max) = self.dfid {
+            if let Err(msg) = self.arm_flat() {
+                self.flat_refused = Some(msg);
+                return ec::NO_ERROR;
+            }
             tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Dfid);
             return self.dfid_model_check(max);
         }
@@ -376,6 +322,10 @@ impl Checker {
         // `boolean recovered = this.recover(); if (!recovered) { ... }`: a retomada pula as
         // suposições, a geração dos estados iniciais e as mensagens dela.
         if self.recover.is_some() {
+            if let Err(msg) = self.arm_flat() {
+                self.flat_refused = Some(msg);
+                return ec::NO_ERROR;
+            }
             if let Err(code) = self.recover_states() {
                 return code;
             }
@@ -440,7 +390,18 @@ impl Checker {
             // `startWorkers` e só então o `wait(3000)` da periódica: o relógio dela começa aqui.
             self.periodic_started = std::time::Instant::now();
             tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Bfs);
+            if !self.queue.is_empty() {
+                if let Err(msg) = self.arm_flat() {
+                    self.flat_refused = Some(msg);
+                    return ec::NO_ERROR;
+                }
+                if tla_msg::limits::stopped() {
+                    return self.stopped_by_limit_now();
+                }
+            }
+            self.adopt_flat_rows();
             self.search();
+            self.sync_flat_visited();
         }
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();
@@ -457,12 +418,7 @@ impl Checker {
                         sink::debug_line("checking liveness");
                     }
                     let started = std::time::Instant::now();
-                    let live_threads = if self.pool > 1 && (self.workers > 1 || self.pool_explicit)
-                    {
-                        self.pool.min(pool::MAX_USEFUL_THREADS)
-                    } else {
-                        1
-                    };
+                    let live_threads = self.live_threads();
                     let found = self.liveness.as_ref().and_then(|liveness| {
                         report::checking_temporal_props(
                             true,

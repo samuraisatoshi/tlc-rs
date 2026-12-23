@@ -54,6 +54,7 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-max-memory` | `TLCRS_MAX_MEMORY` | Byte size up to `1 TiB` | Tracks live heap bytes in `Counting` allocator (`tla-cli/src/main.rs:6`); exits `4` |
 | `--tlcrs-max-disk` | `TLCRS_MAX_DISK` | Byte size or `1%..100%` | Caps disk writes by fixed bytes or initial free user disk space; exits `4` |
 | — | `TLCRS_EVAL_NOTICE` | Seconds, `0`, or `off` (`30` default) | Prints a `tlc-rs notice:` line on `stderr` for a long set filter, set map, or quantifier. Names the place, progress, speed, and estimate. Does not stop the run |
+| — | `TLCRS_ENGINE` | `interp`, `auto`, `flat`, or `metal` (`interp` default; `auto` in `tlc-rs-jit`) | Picks the flat engine for breadth-first searches. `auto` falls back to `interp` when the model needs symmetry, `VIEW`, action constraints, or liveness. `metal` is opt-in in `tlc-rs-jit` on macOS aarch64. Writes one `tlc-rs engine:` line on `stderr`. Does not change verdict, counts, or traces |
 | `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
 | `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |
 | `--tlcrs-home` | `TLCRS_HOME` | Directory path | Overrides the managed run-history root directory |
@@ -76,6 +77,18 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-runs` | — | `list`, `show`, `summary`, `query`, `stop`, `pause`, `watch`, `clean` | Queries live or saved runs and sends cooperative `stop` or `pause` signals |
 | `-workers` | `TLARS_WORKERS` / `TLARS_WORKERS_PERCENT` | `<N\|auto>` / `<0..100>` (`25` default) | Sets pool size (`max(1, round(cores * 0.25))` default; `-workers 1` forces `1`) |
 | `-workers-min` / `-workers-max` | `TLARS_WORKERS_MIN` / `TLARS_WORKERS_MAX` | Positive integer `N` | Clamps the resolved worker thread count (`tla-cli/src/workers.rs:43`) |
+
+The search runs `min(pool, thread cap)` threads (`tla-check/src/threads.rs`). The banner and `--tlcrs-llm` show the requested `-workers` value, as TLC does.
+
+| Machine | Thread cap |
+|---|---|
+| macOS with `hw.perflevelN` levels | Logical CPUs of the levels that are not named `Efficiency` (M2 Max: `8`; M5 Pro: `18`) |
+| Apple silicon without levels | `8` |
+| Other systems, and Intel macOS without levels | `std::thread::available_parallelism` (logical CPUs; obeys CPU affinity and the cgroup quota) |
+
+The cap is never more than `std::thread::available_parallelism`.
+
+`tla-cli/src/perfcores.rs` reads the macOS levels and sets `ProcessOptions::thread_cap`. A library caller that does not set it gets the `Apple silicon without levels` or `Other systems` row.
 
 ## 4. Integrity-Sealed Agent Help (`tla-seal`)
 

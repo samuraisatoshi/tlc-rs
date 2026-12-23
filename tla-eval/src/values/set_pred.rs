@@ -12,7 +12,7 @@ use tla_msg::slow::Watch;
 use tla_sema::graph::Nid;
 use tla_value::error::{catch_throwable, fail, rethrow, ErrorClass, VResult};
 use tla_value::kind;
-use tla_value::{Elements, ElementsSource, ExtValue, Fp64, MVPerm, Value, ValueExcept};
+use tla_value::{Elements, ElementsSource, ExtKind, ExtValue, Fp64, MVPerm, Value, ValueExcept};
 
 use crate::context::Context;
 use crate::obj::Obj;
@@ -45,7 +45,7 @@ impl SetPredValue {
     /// O `SetPredValue` que o valor é, se é.
     pub fn of(value: &Value) -> Option<&SetPredValue> {
         match value {
-            Value::Ext(ext) => ext.as_any().downcast_ref::<SetPredValue>(),
+            Value::Ext(ext) => ext.cast::<SetPredValue>(),
             _ => None,
         }
     }
@@ -80,15 +80,19 @@ impl SetPredValue {
         crate::lock::lock(&self.in_val).clone()
     }
 
+    pub fn base_set(&self) -> Value {
+        self.in_val()
+    }
+
     /// O contexto do predicado para o elemento: liga a variável (ou as variáveis da tupla).
     fn bind_element(&self, elem: &Value) -> VResult<Context> {
         let mut con1 = self.con.clone();
         match &self.vars {
-            PredVars::One(var) => con1 = con1.cons(*var, Obj::Value(elem.clone())),
+            PredVars::One(var) => con1.push(*var, Obj::Value(elem.clone())),
             PredVars::Tuple(ids) => match elem.to_tuple()? {
                 Some(Value::Tuple(tuple)) if tuple.elems.len() == ids.len() => {
                     for (id, value) in ids.iter().zip(&tuple.elems) {
-                        con1 = con1.cons(*id, Obj::Value(value.clone()));
+                        con1.push(*id, Obj::Value(value.clone()));
                     }
                 }
                 _ => {
@@ -131,6 +135,10 @@ impl SetPredValue {
         self.converted.store(true, Ordering::Relaxed);
         Ok(set)
     }
+}
+
+impl ExtKind for SetPredValue {
+    const KIND: u8 = kind::SETPREDVALUE;
 }
 
 impl ExtValue for SetPredValue {
@@ -373,7 +381,7 @@ impl ElementsSource for PredElements {
                     Some(Value::Tuple(tuple)) if tuple.elems.len() == ids.len() => {
                         let mut bound = env.con.clone();
                         for (id, value) in ids.iter().zip(&tuple.elems) {
-                            bound = bound.cons(*id, Obj::Value(value.clone()));
+                            bound.push(*id, Obj::Value(value.clone()));
                         }
                         con1 = bound;
                     }

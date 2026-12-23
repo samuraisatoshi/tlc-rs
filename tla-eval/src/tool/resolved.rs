@@ -15,54 +15,18 @@ use tla_value::{MVPerm, Value};
 use crate::action::Action;
 use crate::obj::Obj;
 use crate::tool::ToolInner;
+use crate::values::MethodValue;
 
-pub(crate) const NODE_FLAG_IS_OP_DEF: u8 = 1 << 0;
-pub(crate) const NODE_FLAG_HAS_AT: u8 = 1 << 1;
-
-pub(crate) struct NodeInfo {
-    pub kind: i32,
-    pub op_body: Nid,
-    pub tail: Option<Obj>,
-    pub thm_body: Nid,
-    pub var_slot: Option<u32>,
-    pub appl_var: Option<Nid>,
-    pub appl_var_slot: Option<(Nid, u32)>,
-    pub primed_var_slot: Option<(Nid, u32)>,
-    pub appl_opcode: u8,
-    pub flags: u8,
-    pub let_pure_mask: u64,
-    pub let_strict_mask: u64,
-    pub let_plan: Option<crate::tool::direct_fcn::LetGuardPlan>,
-    pub direct_fcn: Option<crate::tool::direct_fcn::DirectFcn>,
-    pub bit_set: Option<crate::tool::bitset::BitSet64>,
-    pub strict_params: Option<(u8, [Nid; 8], u8)>,
-    pub literal: Option<Value>,
-    pub compiled: Option<crate::tool::compiled::CompiledOp>,
-    pub state_pred: Option<std::sync::Arc<crate::tool::state_ir::CompiledPred>>,
-}
-
-impl NodeInfo {
-    #[inline]
-    pub(crate) fn opcode(&self) -> i32 {
-        i32::from(self.appl_opcode)
-    }
-
-    #[inline]
-    pub(crate) fn is_op_def(&self) -> bool {
-        (self.flags & NODE_FLAG_IS_OP_DEF) != 0
-    }
-
-    #[inline]
-    pub(crate) fn has_at(&self) -> bool {
-        (self.flags & NODE_FLAG_HAS_AT) != 0
-    }
-}
+pub(crate) use super::node_info::NodeInfo;
+use super::node_info::{NODE_FLAG_HAS_AT, NODE_FLAG_IS_OP_DEF, NODE_FLAG_TAIL_METHOD};
 
 /// O que o `SpecData` guarda e a busca lê a cada estado, copiado uma vez. Sem isto a expansão de
 /// cada estado tomaria a trava do `spec` e clonaria as ações: com N threads, a trava serializaria
 /// a busca inteira (CD-TLARS-091).
 pub(crate) struct Frozen {
     pub(crate) actions: Vec<Action>,
+    pub(crate) act_progs: Vec<Option<super::action_ir::ActProg>>,
+    pub(crate) dispatch: Option<super::action_dispatch::Dispatch>,
     pub(crate) model_constraints: Vec<Nid>,
     pub(crate) action_constraints: Vec<Nid>,
     pub(crate) perms: Option<Vec<MVPerm>>,
@@ -86,7 +50,7 @@ pub(crate) struct Resolved {
 impl Resolved {
     /// Monta a tabela sobre o grafo e as tabelas já preenchidas do avaliador.
     fn build(tool: &ToolInner) -> Resolved {
-        let (variables, root_preds, pre_evaluated_ops, frozen) = {
+        let (variables, root_preds, pre_evaluated_ops, mut frozen) = {
             let spec = lock(&tool.spec);
             let mut roots = std::collections::HashSet::new();
             for (act, _) in &spec.invariants {
@@ -107,6 +71,8 @@ impl Resolved {
                 spec.pre_evaluated_ops.clone(),
                 Frozen {
                     actions: spec.actions.clone(),
+                    act_progs: Vec::new(),
+                    dispatch: None,
                     model_constraints: spec.model_constraints.clone(),
                     action_constraints: spec.action_constraints.clone(),
                     perms: spec.perms.clone(),
@@ -231,17 +197,39 @@ impl Resolved {
             };
             let has_at = may_use_at(&tool.sema, node);
             let strict_params = if kind == USER_DEFINED_OP_KIND {
-                super::strict_analysis::detect_strict_params(tool, node)
+                super::strict_analysis::detect_strict_params(tool, node, &substituted_ops)
             } else {
                 None
             };
             let (let_pure_mask, let_strict_mask) = if kind == LET_IN_KIND {
-                super::strict_analysis::detect_let_masks(tool, node)
+                super::strict_analysis::detect_let_masks(tool, node, &substituted_ops)
             } else {
                 (0, 0)
             };
+            let strict_if_concrete = match (strict_params, kind) {
+                (Some((_, _, base)), _) => super::strict_cond::strict_params_if_concrete(
+                    tool,
+                    node,
+                    &substituted_ops,
+                    base,
+                ),
+                (None, LET_IN_KIND) => super::strict_cond::let_mask_if_concrete(
+                    tool,
+                    node,
+                    &substituted_ops,
+                    let_pure_mask,
+                    let_strict_mask,
+                ),
+                _ => None,
+            };
             let let_plan = if kind == LET_IN_KIND {
-                super::direct_fcn::detect_let_plan(tool, node, let_pure_mask, let_strict_mask)
+                super::direct_fcn::detect_let_plan(
+                    tool,
+                    node,
+                    let_pure_mask,
+                    let_strict_mask,
+                    &substituted_ops,
+                )
             } else {
                 None
             };
@@ -300,6 +288,11 @@ impl Resolved {
             if has_at {
                 flags |= NODE_FLAG_HAS_AT;
             }
+            if matches!(tool.sema.node(node).data, Data::OpDef(_) | Data::OpDecl(_))
+                && matches!(tail.as_ref(), Some(Obj::Value(value)) if MethodValue::of(value).is_some())
+            {
+                flags |= NODE_FLAG_TAIL_METHOD;
+            }
             info.push(NodeInfo {
                 kind,
                 op_body,
@@ -313,6 +306,7 @@ impl Resolved {
                 flags,
                 let_pure_mask,
                 let_strict_mask,
+                strict_if_concrete,
                 let_plan,
                 direct_fcn,
                 bit_set,
@@ -324,6 +318,33 @@ impl Resolved {
         }
         if collect_stats {
             crate::tool::ir_stats::init(tool.sema.node_count(), stat_ops);
+        }
+        frozen.act_progs = frozen
+            .actions
+            .iter()
+            .map(|action| {
+                super::action_ir_compile::compile_action(
+                    tool,
+                    &variables,
+                    &substituted_ops,
+                    &pre_evaluated_ops,
+                    action,
+                )
+            })
+            .collect();
+        frozen.dispatch = super::action_dispatch::Dispatch::build(&frozen.act_progs);
+        if collect_stats {
+            let compiled = frozen.act_progs.iter().flatten().count();
+            crate::tool::ir_stats::act_compiled(frozen.act_progs.len(), compiled);
+            for (action, prog) in frozen.actions.iter().zip(&frozen.act_progs) {
+                if prog.is_none() {
+                    eprintln!(
+                        "action IR: not compiled: {} (id {})",
+                        tla_intern::text_of(action.name).unwrap_or_default(),
+                        action.id
+                    );
+                }
+            }
         }
         // As duas tabelas de consulta já estão completas: a cópia por nó dispensa a trava em cada
         // `lookup` da expansão.
@@ -362,6 +383,7 @@ impl Resolved {
                 flags: item.flags,
                 let_pure_mask: item.let_pure_mask,
                 let_strict_mask: item.let_strict_mask,
+                strict_if_concrete: item.strict_if_concrete.clone(),
                 let_plan: item.let_plan,
                 direct_fcn: item.direct_fcn,
                 bit_set: item.bit_set,
@@ -387,6 +409,8 @@ impl Resolved {
                 .iter()
                 .map(Action::unshared_copy)
                 .collect(),
+            act_progs: self.frozen.act_progs.clone(),
+            dispatch: self.frozen.dispatch.clone(),
             model_constraints: self.frozen.model_constraints.clone(),
             action_constraints: self.frozen.action_constraints.clone(),
             perms: self.frozen.perms.clone(),
@@ -484,10 +508,10 @@ fn may_use_at(sema: &tla_sema::sema::Sema, node: Nid) -> bool {
         LET_IN_KIND => match &sema.node(node).data {
             Data::LetIn(let_in) => {
                 may_use_at(sema, let_in.body)
-                    || let_in
-                        .op_defs
-                        .iter()
-                        .any(|&def| may_use_at(sema, sema.op_def(def).body))
+                    || let_in.op_defs.iter().any(|&def| {
+                        sema.kind(def) != USER_DEFINED_OP_KIND
+                            || may_use_at(sema, sema.op_def(def).body)
+                    })
             }
             _ => true,
         },

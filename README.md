@@ -85,7 +85,7 @@ curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/ins
 Or download a release archive and verify `SHA256SUMS.txt` manually from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (see [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md)):
 
 ```sh
-TAG="v0.4.0"
+TAG="v0.5.0"
 TARGET="x86_64-unknown-linux-gnu"   # or aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"
@@ -151,7 +151,7 @@ All `17` Slow-17 models from `tlaplus/Examples` match `jar v1.7.4` on `gen`, `di
 | `check-check` | **`267 / 267`** | Safety BFS state totals, depths, and counterexamples |
 | `eval-check` | **`297 / 297`** (`1` excluded) | Bounded BFS (`1,000` states) evaluator and successor order |
 | `cli-check` | **`295 / 295`**, decisions **`294 / 294`**, directed **`87 / 0`** | Process CLI flags, stdout/stderr, and exit codes |
-| `liveness-check` | **`27 / 27`** (`1` excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
+| `liveness-check` | **`104 / 104`** runs at `-fp 0,3,12,46` (`1` spec and `4` spec/fp pairs excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
 | `pcal-*` (`5` rulers) | **`89/89`**, **`93/93`**, **`89/89`**, **`88/88`**, **`10/10`** | PlusCal parser AST, `-reportLabels`, generated TLA+, and SANY CRC-32 |
 | `help-check` / `limits-check` | **`285 / 285`** · **`18 / 18`** (`0` diffs) | SHA-256 sealed `--help-llm` topics and memory/time/output/disk/signal limits |
 | `robust-check` | **`699`** cases (**`671`** equal, **`0`** diffs, `0` panics) | `29` malformed-input recipes plus `18` concurrent runs |
@@ -217,6 +217,68 @@ cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --bina
 cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
 ```
 
+Fetch the pinned TLC `v1.8.0` jar beside the `v1.7.4` jar (opt-in):
+
+```sh
+cargo xtask fetch-oracle --with-tlc18
+cargo xtask doctor
+```
+
+| Jar | File in `.refs/` | SHA-256 | Size | Fetch command |
+|---|---|---|---|---|
+| TLC `v1.7.4` (rev `5a47802`) | `tla2tools.jar` | `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` | `2,274,532 B` | `cargo xtask fetch-oracle` |
+| TLC `v1.8.0` (rev `7c00e6c`) | `tla2tools-1.8.0.jar` | `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7` | `4,515,105 B` | `cargo xtask fetch-oracle --with-tlc18` |
+
+1. The `v1.7.4` rulers use only the `v1.7.4` jar. Do not pass `tla2tools-1.8.0.jar` to them. Only `tlc18-oracle` takes the `v1.8.0` jar.
+2. `fetch-oracle --with-tlc18` checks the SHA-256 before the rename. A wrong download is deleted.
+3. `doctor` shows the `v1.8.0` jar as the last item (`jar 1.8`). This item does not change the exit status.
+4. `doctor` always checks `.refs/tla2tools-1.8.0.jar`. `--jar` does not change this path. Do not use `--into` for the `v1.8.0` jar if you want `doctor` to find it.
+
+#### TLC `v1.8.0` Fixture Ruler (`tlc18-check`, Additive)
+
+The `tlc18-check` ruler compares `tlc-rs` with TLC `v1.8.0` on the small cases in `xtask/tlc18-fixtures/`. It does not change any `v1.7.4` ruler or golden file.
+
+| File | Content |
+|---|---|
+| `cases.tsv` | One case per row: `id`, `spec`, `cfg`, `args`. Each case uses `-workers 1 -fp 0 -seed 1 -noTE`, unless it tests these options. |
+| `expected/<id>.out` | The normalized TLC `v1.8.0` stdout, stderr, and `status exit:N` line. |
+| `known.tsv` | The known-differences ledger: `id`, a short reason, and the SHA-256 of the masked `tlc-rs` text. |
+
+```sh
+cargo run --release -q -p xtask -- tlc18-check --binary target/release/tlc-rs --work /tmp/tlcrs-tlc18-check
+```
+
+1. `tlc18-check` needs no jar. It runs `tlc-rs` on each case and compares the text with `expected/<id>.out`.
+2. Each case gets one status. The table gives the statuses.
+3. When a TLC `1.8` feature lands, remove its rows from `known.tsv` in the same pull request.
+4. A signal or a timeout of `tlc-rs` fails the check, also for a case in `known.tsv`.
+
+| Status | Condition | Result |
+|---|---|---|
+| `equal` | Same text, not in `known.tsv` | Pass |
+| `known` | Different text, in `known.tsv`, same SHA-256 | Pass |
+| `changed` | Different text, in `known.tsv`, other SHA-256 | Fail. Read the text with `--outputs`, then update the row. |
+| `new` | Different text, not in `known.tsv` | Fail |
+| `stale` | Same text, in `known.tsv` | Fail. Remove the row. |
+
+`tlc-rs` accepts `-noTE`, `-noGenerateSpecTEBin`, and `-noTEBin` as TLC `1.8` reads them. No case stops at a refused `-noTE` now. 18 cases measure startup or model checking. The `unknown-option` and `workers-zero` cases measure the usage error on purpose. No case is `equal` yet. Each `known.tsv` row names the remaining differences of its case.
+
+The `1.8` masks apply only on this path. The `v1.7.4` normalizer does not change.
+
+| `1.8` mask | Result |
+|---|---|
+| Version banner | `TLC2 Version <VERSION>` |
+| Temporary folder and jar path of standard-module lines | `<STDLIB>` and `<JAR>` |
+| Program name of the usage line | `<TLC>` |
+| Epoch of the trace-exploration spec path | `<EPOCH>` |
+
+After a fixture change, regenerate `expected/` by hand. `tlc18-oracle` runs each case two times and refuses an unstable case:
+
+```sh
+cargo xtask fetch-oracle --with-tlc18
+cargo run --release -q -p xtask -- tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>] --work /tmp/tlcrs-tlc18-oracle
+```
+
 ### Workspace Crates (`11` Crates, `0` External Dependencies)
 
 | Crate | Role |
@@ -241,7 +303,8 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 - **Protected `main` & `next` Train**: Routine feature and defect Pull Requests target `next` (or `rc/vX.Y.Z` during stabilization), require [`CODEOWNERS`](.github/CODEOWNERS) approval (`@samuraisatoshi`), pass all CI and Java TLC parity gates, and promote to protected `main` without force-pushes.
 - **Responsible Security Disclosure**: Report memory-safety or verification-soundness defects privately per [`SECURITY.md`](SECURITY.md).
-- **Contributors**: See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the maintainer and community contributors, including **Staszek Paśko ([`@p88h`](https://github.com/p88h))**.
+- **Contributors**: See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the maintainer and community contributors. Thank you to **Staszek Paśko ([`@p88h`](https://github.com/p88h))** and **`@BeLazy167`** for their `v0.5.0` contributions and reports.
+- **Release Notes & Benchmarks (`v0.5.0`)**: See [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md) and [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). Releases ship both `tlc-rs` (zero external crates) and `tlc-rs-jit` (Cranelift `flat-jit`).
 
 `tlc-rs` uses the **MIT License** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE):
 
@@ -249,7 +312,7 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 - **Upstream TLA+ Tools (`v1.7.4`, `5a47802`)**: Copyright (c) 2003 **Compaq**; 2003, 2017 **Microsoft**; 2019 **Microsoft Research** (**Leslie Lamport**, **Yuan Yu**, **Markus Alexander Kuppe**, and the [**TLA+ Tools**](https://github.com/tlaplus/tlaplus) contributors).
 
 Derivative works must retain copyright and attribution notices for both **Júlio Fábio Chagas (`samuraisatoshi`)** and **TLA+ Tools**.
-`xtask fetch-oracle` downloads `tla2tools.jar` only as an external Java TLC reference binary; this repository does not redistribute it.
+`xtask fetch-oracle` downloads `tla2tools.jar` (and, with `--with-tlc18`, `tla2tools-1.8.0.jar`) only as an external Java TLC reference binary; this repository does not redistribute it.
 
 ---
 

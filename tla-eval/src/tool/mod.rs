@@ -3,6 +3,9 @@
 //! Derivado de `tlc2/tool/impl/Tool.java, Spec.java e FastTool.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
+mod action_dispatch;
+mod action_ir;
+mod action_ir_compile;
 mod bitset;
 mod checks;
 mod compiled;
@@ -12,6 +15,7 @@ mod const_fold;
 mod const_fold_tests;
 mod contexts;
 mod direct_fcn;
+mod eager_args;
 mod enabled;
 mod enabled_unchanged;
 mod eval;
@@ -24,11 +28,17 @@ mod eval_sets;
 mod eval_sso;
 mod init;
 pub mod ir_stats;
+mod layout_learn;
+mod let_guards;
+mod let_primed;
+pub use layout_learn::merge_partial_layout;
 mod lookup;
 mod next;
 mod next_appl;
 mod next_arms;
+mod next_tail;
 mod next_unchanged;
+mod node_info;
 pub(crate) mod pred_cache;
 mod quant_cache;
 mod range_plan;
@@ -36,10 +46,20 @@ mod range_quant;
 mod resolved;
 mod state_fp;
 mod state_ir;
+mod state_ir_coll;
+mod state_ir_coll_compile;
 mod state_ir_compile;
 mod state_ir_ext;
 mod state_ir_inline;
+mod state_ir_val;
+mod state_ir_val_compile;
 mod strict_analysis;
+mod strict_cond;
+#[cfg(test)]
+mod strict_cond_tests;
+#[cfg(test)]
+mod strict_shape_bench;
+mod type_infer;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -53,7 +73,9 @@ use tla_value::error::VResult;
 use tla_value::spin::Spin;
 use tla_value::{Fp64, MVPerm};
 
+pub(crate) use const_fold::collect_substituted_ops;
 pub use contexts::{ContextEnumerator, QuantVar};
+pub use type_infer::{InferredLayout, Refusal};
 
 use crate::action::Action;
 use crate::fast_map::{DenseMap, FastMap};

@@ -23,7 +23,7 @@ Every benchmark in this chapter compares TLA+ model-checking speed and RAM usage
 | `eval-check` | `tla-eval` expression & `ENABLED` engine | `297` spec/config pairs | `297 / 297` identical |
 | `check-check` | `tla-check` BFS & DFID state search | `267` model-checking pairs | `267 / 267` identical |
 | `cli-check` | `tlc-rs` process CLI & exit codes | `295` corpus + `87` directed + `10` help | `392 / 392` identical |
-| `liveness-check` | `tla-check` temporal tableau & Tarjan SCC | `27` temporal `WF`/`SF` specifications | `27 / 27` identical |
+| `liveness-check` | `tla-check` temporal tableau & Tarjan SCC | `27` temporal `WF`/`SF` specifications at `-fp 0,3,12,46` | `104 / 104` runs identical (`4` spec/fp pairs excluded) |
 | `pcal-*` (`5` rulers) | `tla-pcal` PlusCal AST, labels, TLA+, CRC | `93` PlusCal algorithms | `100%` match (`0` regressions) |
 | `bench-check` | Community industrial TLA+ specifications | `tlaplus-examples` (`Paxos`, `Raft`, `Flash`, `EWD998`) | `139 / 139` comparable match |
 | `examples/verify-oracle.sh` | End-to-end TLA+ showcase specifications | `22` TLA+ scenarios (`examples/01..09`) | `22 / 22` `BYTE-EXACT` |
@@ -134,4 +134,52 @@ cargo build --release
 ./target/release/xtask liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work /tmp/tlcrs-live
 ./target/release/xtask check-check
 ./target/release/xtask cli-check --binary target/release/tlc-rs --work /tmp/tlcrs-cli
+```
+
+Fetch the pinned TLC `v1.8.0` jar beside the `v1.7.4` jar only when you need it:
+
+1. Run `./target/release/xtask fetch-oracle --with-tlc18`.
+2. Run `./target/release/xtask doctor` and read the `jar 1.8` item. `doctor` checks only `.refs/tla2tools-1.8.0.jar`.
+3. Do not pass `tla2tools-1.8.0.jar` to the `v1.7.4` rulers. Only `tlc18-oracle` uses the `v1.8.0` jar.
+
+| Jar | File in `.refs/` | SHA-256 | Size | Fetch command |
+|---|---|---|---|---|
+| TLC `v1.7.4` (rev `5a47802`) | `tla2tools.jar` | `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` | `2,274,532 B` | `cargo xtask fetch-oracle` |
+| TLC `v1.8.0` (rev `7c00e6c`) | `tla2tools-1.8.0.jar` | `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7` | `4,515,105 B` | `cargo xtask fetch-oracle --with-tlc18` |
+
+### 4.1 Additive TLC `v1.8.0` Fixture Ruler (`tlc18-check`)
+
+The `tlc18-check` ruler compares `tlc-rs` with TLC `v1.8.0` on `20` small cases in `xtask/tlc18-fixtures/`. It does not change the `v1.7.4` rulers or their golden files.
+
+| Item | Location | Content |
+|---|---|---|
+| Case list | `xtask/tlc18-fixtures/cases.tsv` | `id`, `spec`, `cfg`, `args`. Each case uses `-workers 1 -fp 0 -seed 1 -noTE`, unless it tests these options. |
+| Expected text | `xtask/tlc18-fixtures/expected/<id>.out` | Normalized TLC `v1.8.0` stdout, stderr, and `status exit:N` line |
+| Ledger | `xtask/tlc18-fixtures/known.tsv` | `id`, a short reason, and the SHA-256 of the masked `tlc-rs` text for each known difference |
+| `1.8` masks | `xtask/src/domain/tlc18.rs` | Version banner, standard-module folder and jar path, usage program name, trace-exploration epoch |
+
+Run the check. It needs no jar:
+
+```sh
+./target/release/xtask tlc18-check --binary target/release/tlc-rs --work /tmp/tlcrs-tlc18-check
+```
+
+| Status | Condition | Result |
+|---|---|---|
+| `equal` | Same text, not in `known.tsv` | Pass |
+| `known` | Different text, in `known.tsv`, same SHA-256 | Pass |
+| `changed` | Different text, in `known.tsv`, other SHA-256 | Fail. Read the text with `--outputs`, then update the row. |
+| `new` | Different text, not in `known.tsv` | Fail |
+| `stale` | Same text, in `known.tsv` | Fail. Remove the row. |
+
+`tlc-rs` accepts `-noTE`, `-noGenerateSpecTEBin`, and `-noTEBin` as TLC `1.8` reads them. No case stops at a refused `-noTE` now. 18 cases measure startup or model checking. The `unknown-option` and `workers-zero` cases measure the usage error on purpose. No case is `equal` yet. Each `known.tsv` row names the remaining differences of its case.
+
+1. When a TLC `1.8` feature lands, remove the rows of the cases that it makes equal.
+2. After a fixture change, regenerate `expected/` by hand with `tlc18-oracle`.
+3. `tlc18-oracle` runs each case two times and refuses a case with two different outputs.
+4. A signal or a timeout of `tlc-rs` fails the check, also for a case in `known.tsv`.
+
+```sh
+./target/release/xtask fetch-oracle --with-tlc18
+./target/release/xtask tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>] --work /tmp/tlcrs-tlc18-oracle
 ```

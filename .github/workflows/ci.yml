@@ -79,6 +79,30 @@ jobs:
           run_ruler pcal-gen     corpus/pcal-test-model
           run_ruler pcal-crc     corpus/pcal-examples
 
+  supply-chain:
+    name: supply chain (cargo-deny, core has 0 external crates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: cargo deny check (core workspace)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --workspace
+
+      - name: Core lockfile has no registry or git source
+        run: |
+          set -euo pipefail
+          if grep -n '^source = ' Cargo.lock; then
+            echo "::error::Cargo.lock lists an external source."
+            exit 1
+          fi
+
   canary:
     name: "canary: unpinned stable clippy (non-blocking)"
     runs-on: ubuntu-latest
@@ -108,3 +132,63 @@ jobs:
 
       - name: cargo clippy --workspace --all-targets -- -D warnings
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+  jit:
+    name: jit (fmt + clippy + test + cargo-deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache ~/.cargo and jit/target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tier-1-jit
+          workspaces: jit -> target
+
+      - name: cargo fmt --manifest-path jit/Cargo.toml --all --check
+        run: cargo fmt --manifest-path jit/Cargo.toml --all --check
+
+      - name: cargo clippy --manifest-path jit/Cargo.toml --workspace --all-targets -- -D warnings
+        run: cargo clippy --manifest-path jit/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: cargo test --manifest-path jit/Cargo.toml --workspace
+        run: cargo test --manifest-path jit/Cargo.toml --workspace
+
+      - name: Build and smoke-check tlc-rs-jit release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path jit/Cargo.toml --release --locked -p tlc-rs-jit
+          JIT_BIN="jit/target/release/tlc-rs-jit"
+          "${JIT_BIN}" --help-llm general >/dev/null
+          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-jit-smoke.XXXXXX")"
+          trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
+          cat > "${SMOKE_DIR}/Smoke.tla" <<'EOF'
+          ---- MODULE Smoke ----
+          EXTENDS Integers
+          VARIABLE x
+          Init == x = 0
+          Next == x' = 1 - x
+          Inv == x \in {0, 1}
+          ====
+          EOF
+          printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Smoke.cfg"
+          TLCRS_ENGINE=flat "${JIT_BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
+          grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
+          grep -F "tlc-rs engine: flat-jit" "${SMOKE_DIR}/err.txt"
+
+      - name: cargo deny check (jit workspace)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: jit/Cargo.toml
+          arguments: --all-features --locked --config jit/deny.toml

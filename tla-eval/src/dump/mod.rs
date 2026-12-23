@@ -5,7 +5,14 @@
 //! Derivado de `tlc2/tool/ModelChecker.java e Worker.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b), pela sequência de checagens. Licença MIT do original: veja
 //! NOTICE.
 
+mod flat_bench;
+mod flat_check;
+mod layout;
 mod walk;
+
+pub use flat_bench::BenchReport;
+pub use flat_check::{EngineFactory, FlatReport};
+pub use layout::{layout_probe, LayoutProbe, LayoutProbeRequest, Refusal};
 
 pub use walk::{action_location, trace_location};
 
@@ -22,7 +29,7 @@ use crate::tool::Tool;
 
 /// A pilha da thread da avaliação: as expressões muito aninhadas recursam fundo, e os quadros do
 /// Rust são maiores que os da JVM.
-const STACK_BYTES: usize = 512 * 1024 * 1024;
+pub(super) const STACK_BYTES: usize = 512 * 1024 * 1024;
 
 /// Os parâmetros de um dump.
 pub struct EvalDumpRequest {
@@ -270,7 +277,7 @@ fn explore(dump: &mut Dump, request: &EvalDumpRequest, spec_dir: &Path) {
 }
 
 /// `new FastTool(...)`: a ferramenta, ou o texto `classe TAB código TAB mensagem` do erro.
-fn construct_catching(source: &SpecSource, fp64: Fp64) -> Result<Tool, String> {
+pub(super) fn construct_catching(source: &SpecSource, fp64: Fp64) -> Result<Tool, String> {
     let probe = Dump::new(&source.spec_dir);
     let built = catch_unwind(AssertUnwindSafe(|| construct(source, fp64)));
     match built {

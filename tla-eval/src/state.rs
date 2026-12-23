@@ -77,6 +77,16 @@ impl StateMut {
     }
 
     #[inline]
+    pub fn from_assigned(values: impl ExactSizeIterator<Item = Value>) -> StateMut {
+        let full = full_mask_for(values.len());
+        StateMut {
+            values: values.map(Some).collect::<Arc<[Option<Value>]>>(),
+            assigned_mask: full,
+            full_mask: full,
+        }
+    }
+
+    #[inline]
     pub fn from_opt_values(values: Vec<Option<Value>>) -> StateMut {
         let full = full_mask_for(values.len());
         let assigned = mask_of_opt_slice(&values);
@@ -358,7 +368,7 @@ impl StateFun {
         let mut result = context.clone();
         let mut cur = self;
         while let Some(link) = &cur.0 {
-            result = result.cons(link.node, Obj::Value(link.value.clone()));
+            result.push(link.node, Obj::Value(link.value.clone()));
             cur = &link.next;
         }
         result

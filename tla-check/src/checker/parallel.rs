@@ -6,17 +6,24 @@ use tla_eval::action::Action;
 use crate::store::{AtomicFpShard, OutDegree, RamSlabBudget, SideTable, PARALLEL_FP_SHARDS};
 
 use super::fault::{self, Fault};
+use super::flat_queue::{AbortedItem, FlatBatch, FlatBatchCursor, PoppedItem};
 use super::liveness::{EvalPlan, EvalScratch, Liveness, PreparedLiveStep};
-use super::parallel_expand::expand;
-use super::pool::{
-    flush_worker_lines, CachePadded, Shared, WorkerQueue, BATCH, MAX_USEFUL_THREADS,
-    WORKER_STACK_BYTES,
-};
+use super::parallel_expand::{expand, Checks, FlatCounters, FlatShared, FlatWorker};
+use super::pool::{flush_worker_lines, CachePadded, Shared, BATCH, WORKER_STACK_BYTES};
+use super::worker_queues::{PendingWork, PoppedBatch, WorkerQueues};
 use super::{Checker, Entry};
 
 impl Checker {
+    pub(super) fn live_threads(&self) -> usize {
+        if self.pool > 1 && (self.workers > 1 || self.pool_explicit) {
+            crate::threads::clamp_to(self.pool, self.thread_cap)
+        } else {
+            1
+        }
+    }
+
     pub(super) fn search_parallel(&mut self) {
-        let threads = self.pool.clamp(1, MAX_USEFUL_THREADS);
+        let threads = crate::threads::clamp_to(self.pool, self.thread_cap);
         let fps: Vec<AtomicFpShard> = (0..PARALLEL_FP_SHARDS)
             .map(|_| AtomicFpShard::new())
             .collect();
@@ -29,16 +36,19 @@ impl Checker {
         let queue_len = initial_items.len();
         let slab_budget = RamSlabBudget::shared_from_env();
         let slab_side = SideTable::new();
-        let queues: Vec<WorkerQueue> = (0..threads)
-            .map(|_| WorkerQueue::new(Arc::clone(&slab_budget), Arc::clone(&slab_side)))
-            .collect();
+        let flat_plan = self.flat.take();
+        let queues = match flat_plan.as_ref() {
+            Some(plan) => WorkerQueues::new_flat(threads, plan.layout.slots()),
+            None => WorkerQueues::new_slab(threads, &slab_budget, &slab_side),
+        };
         for (i, mut item) in initial_items.into_iter().enumerate() {
             item.state = Arc::new(item.state.unshared_copy());
-            let wq = &queues[i % threads];
-            let mut q = wq.queue.lock().unwrap_or_else(|e| e.into_inner());
-            q.enqueue(item.into_raw());
-            wq.refresh_state(&q);
+            queues.enqueue_initial(i % threads, item);
         }
+        let flat_counters = Arc::new(FlatCounters::default());
+        let flat_shared = flat_plan
+            .as_ref()
+            .map(|plan| FlatShared::new(plan, Arc::clone(&flat_counters)));
         let live_plan = self.liveness.as_ref().map(Liveness::plan_unshared_copy);
         let liveness = self.liveness.take().map(Mutex::new);
         let shared = Arc::new(Shared {
@@ -54,6 +64,7 @@ impl Checker {
             slab_budget,
             slab_side,
             inflight: CachePadded(AtomicUsize::new(0)),
+            activity: CachePadded(AtomicU64::new(0)),
             waiting: CachePadded(AtomicUsize::new(0)),
             wait_lock: Mutex::new(()),
             available: std::sync::Condvar::new(),
@@ -76,6 +87,7 @@ impl Checker {
             fault: Mutex::new(None),
             stop: AtomicBool::new(false),
             warnings: self.warnings,
+            flat: flat_shared,
         });
         if std::env::var_os("TLARS_LOCK_STATS").is_some() {
             tla_value::spin::reset_contended();
@@ -134,6 +146,13 @@ impl Checker {
             );
         }
         let (fault, periodic_found) = Shared::adopt_into_checker(shared, self, threads);
+        if let Some(mut plan) = flat_plan {
+            plan.report.flat_states += flat_counters.flat.load(Ordering::Relaxed);
+            plan.report.interpreted_states += flat_counters.interpreted.load(Ordering::Relaxed);
+            plan.report.outside_layout += flat_counters.outside.load(Ordering::Relaxed);
+            plan.report.trapped += flat_counters.trapped.load(Ordering::Relaxed);
+            self.flat = Some(plan);
+        }
         self.publish();
         if let Some(fault) = fault {
             fault::replay(self, fault);
@@ -190,6 +209,10 @@ fn worker(
     let mut live_scratch = EvalScratch::default();
     let mut live_multiplier = 1usize;
     let mut local = OutDegree::new();
+    let mut flat = shared
+        .flat
+        .as_ref()
+        .map(|template| FlatWorker::new(template, invariants.len()));
     'search: loop {
         if shared.stop.load(Ordering::Acquire) {
             break;
@@ -205,22 +228,28 @@ fn worker(
         if batch.is_empty() {
             break;
         }
-        let mut rest = batch.into_iter();
-        let mut local_pending = Vec::new();
+        let mut rest = BatchIter::from_batch(batch);
+        let mut local_pending = match flat.as_ref() {
+            Some(w) => PendingWork::new_flat(w.width()),
+            None => PendingWork::new_entries(),
+        };
         let mut local_live_steps: Vec<PreparedLiveStep> = Vec::new();
         let mut done_since_commit = 0usize;
         let mut generated_since_commit = 0u64;
-        while let Some(entry) = rest.next() {
+        while let Some(item) = rest.next_item(flat.as_mut()) {
             let live_ctx = live_plan
                 .as_ref()
                 .map(|plan| (plan, &mut live_scratch, &mut live_multiplier));
             let (pending, added, drop_last_pending, aborted, live_step) = expand(
                 shared,
                 &tool,
-                &invariants,
-                &implied_actions,
-                entry,
+                Checks {
+                    invariants: &invariants,
+                    implied_actions: &implied_actions,
+                },
+                item,
                 &mut local,
+                flat.as_mut(),
                 live_ctx,
             );
             done_since_commit += 1;
@@ -237,14 +266,13 @@ fn worker(
                     shared.fail(Fault::Limit);
                 }
                 let is_pause = Shared::is_pause_stop(pause_req);
-                let mut leftover: Vec<Entry> = Vec::new();
-                if is_pause {
-                    if let Some(unexpanded) = aborted {
-                        done_since_commit -= 1;
-                        leftover.push(unexpanded);
-                    }
+                if is_pause && aborted.is_some() {
+                    done_since_commit -= 1;
                 }
-                leftover.extend(rest);
+                let leftover = rest.into_leftover(
+                    if is_pause { aborted } else { None },
+                    flat.as_ref().map(FlatWorker::width),
+                );
                 let extra_done = if is_pause { 0 } else { leftover.len() };
                 shared.commit_batch(
                     worker_id,
@@ -268,13 +296,13 @@ fn worker(
                     worker_id,
                     local_pending,
                     local_live_steps,
-                    done_since_commit + rest.len(),
+                    done_since_commit + rest.remaining(),
                     generated_since_commit,
                     drop_last_pending,
                 );
                 break 'search;
             }
-            let remaining = rest.len();
+            let remaining = rest.remaining();
             if remaining == 0
                 || drop_last_pending
                 || local_pending.len() >= BATCH
@@ -283,9 +311,10 @@ fn worker(
                     && (shared.waiting.load(Ordering::Relaxed) > 0
                         || shared.queue_len.load(Ordering::Relaxed) < 256))
             {
+                let flushed = local_pending.take_empty();
                 shared.commit_batch(
                     worker_id,
-                    std::mem::take(&mut local_pending),
+                    flushed,
                     std::mem::take(&mut local_live_steps),
                     done_since_commit,
                     generated_since_commit,
@@ -296,5 +325,64 @@ fn worker(
             }
         }
     }
+    if let Some(worker) = flat.as_ref() {
+        worker.flush();
+    }
     shared.finish_worker(&local, sender);
+}
+
+enum BatchIter {
+    Entries(std::vec::IntoIter<Entry>),
+    Flat(FlatBatchCursor),
+}
+
+impl BatchIter {
+    fn from_batch(batch: PoppedBatch) -> BatchIter {
+        match batch {
+            PoppedBatch::Entries(items) => BatchIter::Entries(items.into_iter()),
+            PoppedBatch::Flat(batch) => BatchIter::Flat(batch.into_cursor()),
+        }
+    }
+
+    #[inline]
+    fn remaining(&self) -> usize {
+        match self {
+            BatchIter::Entries(iter) => iter.len(),
+            BatchIter::Flat(cursor) => cursor.remaining(),
+        }
+    }
+
+    #[inline]
+    fn next_item(&mut self, flat: Option<&mut FlatWorker>) -> Option<PoppedItem> {
+        match self {
+            BatchIter::Entries(iter) => iter.next().map(PoppedItem::State),
+            BatchIter::Flat(cursor) => {
+                let worker = flat.expect("a flat batch needs a flat worker");
+                cursor.next_into(worker.row_buf())
+            }
+        }
+    }
+
+    fn into_leftover(self, aborted: Option<AbortedItem>, width: Option<usize>) -> PendingWork {
+        match self {
+            BatchIter::Entries(iter) => {
+                let mut out = PendingWork::new_entries();
+                if let Some(item) = aborted {
+                    out.push_aborted(item);
+                }
+                for entry in iter {
+                    out.push_state(entry);
+                }
+                out
+            }
+            BatchIter::Flat(cursor) => {
+                let mut batch = FlatBatch::new(width.expect("a flat batch needs width"));
+                if let Some(item) = aborted {
+                    batch.push_aborted(item);
+                }
+                batch.extend_from(cursor.into_remaining());
+                PendingWork::Flat(batch)
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "tla-check"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 publish = false
 description = "A busca em largura do TLC para o tla-rs: fila, conjunto de impressões digitais, traço, paradas por erro e o resultado da busca"
@@ -12,6 +12,8 @@ tla-msg = { path = "../tla-msg" }
 tla-value = { path = "../tla-value" }
 tla-sema = { path = "../tla-sema" }
 tla-eval = { path = "../tla-eval" }
+tla-flat = { path = "../tla-flat" }
+tla-layout = { path = "../tla-layout" }
 
 [features]
 ir-stats = ["tla-eval/ir-stats"]

@@ -62,7 +62,7 @@ Place every Wave 1 feature in new cohesive submodules.
 1. Recognize level `<= 1` state preconditions implicating `[][A]_v` (`P => [][A]_v`) when `--tlcrs-ext` is active.
 2. Evaluate `P` on each initial state; enforce `[][A]_v` along transitions reachable from initial states satisfying `P`.
 3. Lower `<><<A>>_v` to a `2`-state reachability automaton tracking whether `<<A>>_v` has fired on each path.
-4. Reject with a concrete lasso counterexample when a fair path never fires `<<A>>_v`.
+4. Reject with a concrete lasso counterexample when a fair path does not fire `<<A>>_v`.
 5. Keep classic `pem.rs` classification unchanged when `--tlcrs-ext` is off.
 
 ## 4. Independent Verification Oracles (No TLC Dependency)

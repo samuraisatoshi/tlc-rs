@@ -187,3 +187,99 @@ fn next_expr_without_action_stays_temporal_and_from_term_with_ext_works() {
     assert_eq!(model.always_action, vec![0]);
     assert_eq!(model.even_action, vec![1]);
 }
+
+#[test]
+fn eight_even_actions_run_without_shift_overflow() {
+    let eight = LiveExpr::Conj(
+        (1..=8)
+            .map(|i| LiveExpr::Even(Box::new(action(i))))
+            .collect(),
+    );
+    let solutions = process_liveness_with_ext(&eight, true).expect("eight evens");
+    let worker = LiveWorker::new(solutions.clone());
+
+    let mut all_fire = CompactBehaviorGraph::from_solutions(&solutions, false);
+    all_fire.add_init(10, &[CheckBits::empty()]);
+    all_fire.record_step(CompactStep {
+        current_fp: 10,
+        state_bits: &[CheckBits::empty()],
+        target_fps: &[10],
+        per_solution_actions: &[vec![bits(&[true; 8])]],
+        per_solution_consistent: &[Vec::new()],
+        generation: &[],
+        has_dup_fp: false,
+    });
+    assert!(worker.check_compact_solution(0, &all_fire, true).is_some());
+
+    let mut seven_fire = CompactBehaviorGraph::from_solutions(&solutions, false);
+    seven_fire.add_init(10, &[CheckBits::empty()]);
+    seven_fire.record_step(CompactStep {
+        current_fp: 10,
+        state_bits: &[CheckBits::empty()],
+        target_fps: &[10],
+        per_solution_actions: &[vec![bits(&[
+            true, true, true, true, true, true, true, false,
+        ])]],
+        per_solution_consistent: &[Vec::new()],
+        generation: &[],
+        has_dup_fp: false,
+    });
+    assert_eq!(worker.check_compact_solution(0, &seven_fire, true), None);
+}
+
+#[test]
+fn be_graph_tableau_preserves_parallel_edges_with_distinct_action_bits() {
+    let formula = LiveExpr::Conj(vec![
+        LiveExpr::Even(Box::new(state(1))),
+        LiveExpr::All(Box::new(action(2))),
+    ]);
+    let solutions = process_liveness_with_ext(&formula, true).expect("tableau ext");
+    let tab_len = solutions[0].tableau().expect("tableau").len();
+    let cons = vec![true; tab_len];
+    let worker = LiveWorker::new(solutions);
+
+    let mut be = BEGraph::new();
+    let n0 = be.find_or_add(10, -1);
+    be.add_init_node(n0);
+    be.node_mut(n0).set_checks(&[true]);
+    be.node_mut(n0)
+        .add_instance(10, -1, vec![false], cons.clone());
+    be.node_mut(n0).add_instance(10, -1, vec![true], cons);
+    be.set_done(n0);
+    assert!(worker.check(&be).is_some());
+}
+
+#[test]
+fn compact_tableau_dead_end_has_no_phantom_self_loop() {
+    let formula = LiveExpr::Conj(vec![
+        LiveExpr::Even(Box::new(state(1))),
+        LiveExpr::Even(Box::new(action(2))),
+    ]);
+    let solutions = process_liveness_with_ext(&formula, true).expect("tableau ext");
+    let tab_len = solutions[0].tableau().expect("tableau").len();
+    let cons = bits(&vec![true; tab_len]);
+    let worker = LiveWorker::new(solutions.clone());
+
+    let mut compact = CompactBehaviorGraph::from_solutions(&solutions, false);
+    compact.add_init(10, &[bits(&[false])]);
+    compact.add_init(20, &[bits(&[true])]);
+    compact.record_step(CompactStep {
+        current_fp: 20,
+        state_bits: &[bits(&[true])],
+        target_fps: &[],
+        per_solution_actions: &[Vec::new()],
+        per_solution_consistent: &[Vec::new()],
+        generation: &[],
+        has_dup_fp: false,
+    });
+    compact.record_step(CompactStep {
+        current_fp: 10,
+        state_bits: &[bits(&[false])],
+        target_fps: &[20],
+        per_solution_actions: &[vec![bits(&[true])]],
+        per_solution_consistent: &[vec![cons]],
+        generation: &[0],
+        has_dup_fp: false,
+    });
+    assert_eq!(worker.check_compact_solution(0, &compact, true), None);
+}

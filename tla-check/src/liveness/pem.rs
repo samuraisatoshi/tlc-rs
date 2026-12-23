@@ -119,6 +119,12 @@ impl PossibleErrorModel {
                 Classification::Temporal(_) => {}
             }
         }
+        if model.even_action.len() > MAX_EVEN_ACTIONS {
+            return Err(ValueError::fail_params(
+                ec::TLC_LIVE_WRONG_FORMULA_FORMAT,
+                &[],
+            ));
+        }
         Ok(model)
     }
 
@@ -282,5 +288,19 @@ mod tests {
 /\\ []<><action 3>
 "
         );
+    }
+
+    #[test]
+    fn from_term_with_ext_rejects_more_than_max_even_actions() {
+        let items = (1..=9)
+            .map(|id| LiveExpr::Even(Box::new(action(id))))
+            .collect();
+        let term = TBPar::from_items(items);
+        let mut state_bin = Vec::new();
+        let mut action_bin = Vec::new();
+        let err =
+            PossibleErrorModel::from_term_with_ext(&term, &mut state_bin, &mut action_bin, true)
+                .unwrap_err();
+        assert_eq!(err.code, ec::TLC_LIVE_WRONG_FORMULA_FORMAT);
     }
 }

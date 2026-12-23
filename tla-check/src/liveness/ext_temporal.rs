@@ -30,7 +30,7 @@ impl<'a, V: ProductView> ExtProductView<'a, V> {
         let full_mask = if even_count == 0 {
             0
         } else {
-            (1u8 << even_count) - 1
+            ((1u16 << even_count) - 1) as u8
         };
         let always_mask = CheckMask::from_indices(&pem.always_action);
         let has_always = !pem.always_action.is_empty();

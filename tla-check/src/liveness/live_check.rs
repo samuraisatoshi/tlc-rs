@@ -7,7 +7,7 @@ use super::bt_graph::{from_behavior, product, BTGraph};
 use super::compact_check::check_compact_solution;
 use super::compact_graph::CompactBehaviorGraph;
 use super::ext_temporal::check_ext_pem;
-use super::ext_views::{BEGraphView, BTGraphView};
+use super::ext_views::{build_ext_be_product, BEGraphView};
 use super::pem::PossibleErrorModel;
 use super::solution::OrderOfSolution;
 use super::tb_graph::TBGraph;
@@ -81,11 +81,11 @@ impl LiveWorker {
         };
         for pem in solution.pems() {
             if !pem.always_action.is_empty() || !pem.even_action.is_empty() {
-                let found = if solution.tableau().is_none() {
-                    let view = BEGraphView::new(behavior);
+                let found = if let Some(tableau) = solution.tableau() {
+                    let view = build_ext_be_product(behavior, tableau, solution.state_bin());
                     check_ext_pem(index, solution, &view, pem, final_check)
                 } else {
-                    let view = BTGraphView::new(&graph, behavior);
+                    let view = BEGraphView::new(behavior);
                     check_ext_pem(index, solution, &view, pem, final_check)
                 };
                 if let Some(cex) = found {

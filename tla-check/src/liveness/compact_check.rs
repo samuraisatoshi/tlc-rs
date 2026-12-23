@@ -25,14 +25,23 @@ pub(crate) fn check_compact_solution(
         .iter()
         .any(|pem| !pem.always_action.is_empty() || !pem.even_action.is_empty());
     if let Some(tableau) = solution.tableau() {
-        let product = build_compact_product(behavior, index, tableau, solution.state_bin());
-        let view = CompactProductView::new(behavior, index, &product);
-        if has_ext && behavior.has_dup_edges() {
+        if has_ext {
             let ext_product =
                 build_ext_compact_product(behavior, index, tableau, solution.state_bin());
             let ext_view = CompactProductView::new(behavior, index, &ext_product);
+            let has_classic = solution
+                .pems()
+                .iter()
+                .any(|pem| pem.always_action.is_empty() && pem.even_action.is_empty());
+            if !has_classic {
+                return check_view_pems(index, solution, &ext_view, final_check);
+            }
+            let product = build_compact_product(behavior, index, tableau, solution.state_bin());
+            let view = CompactProductView::new(behavior, index, &product);
             return check_view_pems_with_ext(index, solution, &view, Some(&ext_view), final_check);
         }
+        let product = build_compact_product(behavior, index, tableau, solution.state_bin());
+        let view = CompactProductView::new(behavior, index, &product);
         return check_view_pems(index, solution, &view, final_check);
     }
     if behavior.has_dup_edges() {

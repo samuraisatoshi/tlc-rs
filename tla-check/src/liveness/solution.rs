@@ -4,7 +4,7 @@
 
 use tla_value::VResult;
 
-use super::pem::{add_to_bin, classify_expr, Classification, PossibleErrorModel};
+use super::pem::{add_to_bin, classify_expr_with_ext, Classification, PossibleErrorModel};
 use super::tb_graph::TBGraph;
 use super::LiveExpr;
 
@@ -59,15 +59,19 @@ struct Classified {
     ea_action: Vec<LiveExpr>,
     ae_state: Vec<LiveExpr>,
     ae_action: Vec<LiveExpr>,
+    always_action: Vec<LiveExpr>,
+    even_action: Vec<LiveExpr>,
     tfs: Vec<LiveExpr>,
 }
 
 impl Classified {
-    fn push(&mut self, expr: &LiveExpr) -> VResult<()> {
-        match classify_expr(expr)? {
+    fn push(&mut self, expr: &LiveExpr, ext_mode: bool) -> VResult<()> {
+        match classify_expr_with_ext(expr, ext_mode)? {
             Classification::EAAction(inner) => self.ea_action.push(inner),
             Classification::AEState(inner) => self.ae_state.push(inner),
             Classification::AEAction(inner) => self.ae_action.push(inner),
+            Classification::AlwaysAction(inner) => self.always_action.push(inner),
+            Classification::EvenAction(inner) => self.even_action.push(inner),
             Classification::Temporal(inner) => self.tfs.push(inner),
         }
         Ok(())
@@ -85,6 +89,13 @@ impl Classified {
 /// `processLiveness`: recebe a conjunção `parseLiveness` (fairness ∧ ¬checagens),
 /// simplifica em DNF, classifica cada disjunto e agrupa pelo tableau.
 pub fn process_liveness(temporal: &LiveExpr) -> VResult<Vec<OrderOfSolution>> {
+    process_liveness_with_ext(temporal, false)
+}
+
+pub fn process_liveness_with_ext(
+    temporal: &LiveExpr,
+    ext_mode: bool,
+) -> VResult<Vec<OrderOfSolution>> {
     // `lexpr.tagExpr(1)` antes da DNF: os clones passam a carregar a identidade da ocorrência.
     let mut tagged = temporal.clone();
     let mut next_tag = 1;
@@ -104,10 +115,10 @@ pub fn process_liveness(temporal: &LiveExpr) -> VResult<Vec<OrderOfSolution>> {
         match &flat {
             LiveExpr::Conj(parts) => {
                 for part in parts {
-                    classified.push(part)?;
+                    classified.push(part, ext_mode)?;
                 }
             }
-            other => classified.push(other)?,
+            other => classified.push(other, ext_mode)?,
         }
         let tf = classified.tf();
         match groups.iter_mut().find(|(candidate, _)| *candidate == tf) {
@@ -146,10 +157,22 @@ fn build_solution((tf, classified): (Option<LiveExpr>, Vec<Classified>)) -> Orde
                 .iter()
                 .map(|expr| add_to_bin(expr, &mut check_action))
                 .collect();
+            let always_action = item
+                .always_action
+                .iter()
+                .map(|expr| add_to_bin(expr, &mut check_action))
+                .collect();
+            let even_action = item
+                .even_action
+                .iter()
+                .map(|expr| add_to_bin(expr, &mut check_action))
+                .collect();
             PossibleErrorModel {
                 ea_action,
                 ae_state,
                 ae_action,
+                always_action,
+                even_action,
             }
         })
         .collect();

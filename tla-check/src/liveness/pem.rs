@@ -16,17 +16,26 @@ pub enum Classification {
     EAAction(LiveExpr),
     AEState(LiveExpr),
     AEAction(LiveExpr),
+    AlwaysAction(LiveExpr),
+    EvenAction(LiveExpr),
     Temporal(LiveExpr),
 }
 
 /// `classifyExpr`: reconhece apenas os dois padrões especiais antes do erro de ações.
 pub fn classify_expr(expr: &LiveExpr) -> VResult<Classification> {
+    classify_expr_with_ext(expr, false)
+}
+
+pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classification> {
     match expr {
         LiveExpr::Even(body) => {
             if let LiveExpr::All(inner) = body.as_ref() {
                 if inner.level() < 3 {
                     return Ok(Classification::EAAction(inner.as_ref().clone()));
                 }
+            }
+            if ext_mode && body.level() == 2 {
+                return Ok(Classification::EvenAction(body.as_ref().clone()));
             }
         }
         LiveExpr::All(body) => {
@@ -38,6 +47,9 @@ pub fn classify_expr(expr: &LiveExpr) -> VResult<Classification> {
                 if level == 2 {
                     return Ok(Classification::AEAction(inner.as_ref().clone()));
                 }
+            }
+            if ext_mode && body.level() == 2 {
+                return Ok(Classification::AlwaysAction(body.as_ref().clone()));
             }
         }
         _ => {}
@@ -56,11 +68,17 @@ pub struct PossibleErrorModel {
     pub ea_action: Vec<usize>,
     pub ae_state: Vec<usize>,
     pub ae_action: Vec<usize>,
+    pub always_action: Vec<usize>,
+    pub even_action: Vec<usize>,
 }
 
 impl PossibleErrorModel {
     pub fn is_empty(&self) -> bool {
-        self.ea_action.is_empty() && self.ae_state.is_empty() && self.ae_action.is_empty()
+        self.ea_action.is_empty()
+            && self.ae_state.is_empty()
+            && self.ae_action.is_empty()
+            && self.always_action.is_empty()
+            && self.even_action.is_empty()
     }
 
     /// Percorre o termo na ordem e reutiliza as fórmulas iguais já presentes nos bins.
@@ -80,6 +98,12 @@ impl PossibleErrorModel {
                 }
                 Classification::AEAction(expr) => {
                     model.ae_action.push(add_to_bin(&expr, action_bin));
+                }
+                Classification::AlwaysAction(expr) => {
+                    model.always_action.push(add_to_bin(&expr, action_bin));
+                }
+                Classification::EvenAction(expr) => {
+                    model.even_action.push(add_to_bin(&expr, action_bin));
                 }
                 Classification::Temporal(_) => {}
             }
@@ -126,6 +150,12 @@ impl fmt::Display for PossibleErrorModelDisplay<'_> {
         }
         for &index in &self.model.ae_action {
             writeln!(out, "/\\ []<>{}", self.check_action[index])?;
+        }
+        for &index in &self.model.always_action {
+            writeln!(out, "/\\ []{}", self.check_action[index])?;
+        }
+        for &index in &self.model.even_action {
+            writeln!(out, "/\\ <>{}", self.check_action[index])?;
         }
         Ok(())
     }

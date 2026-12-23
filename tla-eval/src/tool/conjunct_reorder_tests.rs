@@ -84,10 +84,7 @@ fn impure_names_include_random_family() {
 #[test]
 fn schedule_does_not_hoist_def_over_earlier_may_def() {
     let items = vec![deps_may(&[], &[2], &[]), deps(&[1], &[2]), deps(&[2], &[])];
-    assert_eq!(
-        schedule_def_use(&items, &HashSet::new()),
-        Some(vec![0, 2, 1])
-    );
+    assert_eq!(schedule_def_use(&items, &HashSet::new()), None);
     let blocked = vec![deps_may(&[], &[2], &[9]), deps(&[2], &[])];
     assert_eq!(schedule_def_use(&blocked, &HashSet::new()), None);
     let disj_may = vec![deps_may(&[], &[2], &[9]), deps(&[2], &[]), deps(&[9], &[])];

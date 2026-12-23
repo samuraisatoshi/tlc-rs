@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use tla_sema::graph::{Data, Nid};
 
@@ -89,8 +89,41 @@ impl ToolInner {
             item.has_guard = self.has_short_circuit_guard(node, c, 0);
             deps.push(item);
         }
+        if cutoff && self.has_enabled_tok_collision(initial_bound, &deps) {
+            return None;
+        }
         let order = schedule_def_use(&deps, initial_bound)?;
         Some(order.into_iter().map(|idx| flat[idx]).collect())
+    }
+
+    fn has_enabled_tok_collision(
+        &self,
+        initial_bound: &HashSet<Nid>,
+        deps: &[ConjunctDeps],
+    ) -> bool {
+        let mut seen: HashMap<_, Nid> = HashMap::new();
+        for &nid in initial_bound {
+            if let Some(&prev) = seen.get(&self.name_tok(nid)) {
+                if prev != nid {
+                    return true;
+                }
+            } else {
+                seen.insert(self.name_tok(nid), nid);
+            }
+        }
+        for dep in deps {
+            for &nid in dep.defs.iter().chain(&dep.may_defs).chain(&dep.uses) {
+                let tok = self.name_tok(nid);
+                if let Some(&prev) = seen.get(&tok) {
+                    if prev != nid {
+                        return true;
+                    }
+                } else {
+                    seen.insert(tok, nid);
+                }
+            }
+        }
+        false
     }
 
     fn conj_opcode(&self, node: Nid, c: &Context, cutoff: bool) -> i32 {
@@ -158,6 +191,7 @@ pub(super) fn schedule_def_use(
     }
     let mut scheduled = vec![false; n];
     let mut bound = initial_bound.clone();
+    let mut may_bound = initial_bound.clone();
     let mut order = Vec::with_capacity(n);
     while order.len() < n {
         let first = (0..n).find(|&i| !scheduled[i]);
@@ -169,7 +203,12 @@ pub(super) fn schedule_def_use(
             let earlier_unscheduled = (0..j).any(|i| !scheduled[i]);
             if earlier_unscheduled {
                 let skipped_guard = (0..j).any(|i| !scheduled[i] && deps[i].has_guard);
-                if deps[j].defs.is_empty() || (skipped_guard && deps[j].has_partial) {
+                let rebinds_may_bound = deps[j].defs.iter().any(|v| may_bound.contains(v))
+                    || deps[j].may_defs.iter().any(|v| may_bound.contains(v));
+                if deps[j].defs.is_empty()
+                    || rebinds_may_bound
+                    || (skipped_guard && deps[j].has_partial)
+                {
                     return false;
                 }
                 if let Some(ref need) = needed {
@@ -191,6 +230,7 @@ pub(super) fn schedule_def_use(
                 scheduled[i] = true;
                 order.push(i);
                 bound.extend(deps[i].defs.iter().copied());
+                may_bound.extend(deps[i].may_defs.iter().copied());
             }
             None => {
                 for (i, &done) in scheduled.iter().enumerate() {

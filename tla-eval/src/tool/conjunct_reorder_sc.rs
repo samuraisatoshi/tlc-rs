@@ -11,7 +11,7 @@ use crate::opcode::{
     OPCODE_CAP, OPCODE_CP, OPCODE_CUP, OPCODE_DOMAIN, OPCODE_EQ, OPCODE_EQUIV, OPCODE_FA,
     OPCODE_IN, OPCODE_LNOT, OPCODE_NEG, OPCODE_NOP, OPCODE_NOTEQ, OPCODE_NOTIN, OPCODE_PAIR,
     OPCODE_PRIME, OPCODE_RC, OPCODE_SE, OPCODE_SETDIFF, OPCODE_SOF, OPCODE_SOR, OPCODE_SUBSET,
-    OPCODE_SUBSETEQ, OPCODE_TUP, OPCODE_UNCHANGED, OPCODE_UNION,
+    OPCODE_SUBSETEQ, OPCODE_TUP, OPCODE_UNION,
 };
 use crate::tool::conjunct_reorder::MAX_WALK_DEPTH;
 use crate::tool::ToolInner;
@@ -36,40 +36,16 @@ impl ToolInner {
         match &self.sema.node(node).data {
             Data::Numeral(_) | Data::Str { .. } => false,
             Data::Label(label) => self.scan_short_circuit_guard(label.body, c, depth + 1, visited),
-            Data::LetIn(let_in) => {
-                for &def in &let_in.op_defs {
-                    if self.sema.kind(def) == USER_DEFINED_OP_KIND {
-                        let body = self.sema.op_def(def).body;
-                        if body != Nid::NULL && visited.insert(body) {
-                            let found = self.scan_short_circuit_guard(body, c, depth + 1, visited);
-                            visited.remove(&body);
-                            if found {
-                                return true;
-                            }
-                        }
-                    }
-                }
-                self.scan_short_circuit_guard(let_in.body, c, depth + 1, visited)
-            }
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                let mut con1 = c.clone();
-                for sub in &subst.substs {
-                    if self.scan_short_circuit_guard(sub.expr, c, depth + 1, visited) {
-                        return true;
-                    }
-                    con1.push(sub.op, self.get_val(sub.expr, c, false));
-                }
-                self.scan_short_circuit_guard(subst.body, &con1, depth + 1, visited)
-            }
+            Data::LetIn(_) | Data::SubstIn(_) | Data::ApSubstIn(_) => true,
             Data::OpAppl(appl) => {
                 if !appl.ranges.is_empty() {
                     return true;
                 }
                 let code = self.resolved_opcode(appl.operator, c, false);
                 match code {
-                    OPCODE_NOP | OPCODE_PRIME | OPCODE_UNCHANGED | OPCODE_LNOT | OPCODE_EQ
-                    | OPCODE_NOTEQ | OPCODE_EQUIV | OPCODE_IN | OPCODE_NOTIN | OPCODE_SUBSETEQ
-                    | OPCODE_SE | OPCODE_TUP | OPCODE_RC | OPCODE_PAIR | OPCODE_CP | OPCODE_CUP
+                    OPCODE_NOP | OPCODE_PRIME | OPCODE_LNOT | OPCODE_EQ | OPCODE_NOTEQ
+                    | OPCODE_EQUIV | OPCODE_IN | OPCODE_NOTIN | OPCODE_SUBSETEQ | OPCODE_SE
+                    | OPCODE_TUP | OPCODE_RC | OPCODE_PAIR | OPCODE_CP | OPCODE_CUP
                     | OPCODE_CAP | OPCODE_SETDIFF | OPCODE_SUBSET | OPCODE_UNION | OPCODE_SOF
                     | OPCODE_SOR | OPCODE_FA | OPCODE_DOMAIN | OPCODE_NEG => appl
                         .operands
@@ -89,29 +65,8 @@ impl ToolInner {
                                     !appl.operands.is_empty()
                                 }
                                 USER_DEFINED_OP_KIND => {
-                                    let arity = self.sema.arity(def);
-                                    if arity >= 0 && appl.operands.len() == arity as usize {
+                                    if self.sema.arity(def) == 0 && appl.operands.is_empty() {
                                         let body = self.op_body(def);
-                                        if body != Nid::NULL && visited.insert(body) {
-                                            let c1 = if appl.operands.is_empty() {
-                                                c.clone()
-                                            } else {
-                                                self.get_op_context(def, &appl.operands, c, true)
-                                            };
-                                            let found = self.scan_short_circuit_guard(
-                                                body,
-                                                &c1,
-                                                depth + 1,
-                                                visited,
-                                            );
-                                            visited.remove(&body);
-                                            return found;
-                                        }
-                                    }
-                                    true
-                                }
-                                _ => {
-                                    if let Some(body) = self.thm_body(def) {
                                         if body != Nid::NULL && visited.insert(body) {
                                             let found = self.scan_short_circuit_guard(
                                                 body,
@@ -125,6 +80,7 @@ impl ToolInner {
                                     }
                                     true
                                 }
+                                _ => true,
                             },
                             Obj::Value(val) => {
                                 if let Some(method) = MethodValue::of(&val) {
@@ -394,7 +350,6 @@ fn is_strict_first_order_method(sig: &str) -> bool {
             | "Sequences.Append"
             | "Sequences.Concat"
             | "Sequences.SubSeq"
-            | "Sequences.Insert"
             | "Sequences.Head"
     )
 }

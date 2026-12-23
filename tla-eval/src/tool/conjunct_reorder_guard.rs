@@ -62,7 +62,7 @@ impl ToolInner {
                 return self.union_arg_kind(args[0], c, depth + 1);
             }
             OPCODE_SOF if args.len() == 2 => {
-                return combine_all_finite([
+                return combine_product_finite([
                     self.domain_kind(args[0], c, depth + 1),
                     self.domain_kind(args[1], c, depth + 1),
                 ]);
@@ -89,30 +89,51 @@ impl ToolInner {
                     }
                     kinds.push(self.domain_kind(pa[1], c, depth + 1));
                 }
-                return combine_all_finite(kinds);
+                return combine_product_finite(kinds);
             }
-            OPCODE_CP | OPCODE_CUP => {
+            OPCODE_CP => {
+                let kinds = args
+                    .iter()
+                    .map(|&n| self.domain_kind(n, c, depth + 1))
+                    .collect::<Vec<_>>();
+                return combine_product_finite(kinds);
+            }
+            OPCODE_CUP => {
                 let kinds = args
                     .iter()
                     .map(|&n| self.domain_kind(n, c, depth + 1))
                     .collect::<Vec<_>>();
                 return combine_all_finite(kinds);
             }
-            OPCODE_SSO | OPCODE_SOA => {
+            OPCODE_SSO => {
+                if appl.ranges.len() == 1 {
+                    return self.domain_kind(appl.ranges[0], c, depth + 1);
+                }
                 let kinds = appl
                     .ranges
                     .iter()
                     .map(|&r| self.domain_kind(r, c, depth + 1))
                     .collect::<Vec<_>>();
-                return combine_all_finite(kinds);
+                return combine_product_finite(kinds);
+            }
+            OPCODE_SOA => {
+                let kinds = appl
+                    .ranges
+                    .iter()
+                    .map(|&r| self.domain_kind(r, c, depth + 1))
+                    .collect::<Vec<_>>();
+                return combine_product_finite(kinds);
             }
             OPCODE_ITE if args.len() == 3 => {
-                return combine_all_finite([
+                return combine_branches([
                     self.domain_kind(args[1], c, depth + 1),
                     self.domain_kind(args[2], c, depth + 1),
                 ]);
             }
             OPCODE_CASE => {
+                if args.is_empty() {
+                    return DomKind::Unknown;
+                }
                 let mut kinds = Vec::with_capacity(args.len());
                 for &p in args {
                     if !matches!(self.sema.node(p).data, Data::OpAppl(_)) {
@@ -124,7 +145,7 @@ impl ToolInner {
                     }
                     kinds.push(self.domain_kind(pa[1], c, depth + 1));
                 }
-                return combine_all_finite(kinds);
+                return combine_branches(kinds);
             }
             _ => {}
         }
@@ -255,17 +276,17 @@ impl ToolInner {
                 self.value_domain_kind(&u.set1, depth + 1),
                 self.value_domain_kind(&u.set2, depth + 1),
             ),
-            Value::SetOfFcns(f) => combine_all_finite([
+            Value::SetOfFcns(f) => combine_product_finite([
                 self.value_domain_kind(&f.domain, depth + 1),
                 self.value_domain_kind(&f.range, depth + 1),
             ]),
-            Value::SetOfRcds(r) => combine_all_finite(
+            Value::SetOfRcds(r) => combine_product_finite(
                 r.values
                     .iter()
                     .map(|v| self.value_domain_kind(v, depth + 1)),
             ),
             Value::SetOfTuples(t) => {
-                combine_all_finite(t.sets.iter().map(|v| self.value_domain_kind(v, depth + 1)))
+                combine_product_finite(t.sets.iter().map(|v| self.value_domain_kind(v, depth + 1)))
             }
             Value::Union(u) => self.union_value_kind(&u.set, depth + 1),
             Value::Ext(_) => {
@@ -311,13 +332,17 @@ impl ToolInner {
                 if self.has_op_ref_side_effect(op, &appl.operands, c, depth, visited) {
                     return true;
                 }
-                appl.ranges
+                if appl
+                    .ranges
                     .iter()
                     .any(|&r| self.has_observable_side_effect(r, c, depth + 1, visited))
-                    || appl
-                        .operands
-                        .iter()
-                        .any(|&arg| self.has_observable_side_effect(arg, c, depth + 1, visited))
+                {
+                    return true;
+                }
+                let body_c = self.without_bound_symbols(appl, c);
+                appl.operands
+                    .iter()
+                    .any(|&arg| self.has_observable_side_effect(arg, &body_c, depth + 1, visited))
             }
             Data::LetIn(let_in) => {
                 for &def in &let_in.op_defs {
@@ -387,6 +412,64 @@ impl ToolInner {
                 false
             }
         }
+    }
+    pub(super) fn without_bound_symbols(
+        &self,
+        appl: &tla_sema::graph::OpAppl,
+        c: &Context,
+    ) -> Context {
+        if appl.bounded_bound_symbols.is_none() && appl.unbounded_bound_symbols.is_none() {
+            return c.clone();
+        }
+        let mut exclude = HashSet::new();
+        if let Some(groups) = &appl.bounded_bound_symbols {
+            for group in groups {
+                exclude.extend(group.iter().copied());
+            }
+        }
+        if let Some(syms) = &appl.unbounded_bound_symbols {
+            exclude.extend(syms.iter().copied());
+        }
+        c.without(&exclude)
+    }
+}
+
+fn combine_branches(iter: impl IntoIterator<Item = DomKind>) -> DomKind {
+    let mut saw_fin = false;
+    let mut saw_inf = false;
+    let mut saw_unk = false;
+    for kind in iter {
+        match kind {
+            DomKind::NotSet => return DomKind::NotSet,
+            DomKind::FiniteSet => saw_fin = true,
+            DomKind::InfiniteSet => saw_inf = true,
+            DomKind::Unknown => saw_unk = true,
+        }
+    }
+    if saw_unk || (saw_fin && saw_inf) {
+        DomKind::Unknown
+    } else if saw_inf {
+        DomKind::InfiniteSet
+    } else if saw_fin {
+        DomKind::FiniteSet
+    } else {
+        DomKind::Unknown
+    }
+}
+
+fn combine_product_finite(iter: impl IntoIterator<Item = DomKind>) -> DomKind {
+    let mut saw_non_finite = false;
+    for kind in iter {
+        match kind {
+            DomKind::NotSet => return DomKind::NotSet,
+            DomKind::InfiniteSet | DomKind::Unknown => saw_non_finite = true,
+            DomKind::FiniteSet => {}
+        }
+    }
+    if saw_non_finite {
+        DomKind::Unknown
+    } else {
+        DomKind::FiniteSet
     }
 }
 

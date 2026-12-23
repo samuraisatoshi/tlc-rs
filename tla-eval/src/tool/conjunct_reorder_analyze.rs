@@ -149,38 +149,40 @@ impl ToolInner {
                 true
             }
             OPCODE_BE if args.len() == 1 => {
-                for &range in &appl.ranges {
-                    if !self.collect_primed_uses(
-                        range,
-                        c,
-                        cutoff,
-                        false,
-                        depth + 1,
-                        visited,
-                        &mut out.uses,
-                    ) {
-                        return false;
-                    }
+                if !self.collect_range_uses(
+                    &appl.ranges,
+                    c,
+                    cutoff,
+                    depth + 1,
+                    visited,
+                    &mut out.uses,
+                ) {
+                    return false;
                 }
-                self.analyze_action_conjunct(args[0], c, cutoff, depth + 1, visited, out)
+                let body_c = self.without_bound_symbols(appl, c);
+                self.analyze_action_conjunct(args[0], &body_c, cutoff, depth + 1, visited, out)
             }
             OPCODE_BF if args.len() == 1 => {
-                for &range in &appl.ranges {
-                    if !self.collect_primed_uses(
-                        range,
-                        c,
-                        cutoff,
-                        false,
-                        depth + 1,
-                        visited,
-                        &mut out.uses,
-                    ) {
-                        return false;
-                    }
+                if !self.collect_range_uses(
+                    &appl.ranges,
+                    c,
+                    cutoff,
+                    depth + 1,
+                    visited,
+                    &mut out.uses,
+                ) {
+                    return false;
                 }
+                let body_c = self.without_bound_symbols(appl, c);
                 let mut body = ConjunctDeps::default();
-                if !self.analyze_action_conjunct(args[0], c, cutoff, depth + 1, visited, &mut body)
-                {
+                if !self.analyze_action_conjunct(
+                    args[0],
+                    &body_c,
+                    cutoff,
+                    depth + 1,
+                    visited,
+                    &mut body,
+                ) {
                     return false;
                 }
                 out.absorb_branch(body);

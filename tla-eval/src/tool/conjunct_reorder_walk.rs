@@ -27,6 +27,20 @@ impl ToolInner {
         0
     }
 
+    pub(super) fn collect_range_uses(
+        &self,
+        ranges: &[Nid],
+        c: &Context,
+        cutoff: bool,
+        depth: usize,
+        visited: &mut HashSet<Nid>,
+        uses: &mut HashSet<Nid>,
+    ) -> bool {
+        ranges
+            .iter()
+            .all(|&r| self.collect_primed_uses(r, c, cutoff, false, depth, visited, uses))
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn collect_primed_uses(
         &self,
@@ -138,8 +152,17 @@ impl ToolInner {
                         }
                     }
                 }
+                let body_c = self.without_bound_symbols(appl, c);
                 appl.operands.iter().all(|&arg| {
-                    self.collect_primed_uses(arg, c, in_enabled, in_prime, depth + 1, visited, uses)
+                    self.collect_primed_uses(
+                        arg,
+                        &body_c,
+                        in_enabled,
+                        in_prime,
+                        depth + 1,
+                        visited,
+                        uses,
+                    )
                 })
             }
             Data::LetIn(let_in) => {

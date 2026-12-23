@@ -11,6 +11,8 @@ use crate::liveness::tb_par::TBPar;
 
 use super::LiveExpr;
 
+pub(crate) const MAX_EVEN_ACTIONS: usize = 8;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Classification {
     EAAction(LiveExpr),
@@ -34,7 +36,7 @@ pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classi
                     return Ok(Classification::EAAction(inner.as_ref().clone()));
                 }
             }
-            if ext_mode && body.level() == 2 {
+            if ext_mode && body.level() == 2 && body.contain_action() {
                 return Ok(Classification::EvenAction(body.as_ref().clone()));
             }
         }
@@ -48,7 +50,7 @@ pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classi
                     return Ok(Classification::AEAction(inner.as_ref().clone()));
                 }
             }
-            if ext_mode && body.level() == 2 {
+            if ext_mode && body.level() == 2 && body.contain_action() {
                 return Ok(Classification::AlwaysAction(body.as_ref().clone()));
             }
         }
@@ -87,9 +89,18 @@ impl PossibleErrorModel {
         state_bin: &mut Vec<LiveExpr>,
         action_bin: &mut Vec<LiveExpr>,
     ) -> VResult<PossibleErrorModel> {
+        Self::from_term_with_ext(term, state_bin, action_bin, false)
+    }
+
+    pub fn from_term_with_ext(
+        term: &TBPar,
+        state_bin: &mut Vec<LiveExpr>,
+        action_bin: &mut Vec<LiveExpr>,
+        ext_mode: bool,
+    ) -> VResult<PossibleErrorModel> {
         let mut model = PossibleErrorModel::default();
         for index in 0..term.len() {
-            match classify_expr(term.expr_at(index))? {
+            match classify_expr_with_ext(term.expr_at(index), ext_mode)? {
                 Classification::EAAction(expr) => {
                     model.ea_action.push(add_to_bin(&expr, action_bin));
                 }

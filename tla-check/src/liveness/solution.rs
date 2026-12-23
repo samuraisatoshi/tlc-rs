@@ -2,9 +2,12 @@
 //!
 //! Derivado de `Liveness.processLiveness` e `OrderOfSolution`, tag v1.7.4. Licença MIT: NOTICE.
 
-use tla_value::VResult;
+use tla_msg::ec;
+use tla_value::{VResult, ValueError};
 
-use super::pem::{add_to_bin, classify_expr_with_ext, Classification, PossibleErrorModel};
+use super::pem::{
+    add_to_bin, classify_expr_with_ext, Classification, PossibleErrorModel, MAX_EVEN_ACTIONS,
+};
 use super::tb_graph::TBGraph;
 use super::LiveExpr;
 
@@ -126,10 +129,12 @@ pub fn process_liveness_with_ext(
             None => groups.push((tf, vec![classified])),
         }
     }
-    Ok(groups.into_iter().map(build_solution).collect())
+    groups.into_iter().map(build_solution).collect()
 }
 
-fn build_solution((tf, classified): (Option<LiveExpr>, Vec<Classified>)) -> OrderOfSolution {
+fn build_solution(
+    (tf, classified): (Option<LiveExpr>, Vec<Classified>),
+) -> VResult<OrderOfSolution> {
     let mut promises = Vec::new();
     let tableau = tf.map(|expr| {
         let binary = expr.make_binary();
@@ -138,44 +143,47 @@ fn build_solution((tf, classified): (Option<LiveExpr>, Vec<Classified>)) -> Orde
     });
     let mut check_state = Vec::new();
     let mut check_action = Vec::new();
-    let pems = classified
-        .into_iter()
-        .map(|item| {
-            // A ordem é a dos argumentos do construtor do Java (`Liveness.java:534-537`).
-            let ae_action = item
-                .ae_action
-                .iter()
-                .map(|expr| add_to_bin(expr, &mut check_action))
-                .collect();
-            let ae_state = item
-                .ae_state
-                .iter()
-                .map(|expr| add_to_bin(expr, &mut check_state))
-                .collect();
-            let ea_action = item
-                .ea_action
-                .iter()
-                .map(|expr| add_to_bin(expr, &mut check_action))
-                .collect();
-            let always_action = item
-                .always_action
-                .iter()
-                .map(|expr| add_to_bin(expr, &mut check_action))
-                .collect();
-            let even_action = item
-                .even_action
-                .iter()
-                .map(|expr| add_to_bin(expr, &mut check_action))
-                .collect();
-            PossibleErrorModel {
-                ea_action,
-                ae_state,
-                ae_action,
-                always_action,
-                even_action,
-            }
-        })
-        .collect();
+    let mut pems = Vec::with_capacity(classified.len());
+    for item in classified {
+        let ae_action = item
+            .ae_action
+            .iter()
+            .map(|expr| add_to_bin(expr, &mut check_action))
+            .collect();
+        let ae_state = item
+            .ae_state
+            .iter()
+            .map(|expr| add_to_bin(expr, &mut check_state))
+            .collect();
+        let ea_action = item
+            .ea_action
+            .iter()
+            .map(|expr| add_to_bin(expr, &mut check_action))
+            .collect();
+        let always_action = item
+            .always_action
+            .iter()
+            .map(|expr| add_to_bin(expr, &mut check_action))
+            .collect();
+        let even_action: Vec<usize> = item
+            .even_action
+            .iter()
+            .map(|expr| add_to_bin(expr, &mut check_action))
+            .collect();
+        if even_action.len() > MAX_EVEN_ACTIONS {
+            return Err(ValueError::fail_params(
+                ec::TLC_LIVE_WRONG_FORMULA_FORMAT,
+                &[],
+            ));
+        }
+        pems.push(PossibleErrorModel {
+            ea_action,
+            ae_state,
+            ae_action,
+            always_action,
+            even_action,
+        });
+    }
     let mut state_bin = check_state.clone();
     if let Some(graph) = &tableau {
         for leaf in graph.state_leaves() {
@@ -184,14 +192,14 @@ fn build_solution((tf, classified): (Option<LiveExpr>, Vec<Classified>)) -> Orde
             }
         }
     }
-    OrderOfSolution {
+    Ok(OrderOfSolution {
         tableau,
         promises,
         pems,
         check_state,
         check_action,
         state_bin,
-    }
+    })
 }
 
 #[cfg(test)]

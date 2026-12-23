@@ -7,6 +7,7 @@ use super::compact_product::{build_compact_from_behavior, build_compact_product}
 use super::compact_trace::{behavior_path_view, prefix_to};
 use super::compact_view::{CompactProductView, DirectBehaviorView, ProductView};
 use super::ext_temporal::check_ext_pem;
+use super::ext_views::build_ext_compact_product;
 use super::live_check::Counterexample;
 use super::pem::PossibleErrorModel;
 use super::solution::OrderOfSolution;
@@ -19,9 +20,19 @@ pub(crate) fn check_compact_solution(
     behavior: &CompactBehaviorGraph,
     final_check: bool,
 ) -> Option<Counterexample> {
+    let has_ext = solution
+        .pems()
+        .iter()
+        .any(|pem| !pem.always_action.is_empty() || !pem.even_action.is_empty());
     if let Some(tableau) = solution.tableau() {
         let product = build_compact_product(behavior, index, tableau, solution.state_bin());
         let view = CompactProductView::new(behavior, index, &product);
+        if has_ext && behavior.has_dup_edges() {
+            let ext_product =
+                build_ext_compact_product(behavior, index, tableau, solution.state_bin());
+            let ext_view = CompactProductView::new(behavior, index, &ext_product);
+            return check_view_pems_with_ext(index, solution, &view, Some(&ext_view), final_check);
+        }
         return check_view_pems(index, solution, &view, final_check);
     }
     if behavior.has_dup_edges() {

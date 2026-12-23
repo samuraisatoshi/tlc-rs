@@ -2,11 +2,13 @@ const BUG_PREFIX_IGNORES_AA: Bool;
 const BUG_ACCEPT_UNSEEN_EVEN: Bool;
 const BUG_CLASSIC_ALLOWS_EXT: Bool;
 const BUG_SEEN_RESETS: Bool;
+const BUG_OVERFLOW_SILENT_PASS: Bool;
 
 struct State {
     phase: Int,
     ext_mode: Bool,
     formula_kind: Int,
+    even_overflow: Bool,
     rejected: Bool,
     prefix_steps: Int,
     cycle_steps: Int,
@@ -25,6 +27,7 @@ impl State {
             phase: 0,
             ext_mode: false,
             formula_kind: 0,
+            even_overflow: false,
             rejected: false,
             prefix_steps: 0,
             cycle_steps: 0,
@@ -38,15 +41,17 @@ impl State {
         }
     }
 
-    action classify(self, ext_mode: Bool, formula_kind: Int) -> State {
+    action classify(self, ext_mode: Bool, formula_kind: Int, even_overflow: Bool) -> State {
         require self.phase == 0;
-        let must_reject = !ext_mode && formula_kind != 0;
-        let is_rejected = must_reject && !BUG_CLASSIC_ALLOWS_EXT;
+        let classic_reject = !ext_mode && formula_kind != 0 && !BUG_CLASSIC_ALLOWS_EXT;
+        let overflow_reject = ext_mode && even_overflow && !BUG_OVERFLOW_SILENT_PASS;
+        let is_rejected = classic_reject || overflow_reject;
         let next_phase = if is_rejected { 3 } else { 1 };
         State {
             phase: next_phase,
             ext_mode,
             formula_kind,
+            even_overflow,
             rejected: is_rejected,
             prefix_steps: 0,
             cycle_steps: 0,
@@ -69,6 +74,7 @@ impl State {
             phase: 1,
             ext_mode: self.ext_mode,
             formula_kind: self.formula_kind,
+            even_overflow: self.even_overflow,
             rejected: self.rejected,
             prefix_steps: self.prefix_steps + 1,
             cycle_steps: self.cycle_steps,
@@ -88,6 +94,7 @@ impl State {
             phase: 2,
             ext_mode: self.ext_mode,
             formula_kind: self.formula_kind,
+            even_overflow: self.even_overflow,
             rejected: self.rejected,
             prefix_steps: self.prefix_steps,
             cycle_steps: self.cycle_steps,
@@ -110,6 +117,7 @@ impl State {
             phase: 2,
             ext_mode: self.ext_mode,
             formula_kind: self.formula_kind,
+            even_overflow: self.even_overflow,
             rejected: self.rejected,
             prefix_steps: self.prefix_steps,
             cycle_steps: self.cycle_steps + 1,
@@ -130,6 +138,7 @@ impl State {
             phase: 3,
             ext_mode: self.ext_mode,
             formula_kind: self.formula_kind,
+            even_overflow: self.even_overflow,
             rejected: self.rejected,
             prefix_steps: self.prefix_steps,
             cycle_steps: self.cycle_steps,
@@ -147,7 +156,9 @@ impl State {
         any {
             any ext_mode: Bool {
                 any kind in 0..=2 {
-                    self.classify(ext_mode, kind)
+                    any overflow: Bool {
+                        self.classify(ext_mode, kind, overflow)
+                    }
                 }
             },
             any aa_ok: Bool {
@@ -173,6 +184,10 @@ impl State {
         self.phase == 0 || self.ext_mode || self.formula_kind == 0 || self.rejected
     }
 
+    fn overflow_is_rejected(self) -> Bool {
+        self.phase == 0 || !self.ext_mode || !self.even_overflow || self.rejected
+    }
+
     fn accepted_respects_always_action(self) -> Bool {
         !self.accepted || (self.prefix_all_aa_ok && self.cycle_all_aa_ok)
     }
@@ -191,10 +206,12 @@ model bug_prefix_ignores_always_action {
     const BUG_ACCEPT_UNSEEN_EVEN = false;
     const BUG_CLASSIC_ALLOWS_EXT = false;
     const BUG_SEEN_RESETS = false;
+    const BUG_OVERFLOW_SILENT_PASS = false;
     init = State::init;
     next = State::next;
     invariants = [
         State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
         State::accepted_respects_always_action,
         State::accepted_respects_even_action,
         State::seen_matches_ground_truth,
@@ -208,10 +225,12 @@ model bug_accept_unseen_even_action {
     const BUG_ACCEPT_UNSEEN_EVEN = true;
     const BUG_CLASSIC_ALLOWS_EXT = false;
     const BUG_SEEN_RESETS = false;
+    const BUG_OVERFLOW_SILENT_PASS = false;
     init = State::init;
     next = State::next;
     invariants = [
         State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
         State::accepted_respects_always_action,
         State::accepted_respects_even_action,
         State::seen_matches_ground_truth,
@@ -225,10 +244,12 @@ model bug_classic_allows_ext_action {
     const BUG_ACCEPT_UNSEEN_EVEN = false;
     const BUG_CLASSIC_ALLOWS_EXT = true;
     const BUG_SEEN_RESETS = false;
+    const BUG_OVERFLOW_SILENT_PASS = false;
     init = State::init;
     next = State::next;
     invariants = [
         State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
         State::accepted_respects_always_action,
         State::accepted_respects_even_action,
         State::seen_matches_ground_truth,
@@ -242,10 +263,12 @@ model bug_even_action_resets_seen {
     const BUG_ACCEPT_UNSEEN_EVEN = false;
     const BUG_CLASSIC_ALLOWS_EXT = false;
     const BUG_SEEN_RESETS = true;
+    const BUG_OVERFLOW_SILENT_PASS = false;
     init = State::init;
     next = State::next;
     invariants = [
         State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
         State::accepted_respects_always_action,
         State::accepted_respects_even_action,
         State::seen_matches_ground_truth,
@@ -254,15 +277,36 @@ model bug_even_action_resets_seen {
     expect = invariant(State::seen_matches_ground_truth);
 }
 
+model bug_even_action_overflow_passes {
+    const BUG_PREFIX_IGNORES_AA = false;
+    const BUG_ACCEPT_UNSEEN_EVEN = false;
+    const BUG_CLASSIC_ALLOWS_EXT = false;
+    const BUG_SEEN_RESETS = false;
+    const BUG_OVERFLOW_SILENT_PASS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
+        State::accepted_respects_always_action,
+        State::accepted_respects_even_action,
+        State::seen_matches_ground_truth,
+    ];
+    deadlock = false;
+    expect = invariant(State::overflow_is_rejected);
+}
+
 model fixed_ext_temporal_actions {
     const BUG_PREFIX_IGNORES_AA = false;
     const BUG_ACCEPT_UNSEEN_EVEN = false;
     const BUG_CLASSIC_ALLOWS_EXT = false;
     const BUG_SEEN_RESETS = false;
+    const BUG_OVERFLOW_SILENT_PASS = false;
     init = State::init;
     next = State::next;
     invariants = [
         State::classic_rejects_ext_actions,
+        State::overflow_is_rejected,
         State::accepted_respects_always_action,
         State::accepted_respects_even_action,
         State::seen_matches_ground_truth,

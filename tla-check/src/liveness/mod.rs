@@ -14,6 +14,7 @@ mod compact_tests;
 pub(crate) mod compact_trace;
 pub(crate) mod compact_view;
 pub(crate) mod ext_temporal;
+pub(crate) mod ext_views;
 pub mod live_check;
 pub mod live_expr;
 pub mod machine_closure;

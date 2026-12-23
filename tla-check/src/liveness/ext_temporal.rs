@@ -1,14 +1,13 @@
 use std::collections::{HashMap, VecDeque};
 
 use super::bt_graph::{CheckBits, CheckMask};
+use super::compact_bits::BitVec;
 use super::compact_check::first_counterexample_where;
 use super::compact_trace::{behavior_path_view, prefix_to};
 use super::compact_view::{ProductView, LINK_LEN_MASK, LINK_LEN_SHIFT, LINK_START_MASK};
 use super::live_check::Counterexample;
-use super::pem::PossibleErrorModel;
+use super::pem::{PossibleErrorModel, MAX_EVEN_ACTIONS};
 use super::solution::OrderOfSolution;
-
-const MAX_EVEN_ACTIONS: usize = 8;
 
 pub(crate) struct ExtProductView<'a, V: ProductView> {
     base: &'a V,
@@ -22,11 +21,12 @@ pub(crate) struct ExtProductView<'a, V: ProductView> {
 }
 
 impl<'a, V: ProductView> ExtProductView<'a, V> {
-    pub(crate) fn build(base: &'a V, pem: &PossibleErrorModel, partial: bool) -> Option<Self> {
+    pub(crate) fn build(base: &'a V, pem: &PossibleErrorModel, partial: bool) -> Self {
         let even_count = pem.even_action.len();
-        if even_count > MAX_EVEN_ACTIONS {
-            return None;
-        }
+        assert!(
+            even_count <= MAX_EVEN_ACTIONS,
+            "even_action exceeds MAX_EVEN_ACTIONS"
+        );
         let full_mask = if even_count == 0 {
             0
         } else {
@@ -100,7 +100,7 @@ impl<'a, V: ProductView> ExtProductView<'a, V> {
             link_spans[lifted] = pack_link_span(start, link_targets.len() - start);
         }
 
-        Some(Self {
+        Self {
             base,
             base_nodes,
             seen_masks,
@@ -109,7 +109,7 @@ impl<'a, V: ProductView> ExtProductView<'a, V> {
             link_base_pos,
             init,
             full_mask,
-        })
+        }
     }
 
     pub(crate) fn accepts_component(&self, component: &[usize]) -> bool {
@@ -118,6 +118,71 @@ impl<'a, V: ProductView> ExtProductView<'a, V> {
                 .iter()
                 .all(|&node| self.seen_masks[node] == self.full_mask)
     }
+
+    pub(crate) fn has_eligible_self_loop(&self, node: usize, ea_mask: &CheckMask) -> bool {
+        if self.seen_masks[node] != self.full_mask {
+            return false;
+        }
+        (0..self.link_count(node)).any(|pos| {
+            self.link_target(node, pos) == node && self.link_passes_mask(node, pos, ea_mask)
+        })
+    }
+}
+
+fn non_empty_cycle<V: ProductView>(
+    view: &V,
+    component: &[usize],
+    start: usize,
+    ea_mask: &CheckMask,
+) -> Vec<usize> {
+    let count = view.node_count();
+    let mut member = BitVec::new_zeroed(count);
+    for &node in component {
+        member.set(node);
+    }
+    let mut parent = vec![u32::MAX; count];
+    let mut queue = VecDeque::new();
+    for pos in 0..view.link_count(start) {
+        if !view.link_passes_mask(start, pos, ea_mask) {
+            continue;
+        }
+        let target = view.link_target(start, pos);
+        if target == start {
+            return vec![start, start];
+        }
+        if member.get(target) && parent[target] == u32::MAX {
+            parent[target] = start as u32;
+            queue.push_back(target as u32);
+        }
+    }
+    while let Some(node_u32) = queue.pop_front() {
+        let node = node_u32 as usize;
+        for pos in 0..view.link_count(node) {
+            if !view.link_passes_mask(node, pos, ea_mask) {
+                continue;
+            }
+            let target = view.link_target(node, pos);
+            if !member.get(target) {
+                continue;
+            }
+            if target == start {
+                let mut path = vec![node];
+                let mut current = node;
+                while current != start {
+                    current = parent[current] as usize;
+                    path.push(current);
+                }
+                path.reverse();
+                path.push(start);
+                return path;
+            }
+            if parent[target] == u32::MAX {
+                parent[target] = node_u32;
+                queue.push_back(target as u32);
+            }
+        }
+    }
+    vec![start, start]
 }
 
 fn record_node(
@@ -250,7 +315,7 @@ pub(crate) fn check_ext_pem<V: ProductView>(
     pem: &PossibleErrorModel,
     final_check: bool,
 ) -> Option<Counterexample> {
-    let view = ExtProductView::build(base, pem, !final_check)?;
+    let view = ExtProductView::build(base, pem, !final_check);
     let (component, start) = first_counterexample_where(
         &view,
         pem,
@@ -260,7 +325,7 @@ pub(crate) fn check_ext_pem<V: ProductView>(
         |comp| view.accepts_component(comp),
     )?;
     let prefix = prefix_to(&view, start);
-    let (path, stuttering, cycle_position) = behavior_path_view(
+    let (mut path, mut stuttering, cycle_position) = behavior_path_view(
         &view,
         &component,
         start,
@@ -269,6 +334,18 @@ pub(crate) fn check_ext_pem<V: ProductView>(
         solution.promises(),
         solution.tableau(),
     );
+    let ea_mask = CheckMask::from_indices(&pem.ea_action);
+    if stuttering && !view.has_eligible_self_loop(start, &ea_mask) {
+        let cycle_start = view.state_fp(view.node_state(start));
+        let cycle = non_empty_cycle(&view, &component, start, &ea_mask);
+        for &node in cycle.iter().skip(1).take(cycle.len().saturating_sub(2)) {
+            let value = view.state_fp(view.node_state(node));
+            if path.last() != Some(&value) {
+                path.push(value);
+            }
+        }
+        stuttering = path.last() == Some(&cycle_start);
+    }
     Some(Counterexample {
         solution: index,
         component: component.clone(),

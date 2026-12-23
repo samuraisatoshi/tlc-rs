@@ -435,20 +435,8 @@ fn edge_cases_prefix_filter_prefix_even_ea_and_overflow() {
             .map(|i| LiveExpr::Even(Box::new(action(i))))
             .collect(),
     );
-    let solutions = process_liveness_with_ext(&nine_evens, true).expect("nine evens");
-    let worker = LiveWorker::new(solutions.clone());
-    let mut compact = CompactBehaviorGraph::from_solutions(&solutions, false);
-    compact.add_init(1, &[CheckBits::empty()]);
-    compact.record_step(CompactStep {
-        current_fp: 1,
-        state_bits: &[CheckBits::empty()],
-        target_fps: &[1],
-        per_solution_actions: &[vec![mask_to_bits(0x1FF)]],
-        per_solution_consistent: &[Vec::new()],
-        generation: &[],
-        has_dup_fp: false,
-    });
-    assert_eq!(worker.check_compact_solution(0, &compact, true), None);
+    let err = process_liveness_with_ext(&nine_evens, true).unwrap_err();
+    assert_eq!(err.code, ec::TLC_LIVE_WRONG_FORMULA_FORMAT);
 }
 
 #[test]

@@ -166,21 +166,23 @@ impl ToolInner {
                 })
             }
             Data::LetIn(let_in) => {
+                let body_c = self.without_let_defs(&let_in.op_defs, c);
                 for &def in &let_in.op_defs {
                     if self.sema.kind(def) != USER_DEFINED_OP_KIND {
                         continue;
                     }
                     let body = self.sema.op_def(def).body;
                     if body != Nid::NULL
-                        && !self
-                            .walk_visited_uses(body, c, in_enabled, in_prime, depth, visited, uses)
+                        && !self.walk_visited_uses(
+                            body, &body_c, in_enabled, in_prime, depth, visited, uses,
+                        )
                     {
                         return false;
                     }
                 }
                 self.collect_primed_uses(
                     let_in.body,
-                    c,
+                    &body_c,
                     in_enabled,
                     in_prime,
                     depth + 1,

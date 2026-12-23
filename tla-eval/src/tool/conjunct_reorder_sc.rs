@@ -177,6 +177,22 @@ impl ToolInner {
         }
     }
 
+    pub(super) fn without_let_defs(&self, op_defs: &[Nid], c: &Context) -> Context {
+        if op_defs.is_empty() {
+            return c.clone();
+        }
+        let mut exclude = HashSet::new();
+        for &def in op_defs {
+            exclude.insert(def);
+            if self.sema.kind(def) == USER_DEFINED_OP_KIND {
+                if let Some(params) = &self.sema.op_def(def).params {
+                    exclude.extend(params.iter().copied());
+                }
+            }
+        }
+        c.without(&exclude)
+    }
+
     pub(super) fn value_has_effect_or_partial(
         &self,
         value: &Value,

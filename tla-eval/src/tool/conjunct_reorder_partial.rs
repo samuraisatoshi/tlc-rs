@@ -160,43 +160,10 @@ impl ToolInner {
             return false;
         }
         match &self.sema.node(node).data {
-            Data::Label(label) => self.is_fresh_unchanged_target(
-                label.body,
-                c,
-                initial_bound,
-                seen,
-                depth + 1,
-                visited,
-            ),
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                let mut con1 = c.clone();
-                for sub in &subst.substs {
-                    if self.has_partial_expr(sub.expr, c, depth + 1, visited) {
-                        return false;
-                    }
-                    con1.push(sub.op, self.get_val(sub.expr, c, false));
-                }
-                self.is_fresh_unchanged_target(
-                    subst.body,
-                    &con1,
-                    initial_bound,
-                    seen,
-                    depth + 1,
-                    visited,
-                )
-            }
             Data::OpAppl(appl) => {
                 let code = self.resolved_opcode(appl.operator, c, false);
                 let args = &appl.operands;
                 match code {
-                    OPCODE_NOP if args.len() == 1 => self.is_fresh_unchanged_target(
-                        args[0],
-                        c,
-                        initial_bound,
-                        seen,
-                        depth + 1,
-                        visited,
-                    ),
                     OPCODE_TUP => args.iter().all(|&arg| {
                         self.is_fresh_unchanged_target(
                             arg,
@@ -264,11 +231,12 @@ impl ToolInner {
             Data::Label(label) => self.has_partial_expr(label.body, c, depth + 1, visited),
             Data::OpAppl(_) => self.has_appl_partial_expr(node, c, depth, visited),
             Data::LetIn(let_in) => {
+                let body_c = self.without_let_defs(&let_in.op_defs, c);
                 for &def in &let_in.op_defs {
                     if self.sema.kind(def) == USER_DEFINED_OP_KIND {
                         let body = self.sema.op_def(def).body;
                         if body != Nid::NULL && visited.insert(body) {
-                            let partial = self.has_partial_expr(body, c, depth + 1, visited);
+                            let partial = self.has_partial_expr(body, &body_c, depth + 1, visited);
                             visited.remove(&body);
                             if partial {
                                 return true;
@@ -276,7 +244,7 @@ impl ToolInner {
                         }
                     }
                 }
-                self.has_partial_expr(let_in.body, c, depth + 1, visited)
+                self.has_partial_expr(let_in.body, &body_c, depth + 1, visited)
             }
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
                 let mut con1 = c.clone();

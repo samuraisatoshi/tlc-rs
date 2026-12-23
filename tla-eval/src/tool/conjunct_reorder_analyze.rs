@@ -46,7 +46,8 @@ impl ToolInner {
                 self.analyze_action_conjunct(label.body, c, cutoff, depth + 1, visited, out)
             }
             Data::LetIn(let_in) => {
-                self.analyze_action_conjunct(let_in.body, c, cutoff, depth + 1, visited, out)
+                let body_c = self.without_let_defs(&let_in.op_defs, c);
+                self.analyze_action_conjunct(let_in.body, &body_c, cutoff, depth + 1, visited, out)
             }
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
                 let mut con1 = c.clone();
@@ -485,9 +486,6 @@ impl ToolInner {
         let code = self.resolved_opcode(appl.operator, c, cutoff);
         let args = &appl.operands;
         match code {
-            OPCODE_NOP if args.len() == 1 => {
-                self.collect_unchanged_deps(args[0], c, cutoff, depth + 1, visited, out)
-            }
             OPCODE_TUP => {
                 let mut local_bound = HashSet::new();
                 for &arg in args {

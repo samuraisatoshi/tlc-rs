@@ -35,7 +35,10 @@ impl ToolInner {
         }
         match &self.sema.node(node).data {
             Data::Label(label) => self.domain_kind(label.body, c, depth + 1),
-            Data::LetIn(let_in) => self.domain_kind(let_in.body, c, depth + 1),
+            Data::LetIn(let_in) => {
+                let body_c = self.without_let_defs(&let_in.op_defs, c);
+                self.domain_kind(let_in.body, &body_c, depth + 1)
+            }
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
                 let mut con1 = c.clone();
                 for sub in &subst.substs {
@@ -345,20 +348,22 @@ impl ToolInner {
                     .any(|&arg| self.has_observable_side_effect(arg, &body_c, depth + 1, visited))
             }
             Data::LetIn(let_in) => {
+                let body_c = self.without_let_defs(&let_in.op_defs, c);
                 for &def in &let_in.op_defs {
                     if self.sema.kind(def) != USER_DEFINED_OP_KIND {
                         continue;
                     }
                     let body = self.sema.op_def(def).body;
                     if body != Nid::NULL && visited.insert(body) {
-                        let impure = self.has_observable_side_effect(body, c, depth + 1, visited);
+                        let impure =
+                            self.has_observable_side_effect(body, &body_c, depth + 1, visited);
                         visited.remove(&body);
                         if impure {
                             return true;
                         }
                     }
                 }
-                self.has_observable_side_effect(let_in.body, c, depth + 1, visited)
+                self.has_observable_side_effect(let_in.body, &body_c, depth + 1, visited)
             }
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
                 let mut con1 = c.clone();

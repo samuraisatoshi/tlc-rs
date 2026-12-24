@@ -194,3 +194,96 @@ fn dfid_continue_and_temporal_property_name_are_attributed_accurately() {
     );
     let _ = fs::remove_dir_all(&dir_temp);
 }
+
+#[test]
+fn simulate_mode_publishes_progress_and_entity_counters_in_snapshot_json() {
+    let dir_inv = temp_dir("sim-inv");
+    let tla_inv = "---- MODULE SimInv ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x < 3 /\\ x' = x + 1\nTypeOK == x \\in 0..3\nSafety == x < 2\n====\n";
+    let cfg_inv =
+        "INIT Init\nNEXT Next\nINVARIANT TypeOK\nINVARIANT Safety\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_inv, "SimInv", tla_inv, cfg_inv);
+    let snap_inv = dir_inv.join("progress.json");
+    let out_inv = Command::new(bin())
+        .current_dir(&dir_inv)
+        .env_remove("TLCRS_PROGRESS_JSON")
+        .args([
+            format!("--tlcrs-progress-json=snapshot:{}", snap_inv.display()),
+            "-simulate".to_string(),
+            "num=4".to_string(),
+            "-depth".to_string(),
+            "5".to_string(),
+            "-continue".to_string(),
+            "-seed".to_string(),
+            "1".to_string(),
+            "-aril".to_string(),
+            "0".to_string(),
+            "-config".to_string(),
+            "SimInv.cfg".to_string(),
+            "SimInv.tla".to_string(),
+        ])
+        .output()
+        .expect("run simulate continue");
+    assert_eq!(out_inv.status.code(), Some(255));
+    let content_inv = fs::read_to_string(&snap_inv).expect("read simulate snapshot");
+    let lines_inv: Vec<&str> = content_inv
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    assert_eq!(
+        lines_inv.len(),
+        1,
+        "snapshot must stay O(1) single JSON line"
+    );
+    let line_inv = lines_inv[0];
+    assert!(line_inv.contains("\"final\":true"), "{line_inv}");
+    assert!(line_inv.contains("\"total_failures\":4"), "{line_inv}");
+    assert!(!line_inv.contains("\"generated\":0"), "{line_inv}");
+    assert!(
+        line_inv.contains(
+            "\"TypeOK\":{\"status\":\"ok\",\"failures\":0,\"eval_errors\":0,\"first_level\":null,\"last_level\":null}"
+        ),
+        "{line_inv}"
+    );
+    assert!(
+        line_inv.contains(
+            "\"Safety\":{\"status\":\"violated\",\"failures\":4,\"eval_errors\":0,\"first_level\":3,\"last_level\":3}"
+        ),
+        "{line_inv}"
+    );
+    let _ = fs::remove_dir_all(&dir_inv);
+
+    let dir_dl = temp_dir("sim-deadlock");
+    let tla_dl = "---- MODULE SimDeadlock ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x < 1 /\\ x' = x + 1\n====\n";
+    let cfg_dl = "INIT Init\nNEXT Next\nCHECK_DEADLOCK TRUE\n";
+    write_case(&dir_dl, "SimDeadlock", tla_dl, cfg_dl);
+    let snap_dl = dir_dl.join("progress.json");
+    let out_dl = Command::new(bin())
+        .current_dir(&dir_dl)
+        .env_remove("TLCRS_PROGRESS_JSON")
+        .args([
+            format!("--tlcrs-progress-json=snapshot:{}", snap_dl.display()),
+            "-simulate".to_string(),
+            "num=2".to_string(),
+            "-depth".to_string(),
+            "3".to_string(),
+            "-seed".to_string(),
+            "1".to_string(),
+            "-aril".to_string(),
+            "0".to_string(),
+            "-config".to_string(),
+            "SimDeadlock.cfg".to_string(),
+            "SimDeadlock.tla".to_string(),
+        ])
+        .output()
+        .expect("run simulate deadlock");
+    assert_eq!(out_dl.status.code(), Some(11));
+    let raw_dl = fs::read_to_string(&snap_dl).expect("read simulate deadlock snapshot");
+    assert!(raw_dl.contains("\"total_failures\":1"), "{raw_dl}");
+    assert!(
+        raw_dl.contains(
+            "\"deadlock\":{\"status\":\"violated\",\"failures\":1,\"eval_errors\":0,\"first_level\":2,\"last_level\":2}"
+        ),
+        "{raw_dl}"
+    );
+    let _ = fs::remove_dir_all(&dir_dl);
+}

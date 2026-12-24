@@ -22,7 +22,7 @@ mod parallel_expand;
 mod pool;
 mod replay_expansion;
 mod summary;
-mod telemetry_reg;
+pub(crate) mod telemetry_reg;
 mod thrown;
 mod worker;
 mod worker_queues;

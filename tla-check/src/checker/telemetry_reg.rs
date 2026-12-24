@@ -4,7 +4,7 @@ use tla_msg::ec;
 use tla_msg::telemetry;
 use tla_msg::telemetry_entities::EntityKind;
 
-pub(super) fn register_spec_entities(
+pub(crate) fn register_spec_entities(
     tool: &ToolInner,
     check_deadlock: bool,
     check_machine_closure: bool,
@@ -63,7 +63,7 @@ pub(super) fn record_next_failed(level: Option<u32>) {
     telemetry::state().record_entity_eval_error(EntityKind::Eval, "next", level);
 }
 
-pub(super) fn record_init_failed() {
+pub(crate) fn record_init_failed() {
     telemetry::state().record_entity_eval_error(EntityKind::Eval, "init", Some(1));
 }
 
@@ -71,7 +71,7 @@ pub(super) fn record_temporal_violation(name: &str) {
     telemetry::state().record_entity_violation(EntityKind::Temporal, name, None);
 }
 
-pub(super) fn record_temporal_property_violation(tool: &ToolInner) {
+pub(crate) fn record_temporal_property_violation(tool: &ToolInner) {
     let spec = lock(&tool.spec);
     let name = if spec.implied_temporals.len() == 1 {
         spec.implied_temporals[0].1.clone()

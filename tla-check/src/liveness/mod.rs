@@ -28,6 +28,7 @@ pub mod pem;
 mod product_parts;
 pub mod scc;
 pub mod solution;
+pub(crate) mod sym_emerson_sistla;
 pub mod tb_graph;
 pub mod tb_par;
 pub mod while_plus;

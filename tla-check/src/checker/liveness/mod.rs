@@ -3,6 +3,7 @@ mod late;
 mod late_slots;
 mod machine_closure;
 mod order;
+mod parse;
 mod plan;
 mod representatives;
 mod scratch;
@@ -18,16 +19,17 @@ use tla_eval::tool::ToolInner;
 use tla_msg::{ec, sink};
 use tla_value::error::VResult;
 
-use crate::liveness::ast_to_live;
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
 use crate::liveness::machine_closure::MachineClosureResult;
 use crate::liveness::solution::process_liveness_with_ext;
-use crate::liveness::{Counterexample, LiveExpr, LiveWorker};
+use crate::liveness::sym_emerson_sistla::SymEmersonSistlaTrack;
+use crate::liveness::{Counterexample, LiveWorker};
 use crate::report;
 
 use self::late::ConcreteLateStates;
 use self::machine_closure::MachineClosureTrack;
 use self::order::graph_grew;
+use self::parse::parse_liveness;
 pub(crate) use self::plan::EvalPlan;
 pub(crate) use self::scratch::{EvalScratch, PreparedLiveStep};
 use self::while_plus_track::WhilePlusTrack;
@@ -45,6 +47,7 @@ pub(crate) struct Liveness {
     machine_closure: Option<MachineClosureTrack>,
     report_machine_closure: bool,
     while_plus: Option<WhilePlusTrack>,
+    sym_es: Option<SymEmersonSistlaTrack>,
     nodes_at_last_check: usize,
     next_periodic: Option<Instant>,
     spent: Duration,
@@ -65,10 +68,16 @@ impl Liveness {
         if temporal.is_none() && !has_temporals {
             return Ok(None);
         }
+        let sym_perms = tool
+            .ext_mode()
+            .then(|| tool.symmetry_perms())
+            .flatten()
+            .filter(|p| !p.is_empty());
+        let sym_es_active = sym_perms.is_some();
         let has_dup_fps = {
             let config = &lock(&tool.spec).config;
             let has_symmetry = !config.symmetry.is_empty();
-            if has_symmetry {
+            if has_symmetry && !sym_es_active {
                 sink::print_warning(ec::TLC_FEATURE_UNSUPPORTED_LIVENESS_SYMMETRY, &[]);
             }
             if !config.constraints.is_empty() || !config.action_constraints.is_empty() {
@@ -76,6 +85,7 @@ impl Liveness {
             }
             has_symmetry || !config.view.is_empty()
         };
+        let sym_es = sym_perms.as_deref().map(SymEmersonSistlaTrack::new);
         let while_plus = WhilePlusTrack::new(tool, has_dup_fps)?;
         let need_fair_track =
             has_temporals || (while_plus.is_some() && !lock(&tool.spec).temporals.is_empty());
@@ -100,11 +110,14 @@ impl Liveness {
         }
         let graph = CompactBehaviorGraph::from_solutions(&solutions, has_dup_fps);
         let mut plan = EvalPlan::new(&solutions);
-        if let Some(mc) = &machine_closure {
-            plan.attach_machine_closure(mc.plan_unshared_copy());
-        }
-        if let Some(wp) = &while_plus {
-            plan.attach_while_plus(wp.plan_unshared_copy());
+        plan.track_sym_es = sym_es.is_some();
+        if !plan.track_sym_es {
+            if let Some(mc) = &machine_closure {
+                plan.attach_machine_closure(mc.plan_unshared_copy());
+            }
+            if let Some(wp) = &while_plus {
+                plan.attach_while_plus(wp.plan_unshared_copy());
+            }
         }
         Ok(Some(Liveness {
             graph,
@@ -115,6 +128,7 @@ impl Liveness {
             machine_closure,
             report_machine_closure: has_temporals,
             while_plus,
+            sym_es,
             nodes_at_last_check: 0,
             next_periodic: None,
             spent: Duration::ZERO,
@@ -155,12 +169,34 @@ impl Liveness {
         self.plan.unshared_copy()
     }
 
+    pub(crate) fn tracks_all_init_states(&self) -> bool {
+        self.sym_es.is_some()
+    }
+
+    pub(crate) fn add_sym_init_state(
+        &mut self,
+        tool: &ToolInner,
+        state: &Arc<StateMut>,
+        fingerprint: u64,
+    ) -> VResult<()> {
+        if let Some(sym) = self.sym_es.as_mut() {
+            sym.add_init_state(tool, state, fingerprint)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn add_init_state(
         &mut self,
         tool: &ToolInner,
         state: &State,
         fingerprint: u64,
     ) -> VResult<()> {
+        if let Some(sym) = self.sym_es.as_mut() {
+            if let State::Mut(cur) = state {
+                sym.add_init_state(tool, cur, fingerprint)?;
+            }
+            return Ok(());
+        }
         if self.has_properties {
             let bits = self.plan.eval_init_bits(tool, state)?;
             self.graph.add_init(fingerprint, &bits);
@@ -194,6 +230,10 @@ impl Liveness {
     }
 
     pub(crate) fn record_prepared_step(&mut self, mut step: PreparedLiveStep) {
+        if let (Some(sym), Some(sym_step)) = (self.sym_es.as_mut(), step.sym_step.take()) {
+            sym.record_step(*sym_step);
+            return;
+        }
         if let (Some(mc), Some(mc_step)) = (self.machine_closure.as_mut(), step.mc_step.take()) {
             mc.record_prepared_step(*mc_step);
         }
@@ -229,6 +269,23 @@ impl Liveness {
         }
         if std::env::var_os("TLARS_LOCK_STATS").is_some() {
             eprintln!("tlc-rs lock stats: liveness_threads={threads}");
+        }
+        if let (Some(sym), Some(tool)) = (&self.sym_es, tool) {
+            let mc_bundle = self
+                .machine_closure
+                .as_ref()
+                .map(|m| (m.solutions(), m.plan()));
+            let wp_bundle = self
+                .while_plus
+                .as_ref()
+                .map(|w| (w.solution(), w.plan(), w.obligations()));
+            return sym.check(
+                tool,
+                self.worker.solutions(),
+                &self.plan,
+                mc_bundle,
+                wp_bundle,
+            );
         }
         if let Some(wp) = &self.while_plus {
             let fair = self
@@ -294,6 +351,23 @@ impl Liveness {
             &mut self.scratch,
         )?;
         self.record_prepared_step(step);
+        if let Some(sym) = &self.sym_es {
+            let mc_bundle = self
+                .machine_closure
+                .as_ref()
+                .map(|m| (m.solutions(), m.plan()));
+            let wp_bundle = self
+                .while_plus
+                .as_ref()
+                .map(|w| (w.solution(), w.plan(), w.obligations()));
+            return sym.check(
+                tool,
+                self.worker.solutions(),
+                &self.plan,
+                mc_bundle,
+                wp_bundle,
+            );
+        }
         if let Some(wp) = &self.while_plus {
             let fair = self
                 .machine_closure
@@ -412,7 +486,7 @@ impl Liveness {
         periodic_started: Instant,
         threads: usize,
     ) -> VResult<Option<(Counterexample, u64)>> {
-        if !self.has_properties {
+        if !self.has_properties || self.sym_es.is_some() {
             return Ok(None);
         }
         let now = Instant::now();
@@ -445,47 +519,4 @@ impl Liveness {
             }
         }
     }
-}
-
-fn parse_liveness(tool: &ToolInner) -> VResult<Option<LiveExpr>> {
-    let (temporals, checks) = {
-        let spec = lock(&tool.spec);
-        (spec.temporals.clone(), spec.implied_temporals.clone())
-    };
-    if checks.is_empty() {
-        return Ok(None);
-    }
-    let ext_mode = tool.ext_mode();
-    let mut parts = Vec::with_capacity(temporals.len() + 1);
-    for (action, _) in &temporals {
-        parts.push(ast_to_live::from_action_with_ext(tool, action, ext_mode)?);
-    }
-    match checks.len() {
-        0 => {}
-        1 => {
-            let negation = LiveExpr::Neg(Box::new(ast_to_live::from_action_with_ext(
-                tool,
-                &checks[0].0,
-                ext_mode,
-            )?));
-            if parts.is_empty() {
-                return Ok(Some(negation));
-            }
-            parts.push(negation);
-        }
-        _ => {
-            let mut negations = Vec::with_capacity(checks.len());
-            for (action, _) in &checks {
-                negations.push(LiveExpr::Neg(Box::new(ast_to_live::from_action_with_ext(
-                    tool, action, ext_mode,
-                )?)));
-            }
-            let disjunction = LiveExpr::Disj(negations);
-            if parts.is_empty() {
-                return Ok(Some(disjunction));
-            }
-            parts.push(disjunction);
-        }
-    }
-    Ok(Some(LiveExpr::Conj(parts)))
 }

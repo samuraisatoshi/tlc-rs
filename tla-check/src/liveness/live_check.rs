@@ -2,6 +2,10 @@
 //!
 //! Derivado de `LiveWorker.checkComponent` e `LiveCheck1`, tag v1.7.4. Licença MIT: NOTICE.
 
+use std::sync::Arc;
+
+use tla_eval::state::StateMut;
+
 use super::be_graph::BEGraph;
 use super::bt_graph::{from_behavior, product, BTGraph};
 use super::compact_check::check_compact_solution;
@@ -17,7 +21,7 @@ use super::LiveExpr;
 
 /// O contraexemplo: a ordem de solução, o componente do produto e os estados do
 /// comportamento que o formam.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Counterexample {
     pub solution: usize,
     pub component: Vec<usize>,
@@ -30,7 +34,29 @@ pub struct Counterexample {
     pub stuttering: bool,
     /// Número (1-based) do estado de partida do ciclo no traço impresso.
     pub cycle_position: usize,
+    pub concrete_states: Option<Vec<Arc<StateMut>>>,
 }
+
+impl PartialEq for Counterexample {
+    fn eq(&self, other: &Self) -> bool {
+        self.solution == other.solution
+            && self.component == other.component
+            && self.states == other.states
+            && self.path == other.path
+            && self.cycle_start == other.cycle_start
+            && self.stuttering == other.stuttering
+            && self.cycle_position == other.cycle_position
+            && match (&self.concrete_states, &other.concrete_states) {
+                (None, None) => true,
+                (Some(a), Some(b)) => {
+                    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Arc::ptr_eq(x, y))
+                }
+                _ => false,
+            }
+    }
+}
+
+impl Eq for Counterexample {}
 
 /// `LiveWorker` em memória: percorre as ordens de solução na ordem e devolve o primeiro
 /// componente em que um dos PEMs se satisfaz.
@@ -152,6 +178,7 @@ impl LiveWorker {
                 cycle_start: behavior.node(graph.node(start).state).fp,
                 stuttering,
                 cycle_position,
+                concrete_states: None,
             });
         }
         None

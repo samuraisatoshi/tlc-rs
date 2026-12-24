@@ -19,6 +19,7 @@ use super::scratch::{EvalScratch, PreparedLiveStep};
 
 pub(super) struct WhilePlusTrack {
     graph: CompactBehaviorGraph,
+    solution: OrderOfSolution,
     obligations: Vec<WhilePlusObligation>,
     plan: EvalPlan,
     scratch: EvalScratch,
@@ -343,16 +344,29 @@ impl WhilePlusTrack {
             return Ok(None);
         }
         let solution = OrderOfSolution::from_bins(extractor.state_atoms, extractor.action_atoms);
-        let solutions = [solution];
-        let graph = CompactBehaviorGraph::from_solutions(&solutions, has_dup_fps);
-        let plan = EvalPlan::new(&solutions);
+        let graph =
+            CompactBehaviorGraph::from_solutions(std::slice::from_ref(&solution), has_dup_fps);
+        let plan = EvalPlan::new(std::slice::from_ref(&solution));
         Ok(Some(Self {
             graph,
+            solution,
             obligations,
             plan,
             scratch: EvalScratch::default(),
             multiplier: 1,
         }))
+    }
+
+    pub(super) fn solution(&self) -> &OrderOfSolution {
+        &self.solution
+    }
+
+    pub(super) fn plan(&self) -> &EvalPlan {
+        &self.plan
+    }
+
+    pub(super) fn obligations(&self) -> &[WhilePlusObligation] {
+        &self.obligations
     }
 
     pub(super) fn plan_unshared_copy(&self) -> EvalPlan {

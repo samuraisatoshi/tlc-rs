@@ -58,10 +58,15 @@ impl From<ConfigFailure> for ConstructError {
     }
 }
 
-/// `new FastTool(mainFile, configFile, resolver)`: o avaliador de uma especificação e do `.cfg`
-/// dela.
 pub fn construct(source: &SpecSource, fp64: Fp64) -> Result<Tool, ConstructError> {
-    // Spec(...): os valores do `.cfg` nascem enquanto ele é lido, antes do front-end.
+    construct_with_ext(source, fp64, false)
+}
+
+pub fn construct_with_ext(
+    source: &SpecSource,
+    fp64: Fp64,
+    ext_mode: bool,
+) -> Result<Tool, ConstructError> {
     tla_value::model::init();
     let config = match parse_config(&source.config_text) {
         Ok(config) => config,
@@ -73,11 +78,11 @@ pub fn construct(source: &SpecSource, fp64: Fp64) -> Result<Tool, ConstructError
     values::create_in_reading_order(&config.created);
     let constants = values::ConfigConstants::convert(&config);
     tla_value::model::set_values();
-    // SpecProcessor(...): o front-end e o que depende dele.
     let (sema, pluscal_units) = front_end::run(source)?;
     let fp64 = std::sync::Arc::new(fp64);
     crate::modules::set_fp64(std::sync::Arc::clone(&fp64));
     let tool = ToolInner::new(sema, fp64);
+    tool.set_ext_mode(ext_mode);
     lock(&tool.spec).config = config;
     lock(&tool.spec).pluscal_units = pluscal_units;
     tool.process_spec(source, &constants)?;
@@ -85,10 +90,8 @@ pub fn construct(source: &SpecSource, fp64: Fp64) -> Result<Tool, ConstructError
     lock(&tool.spec).unprocessed_defns = unprocessed;
     tool.process_constant_defns()?;
     tool.process_config()?;
-    // Tool(...): `TLCStateMut.setTool(this)` e as ações do `Next`.
     tool.set_view_and_symmetry()?;
     tool.split_actions()?;
-    // Card CD-TLARS-030: o que não muda depois do processamento, resolvido uma vez por nó.
     tool.freeze();
     Ok(tool)
 }

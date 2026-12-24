@@ -21,6 +21,7 @@ pub(crate) struct PreparedLiveStep {
     pub(crate) has_dup_fp: bool,
     pub(crate) mc_step: Option<Box<PreparedLiveStep>>,
     pub(crate) wp_step: Option<Box<PreparedLiveStep>>,
+    pub(crate) sym_step: Option<Box<crate::liveness::sym_emerson_sistla::SymPreparedStep>>,
 }
 
 pub(crate) struct EvalScratch {
@@ -57,6 +58,20 @@ impl Default for EvalScratch {
 
 impl EvalPlan {
     pub(crate) fn unshared_copy(&self) -> EvalPlan {
+        let mut copy = self.unshared_copy_base();
+        copy.mc_plan = self
+            .mc_plan
+            .as_ref()
+            .map(|plan| Box::new(plan.unshared_copy()));
+        copy.wp_plan = self
+            .wp_plan
+            .as_ref()
+            .map(|plan| Box::new(plan.unshared_copy()));
+        copy.track_sym_es = self.track_sym_es;
+        copy
+    }
+
+    pub(crate) fn unshared_copy_base(&self) -> EvalPlan {
         EvalPlan {
             state_atoms: self
                 .state_atoms
@@ -74,14 +89,9 @@ impl EvalPlan {
                 .map(ActionAtom::unshared_copy)
                 .collect(),
             solutions: self.solutions.clone(),
-            mc_plan: self
-                .mc_plan
-                .as_ref()
-                .map(|plan| Box::new(plan.unshared_copy())),
-            wp_plan: self
-                .wp_plan
-                .as_ref()
-                .map(|plan| Box::new(plan.unshared_copy())),
+            mc_plan: None,
+            wp_plan: None,
+            track_sym_es: false,
         }
     }
 
@@ -94,6 +104,30 @@ impl EvalPlan {
         multiplier: &mut usize,
         scratch: &mut EvalScratch,
     ) -> VResult<PreparedLiveStep> {
+        if self.track_sym_es {
+            let sym_step = match current {
+                State::Mut(cur) => Some(Box::new(
+                    crate::liveness::sym_emerson_sistla::SymPreparedStep {
+                        current: Arc::clone(cur),
+                        current_fp,
+                        successors: successors.to_vec(),
+                    },
+                )),
+                _ => None,
+            };
+            return Ok(PreparedLiveStep {
+                current_fp,
+                state_bits: Vec::new(),
+                target_fps: Vec::new(),
+                per_solution_actions: Vec::new(),
+                per_solution_consistent: Vec::new(),
+                generation: Box::new([]),
+                has_dup_fp: false,
+                mc_step: None,
+                wp_step: None,
+                sym_step,
+            });
+        }
         let any_tableau = self.solutions.iter().any(|s| s.tableau.is_some());
         let stutter = match current {
             State::Mut(state) if any_tableau => stutter_index(state, current_fp, successors)?,
@@ -234,6 +268,7 @@ impl EvalPlan {
             has_dup_fp,
             mc_step,
             wp_step,
+            sym_step: None,
         })
     }
 }

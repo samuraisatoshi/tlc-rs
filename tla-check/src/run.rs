@@ -7,7 +7,7 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use tla_eval::lock::lock;
 
-use tla_eval::spec::{construct, ConstructError, SpecSource};
+use tla_eval::spec::{ConstructError, SpecSource};
 use tla_msg::sink;
 
 use tla_value::error::{java_class_of_panic, java_message, ErrorClass};
@@ -175,7 +175,9 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
     });
     // `RandomEnumerableValues.setSeed(seed)`.
     tla_eval::modules::set_random_seed(request.options.seed);
-    match catch_unwind(AssertUnwindSafe(|| construct(&source, fp64))) {
+    match catch_unwind(AssertUnwindSafe(|| {
+        tla_eval::spec::construct_with_ext(&source, fp64, request.options.ext.ext)
+    })) {
         Ok(Ok(tool)) => {
             tool.set_ext_mode(request.options.ext.ext);
             let deadlock = request.options.check_deadlock && lock(&tool.spec).config.check_deadlock;

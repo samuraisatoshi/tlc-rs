@@ -15,7 +15,7 @@ mod flat_plan;
 mod flat_queue;
 mod flat_trace;
 mod init;
-mod liveness;
+pub(crate) mod liveness;
 mod machine_closure_run;
 mod parallel;
 mod parallel_expand;

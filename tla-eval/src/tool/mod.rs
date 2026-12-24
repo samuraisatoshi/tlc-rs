@@ -142,9 +142,8 @@ pub struct SpecData {
     pub assumption_is_axiom: Vec<bool>,
     /// As ações em que o Next se divide (`Tool.actions`).
     pub actions: Vec<Action>,
-    /// As permutações da simetria, se há (`getSymmetryPerms`).
     pub perms: Option<Vec<MVPerm>>,
-    /// A visão (`VIEW`), se há.
+    pub ordinal_sym: Option<tla_value::OrdinalSymmetry>,
     pub view: Option<Nid>,
     pub root_module: Option<Nid>,
     /// Todos os módulos da tabela de módulos externos, na ordem em que a análise os terminou.

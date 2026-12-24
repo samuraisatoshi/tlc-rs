@@ -107,12 +107,22 @@ impl Checker {
         found: crate::liveness::Counterexample,
         elapsed_ms: u64,
     ) -> VResult<()> {
-        self.print_liveness_counterexample(
-            &found.path,
-            found.cycle_start,
-            found.stuttering,
-            found.cycle_position,
-        )?;
+        if let Some(concrete) = &found.concrete_states {
+            print_concrete_liveness_trace(
+                &self.tool,
+                self.use_view,
+                concrete,
+                found.stuttering,
+                found.cycle_position,
+            )?;
+        } else {
+            self.print_liveness_counterexample(
+                &found.path,
+                found.cycle_start,
+                found.stuttering,
+                found.cycle_position,
+            )?;
+        }
 
         report::checking_temporal_props_end(elapsed_ms);
         super::telemetry_reg::record_temporal_property_violation(&self.tool);
@@ -306,6 +316,45 @@ pub(crate) fn print_liveness_trace(
     } else if let Some(last) = previous {
         let step = next_or_fail(tool, cycle_start, &last.state, shown as u32)?;
         report::back_to_state(cycle_position as u64, &step.info);
+    }
+    Ok(())
+}
+
+fn print_concrete_liveness_trace(
+    tool: &tla_eval::tool::Tool,
+    use_view: bool,
+    states: &[Arc<StateMut>],
+    stuttering: bool,
+    cycle_position: usize,
+) -> VResult<()> {
+    let _random_worker = RandomWorkerGuard::enter();
+    sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
+    sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
+    tla_eval::modules::reset_random();
+    tla_eval::modules::set_current_state(None);
+    if states.is_empty() {
+        return Ok(());
+    }
+    let split = cycle_position.clamp(1, states.len());
+    let first = &states[0];
+    let first_info = replay::initial_by_fingerprint(tool, tool.state_fingerprint(first)?)?
+        .map_or_else(|| INITIAL_INFO.to_string(), |s| s.info);
+    show_liveness_state(tool, use_view, 1, &first_info, first)?;
+    for idx in 1..states.len() {
+        let prev = &states[idx - 1];
+        let curr = &states[idx];
+        let step = replay::next_equal_to(tool, curr, prev, idx as u32)?
+            .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT))?;
+        show_liveness_state(tool, use_view, idx as u64 + 1, &step.info, &step.state)?;
+    }
+    if stuttering {
+        report::stuttering(split as u64 + 1);
+    } else {
+        let last = states.last().expect("non-empty trace");
+        let target = &states[split - 1];
+        let step = replay::next_equal_to(tool, target, last, states.len() as u32)?
+            .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT))?;
+        report::back_to_state(split as u64, &step.info);
     }
     Ok(())
 }

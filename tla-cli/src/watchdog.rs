@@ -131,6 +131,13 @@ fn watch(shared: &Shared, state: &'static LimitState, mut config: Config) {
         }
         let phase = shared.phase.lock().expect("fase do relógio");
         if *phase != Phase::Running {
+            let cur_phase = *phase;
+            drop(phase);
+            if cur_phase == Phase::Finished {
+                if let Some(live) = config.live.as_mut() {
+                    live.finish(config.started, (config.memory)());
+                }
+            }
             return;
         }
         let (phase, _) = shared
@@ -138,6 +145,13 @@ fn watch(shared: &Shared, state: &'static LimitState, mut config: Config) {
             .wait_timeout(phase, wait)
             .expect("espera do relógio");
         if *phase != Phase::Running {
+            let cur_phase = *phase;
+            drop(phase);
+            if cur_phase == Phase::Finished {
+                if let Some(live) = config.live.as_mut() {
+                    live.finish(config.started, (config.memory)());
+                }
+            }
             return;
         }
     }

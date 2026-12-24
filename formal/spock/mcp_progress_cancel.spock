@@ -1,0 +1,198 @@
+const BUG_NON_MONOTONIC: Bool;
+const BUG_REPLY_AFTER_CANCEL: Bool;
+const BUG_INFLIGHT_OVERFLOW: Bool;
+
+struct State {
+    inflight: Int,
+    phase: Int,
+    last_seq: Int,
+    mono_ok: Bool,
+    cancel_ok: Bool,
+    cap_ok: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            inflight: 0,
+            phase: 0,
+            last_seq: 0,
+            mono_ok: true,
+            cancel_ok: true,
+            cap_ok: true,
+        }
+    }
+
+    fn start_req(self) -> State {
+        if BUG_INFLIGHT_OVERFLOW {
+            let next_inflight = self.inflight + 1;
+            State {
+                ..self,
+                inflight: next_inflight,
+                phase: 1,
+                last_seq: 0,
+                cap_ok: next_inflight <= 2,
+            }
+        } else if self.phase == 0 && self.inflight < 2 {
+            State {
+                ..self,
+                inflight: self.inflight + 1,
+                phase: 1,
+                last_seq: 0,
+            }
+        } else {
+            self
+        }
+    }
+
+    fn emit_progress(self, seq: Int) -> State {
+        if self.phase != 1 {
+            self
+        } else if BUG_NON_MONOTONIC {
+            State {
+                ..self,
+                mono_ok: self.mono_ok && seq > self.last_seq,
+                last_seq: seq,
+            }
+        } else if seq > self.last_seq {
+            State {
+                ..self,
+                last_seq: seq,
+            }
+        } else {
+            self
+        }
+    }
+
+    fn cancel_req(self) -> State {
+        if self.phase != 1 {
+            self
+        } else {
+            State {
+                ..self,
+                phase: 2,
+                inflight: self.inflight - 1,
+            }
+        }
+    }
+
+    fn reply_req(self) -> State {
+        if self.phase == 1 {
+            State {
+                ..self,
+                phase: 3,
+                inflight: self.inflight - 1,
+            }
+        } else if self.phase == 2 && BUG_REPLY_AFTER_CANCEL {
+            State {
+                ..self,
+                phase: 3,
+                cancel_ok: false,
+            }
+        } else {
+            self
+        }
+    }
+
+    fn finish_reset(self) -> State {
+        if self.phase == 2 || self.phase == 3 {
+            State {
+                ..self,
+                phase: 0,
+                last_seq: 0,
+            }
+        } else {
+            self
+        }
+    }
+
+    action next(self) -> State {
+        any op in 0..=4 {
+            if op == 0 {
+                self.start_req()
+            } else if op == 1 {
+                any seq in 1..=3 {
+                    self.emit_progress(seq)
+                }
+            } else if op == 2 {
+                self.cancel_req()
+            } else if op == 3 {
+                self.reply_req()
+            } else {
+                self.finish_reset()
+            }
+        }
+    }
+
+    fn inv_monotonic_progress(self) -> Bool {
+        self.mono_ok
+    }
+
+    fn inv_no_reply_after_cancel(self) -> Bool {
+        self.cancel_ok
+    }
+
+    fn inv_inflight_bounded(self) -> Bool {
+        self.cap_ok && self.inflight >= 0 && self.inflight <= 2
+    }
+}
+
+model fixed_mcp_progress_cancel {
+    const BUG_NON_MONOTONIC = false;
+    const BUG_REPLY_AFTER_CANCEL = false;
+    const BUG_INFLIGHT_OVERFLOW = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_monotonic_progress,
+        State::inv_no_reply_after_cancel,
+        State::inv_inflight_bounded,
+    ];
+    deadlock = false;
+    expect = ok;
+}
+
+model bug_non_monotonic_progress {
+    const BUG_NON_MONOTONIC = true;
+    const BUG_REPLY_AFTER_CANCEL = false;
+    const BUG_INFLIGHT_OVERFLOW = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_monotonic_progress,
+        State::inv_no_reply_after_cancel,
+        State::inv_inflight_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_monotonic_progress);
+}
+
+model bug_reply_after_cancel {
+    const BUG_NON_MONOTONIC = false;
+    const BUG_REPLY_AFTER_CANCEL = true;
+    const BUG_INFLIGHT_OVERFLOW = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_monotonic_progress,
+        State::inv_no_reply_after_cancel,
+        State::inv_inflight_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_reply_after_cancel);
+}
+
+model bug_inflight_overflow {
+    const BUG_NON_MONOTONIC = false;
+    const BUG_REPLY_AFTER_CANCEL = false;
+    const BUG_INFLIGHT_OVERFLOW = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_monotonic_progress,
+        State::inv_no_reply_after_cancel,
+        State::inv_inflight_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_inflight_bounded);
+}

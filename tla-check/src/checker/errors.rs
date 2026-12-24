@@ -148,6 +148,19 @@ impl Checker {
 
     /// `DFIDWorker.printTrace`: a mensagem e a pilha do DFS até o estado que falhou. O jar não
     /// mostra `<Initial predicate>` nem a ação: cada estado sai como `State N:` e o texto dele.
+    pub(crate) fn report_dfid_continue_violation(
+        &mut self,
+        path: &[Entry],
+        successor: &Arc<StateMut>,
+        code: i32,
+        name: &String,
+    ) -> VResult<()> {
+        let lvl = path.last().map(|e| e.level.saturating_add(1));
+        super::telemetry_reg::record_set_err(code, Some(name.as_str()), lvl);
+        sink::print_error(code, std::slice::from_ref(name));
+        self.dfid_print_trace(path, Some(successor))
+    }
+
     pub(crate) fn dfid_set_err(
         &mut self,
         path: &[Entry],

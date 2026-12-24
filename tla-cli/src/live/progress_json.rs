@@ -10,6 +10,7 @@ use crate::llm::json::json_escape;
 pub const PROGRESS_SCHEMA: &str = "tlcrs.progress.v1";
 pub const MAX_SEGMENT_BYTES: u64 = 2 * 1024 * 1024;
 const FULL_SNAPSHOT_THRESHOLD: usize = 64;
+const MAX_ENTITIES_JSON_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ProgressTarget {
@@ -83,6 +84,12 @@ impl ProgressSink {
             ProgressTarget::Stderr => Ok(Some(ProgressSink::Stderr)),
             ProgressTarget::File(path) => {
                 ensure_parent_dir(path)?;
+                if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+                    return Err(format!(
+                        "Error: refusing symlink target for --tlcrs-progress-json '{}'.",
+                        path.display()
+                    ));
+                }
                 let file = open_truncated(path)?;
                 Ok(Some(ProgressSink::File {
                     path: path.clone(),
@@ -216,7 +223,7 @@ fn opt_u64_json(val: Option<u64>) -> String {
 }
 
 fn render_entities_json(seq: u64, entities: &EntitySnapshot, final_tick: bool) -> String {
-    let include_all = seq == 1 || final_tick || entities.total_entities <= FULL_SNAPSHOT_THRESHOLD;
+    let want_all = seq == 1 || final_tick || entities.total_entities <= FULL_SNAPSHOT_THRESHOLD;
     let kinds = [
         EntityKind::Invariant,
         EntityKind::ActionProperty,
@@ -226,6 +233,7 @@ fn render_entities_json(seq: u64, entities: &EntitySnapshot, final_tick: bool) -
     ];
     let mut out = String::from("{");
     let mut first_kind = true;
+    let mut omitted_ok = 0usize;
     for kind in kinds {
         let mut group = String::new();
         let mut first_item = true;
@@ -233,7 +241,9 @@ fn render_entities_json(seq: u64, entities: &EntitySnapshot, final_tick: bool) -
             if *k != kind {
                 continue;
             }
-            if !include_all && counter.failures == 0 && counter.eval_errors == 0 {
+            let is_clean = counter.failures == 0 && counter.eval_errors == 0;
+            if is_clean && (!want_all || out.len() + group.len() >= MAX_ENTITIES_JSON_BYTES) {
+                omitted_ok += 1;
                 continue;
             }
             if !first_item {
@@ -260,7 +270,7 @@ fn render_entities_json(seq: u64, entities: &EntitySnapshot, final_tick: bool) -
     }
     out.push('}');
     format!(
-        "{{\"total_entities\":{},\"total_failures\":{},\"total_eval_errors\":{},\"entities\":{out}}}",
+        "{{\"total_entities\":{},\"total_failures\":{},\"total_eval_errors\":{},\"omitted_ok_entities\":{omitted_ok},\"entities\":{out}}}",
         entities.total_entities, entities.total_failures, entities.total_eval_errors
     )
 }

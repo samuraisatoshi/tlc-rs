@@ -167,14 +167,17 @@ impl TelemetryState {
         self.workers_busy.store(0, Ordering::Relaxed);
         self.workers_total.store(1, Ordering::Relaxed);
         self.peak_ram_bytes.store(0, Ordering::Relaxed);
-        self.total_failures.store(0, Ordering::Release);
-        self.total_eval_errors.store(0, Ordering::Release);
         self.control.store(Control::None.code(), Ordering::SeqCst);
         self.seq.fetch_add(1, Ordering::Release);
-        self.entities
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clear();
+        {
+            let mut guard = self
+                .entities
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard.clear();
+            self.total_failures.store(0, Ordering::Release);
+            self.total_eval_errors.store(0, Ordering::Release);
+        }
         *self
             .pause_dir
             .lock()
@@ -317,18 +320,20 @@ impl TelemetryState {
     }
 
     pub fn record_entity_violation(&self, kind: EntityKind, name: &str, level: Option<u32>) {
-        self.entities
+        let mut guard = self
+            .entities
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .record_violation(kind, name, level);
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.record_violation(kind, name, level);
         self.total_failures.fetch_add(1, Ordering::Release);
     }
 
     pub fn record_entity_eval_error(&self, kind: EntityKind, name: &str, level: Option<u32>) {
-        self.entities
+        let mut guard = self
+            .entities
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .record_eval_error(kind, name, level);
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.record_eval_error(kind, name, level);
         self.total_eval_errors.fetch_add(1, Ordering::Release);
     }
 

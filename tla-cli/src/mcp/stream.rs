@@ -13,7 +13,7 @@ use crate::mcp::jsonrpc::{parse_json, write_message, Framing, JVal};
 use crate::mcp::policy::ToolError;
 
 const MAX_CAPTURE_BYTES: usize = 2 * 1024 * 1024;
-const MAX_SNAPSHOT_BYTES: usize = 512 * 1024;
+const MAX_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_FAILED_NAMES: usize = 8;
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 

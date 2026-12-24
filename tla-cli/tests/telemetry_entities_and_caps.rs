@@ -140,3 +140,57 @@ fn progress_json_refuses_empty_snapshot_prefix() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).contains("snapshot: requires a file path"));
 }
+
+#[test]
+fn dfid_continue_and_temporal_property_name_are_attributed_accurately() {
+    let dir_dfid = temp_dir("dfid-continue");
+    let tla_dfid = "---- MODULE DfidInv ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x < 3 /\\ x' = x + 1\nSafety == x < 2\n====\n";
+    let cfg_dfid = "INIT Init\nNEXT Next\nINVARIANT Safety\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_dfid, "DfidInv", tla_dfid, cfg_dfid);
+    let snap_dfid = dir_dfid.join("progress.json");
+    let out_dfid = Command::new(bin())
+        .current_dir(&dir_dfid)
+        .args([
+            format!("--tlcrs-progress-json=snapshot:{}", snap_dfid.display()),
+            "-dfid".to_string(),
+            "4".to_string(),
+            "-continue".to_string(),
+            "-config".to_string(),
+            "DfidInv.cfg".to_string(),
+            "DfidInv.tla".to_string(),
+        ])
+        .output()
+        .expect("run dfid");
+    assert_eq!(out_dfid.status.code(), Some(0));
+    let raw_dfid = fs::read_to_string(&snap_dfid).expect("read dfid snapshot");
+    assert!(raw_dfid.contains("\"total_failures\":2"), "{raw_dfid}");
+    assert!(
+        raw_dfid.contains("\"Safety\":{\"status\":\"violated\",\"failures\":2"),
+        "{raw_dfid}"
+    );
+    let _ = fs::remove_dir_all(&dir_dfid);
+
+    let dir_temp = temp_dir("temp-prop");
+    let tla_temp = "---- MODULE TempProp ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ x' = 1\nSpec == Init /\\ [][Next]_x\nEventuallyTwo == <>(x = 2)\n====\n";
+    let cfg_temp = "SPECIFICATION Spec\nPROPERTY EventuallyTwo\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_temp, "TempProp", tla_temp, cfg_temp);
+    let snap_temp = dir_temp.join("progress.json");
+    let out_temp = Command::new(bin())
+        .current_dir(&dir_temp)
+        .args([
+            format!("--tlcrs-progress-json=snapshot:{}", snap_temp.display()),
+            "-config".to_string(),
+            "TempProp.cfg".to_string(),
+            "TempProp.tla".to_string(),
+        ])
+        .output()
+        .expect("run temporal");
+    assert_eq!(out_temp.status.code(), Some(13));
+    let raw_temp = fs::read_to_string(&snap_temp).expect("read temporal snapshot");
+    assert!(raw_temp.contains("\"total_entities\":1"), "{raw_temp}");
+    assert!(
+        raw_temp.contains("\"EventuallyTwo\":{\"status\":\"violated\",\"failures\":1"),
+        "{raw_temp}"
+    );
+    let _ = fs::remove_dir_all(&dir_temp);
+}

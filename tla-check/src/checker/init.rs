@@ -76,6 +76,7 @@ impl Checker {
     /// mensagem, refaz a geração com a pilha de chamadas (que repete a falha e é do card 007) e
     /// termina com o resumo sem profundidade.
     pub(crate) fn init_failed(&mut self, error: Thrown) -> i32 {
+        super::telemetry_reg::record_init_failed();
         let message = thrown::message(&error).unwrap_or_else(|| thrown::to_string(&error));
         match self.init_error_state.take() {
             Some(state) => {

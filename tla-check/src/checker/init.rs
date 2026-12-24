@@ -240,6 +240,7 @@ impl InitFunctor<'_> {
 
     /// Imprime a violação no estado inicial e guarda o código que `doInit` devolverá.
     fn violated(&mut self, code: i32, name: &str, current: &Arc<StateMut>) -> VResult<()> {
+        super::telemetry_reg::record_set_err(code, Some(name), Some(1));
         let text = self
             .checker
             .tool

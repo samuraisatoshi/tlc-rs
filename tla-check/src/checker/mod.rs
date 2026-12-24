@@ -16,12 +16,14 @@ mod flat_queue;
 mod flat_trace;
 mod init;
 mod liveness;
+mod machine_closure_run;
 mod parallel;
 mod parallel_expand;
 mod pool;
 mod replay_expansion;
 mod summary;
-mod thrown;
+pub(crate) mod telemetry_reg;
+pub(crate) mod thrown;
 mod worker;
 mod worker_queues;
 
@@ -65,6 +67,7 @@ pub struct CheckOutcome {
     /// O contraexemplo de liveness que a busca achou, se achou (a saída e o traço vêm do L3.5).
     pub liveness: Option<Counterexample>,
     pub refused: Option<String>,
+    pub exited: Option<i32>,
 }
 
 pub struct Checker {
@@ -157,7 +160,9 @@ pub struct Checker {
     pub(crate) flat_request: crate::engine::EngineKind,
     pub(crate) flat_refusals: Vec<String>,
     pub(crate) flat_refused: Option<String>,
+    pub(crate) exit_now: Option<i32>,
     pub(crate) metal_trace_path: Option<std::path::PathBuf>,
+    pub(crate) check_machine_closure: bool,
 }
 
 impl Checker {
@@ -176,7 +181,13 @@ impl Checker {
                 Arc::new(spec.implied_actions.clone()),
             )
         };
-        let liveness = Liveness::new(tool)?;
+        let liveness = Liveness::new_with_machine_closure(tool, options.ext.check_machine_closure)?;
+        telemetry_reg::register_spec_entities(
+            tool,
+            check_deadlock,
+            options.ext.check_machine_closure,
+            true,
+        );
         let checker = Checker {
             tool: Arc::clone(tool),
             check_deadlock,
@@ -229,7 +240,9 @@ impl Checker {
             flat_request: options.engine.kind,
             flat_refusals: Vec::new(),
             flat_refused: None,
+            exit_now: None,
             metal_trace_path: options.metal_trace,
+            check_machine_closure: options.ext.check_machine_closure,
         };
         checker.publish();
         Ok(checker)
@@ -293,6 +306,7 @@ impl Checker {
             queue: self.reporting_queue(),
             liveness: self.live_counterexample.take(),
             refused: self.flat_refused.take(),
+            exited: self.exit_now,
         }
     }
 
@@ -406,6 +420,9 @@ impl Checker {
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();
         }
+        if self.exit_now.is_some() {
+            return ec::GENERAL;
+        }
         let result = match &self.error {
             None => {
                 // O liveness do jar roda ao fim da busca: um componente que quebra a propriedade
@@ -413,34 +430,20 @@ impl Checker {
                 // periódica já achou e imprimiu o contraexemplo, a busca terminou ali (`Worker`
                 // devolve com `done`), e repetir a checagem imprimiria um segundo traço.
                 if self.live_counterexample.is_none() {
-                    if self.liveness.is_some() {
-                        tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Liveness);
-                        sink::debug_line("checking liveness");
+                    if let Some(code) = self.finish_liveness() {
+                        return code;
                     }
-                    let started = std::time::Instant::now();
-                    let live_threads = self.live_threads();
-                    let found = self.liveness.as_ref().and_then(|liveness| {
-                        report::checking_temporal_props(
-                            true,
-                            liveness.node_count(),
-                            liveness.solutions_len(),
-                        );
-                        liveness.verdict(live_threads)
-                    });
-                    if let Some(found) = found {
-                        if let Err(error) =
-                            self.emit_liveness(found, started.elapsed().as_millis() as u64)
-                        {
-                            self.error_code = report::escaped(&error);
-                            sink::debug_line("exiting error status on liveness check");
-                            return self.error_code;
-                        }
-                    } else if self.liveness.is_some() {
-                        // Sem violacao o jar tambem fecha a checagem.
-                        report::checking_temporal_props_end(started.elapsed().as_millis() as u64);
-                    }
-                    if self.liveness.is_some() {
-                        sink::debug_line("liveness check complete");
+                }
+                if self.live_counterexample.is_none()
+                    && self.error_code == ec::NO_ERROR
+                    && self
+                        .liveness
+                        .as_ref()
+                        .is_some_and(Liveness::has_machine_closure)
+                {
+                    if let Err(error) = self.run_machine_closure_check() {
+                        self.error_code = report::escaped(&error);
+                        return self.error_code;
                     }
                 }
                 if self.live_counterexample.is_none() && self.error_code == ec::NO_ERROR {
@@ -462,6 +465,7 @@ impl Checker {
                     .expect("a parada com pilha de chamadas guardou o estado anterior");
                 self.replay_failure(&pred)
             }
+            Some(error) if error.pred.is_none() => self.error_code,
             Some(_) => {
                 self.publish();
                 let _ = self.tool.check_postconditions();

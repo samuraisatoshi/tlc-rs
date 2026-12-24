@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tla_eval::action::Action;
 use tla_eval::state::{State, StateMut};
 use tla_eval::tool::NextStateFunctor;
-use tla_msg::{ec, sink};
+use tla_msg::ec;
 use tla_value::error::{catch_throwable, Thrown, VResult};
 use tla_value::ValueError;
 
@@ -264,22 +264,7 @@ impl Checker {
             }
             // `doPeriodicWork`: a checagem periódica do liveness, quando o grafo cresceu 10% desde
             // a última e o liveness ainda não consumiu 20% do runtime.
-            let started = self.search_started;
-            let periodic_started = self.periodic_started;
-            // `doLiveness()`: com `-lncheck final` o jar não faz a checagem periódica.
-            let periodic = if self.lncheck == crate::run::LnCheck::Default {
-                self.liveness
-                    .as_mut()
-                    .and_then(|liveness| liveness.maybe_check(started, periodic_started, 1))
-            } else {
-                None
-            };
-            if let Some((found, elapsed)) = periodic {
-                // `maybe_check` já imprimiu o início da checagem; o traço e o fim saem aqui.
-                if let Err(error) = self.emit_liveness(found, elapsed) {
-                    self.error_code = report::escaped(&error);
-                }
-                self.done = true;
+            if self.periodic_liveness(&tool) {
                 return;
             }
             // `TLCSet("exit", TRUE)`: a fila está encerrada, e o worker termina ao voltar a ela.
@@ -459,11 +444,12 @@ impl NextAdapter<'_> {
                 Ok(true) => {}
                 Ok(false) => {
                     if self.checker.continuation {
-                        sink::print_error(
+                        self.checker.report_continue_violation(
+                            current,
+                            successor,
                             ec::TLC_INVARIANT_VIOLATED_BEHAVIOR,
-                            std::slice::from_ref(name),
-                        );
-                        self.checker.print_trace(current, Some(successor))?;
+                            name,
+                        )?;
                         return Ok(false);
                     }
                     self.checker.do_next_set_err(
@@ -505,11 +491,12 @@ impl NextAdapter<'_> {
                 Ok(true) => {}
                 Ok(false) => {
                     if self.checker.continuation {
-                        sink::print_error(
+                        self.checker.report_continue_violation(
+                            current,
+                            successor,
                             ec::TLC_ACTION_PROPERTY_VIOLATED_BEHAVIOR,
-                            std::slice::from_ref(name),
-                        );
-                        self.checker.print_trace(current, Some(successor))?;
+                            name,
+                        )?;
                         return Ok(false);
                     }
                     self.checker.do_next_set_err(

@@ -85,7 +85,7 @@ curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/ins
 Or download a release archive and verify `SHA256SUMS.txt` manually from [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (see [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md)):
 
 ```sh
-TAG="v0.5.0"
+TAG="v0.6.0"
 TARGET="x86_64-unknown-linux-gnu"   # or aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"
@@ -150,8 +150,8 @@ All `17` Slow-17 models from `tlaplus/Examples` match `jar v1.7.4` on `gen`, `di
 |---|---|---|
 | `check-check` | **`267 / 267`** | Safety BFS state totals, depths, and counterexamples |
 | `eval-check` | **`297 / 297`** (`1` excluded) | Bounded BFS (`1,000` states) evaluator and successor order |
-| `cli-check` | **`295 / 295`**, decisions **`294 / 294`**, directed **`87 / 0`** | Process CLI flags, stdout/stderr, and exit codes |
-| `liveness-check` | **`104 / 104`** runs at `-fp 0,3,12,46` (`1` spec and `4` spec/fp pairs excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
+| `cli-check` | **`295 / 295`**, decisions **`294 / 294`**, directed **`98 / 0`** | Process CLI flags, stdout/stderr, and exit codes |
+| `liveness-check` | **`108 / 108`** runs at `-fp 0,3,12,46` (`1` spec excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
 | `pcal-*` (`5` rulers) | **`89/89`**, **`93/93`**, **`89/89`**, **`88/88`**, **`10/10`** | PlusCal parser AST, `-reportLabels`, generated TLA+, and SANY CRC-32 |
 | `help-check` / `limits-check` | **`285 / 285`** · **`18 / 18`** (`0` diffs) | SHA-256 sealed `--help-llm` topics and memory/time/output/disk/signal limits |
 | `robust-check` | **`699`** cases (**`671`** equal, **`0`** diffs, `0` panics) | `29` malformed-input recipes plus `18` concurrent runs |
@@ -305,8 +305,8 @@ cargo run --release -q -p xtask -- tlc18-oracle --jar .refs/tla2tools-1.8.0.jar 
 - **Protected `main` & `next` Train**: Routine feature and defect Pull Requests target `next` (or `rc/vX.Y.Z` during stabilization), require [`CODEOWNERS`](.github/CODEOWNERS) approval (`@samuraisatoshi`), pass all CI and Java TLC parity gates, and promote to protected `main` without force-pushes.
 - **Responsible Security Disclosure**: Report memory-safety or verification-soundness defects privately per [`SECURITY.md`](SECURITY.md).
 - **Hardened Auto-Triage**: The workflow labels new issues and pull requests without checkout or untrusted code execution. See [`.github/AUTO_TRIAGE.md`](.github/AUTO_TRIAGE.md).
-- **Contributors**: See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the maintainer and community contributors. Thank you to **Staszek Paśko ([`@p88h`](https://github.com/p88h))** and **`@BeLazy167`** for their `v0.5.0` contributions and reports.
-- **Release Notes & Benchmarks (`v0.5.0`)**: See [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.5.0.md) and [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). Releases ship both `tlc-rs` (zero external crates) and `tlc-rs-jit` (Cranelift `flat-jit`).
+- **Contributors**: See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the maintainer and community contributors. Thank you to **Staszek Paśko ([`@p88h`](https://github.com/p88h))** and **`@BeLazy167`** for their `v0.6.0` contributions and reports.
+- **Release Notes & Benchmarks (`v0.6.0`)**: See [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.6.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.6.0.md) and [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). Releases ship both `tlc-rs` (zero external crates) and `tlc-rs-jit` (Cranelift `flat-jit`).
 
 `tlc-rs` uses the **MIT License** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE):
 

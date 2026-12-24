@@ -1,8 +1,8 @@
 ---
 title: Technical Documentation Index
 project: tlc-rs
-version: v0.2.0
-updated: 2026-12-08
+version: v0.7.0-next
+updated: 2026-12-24
 ---
 
 # `tlc-rs` Technical Documentation
@@ -26,7 +26,8 @@ All documents in this vault follow the ASD-STE100 Simplified Technical English s
 | **Operator Purity** | [`03-Performance/OP-PURITY-SCC.md`](03-Performance/OP-PURITY-SCC.md) | Purity of user operators by call-graph SCC, for strict parameters of recursive operators |
 | **Census** | [`03-Performance/PERFORMANCE-CENSUS.md`](03-Performance/PERFORMANCE-CENSUS.md) | Measured optimizations, rejected dead ends, and benchmark rules |
 | **Infrastructure** | [`03-Performance/INFRASTRUCTURE-IMPACT.md`](03-Performance/INFRASTRUCTURE-IMPACT.md) | Cloud `vCPU·s`, Peak RSS, `GiB·s`, and tier sizing on complex state machines |
-| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Measured `v0.2.0` status, verified platforms, and CI runbooks |
+| **Discrete Compaction** | [`03-Performance/V070-DISCRETE-COMPACTION-BENCH.md`](03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) | Exact discrete compaction A/B throughput and RSS report |
+| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Measured `v0.7.0-next` status, Wave 2 capabilities, and CI runbooks |
 | **External PR Review** | [`04-Operations/EXTERNAL-PR-REVIEW-106-100.md`](04-Operations/EXTERNAL-PR-REVIEW-106-100.md) | Zero-trust dossier, A/B metrics, and cross-model verdicts for PRs `#106` and `#100` |
 | **Roadmap** | [`04-Operations/ROADMAP-V050-TEKO.md`](04-Operations/ROADMAP-V050-TEKO.md) | `v0.5.0+` compiled engine, TLC `1.8.0` parity, and Teko orchestrator plan |
 | **Security** | [`04-Operations/SECURITY-POSTURE.md`](04-Operations/SECURITY-POSTURE.md) | Zero-dependency supply chain, isolated `unsafe` audit, MCP confinement, and SAST baseline |

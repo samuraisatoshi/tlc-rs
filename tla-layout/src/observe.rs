@@ -470,6 +470,13 @@ impl Scalars {
             + usize::from(!self.atoms.is_empty());
         match (kinds, self.range) {
             (1, _) if self.bools != 0 => Ok(FiniteType::bool()),
+            (1, Some((low, high))) if !self.overflow => {
+                let s: Vec<i32> = self.ints.into_iter().collect();
+                if crate::compact_domain::should_compact_sorted_ints(&s) {
+                    return crate::compact_domain::compact_int_type(&s);
+                }
+                Ok(FiniteType::int(low, high))
+            }
             (1, Some((low, high))) => Ok(FiniteType::int(low, high)),
             _ => {
                 if self.overflow {

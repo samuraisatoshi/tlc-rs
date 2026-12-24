@@ -504,12 +504,17 @@ impl Cx<'_> {
             ]),
             Kind::Int { low, high } => {
                 int_lookup(*low, *high, |number| Some(position(&Value::Int(number))))
+                    .or_else(|| match domain {
+                        Domain::Keys(u) => super::convert::sparse_int_lookup(u),
+                        Domain::Interval { .. } => None,
+                    })
                     .ok_or_else(|| "an integer argument over a range too wide".to_string())?
             }
             _ => return Err("an argument of a type that does not match the domain".to_string()),
         };
         let total = match &conv {
             Conv::Table(words) | Conv::Shifted(_, words) => words.iter().all(|w| *w != ABSENT),
+            Conv::SparseInt(_) => false,
             _ => true,
         };
         let index = self.convert(reg, conv);

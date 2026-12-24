@@ -1,3 +1,4 @@
+pub mod compact_domain;
 mod decode;
 mod encode;
 mod error;

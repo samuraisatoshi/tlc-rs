@@ -1,8 +1,8 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.2.0
-updated: 2026-12-08
+version: v0.7.0-next
+updated: 2026-12-24
 ---
 
 # Operating Premises and Equivalence Guarantees
@@ -26,9 +26,9 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 | TLC `v1.8.0` jar (opt-in) | Value |
 |---|---|
 | Fetch command | `cargo xtask fetch-oracle --with-tlc18` |
-| Local path | `.refs/tla2tools-1.8.0.jar` (`4,515,105 B`) |
-| Release commit | `7c00e6c4f31e587b17fdd8a9a619ddd150d2bd6e` |
-| SHA-256 | `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7` |
+| Local path | `.refs/tla2tools-1.8.0.jar` (`4,515,162 B`) |
+| Release commit | `865079098ff49444e6e0b814adf9f88699db9d61` (`rev 8650790`) |
+| SHA-256 | `146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89` |
 | `doctor` line | `jar 1.8`: advisory only; it does not change the exit status |
 
 Do not use the `v1.8.0` jar as the oracle of the `v1.7.4` rulers. The single source of truth for them stays `.refs/tla2tools.jar`. Only `tlc18-oracle` (section 5.3) reads the `v1.8.0` jar.
@@ -62,7 +62,7 @@ Do not use the `v1.8.0` jar as the oracle of the `v1.7.4` rulers. The single sou
 
 ### 5.1 Primary Release Rulers (`12` Rulers)
 
-| Ruler | Mode | Measured `v0.2.0` Result | What `xtask` Verifies |
+| Ruler | Mode | Measured Result | What `xtask` Verifies |
 |---|---|---|---|
 | `check-check` | Golden + `.refs/` (`golden/check-corpus.tsv`) | `267 / 267` | Safety BFS state totals, depths, exit codes, and error traces |
 | `eval-check` | Golden + `.refs/` (`golden/eval-corpus.tsv`) | `297 / 297` (`1` excluded) | Bounded BFS (`1,000` states) fingerprints and successor order |
@@ -72,7 +72,7 @@ Do not use the `v1.8.0` jar as the oracle of the `v1.7.4` rulers. The single sou
 | `pcal-ast-raw` | Golden (`corpus/pcal-test-model`) | `89 / 89` | `AST.toString()` byte-for-byte comparison |
 | `pcal-gen` | Golden (`corpus/pcal-test-model`) | `88 / 88` | Generated TLA+ `BEGIN TRANSLATION` module byte-for-byte |
 | `pcal-crc` | Golden (`corpus/pcal-examples`) | `10 / 10` | `pcal.Validator` warning windows in SANY output |
-| `help-check` | Binary vs `golden/help-seals.tsv` | `285 / 285` | Sealed LLM help topics, aliases, and `--help-llm` queries |
+| `help-check` | Binary vs `golden/help-seals.tsv` | `341 / 341` | Sealed LLM help topics, aliases, and `--help-llm` queries |
 | `liveness-check` | Live jar (`-lncheck final`, `-fp 0,3,12,46`) | `108 / 108` runs (`1` spec excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
 | `limits-check` | Live jar (`xtask/limit-fixtures`) | `18 / 18` (`0` diffs) | Memory, time, output, disk, invalid-option, and signal limits |
 | `robust-check` | Live jar (`--specs 27 --concurrent-specs 18`) | `699` cases (`671` equal, `0` diffs, `0` panics) | `29` deterministic mutation recipes plus multi-worker runs |
@@ -122,3 +122,15 @@ A signal or a timeout of `tlc-rs` fails the check, also for a case in `known.tsv
 `tlc-rs` accepts `-noTE`, `-noGenerateSpecTEBin`, and `-noTEBin` as TLC `1.8` reads them. No case stops at a refused `-noTE` now. 24 cases measure startup or model checking. The `6` `lazy-arg-*` cases measure the order of strict arguments (`STRICT-ARGUMENTS.md`). The `unknown-option` and `workers-zero` cases measure the usage error on purpose. No case is `equal` yet. Each `known.tsv` row names the remaining differences of its case.
 
 Regenerate `expected/` only by hand with `tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>]`. It checks the `1.8` SHA-256 pin, runs each case two times, and refuses an unstable case.
+
+### 5.4 Independent Beyond-TLC Verification Oracles
+
+Wave 2 features exceed Java TLC capabilities. Each feature uses an independent verification oracle with zero Java TLC dependency.
+
+| Wave | Feature | Test Suites | Independent Oracle Method |
+| :--- | :--- | :--- | :--- |
+| `2A` | `-+->` (*while-plus*) | `tla-check/src/liveness/while_plus_tests.rs`, `tla-cli/tests/wave2_while_plus.rs` | Brute-force prefix oracle over `80` random finite graphs |
+| `2B` | `\cdot` and `ENABLED Next^+` | `tla-eval/src/tool/action_comp_tests.rs`, `tla-cli/tests/wave2_action_comp.rs` | Boolean relation-matrix + Warshall/Floyd oracle |
+| `2C` | Sound `SYMMETRY` liveness & `OrdinalSymmetry` | `tla-check/tests/liveness_symmetry.rs`, `tla-cli/tests/wave2_symmetry_liveness.rs` | Differential oracle vs unsymmetrized model + non-abelian $S_3$ |
+| `2D` | Exact discrete compaction | `tla-layout/src/compact_domain_tests.rs`, `tla-cli/tests/wave2_discrete_compaction.rs` | Metamorphic equivalence vs uncompacted interpreter + A/B benchmark |
+| `2E` | Static pre-proof auditor | `tla-sema/src/audit_tests.rs`, `tla-cli/tests/wave2_static_audit.rs` | Synthetic defect corpus (`4` finding codes) + MCP round-trip |

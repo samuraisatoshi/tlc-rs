@@ -85,6 +85,8 @@ impl Checker {
         note(self.continuation, "-continue");
         note(self.use_view, "-view");
         note(self.coverage, "-coverage");
+        note(self.tool.ext_mode(), "--tlcrs-ext");
+        note(self.check_machine_closure, "--tlcrs-check-machine-closure");
         found
     }
 

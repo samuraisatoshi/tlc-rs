@@ -3,9 +3,12 @@ use std::collections::VecDeque;
 use super::bt_graph::{CheckBits, CheckMask};
 use super::compact_bits::BitVec;
 use super::compact_graph::CompactBehaviorGraph;
-use super::compact_product::{build_compact_from_behavior, build_compact_product};
+use super::compact_product::{build_compact_from_behavior, build_compact_product_with};
 use super::compact_trace::{behavior_path_view, prefix_to};
 use super::compact_view::{CompactProductView, DirectBehaviorView, ProductView};
+use super::ext_temporal::check_ext_pem;
+use super::ext_views::build_ext_compact_product;
+use super::late_states::LateStates;
 use super::live_check::Counterexample;
 use super::pem::PossibleErrorModel;
 use super::solution::OrderOfSolution;
@@ -17,16 +20,48 @@ pub(crate) fn check_compact_solution(
     solution: &OrderOfSolution,
     behavior: &CompactBehaviorGraph,
     final_check: bool,
+    late: Option<&mut dyn LateStates>,
 ) -> Option<Counterexample> {
+    let has_ext = solution
+        .pems()
+        .iter()
+        .any(|pem| !pem.always_action.is_empty() || !pem.even_action.is_empty());
     if let Some(tableau) = solution.tableau() {
-        let product = build_compact_product(behavior, index, tableau, solution.state_bin());
+        let state_bin = solution.state_bin();
+        if has_ext {
+            let ext_product = build_ext_compact_product(behavior, index, tableau, state_bin);
+            let ext_view = CompactProductView::new(behavior, index, &ext_product);
+            let has_classic = solution
+                .pems()
+                .iter()
+                .any(|pem| pem.always_action.is_empty() && pem.even_action.is_empty());
+            if !has_classic {
+                return check_view_pems(index, solution, &ext_view, final_check);
+            }
+            let mut late = late;
+            let reborrowed = late.as_mut().map(|late| &mut **late as &mut dyn LateStates);
+            let product =
+                build_compact_product_with(behavior, index, tableau, state_bin, reborrowed);
+            if late.is_some_and(|late| late.failed()) {
+                return None;
+            }
+            let view = CompactProductView::new(behavior, index, &product);
+            return check_view_pems_with_ext(index, solution, &view, Some(&ext_view), final_check);
+        }
+        let mut late = late;
+        let reborrowed = late.as_mut().map(|late| &mut **late as &mut dyn LateStates);
+        let product = build_compact_product_with(behavior, index, tableau, state_bin, reborrowed);
+        if late.is_some_and(|late| late.failed()) {
+            return None;
+        }
         let view = CompactProductView::new(behavior, index, &product);
         return check_view_pems(index, solution, &view, final_check);
     }
     if behavior.has_dup_edges() {
         let product = build_compact_from_behavior(behavior, index);
         let view = CompactProductView::new(behavior, index, &product);
-        return check_view_pems(index, solution, &view, final_check);
+        let direct = DirectBehaviorView::new(behavior, index);
+        return check_view_pems_with_ext(index, solution, &view, Some(&direct), final_check);
     }
     let view = DirectBehaviorView::new(behavior, index);
     check_view_pems(index, solution, &view, final_check)
@@ -38,7 +73,27 @@ fn check_view_pems<V: ProductView>(
     view: &V,
     final_check: bool,
 ) -> Option<Counterexample> {
+    check_view_pems_with_ext(index, solution, view, None::<&V>, final_check)
+}
+
+fn check_view_pems_with_ext<V: ProductView, E: ProductView>(
+    index: usize,
+    solution: &OrderOfSolution,
+    view: &V,
+    ext_view: Option<&E>,
+    final_check: bool,
+) -> Option<Counterexample> {
     for pem in solution.pems() {
+        if !pem.always_action.is_empty() || !pem.even_action.is_empty() {
+            let found = match ext_view {
+                Some(direct) => check_ext_pem(index, solution, direct, pem, final_check),
+                None => check_ext_pem(index, solution, view, pem, final_check),
+            };
+            if let Some(cex) = found {
+                return Some(cex);
+            }
+            continue;
+        }
         let Some((component, start)) = first_counterexample(
             view,
             pem,
@@ -77,6 +132,17 @@ fn first_counterexample<V: ProductView>(
     tableau: Option<&TBGraph>,
     promises: &[LiveExpr],
     partial: bool,
+) -> Option<(Vec<usize>, usize)> {
+    first_counterexample_where(view, pem, tableau, promises, partial, |_| true)
+}
+
+pub(crate) fn first_counterexample_where<V: ProductView>(
+    view: &V,
+    pem: &PossibleErrorModel,
+    tableau: Option<&TBGraph>,
+    promises: &[LiveExpr],
+    partial: bool,
+    accept_component: impl Fn(&[usize]) -> bool,
 ) -> Option<(Vec<usize>, usize)> {
     let count = view.node_count();
     assert!(count < u32::MAX as usize, "compact product node overflow");
@@ -151,18 +217,20 @@ fn first_counterexample<V: ProductView>(
                         break;
                     }
                 }
-                if is_counterexample_view(
-                    tableau,
-                    view,
-                    &component,
-                    &ea_mask,
-                    &ae_state_mask,
-                    &ae_action_mask,
-                    has_ae_state,
-                    has_ae_action,
-                    promises,
-                    &mut members,
-                ) {
+                if accept_component(&component)
+                    && is_counterexample_view(
+                        tableau,
+                        view,
+                        &component,
+                        &ea_mask,
+                        &ae_state_mask,
+                        &ae_action_mask,
+                        has_ae_state,
+                        has_ae_action,
+                        promises,
+                        &mut members,
+                    )
+                {
                     return Some((component, node));
                 }
             }
@@ -195,7 +263,7 @@ fn enqueue_failing_roots<V: ProductView>(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn is_counterexample_view<V: ProductView>(
+pub(crate) fn is_counterexample_view<V: ProductView>(
     tableau: Option<&TBGraph>,
     view: &V,
     component: &[usize],

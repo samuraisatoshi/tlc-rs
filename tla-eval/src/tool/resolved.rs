@@ -31,6 +31,7 @@ pub(crate) struct Frozen {
     pub(crate) action_constraints: Vec<Nid>,
     pub(crate) perms: Option<Vec<MVPerm>>,
     pub(crate) view: Option<Nid>,
+    pub(crate) variables: Vec<Nid>,
     /// `TLCState.Empty`, já com o número de variáveis do módulo: a checagem de cada invariante o
     /// tomava de uma trava a cada sucessor (CD-TLARS-091).
     pub(crate) empty_state: crate::state::State,
@@ -77,6 +78,7 @@ impl Resolved {
                     action_constraints: spec.action_constraints.clone(),
                     perms: spec.perms.clone(),
                     view: spec.view,
+                    variables: spec.variables.clone(),
                     empty_state: crate::state::State::Mut(std::sync::Arc::new(
                         crate::state::StateMut::empty(),
                     )),
@@ -88,6 +90,7 @@ impl Resolved {
         // definido, para o relatório nomear os operadores interpretados (card CD-TLARS-088).
         let collect_stats = crate::tool::ir_stats::requested();
         let substituted_ops = super::const_fold::collect_substituted_ops(&tool.sema);
+        let purity = super::op_purity::OpPurity::build(tool, &substituted_ops);
         let mut stat_ops: Vec<(u32, String, bool)> = Vec::new();
         for index in 0..tool.sema.node_count() {
             let node = Nid(index as u32);
@@ -197,7 +200,7 @@ impl Resolved {
             };
             let has_at = may_use_at(&tool.sema, node);
             let strict_params = if kind == USER_DEFINED_OP_KIND {
-                super::strict_analysis::detect_strict_params(tool, node, &substituted_ops)
+                super::strict_analysis::detect_strict_params(tool, node, &substituted_ops, &purity)
             } else {
                 None
             };
@@ -415,6 +418,7 @@ impl Resolved {
             action_constraints: self.frozen.action_constraints.clone(),
             perms: self.frozen.perms.clone(),
             view: self.frozen.view,
+            variables: self.frozen.variables.clone(),
             empty_state: crate::state::State::Mut(std::sync::Arc::new(
                 crate::state::StateMut::empty(),
             )),

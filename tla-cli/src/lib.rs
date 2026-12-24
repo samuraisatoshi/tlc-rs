@@ -222,7 +222,11 @@ fn execute(
         .llm_ux
         .active()
         .then(|| llm::Collector::for_ux(&options.llm_ux));
-    let watchdog = start_limits(limits, started, recorder.clone(), options);
+    let progress_sink = match live::open_progress(options.llm_ux.progress_json.as_ref()) {
+        Ok(sink) => sink,
+        Err(message) => return usage_error(&options.notes, message),
+    };
+    let watchdog = start_limits(limits, started, recorder.clone(), progress_sink, options);
     match (&recorder, &collector) {
         (Some(rec), Some(col)) => sink::set_tee(Some(llm::ChainedTee::boxed(rec.tee(), col.tee()))),
         (Some(rec), None) => sink::set_tee(Some(rec.tee())),
@@ -392,6 +396,7 @@ fn finish_of(outcome: Outcome, started: Instant) -> (i32, history::recorder::Fin
             let exit = exit_status(code);
             (exit, finish_with(exit, "verdict", None))
         }
+        Outcome::Exited(exit) => (exit, finish_with(exit, "replay", None)),
         Outcome::Refused(message) => {
             for line in message.lines() {
                 sink::eprintln(line);
@@ -418,16 +423,24 @@ fn start_limits(
     limits: Settings,
     started: Instant,
     recorder: Option<history::recorder::Recorder>,
+    progress: Option<live::progress_json::ProgressSink>,
     options: &RunOptions,
 ) -> Option<watchdog::Watchdog> {
     let state = tla_msg::limits::state();
     state.configure(limits);
     allocator::set_metered(
-        limits.memory_bytes.is_some() || recorder.is_some() || options.llm_ux.active(),
+        limits.memory_bytes.is_some()
+            || recorder.is_some()
+            || progress.is_some()
+            || options.llm_ux.active(),
     );
-    let live = recorder.as_ref().map(|rec| {
-        live::LiveTracker::new(rec.run_dir(), options.main_file.clone(), rec.id(), limits)
-    });
+    let live = live::build_tracker(
+        recorder.as_ref().map(history::recorder::Recorder::run_dir),
+        recorder.as_ref().map(history::recorder::Recorder::id),
+        options.main_file.clone(),
+        limits,
+        progress,
+    );
     let before_exit = recorder.map(history::wiring::hard_stop_hook);
     watchdog::start(
         state,
@@ -480,6 +493,7 @@ mod tests {
             history: history::request::Requested::default(),
             priority: None,
             llm_ux: llm::Requested::default(),
+            ext: options::ext::Requested::default(),
             hashed: Vec::new(),
         }
     }

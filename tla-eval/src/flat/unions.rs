@@ -54,7 +54,7 @@ fn fits(from: &FiniteType, to: &FiniteType) -> bool {
             && scalar_kind(to)
             && matches!(
                 plan(from, to),
-                Some(Conv::Id | Conv::Table(_) | Conv::Shifted(..))
+                Some(Conv::Id | Conv::Table(_) | Conv::Shifted(..) | Conv::SparseInt(_))
             ))
 }
 

@@ -36,6 +36,7 @@ fn ty_fits_ty(from: &FiniteType, target: &FiniteType) -> bool {
             super::convert::Conv::Id
                 | super::convert::Conv::Table(_)
                 | super::convert::Conv::Shifted(..)
+                | super::convert::Conv::SparseInt(_)
         )
     )
 }

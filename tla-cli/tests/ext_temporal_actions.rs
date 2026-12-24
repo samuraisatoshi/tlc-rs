@@ -79,7 +79,11 @@ fn even_angle_action_rejected_without_ext_and_passes_with_ext() {
             &["--tlcrs-ext"],
             &[],
         );
-        assert_eq!(on.code, 0, "w{workers} stdout:\n{}\nstderr:\n{}", on.stdout, on.stderr);
+        assert_eq!(
+            on.code, 0,
+            "w{workers} stdout:\n{}\nstderr:\n{}",
+            on.stdout, on.stderr
+        );
         assert!(
             on.stdout
                 .contains("Model checking completed. No error has been found."),
@@ -114,7 +118,8 @@ fn even_angle_action_detects_stutter_and_fair_violations() {
                 r.stdout, r.stderr
             );
             assert!(
-                r.stdout.contains("Error: Temporal properties were violated."),
+                r.stdout
+                    .contains("Error: Temporal properties were violated."),
                 "{name} w{workers} stdout:\n{}",
                 r.stdout
             );
@@ -144,8 +149,19 @@ fn implies_always_square_action_rejected_off_and_checked_on() {
         "off stdout:\n{}",
         off.stdout
     );
-    let on = run_tlc_rs(&dir_ok, "ImpOk.tla", "ImpOk.cfg", "1", &["--tlcrs-ext"], &[]);
-    assert_eq!(on.code, 0, "on stdout:\n{}\nstderr:\n{}", on.stdout, on.stderr);
+    let on = run_tlc_rs(
+        &dir_ok,
+        "ImpOk.tla",
+        "ImpOk.cfg",
+        "1",
+        &["--tlcrs-ext"],
+        &[],
+    );
+    assert_eq!(
+        on.code, 0,
+        "on stdout:\n{}\nstderr:\n{}",
+        on.stdout, on.stderr
+    );
     assert!(
         on.stdout
             .contains("Model checking completed. No error has been found."),
@@ -188,7 +204,8 @@ fn implies_always_square_action_rejected_off_and_checked_on() {
             fail.stdout, fail.stderr
         );
         assert!(
-            fail.stdout.contains("Error: Temporal properties were violated."),
+            fail.stdout
+                .contains("Error: Temporal properties were violated."),
             "fail w{workers} stdout:\n{}",
             fail.stdout
         );
@@ -218,7 +235,8 @@ fn llm_5w2h_trace_json_env_override_and_machine_closure_combo() {
     );
     assert_eq!(llm.code, 13, "llm stdout:\n{}", llm.stdout);
     assert!(
-        llm.stdout.contains("WHAT\tTEMPORAL_VIOLATED\texit=13\tproof=no"),
+        llm.stdout
+            .contains("WHAT\tTEMPORAL_VIOLATED\texit=13\tproof=no"),
         "llm stdout:\n{}",
         llm.stdout
     );
@@ -299,7 +317,9 @@ fn llm_5w2h_trace_json_env_override_and_machine_closure_combo() {
         combo_mc.stdout, combo_mc.stderr
     );
     assert!(
-        combo_mc.stdout.contains("Error: Temporal properties were violated."),
+        combo_mc
+            .stdout
+            .contains("Error: Temporal properties were violated."),
         "combo_mc stdout:\n{}",
         combo_mc.stdout
     );

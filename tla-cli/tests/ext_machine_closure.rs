@@ -297,6 +297,45 @@ fn unsupported_modes_and_early_exit_and_rng_replay_f1_f2_f3() {
     }
     let _ = fs::remove_dir_all(&dir_f1);
 
+    let dir_ckpt = temp_dir("f1-valid-ckpt");
+    let tla_ckpt = "---- MODULE Ckpt ----\nEXTENDS Naturals\nVARIABLE x\nInit == x \\in 0..2\nNext == x < 4 /\\ x' = x + 1\nInv == x < 1\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\n====\n";
+    let cfg_ckpt = "SPECIFICATION Spec\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_ckpt, "Ckpt", tla_ckpt, cfg_ckpt);
+    let first = run_tlc_rs(
+        &dir_ckpt,
+        "Ckpt.tla",
+        "Ckpt.cfg",
+        "1",
+        &["-checkpoint", "1"],
+        &[],
+    );
+    assert_eq!(first.code, 12, "ckpt stdout:\n{}", first.stdout);
+    let ckpt_dir = fs::read_dir(dir_ckpt.join("states"))
+        .expect("states dir")
+        .map(|entry| entry.expect("entry").path())
+        .find(|path| path.is_dir())
+        .expect("checkpoint dir");
+    assert!(ckpt_dir.join("vars.chkpt").is_file());
+    let ckpt_str = ckpt_dir.display().to_string();
+    let refused = run_tlc_rs(
+        &dir_ckpt,
+        "Ckpt.tla",
+        "Ckpt.cfg",
+        "1",
+        &["-recover", &ckpt_str, "--tlcrs-check-machine-closure"],
+        &[],
+    );
+    assert_ne!(refused.code, 0, "valid ckpt stdout:\n{}", refused.stdout);
+    assert!(
+        refused
+            .stderr
+            .contains("requires breadth-first model checking"),
+        "valid ckpt stderr:\n{}\nstdout:\n{}",
+        refused.stderr,
+        refused.stdout
+    );
+    let _ = fs::remove_dir_all(&dir_ckpt);
+
     let dir_f2 = temp_dir("f2-exit");
     let tla_f2 = "---- MODULE F2 ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = 0 /\\ TLCSet(\"exit\", TRUE)\nNext == x' = 1 - x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\n====\n";
     write_case(&dir_f2, "F2", tla_f2, cfg_f1);
@@ -319,6 +358,31 @@ fn unsupported_modes_and_early_exit_and_rng_replay_f1_f2_f3() {
         r2.stdout
     );
     let _ = fs::remove_dir_all(&dir_f2);
+
+    let dir_f2_next = temp_dir("f2-exit-next");
+    let tla_f2_next = "---- MODULE F2Next ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ x' = 0 /\\ TLCSet(\"exit\", TRUE)\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\n====\n";
+    write_case(&dir_f2_next, "F2Next", tla_f2_next, cfg_f1);
+    for workers in ["1", "2"] {
+        let r2_next = run_tlc_rs(
+            &dir_f2_next,
+            "F2Next.tla",
+            "F2Next.cfg",
+            workers,
+            &["--tlcrs-check-machine-closure"],
+            &[],
+        );
+        assert_eq!(
+            r2_next.code, 255,
+            "F2Next w{workers} stdout:\n{}\nstderr:\n{}",
+            r2_next.stdout, r2_next.stderr
+        );
+        assert!(
+            r2_next.stdout.contains("requires a complete state graph"),
+            "F2Next w{workers} stdout:\n{}",
+            r2_next.stdout
+        );
+    }
+    let _ = fs::remove_dir_all(&dir_f2_next);
 
     let dir_f3 = temp_dir("f3-rng");
     let tla_f3 = "---- MODULE F3 ----\nEXTENDS Naturals, TLC\nVARIABLE x\nInit == x = RandomElement(1..100)\nNext == x \\in 1..100 /\\ x' = 101\nSpec == Init /\\ [][Next]_x /\\ <>(x = 999)\n====\n";

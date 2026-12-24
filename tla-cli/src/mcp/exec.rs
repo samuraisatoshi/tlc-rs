@@ -28,6 +28,7 @@ const SCRUBBED_ENV: &[&str] = &[
     "TLCRS_ACTION_PARAMS",
     "TLCRS_EXT",
     "TLCRS_CHECK_MACHINE_CLOSURE",
+    "TLCRS_AUDIT",
     "TLCRS_PROGRESS_JSON",
 ];
 

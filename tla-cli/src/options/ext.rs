@@ -4,11 +4,14 @@ pub const OPTION_EXT: &str = "--tlcrs-ext";
 pub const VARIABLE_EXT: &str = "TLCRS_EXT";
 pub const OPTION_MACHINE_CLOSURE: &str = "--tlcrs-check-machine-closure";
 pub const VARIABLE_MACHINE_CLOSURE: &str = "TLCRS_CHECK_MACHINE_CLOSURE";
+pub const OPTION_AUDIT: &str = "--tlcrs-audit";
+pub const VARIABLE_AUDIT: &str = "TLCRS_AUDIT";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Requested {
     pub ext: Option<bool>,
     pub check_machine_closure: Option<bool>,
+    pub audit: Option<bool>,
 }
 
 impl Requested {
@@ -28,6 +31,18 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_audit(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.audit = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn audit_enabled(&self) -> bool {
+        self.audit == Some(true)
+    }
+
     pub fn fill_env(
         &mut self,
         lookup: &dyn Fn(&str) -> Option<String>,
@@ -43,11 +58,19 @@ impl Requested {
                 self.check_machine_closure = Some(parse_bool(&text, VARIABLE_MACHINE_CLOSURE)?);
             }
         }
+        if self.audit.is_none() {
+            if let Some(text) = lookup(VARIABLE_AUDIT).filter(|t| !t.trim().is_empty()) {
+                self.audit = Some(parse_bool(&text, VARIABLE_AUDIT)?);
+            }
+        }
         if self.ext == Some(true) {
             hashed.push((OPTION_EXT.to_string(), "1".to_string()));
         }
         if self.check_machine_closure == Some(true) {
             hashed.push((OPTION_MACHINE_CLOSURE.to_string(), "1".to_string()));
+        }
+        if self.audit == Some(true) {
+            hashed.push((OPTION_AUDIT.to_string(), "1".to_string()));
         }
         Ok(())
     }

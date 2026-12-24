@@ -23,7 +23,7 @@ mod pool;
 mod replay_expansion;
 mod summary;
 pub(crate) mod telemetry_reg;
-mod thrown;
+pub(crate) mod thrown;
 mod worker;
 mod worker_queues;
 
@@ -184,6 +184,7 @@ impl Checker {
             tool,
             check_deadlock,
             options.ext.check_machine_closure,
+            true,
         );
         let checker = Checker {
             tool: Arc::clone(tool),

@@ -8,6 +8,7 @@ pub(crate) fn register_spec_entities(
     tool: &ToolInner,
     check_deadlock: bool,
     check_machine_closure: bool,
+    include_implied_inits: bool,
 ) {
     let tel = telemetry::state();
     let spec = lock(&tool.spec);
@@ -17,8 +18,10 @@ pub(crate) fn register_spec_entities(
     for (_, name) in &spec.implied_actions {
         tel.register_entity(EntityKind::ActionProperty, name);
     }
-    for (_, name) in &spec.implied_inits {
-        tel.register_entity(EntityKind::Invariant, name);
+    if include_implied_inits {
+        for (_, name) in &spec.implied_inits {
+            tel.register_entity(EntityKind::Invariant, name);
+        }
     }
     for (_, name) in &spec.implied_temporals {
         tel.register_entity(EntityKind::Temporal, name);

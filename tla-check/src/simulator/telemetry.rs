@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tla_eval::tool::Tool;
 use tla_msg::telemetry::{self, Stage};
 use tla_msg::telemetry_entities::EntityKind;
+use tla_value::error::ErrorClass;
 
 use crate::checker::telemetry_reg;
 use crate::simulator::trace::{Failure, Occurrence};
@@ -16,7 +17,7 @@ pub(super) fn set_simulate_stage() {
 }
 
 pub(super) fn register_entities(tool: &Tool, check_deadlock: bool) {
-    telemetry_reg::register_spec_entities(tool, check_deadlock, false);
+    telemetry_reg::register_spec_entities(tool, check_deadlock, false, false);
 }
 
 pub(super) fn publish_progress(generated: u64, front_level: u32, max_level: u32) {
@@ -69,6 +70,7 @@ pub(super) fn record_occurrence(tool: &Tool, occurrence: &Occurrence) -> Option<
             telemetry_reg::record_temporal_property_violation(tool);
             None
         }
+        Failure::Runtime(error) if error.class == ErrorClass::LimitReached => None,
         Failure::Runtime(_) => {
             if occurrence.trace.is_empty() {
                 tel.record_entity_eval_error(EntityKind::Eval, "init", Some(1));

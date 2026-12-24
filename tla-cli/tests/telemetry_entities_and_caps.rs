@@ -286,4 +286,37 @@ fn simulate_mode_publishes_progress_and_entity_counters_in_snapshot_json() {
         "{raw_dl}"
     );
     let _ = fs::remove_dir_all(&dir_dl);
+
+    let dir_lim = temp_dir("sim-limit-implied");
+    let tla_lim = "---- MODULE SimLim ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x' = x + 1\nInitProp == x = 0\n====\n";
+    let cfg_lim = "INIT Init\nNEXT Next\nPROPERTY InitProp\nCHECK_DEADLOCK FALSE\n";
+    write_case(&dir_lim, "SimLim", tla_lim, cfg_lim);
+    let snap_lim = dir_lim.join("progress.json");
+    let out_lim = Command::new(bin())
+        .current_dir(&dir_lim)
+        .env_remove("TLCRS_PROGRESS_JSON")
+        .args([
+            format!("--tlcrs-progress-json=snapshot:{}", snap_lim.display()),
+            "--tlcrs-max-time".to_string(),
+            "1".to_string(),
+            "-simulate".to_string(),
+            "-depth".to_string(),
+            "50".to_string(),
+            "-seed".to_string(),
+            "1".to_string(),
+            "-aril".to_string(),
+            "0".to_string(),
+            "-config".to_string(),
+            "SimLim.cfg".to_string(),
+            "SimLim.tla".to_string(),
+        ])
+        .output()
+        .expect("run simulate max time");
+    let raw_lim = fs::read_to_string(&snap_lim).expect("read simulate limit snapshot");
+    assert_eq!(out_lim.status.code(), Some(4), "{raw_lim}");
+    assert!(raw_lim.contains("\"final\":true"), "{raw_lim}");
+    assert!(raw_lim.contains("\"total_eval_errors\":0"), "{raw_lim}");
+    assert!(raw_lim.contains("\"total_entities\":0"), "{raw_lim}");
+    assert!(!raw_lim.contains("InitProp"), "{raw_lim}");
+    let _ = fs::remove_dir_all(&dir_lim);
 }

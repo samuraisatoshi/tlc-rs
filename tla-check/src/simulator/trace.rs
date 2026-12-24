@@ -12,7 +12,7 @@ use std::sync::Arc;
 use tla_eval::state::StateMut;
 use tla_eval::tool::Tool;
 use tla_msg::{clock, ec, sink};
-use tla_value::error::{VResult, ValueError};
+use tla_value::error::{java_class_of_panic, java_message, Thrown, VResult, ValueError};
 
 use crate::liveness::Counterexample;
 use crate::replay;
@@ -208,5 +208,22 @@ pub(super) fn file_error_message(error: &std::io::Error) -> String {
             .unwrap_or(&text)
             .to_string(),
         None => text,
+    }
+}
+
+pub(super) fn message_of(thrown: &Thrown) -> String {
+    match thrown {
+        Thrown::Error(error) => error.message.clone(),
+        Thrown::Panic(payload) => java_message(payload.as_ref()),
+    }
+}
+
+pub(super) fn escaped(thrown: Thrown) -> i32 {
+    match thrown {
+        Thrown::Error(error) => report::escaped(&error),
+        Thrown::Panic(payload) => report::unexpected_exception(
+            &java_class_of_panic(payload.as_ref()),
+            Some(&java_message(payload.as_ref())),
+        ),
     }
 }

@@ -16,12 +16,15 @@ use tla_eval::lock::lock;
 use tla_eval::state::{State, StateMut};
 use tla_eval::tool::{StateFunctor, Tool};
 use tla_msg::{clock, ec, sink};
-use tla_value::error::{catch_throwable, java_class_of_panic, java_message, Thrown, ValueError};
+use tla_value::error::{catch_throwable, ErrorClass, ValueError};
 
-use crate::checker::Liveness;
+use crate::checker::{thrown as checker_thrown, Liveness};
 use crate::report;
 use rng::{pick_index, SimulationRandom};
-use trace::{file_error_message, final_progress, state_text, Failure, Occurrence, TraceFileError};
+use trace::{
+    escaped, file_error_message, final_progress, message_of, state_text, Failure, Occurrence,
+    TraceFileError,
+};
 
 /// `num=`, `-depth` e `-aril` do `-simulate`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +136,9 @@ impl Simulator<'_> {
             return assumptions;
         }
         if let Err(thrown) = catch_throwable(|| self.collect_init()) {
+            if checker_thrown::is_limit(&thrown) {
+                return ec::NO_ERROR;
+            }
             telemetry::record_init_failed();
             return escaped(thrown);
         }
@@ -190,6 +196,9 @@ impl Simulator<'_> {
                         ));
                     }
                     Err(thrown) => {
+                        if checker_thrown::is_limit(&thrown) {
+                            return Some(ec::NO_ERROR);
+                        }
                         telemetry::record_init_invariant_eval_error(name);
                         let code = sink::print_error(
                             ec::TLC_INITIAL_STATE,
@@ -218,7 +227,7 @@ impl Simulator<'_> {
         let depth = u64::try_from(settings.depth).unwrap_or(u64::MAX);
         let mut code = ec::NO_ERROR;
         let mut traces = 0u64;
-        while traces < settings.trace_num {
+        while traces < settings.trace_num && !tla_msg::limits::stopped() {
             let trace_index = traces;
             traces += 1;
             let Some(failure) = self.trace(
@@ -227,11 +236,15 @@ impl Simulator<'_> {
                 trace_index,
                 settings.trace_file.as_deref(),
             ) else {
-                if self.generated != self.last_published_gen {
+                if self.generated.saturating_sub(self.last_published_gen) >= 4_096 {
                     self.publish(self.max_level);
                 }
                 continue;
             };
+            if matches!(&failure.failure, Failure::Runtime(error) if error.class == ErrorClass::LimitReached)
+            {
+                break;
+            }
             let level = telemetry::record_occurrence(self.tool, &failure).unwrap_or(self.max_level);
             self.publish(level);
             let temporal = matches!(&failure.failure, Failure::Temporal(_));
@@ -423,11 +436,14 @@ impl Simulator<'_> {
                         })
                     }
                     Err(thrown) => {
+                        if checker_thrown::is_limit(&thrown) {
+                            return Some(self.thrown(ValueError::limit(), successor, states));
+                        }
                         return Some(Occurrence {
                             failure: Failure::InvariantEval(name.clone(), message_of(&thrown)),
                             state: Arc::clone(successor),
                             trace: states.to_vec(),
-                        })
+                        });
                     }
                 }
             }
@@ -446,11 +462,14 @@ impl Simulator<'_> {
                         })
                     }
                     Err(thrown) => {
+                        if checker_thrown::is_limit(&thrown) {
+                            return Some(self.thrown(ValueError::limit(), successor, states));
+                        }
                         return Some(Occurrence {
                             failure: Failure::ActionPropertyEval(name.clone(), message_of(&thrown)),
                             state: Arc::clone(successor),
                             trace: states.to_vec(),
-                        })
+                        });
                     }
                 }
             }
@@ -503,23 +522,4 @@ fn pick_state(random: &mut SimulationRandom, states: &[Arc<StateMut>]) -> Option
     }
     let index = pick_index(random, states.len());
     Some(Arc::clone(&states[index]))
-}
-
-/// `e.getMessage()` de uma exceção de Java: a mensagem do erro de valor ou a do pânico.
-fn message_of(thrown: &Thrown) -> String {
-    match thrown {
-        Thrown::Error(error) => error.message.clone(),
-        Thrown::Panic(payload) => java_message(payload.as_ref()),
-    }
-}
-
-/// O que `TLC.process` faz com uma exceção que escapou do simulador.
-fn escaped(thrown: Thrown) -> i32 {
-    match thrown {
-        Thrown::Error(error) => report::escaped(&error),
-        Thrown::Panic(payload) => report::unexpected_exception(
-            &java_class_of_panic(payload.as_ref()),
-            Some(&java_message(payload.as_ref())),
-        ),
-    }
 }

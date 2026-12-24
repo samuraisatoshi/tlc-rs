@@ -123,7 +123,7 @@ fn a_set_map_under_many_bound_variables_stays_inside_the_register_file() {
 fn let_bindings_stay_inside_the_register_file() {
     for pad in 58..=64 {
         let label = format!("let-{pad}");
-        let body = "LET u == x + 1 IN LET v == u + 1 IN x' = v";
+        let body = "LET u == (LET w == x IN w) IN x' = u";
         check_parity(&label, &boundary_spec(pad, body, "", "0"));
     }
 }
@@ -133,7 +133,7 @@ fn direct_fcn_stays_inside_the_register_file() {
     let defs = "F == [a \\in {0, 1}, b \\in {0, 1} |-> a + b]";
     for pad in 58..=64 {
         let label = format!("direct-fcn-{pad}");
-        let body = "x' = F[x, 1]";
+        let body = "x' = F[LET u == x IN u, 1]";
         check_parity(&label, &boundary_spec(pad, body, defs, "0"));
     }
 }
@@ -153,7 +153,16 @@ fn multi_param_act_user_op_rolls_back_at_register_limit() {
     let defs = "Assign(a, b, c) == (a = b) /\\ (b = c) /\\ x' = a + 1";
     for pad in 58..=64 {
         let label = format!("act-user-op-{pad}");
-        let body = "Assign(x, x, x)";
+        let body = "Assign(LET u == x IN u, LET v == x IN v, x)";
         check_parity(&label, &boundary_spec(pad, body, defs, "0"));
+    }
+}
+
+#[test]
+fn exists_bound_growth_stays_inside_the_register_file() {
+    for pad in 56..=64 {
+        let label = format!("exists-bound-{pad}");
+        let body = "\\E a \\in {y + 1 : y \\in {0}} : x' = a";
+        check_parity(&label, &boundary_spec(pad, body, "", "0"));
     }
 }

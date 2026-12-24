@@ -56,6 +56,7 @@ pub fn call_tool_streaming(
     };
     let res = match name {
         "tlcrs_sany_check" => run_sany(args, policy),
+        "tlcrs_spec_audit" => crate::mcp::audit_tool::run_audit(args, policy),
         "tlcrs_pcal_translate" => run_pcal(args, policy),
         "tlcrs_check_run" => return run_check(args, policy, stream),
         "tlcrs_runs_query" => run_query(args, policy),

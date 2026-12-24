@@ -106,6 +106,13 @@ impl Reader<'_> {
                 .apply_machine_closure(val.as_deref(), super::ext::OPTION_MACHINE_CLOSURE)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_AUDIT {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_audit(val.as_deref(), super::ext::OPTION_AUDIT)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

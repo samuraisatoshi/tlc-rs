@@ -1,3 +1,4 @@
+mod audit_tool;
 pub mod exec;
 pub mod jsonrpc;
 pub mod policy;

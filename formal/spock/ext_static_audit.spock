@@ -1,0 +1,188 @@
+const BUG_CLAIMS_PROOF: Bool;
+const BUG_DROPS_FINDING: Bool;
+
+struct State {
+    phase: Int,
+    audit_enabled: Bool,
+    parse_ok: Bool,
+    trivial_inv: Bool,
+    under_sampled: Bool,
+    missing_fail: Bool,
+    disconnected_var: Bool,
+    bfs_started: Bool,
+    exit_code: Int,
+    claimed_proof: Bool,
+    done: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            audit_enabled: false,
+            parse_ok: false,
+            trivial_inv: false,
+            under_sampled: false,
+            missing_fail: false,
+            disconnected_var: false,
+            bfs_started: false,
+            exit_code: 0,
+            claimed_proof: false,
+            done: false,
+        }
+    }
+
+    action configure(
+        self,
+        audit_enabled: Bool,
+        parse_ok: Bool,
+        trivial_inv: Bool,
+        under_sampled: Bool,
+        missing_fail: Bool,
+        disconnected_var: Bool,
+    ) -> State {
+        require self.phase == 0;
+        State {
+            phase: 1,
+            audit_enabled,
+            parse_ok,
+            trivial_inv,
+            under_sampled,
+            missing_fail,
+            disconnected_var,
+            bfs_started: false,
+            exit_code: 0,
+            claimed_proof: false,
+            done: false,
+        }
+    }
+
+    action run_classic(self) -> State {
+        require self.phase == 1 && !self.audit_enabled;
+        State {
+            phase: 2,
+            audit_enabled: false,
+            parse_ok: self.parse_ok,
+            trivial_inv: self.trivial_inv,
+            under_sampled: self.under_sampled,
+            missing_fail: self.missing_fail,
+            disconnected_var: self.disconnected_var,
+            bfs_started: self.parse_ok,
+            exit_code: if self.parse_ok { 0 } else { 150 },
+            claimed_proof: self.parse_ok,
+            done: true,
+        }
+    }
+
+    action run_audit(self) -> State {
+        require self.phase == 1 && self.audit_enabled;
+        let has_defect = self.trivial_inv
+            || self.under_sampled
+            || self.missing_fail
+            || (self.disconnected_var && !BUG_DROPS_FINDING);
+        let code = if !self.parse_ok {
+            150
+        } else if has_defect {
+            5
+        } else {
+            0
+        };
+        let proof = BUG_CLAIMS_PROOF && self.parse_ok && !has_defect;
+        State {
+            phase: 2,
+            audit_enabled: true,
+            parse_ok: self.parse_ok,
+            trivial_inv: self.trivial_inv,
+            under_sampled: self.under_sampled,
+            missing_fail: self.missing_fail,
+            disconnected_var: self.disconnected_var,
+            bfs_started: false,
+            exit_code: code,
+            claimed_proof: proof,
+            done: true,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any audit_enabled: Bool, parse_ok: Bool, trivial_inv: Bool, under_sampled: Bool, missing_fail: Bool, disconnected_var: Bool {
+                self.configure(
+                    audit_enabled,
+                    parse_ok,
+                    trivial_inv,
+                    under_sampled,
+                    missing_fail,
+                    disconnected_var,
+                )
+            },
+            self.run_classic(),
+            self.run_audit(),
+        }
+    }
+
+    fn inv_opt_in_preserves_classic(self) -> Bool {
+        self.audit_enabled || self.exit_code != 5
+    }
+
+    fn inv_never_claims_proof(self) -> Bool {
+        !self.audit_enabled || !self.claimed_proof
+    }
+
+    fn inv_pre_bfs_boundary(self) -> Bool {
+        !self.audit_enabled || !self.bfs_started
+    }
+
+    fn inv_exact_verdict_mapping(self) -> Bool {
+        !(self.audit_enabled && self.parse_ok && self.done)
+            || ((self.exit_code == 5)
+                == (self.trivial_inv
+                    || self.under_sampled
+                    || self.missing_fail
+                    || self.disconnected_var))
+    }
+}
+
+model bug_claims_proof {
+    const BUG_CLAIMS_PROOF = true;
+    const BUG_DROPS_FINDING = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_opt_in_preserves_classic,
+        State::inv_never_claims_proof,
+        State::inv_pre_bfs_boundary,
+        State::inv_exact_verdict_mapping,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_never_claims_proof);
+}
+
+model bug_drops_finding {
+    const BUG_CLAIMS_PROOF = false;
+    const BUG_DROPS_FINDING = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_opt_in_preserves_classic,
+        State::inv_never_claims_proof,
+        State::inv_pre_bfs_boundary,
+        State::inv_exact_verdict_mapping,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_exact_verdict_mapping);
+}
+
+model fixed_ext_static_audit {
+    const BUG_CLAIMS_PROOF = false;
+    const BUG_DROPS_FINDING = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_opt_in_preserves_classic,
+        State::inv_never_claims_proof,
+        State::inv_pre_bfs_boundary,
+        State::inv_exact_verdict_mapping,
+    ];
+    deadlock = false;
+    expect = ok;
+}

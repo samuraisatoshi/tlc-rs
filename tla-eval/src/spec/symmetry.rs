@@ -21,13 +21,13 @@ use crate::tool::ToolInner;
 const PERMUTATIONS: &str = "Permutations";
 
 impl ToolInner {
-    /// `TLCStateMut.setTool(tool)`: a visão e as permutações da simetria, nessa ordem.
     pub(super) fn set_view_and_symmetry(&self) -> VResult<()> {
         let view = self.get_view_spec()?;
-        let perms = self.get_symmetry_perms()?;
+        let (perms, ordinal_sym) = self.get_symmetry_or_ordinal()?;
         let mut spec = lock(&self.spec);
         spec.view = view;
         spec.perms = perms;
+        spec.ordinal_sym = ordinal_sym;
         Ok(())
     }
 
@@ -50,8 +50,55 @@ impl ToolInner {
         }
     }
 
-    /// `getSymmetryPerms()`: as permutações do subgrupo da simetria, ou nenhuma se o `.cfg` não
-    /// pede simetria.
+    fn get_symmetry_or_ordinal(
+        &self,
+    ) -> VResult<(Option<Vec<MVPerm>>, Option<tla_value::OrdinalSymmetry>)> {
+        if self.ext_mode() {
+            if let Some(ord) = self.try_ordinal_symmetry()? {
+                return Ok((None, Some(ord)));
+            }
+        }
+        Ok((self.get_symmetry_perms()?, None))
+    }
+
+    fn try_ordinal_symmetry(&self) -> VResult<Option<tla_value::OrdinalSymmetry>> {
+        let name = lock(&self.spec).config.symmetry.clone();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        let unprocessed = lock(&self.spec)
+            .unprocessed_defns
+            .get(&tla_intern::intern(&name))
+            .cloned();
+        let Some(Obj::Node(op_def)) = unprocessed else {
+            return Ok(None);
+        };
+        if !self.sema.is_op_def(op_def) {
+            return Ok(None);
+        }
+        let body = self.sema.op_def(op_def).body;
+        if self.sema.kind(body) != OP_APPL_KIND {
+            return Ok(None);
+        }
+        let appl = self.sema.op_appl(body);
+        if !self.sema.is_op_def(appl.operator)
+            || &*self.sema.name(appl.operator) != "OrdinalSymmetry"
+            || appl.operands.len() != 1
+        {
+            return Ok(None);
+        }
+        let dom_node = appl.operands[0];
+        let empty = self.empty_state();
+        let dom_val = self.eval(
+            dom_node,
+            &Context::empty(),
+            &empty,
+            Some(&empty),
+            eval_control::CLEAR,
+        )?;
+        Ok(Some(tla_value::OrdinalSymmetry::from_domain(&dom_val)?))
+    }
+
     fn get_symmetry_perms(&self) -> VResult<Option<Vec<MVPerm>>> {
         let name = lock(&self.spec).config.symmetry.clone();
         if name.is_empty() {

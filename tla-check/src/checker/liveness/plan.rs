@@ -25,6 +25,7 @@ pub(crate) struct EvalPlan {
     pub(super) solutions: Vec<SolutionPlan>,
     pub(super) mc_plan: Option<Box<EvalPlan>>,
     pub(super) wp_plan: Option<Box<EvalPlan>>,
+    pub(super) track_sym_es: bool,
 }
 
 impl EvalPlan {
@@ -36,6 +37,7 @@ impl EvalPlan {
             solutions: Vec::with_capacity(solutions.len()),
             mc_plan: None,
             wp_plan: None,
+            track_sym_es: false,
         };
         for solution in solutions {
             let state_bin = solution
@@ -221,7 +223,7 @@ impl EvalPlan {
         TableauPlan { leaf_ids, nodes }
     }
 
-    pub(super) fn eval_init_bits(
+    pub(crate) fn eval_init_bits(
         &self,
         tool: &ToolInner,
         state: &State,

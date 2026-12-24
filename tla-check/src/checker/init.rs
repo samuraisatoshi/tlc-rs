@@ -215,6 +215,10 @@ impl InitFunctor<'_> {
                     liveness.add_init_state(&tool, &state, fingerprint)?;
                 }
                 self.checker.publish();
+            } else if let Some(liveness) = self.checker.liveness.as_mut() {
+                if liveness.tracks_all_init_states() {
+                    liveness.add_sym_init_state(&tool, current, fingerprint)?;
+                }
             }
         }
         if seen && !self.force_checks {

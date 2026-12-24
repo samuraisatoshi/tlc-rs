@@ -397,5 +397,6 @@ fn build_counterexample(
         cycle_start: last_fp,
         stuttering: true,
         cycle_position,
+        concrete_states: None,
     }
 }

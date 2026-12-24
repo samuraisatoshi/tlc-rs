@@ -20,27 +20,68 @@ use crate::tool::ToolInner;
 use crate::vars;
 
 impl ToolInner {
-    /// `TLCStateMut.fingerPrint()`: com simetria o estado vale o menor, na ordem dos valores, entre
-    /// ele e suas imagens pelas permutações; com visão se imprime o valor da visão.
+    pub fn raw_state_fingerprint(&self, state: &Arc<StateMut>) -> VResult<u64> {
+        state.with_values(|slots| tla_value::state_fingerprint_opt(&self.fp64, slots))
+    }
+
+    pub fn symmetry_perms(&self) -> Option<Vec<MVPerm>> {
+        if let Some(frozen) = self.frozen() {
+            return frozen.perms.clone();
+        }
+        lock(&self.spec).perms.clone()
+    }
+
     pub fn state_fingerprint(&self, state: &Arc<StateMut>) -> VResult<u64> {
         if let Some(frozen) = self.frozen() {
-            return self.state_fingerprint_with(state, frozen.perms.as_deref(), frozen.view);
+            return self.state_fingerprint_with(
+                state,
+                frozen.perms.as_deref(),
+                frozen.ordinal_sym.as_ref(),
+                frozen.view,
+            );
         }
-        let (perms, view) = {
+        let (perms, ordinal_sym, view) = {
             let spec = lock(&self.spec);
-            (spec.perms.clone(), spec.view)
+            (spec.perms.clone(), spec.ordinal_sym.clone(), spec.view)
         };
-        self.state_fingerprint_with(state, perms.as_deref(), view)
+        self.state_fingerprint_with(state, perms.as_deref(), ordinal_sym.as_ref(), view)
     }
 
     fn state_fingerprint_with(
         &self,
         state: &Arc<StateMut>,
         perms: Option<&[MVPerm]>,
+        ordinal_sym: Option<&tla_value::OrdinalSymmetry>,
         view: Option<Nid>,
     ) -> VResult<u64> {
-        // Sem simetria e sem `VIEW` — o caso comum — a impressão digital é a dos valores na ordem
-        // das variáveis; montar o `Vec<Value>` intermediário só custava alocação e cópias.
+        if let Some(ord) = ordinal_sym {
+            if !ord.is_trivial() {
+                let canon = state.with_values(|slots| ord.canonicalize_slots(slots))?;
+                return match view {
+                    None => {
+                        let mut fp = self.fp64.new_fp();
+                        for value in &canon {
+                            fp = value.fingerprint(&self.fp64, fp)?;
+                        }
+                        Ok(fp)
+                    }
+                    Some(view) => {
+                        let target = Arc::new(StateMut::from_values(canon));
+                        let empty = self.empty_state();
+                        let val = crate::callstack::untracked(|| {
+                            self.eval(
+                                view,
+                                &Context::empty(),
+                                &State::Mut(target),
+                                Some(&empty),
+                                eval_control::CLEAR,
+                            )
+                        })?;
+                        val.fingerprint(&self.fp64, self.fp64.new_fp())
+                    }
+                };
+            }
+        }
         if perms.is_none() && view.is_none() {
             return state.with_values(|slots| tla_value::state_fingerprint_opt(&self.fp64, slots));
         }

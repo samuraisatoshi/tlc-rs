@@ -51,6 +51,14 @@ impl MachineClosureTrack {
         self.plan.unshared_copy()
     }
 
+    pub(super) fn solutions(&self) -> &[OrderOfSolution] {
+        &self.solutions
+    }
+
+    pub(super) fn plan(&self) -> &EvalPlan {
+        &self.plan
+    }
+
     pub(super) fn add_init_state(
         &mut self,
         tool: &ToolInner,

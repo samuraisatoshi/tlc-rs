@@ -139,6 +139,7 @@ mod tests {
             has_dup_fp: false,
             mc_step: None,
             wp_step: None,
+            sym_step: None,
         }
     }
 

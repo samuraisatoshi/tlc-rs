@@ -139,12 +139,13 @@ fn floyd_warshall(n: usize, edges: &[(usize, usize)]) -> Vec<Vec<bool>> {
         reach[u][v] = true;
     }
     for k in 0..n {
-        for i in 0..n {
-            if !reach[i][k] {
+        let row_k = reach[k].clone();
+        for row_i in &mut reach {
+            if !row_i[k] {
                 continue;
             }
-            for j in 0..n {
-                reach[i][j] |= reach[k][j];
+            for (cell, &rk) in row_i.iter_mut().zip(&row_k) {
+                *cell |= rk;
             }
         }
     }
@@ -173,11 +174,11 @@ fn build_sol_oracle(graph: &OracleGraph, sol: &OrderOfSolution, offset: usize) -
     let prod_n = graph.nodes * tab_len;
     let pid = |s: usize, t: usize| s * tab_len + t;
     let mut init_tabs = vec![Vec::new(); graph.nodes];
-    for s in 0..graph.nodes {
+    for (s, init_tab) in init_tabs.iter_mut().enumerate().take(graph.nodes) {
         for t in 0..tab_len {
             let ok = tab.is_none_or(|tb| tableau_matches(&graph.state_labels[s], tb, t));
             if ok && tab.is_none_or(|tb| t < tb.get_init_cnt()) {
-                init_tabs[s].push(t);
+                init_tab.push(t);
             }
         }
     }

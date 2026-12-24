@@ -235,6 +235,8 @@ pub fn exec_sync_streaming(
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = out_handle.join();
+                let _ = err_handle.join();
                 return Err(ToolError::Internal(format!(
                     "failed waiting on tlc-rs: {e}"
                 )));

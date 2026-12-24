@@ -125,6 +125,12 @@ fn watch(shared: &Shared, state: &'static LimitState, mut config: Config) {
             let left = config.tolerance.saturating_sub(at.elapsed());
             if left.is_zero() {
                 hard_stop(shared, state, &config);
+                let finished = *shared.phase.lock().expect("fase do relógio") == Phase::Finished;
+                if finished {
+                    if let Some(live) = config.live.as_mut() {
+                        live.finish(config.started, (config.memory)());
+                    }
+                }
                 return;
             }
             wait = wait.min(left);

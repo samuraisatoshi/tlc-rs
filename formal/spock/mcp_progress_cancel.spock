@@ -4,41 +4,77 @@ const BUG_INFLIGHT_OVERFLOW: Bool;
 
 struct State {
     inflight: Int,
+    bg_count: Int,
     phase: Int,
+    prev_seq: Int,
     last_seq: Int,
-    mono_ok: Bool,
-    cancel_ok: Bool,
-    cap_ok: Bool,
+    emitted: Bool,
+    cancelled: Bool,
+    replied: Bool,
 }
 
 impl State {
     action init() -> State {
         State {
             inflight: 0,
+            bg_count: 0,
             phase: 0,
+            prev_seq: 0,
             last_seq: 0,
-            mono_ok: true,
-            cancel_ok: true,
-            cap_ok: true,
+            emitted: false,
+            cancelled: false,
+            replied: false,
         }
     }
 
     fn start_req(self) -> State {
-        if BUG_INFLIGHT_OVERFLOW {
-            let next_inflight = self.inflight + 1;
-            State {
-                ..self,
-                inflight: next_inflight,
-                phase: 1,
-                last_seq: 0,
-                cap_ok: next_inflight <= 2,
-            }
-        } else if self.phase == 0 && self.inflight < 2 {
+        if self.phase != 0 {
+            self
+        } else if BUG_INFLIGHT_OVERFLOW {
             State {
                 ..self,
                 inflight: self.inflight + 1,
                 phase: 1,
+                prev_seq: 0,
                 last_seq: 0,
+                emitted: false,
+                cancelled: false,
+                replied: false,
+            }
+        } else if self.inflight < 2 {
+            State {
+                ..self,
+                inflight: self.inflight + 1,
+                phase: 1,
+                prev_seq: 0,
+                last_seq: 0,
+                emitted: false,
+                cancelled: false,
+                replied: false,
+            }
+        } else {
+            self
+        }
+    }
+
+    fn start_bg(self) -> State {
+        if self.bg_count < 2 && (BUG_INFLIGHT_OVERFLOW || self.inflight < 2) {
+            State {
+                ..self,
+                bg_count: self.bg_count + 1,
+                inflight: self.inflight + 1,
+            }
+        } else {
+            self
+        }
+    }
+
+    fn finish_bg(self) -> State {
+        if self.bg_count > 0 {
+            State {
+                ..self,
+                bg_count: self.bg_count - 1,
+                inflight: self.inflight - 1,
             }
         } else {
             self
@@ -51,13 +87,16 @@ impl State {
         } else if BUG_NON_MONOTONIC {
             State {
                 ..self,
-                mono_ok: self.mono_ok && seq > self.last_seq,
+                prev_seq: self.last_seq,
                 last_seq: seq,
+                emitted: true,
             }
         } else if seq > self.last_seq {
             State {
                 ..self,
+                prev_seq: self.last_seq,
                 last_seq: seq,
+                emitted: true,
             }
         } else {
             self
@@ -71,7 +110,7 @@ impl State {
             State {
                 ..self,
                 phase: 2,
-                inflight: self.inflight - 1,
+                cancelled: true,
             }
         }
     }
@@ -81,13 +120,13 @@ impl State {
             State {
                 ..self,
                 phase: 3,
-                inflight: self.inflight - 1,
+                replied: true,
             }
         } else if self.phase == 2 && BUG_REPLY_AFTER_CANCEL {
             State {
                 ..self,
                 phase: 3,
-                cancel_ok: false,
+                replied: true,
             }
         } else {
             self
@@ -98,8 +137,13 @@ impl State {
         if self.phase == 2 || self.phase == 3 {
             State {
                 ..self,
+                inflight: self.inflight - 1,
                 phase: 0,
+                prev_seq: 0,
                 last_seq: 0,
+                emitted: false,
+                cancelled: false,
+                replied: false,
             }
         } else {
             self
@@ -107,7 +151,7 @@ impl State {
     }
 
     action next(self) -> State {
-        any op in 0..=4 {
+        any op in 0..=6 {
             if op == 0 {
                 self.start_req()
             } else if op == 1 {
@@ -118,22 +162,26 @@ impl State {
                 self.cancel_req()
             } else if op == 3 {
                 self.reply_req()
-            } else {
+            } else if op == 4 {
                 self.finish_reset()
+            } else if op == 5 {
+                self.start_bg()
+            } else {
+                self.finish_bg()
             }
         }
     }
 
     fn inv_monotonic_progress(self) -> Bool {
-        self.mono_ok
+        !self.emitted || self.last_seq > self.prev_seq
     }
 
     fn inv_no_reply_after_cancel(self) -> Bool {
-        self.cancel_ok
+        !(self.cancelled && self.replied)
     }
 
     fn inv_inflight_bounded(self) -> Bool {
-        self.cap_ok && self.inflight >= 0 && self.inflight <= 2
+        self.inflight >= 0 && self.inflight <= 2
     }
 }
 

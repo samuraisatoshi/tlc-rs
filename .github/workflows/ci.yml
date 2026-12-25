@@ -23,6 +23,26 @@ env:
   NO_COLOR: "1"
 
 jobs:
+  governance:
+    name: governance (LOC, comments, unsafe, RefCell, DAG, BiDi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run deterministic governance checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            python3 scripts/governance-check.py --base "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/governance-check.py
+          fi
+
   gates:
     name: fmt + clippy + test + PlusCal rulers
     runs-on: ubuntu-latest

@@ -11,6 +11,8 @@
 //! de threads. Os números começam em 1. O `Mutex` fica na tabela inteira; o caminho quente da
 //! internação é uma busca em `HashMap`.
 
+#![forbid(unsafe_code)]
+
 mod reader;
 
 use std::cell::RefCell;

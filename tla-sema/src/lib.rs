@@ -2,6 +2,8 @@
 //! `modanalyzer` e `configuration`) do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do
 //! original: veja NOTICE.
 
+#![forbid(unsafe_code)]
+
 pub mod accessors;
 pub mod analysis;
 pub mod ast;

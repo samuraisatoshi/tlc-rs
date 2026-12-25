@@ -31,3 +31,16 @@ fn check_fps_is_the_minimum_distance_between_the_stored_fingerprints() {
     one.insert_initial(7);
     assert_eq!(one.check_fps(), i64::MAX);
 }
+
+#[test]
+fn check_fps_wraps_signed_subtraction_without_panicking() {
+    let mut levels = Levels::new();
+    for fp in [
+        0x7FFF_FFFF_0000_0000u64,
+        0x8000_0000_0000_0000u64,
+        0x8000_0000_0000_0005u64,
+    ] {
+        levels.insert_initial(fp);
+    }
+    assert_eq!(levels.check_fps(), 5);
+}

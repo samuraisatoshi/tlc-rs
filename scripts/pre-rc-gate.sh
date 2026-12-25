@@ -169,7 +169,7 @@ else
   exit 1
 fi
 
-echo "=== Gate 5/6: Oracle (Tier 2) 6 Differential Rulers ==="
+echo "=== Gate 5/6: Oracle (Tier 2) 7 Differential Rulers ==="
 cargo build --release --locked -p xtask -p tla-cli
 (cd jit && cargo build --release --locked -p tlc-rs-jit)
 ./target/release/xtask eval-check
@@ -178,6 +178,7 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask liveness-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/liveness-check"
 ./target/release/xtask tlc18-check --binary ./target/release/tlc-rs --work "$WORK_DIR/tlc18-check"
 ./target/release/xtask help-check --binary ./target/release/tlc-rs --work "$WORK_DIR/help-check"
+./target/release/xtask stress-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/stress-check" --skip-fetch 1
 
 echo "=== Gate 6/6: Official tlaplus/Examples Parity vs TLC 1.8.0 ==="
 if [[ "$SKIP_EXAMPLES" -eq 1 ]]; then

@@ -119,11 +119,9 @@ impl Levels {
                     continue;
                 }
                 let y = split(other);
-                let pair = (x > y).then(|| x - y).or_else(|| Some(y - x));
-                if let Some(pair) = pair {
-                    if pair >= 0 {
-                        distance = distance.min(pair);
-                    }
+                let pair = x.max(y).wrapping_sub(x.min(y));
+                if pair >= 0 {
+                    distance = distance.min(pair);
                 }
             }
         }

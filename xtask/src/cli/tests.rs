@@ -30,6 +30,7 @@ fn the_usage_text_lists_every_command() {
         "cli-check",
         "bench-check",
         "robust-check",
+        "stress-check",
         "limits-check",
         "doctor",
         "fetch-oracle",

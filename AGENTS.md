@@ -76,3 +76,10 @@
 7. Audit `gh issue list --state open` before proposing any Release Candidate cut.
 8. Do not propose a Release Candidate while any `P0` issue, oracle regression, or Spock failure remains open.
 9. Verify `tlc-rs` and `tlc-rs-jit` parity against `TLC 1.8.0` on `benchmark/tlaplus-examples/` before cutting `rc/vX.Y.Z`.
+10. Do not validate classic-mode tests using only `tlc-rs` against itself.
+11. Verify every classic regression test against TLA+ semantics, `StandardModules/*.tla`, or the pinned oracle.
+12. Audit all call sites via `DomainMap` before editing shared invariants or thread-local state.
+13. Cover `BFS`, parallel, replay, `DFID`, `simulate`, and late liveness when changing checker state rules.
+14. Model nested frames, error unwinds, and negative counterexamples (`bug_*`) in `formal/spock/`.
+15. Audit all existing tests in a modified subsystem before opening a Pull Request.
+16. Consult `ukar` `DomainMap` and `Ontology` before planning edits to `tla-value`, `tla-eval`, or `tla-check`.

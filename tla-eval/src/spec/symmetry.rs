@@ -23,9 +23,11 @@ const PERMUTATIONS: &str = "Permutations";
 impl ToolInner {
     pub(super) fn set_view_and_symmetry(&self) -> VResult<()> {
         let view = self.get_view_spec()?;
+        let alias = self.get_alias_spec()?;
         let (perms, ordinal_sym) = self.get_symmetry_or_ordinal()?;
         let mut spec = lock(&self.spec);
         spec.view = view;
+        spec.alias = alias;
         spec.perms = perms;
         spec.ordinal_sym = ordinal_sym;
         Ok(())
@@ -45,6 +47,45 @@ impl ToolInner {
                     return fail_params(ec::TLC_CONFIG_ID_REQUIRES_NO_ARG, &[what, name]);
                 }
                 Ok(Some(self.sema.op_def(def).body))
+            }
+            Some(_) => fail_params(ec::TLC_CONFIG_ID_MUST_NOT_BE_CONSTANT, &[what, name]),
+        }
+    }
+
+    fn get_alias_spec(&self) -> VResult<Option<Nid>> {
+        let name = lock(&self.spec).config.alias.clone();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        let what = "alias".to_string();
+        let entry = self.defn_named(&name).or_else(|| {
+            lock(&self.spec)
+                .unprocessed_defns
+                .get(&tla_intern::intern(&name))
+                .cloned()
+        });
+        match entry {
+            None => fail_params(ec::TLC_CONFIG_SPECIFIED_NOT_DEFINED, &[what, name]),
+            Some(Obj::Node(def)) if self.sema.is_op_def(def) => {
+                if self.sema.arity(def) != 0 {
+                    return fail_params(ec::TLC_CONFIG_ID_REQUIRES_NO_ARG, &[what, name]);
+                }
+                Ok(Some(self.sema.op_def(def).body))
+            }
+            Some(Obj::Value(_)) => {
+                let raw = lock(&self.spec)
+                    .unprocessed_defns
+                    .get(&tla_intern::intern(&name))
+                    .cloned();
+                match raw {
+                    Some(Obj::Node(def)) if self.sema.is_op_def(def) => {
+                        if self.sema.arity(def) != 0 {
+                            return fail_params(ec::TLC_CONFIG_ID_REQUIRES_NO_ARG, &[what, name]);
+                        }
+                        Ok(Some(self.sema.op_def(def).body))
+                    }
+                    _ => fail_params(ec::TLC_CONFIG_ID_MUST_NOT_BE_CONSTANT, &[what, name]),
+                }
             }
             Some(_) => fail_params(ec::TLC_CONFIG_ID_MUST_NOT_BE_CONSTANT, &[what, name]),
         }

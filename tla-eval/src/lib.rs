@@ -18,6 +18,7 @@ pub mod obj;
 pub mod opcode;
 pub mod spec;
 pub mod state;
+mod state_subset;
 pub mod tool;
 pub mod values;
 pub mod vars;

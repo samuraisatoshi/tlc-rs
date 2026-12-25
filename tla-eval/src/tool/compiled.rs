@@ -413,7 +413,7 @@ impl ToolInner {
         let strict_mask = if possible != 0 && eager_is_unobservable(s0, s1, control) {
             let mask =
                 strict_mask_in(info.strict_if_concrete.as_deref(), u64::from(declared), c) as u8;
-            self.eager_prefix(mask, args, c, control)
+            self.eager_prefix(mask, args, c, s0, s1, control)
         } else {
             0
         };

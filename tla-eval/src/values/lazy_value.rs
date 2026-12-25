@@ -1,10 +1,6 @@
-//! O valor preguiçoso: uma expressão e o contexto dela, avaliada só quando preciso e guardada se o nível permite (`LazyValue`).
-//!
-//! Derivado de `tlc2/value/impl/LazyValue.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
-//! NOTICE.
-
 use std::any::Any;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use tla_sema::graph::Nid;
 use tla_value::error::{fail, VResult};
@@ -12,32 +8,51 @@ use tla_value::kind;
 use tla_value::{ExtKind, ExtValue, Fp64, MVPerm, Value, ValueExcept};
 
 use crate::context::Context;
+use crate::opcode::eval_control;
+use crate::state::State;
 use crate::tool::Tool;
 
-/// `LazyValue`.
+#[derive(Debug, Clone)]
+struct LazyCache {
+    val: Value,
+    s0: Option<State>,
+    s1: Option<State>,
+    control: i32,
+}
+
+impl LazyCache {
+    #[inline]
+    fn matches(&self, s0: Option<&State>, s1: Option<&State>, control: i32) -> bool {
+        eval_control::semantically_equivalent(control, self.control)
+            && State::is_subset(s0, self.s0.as_ref())
+            && State::is_subset(s1, self.s1.as_ref())
+    }
+}
+
 #[derive(Debug)]
 pub struct LazyValue {
     pub expr: Nid,
     pub con: Context,
-    /// Só para imprimir o `<LAZY expr>`.
     tool: Tool,
     uncachable: bool,
-    val: OnceLock<Value>,
+    first: OnceLock<LazyCache>,
+    overwritten: AtomicBool,
+    latest: OnceLock<Box<Mutex<LazyCache>>>,
 }
 
 impl LazyValue {
-    /// `new LazyValue(expr, con, cachable, cm)`.
     pub fn new(tool: &Tool, expr: Nid, con: Context, cachable: bool) -> Value {
         Value::ext(LazyValue {
             expr,
             con,
             tool: tool.clone(),
             uncachable: !cachable,
-            val: OnceLock::new(),
+            first: OnceLock::new(),
+            overwritten: AtomicBool::new(false),
+            latest: OnceLock::new(),
         })
     }
 
-    /// O `LazyValue` que o valor é, se é.
     pub fn of(value: &Value) -> Option<&LazyValue> {
         match value {
             Value::Ext(ext) => ext.cast::<LazyValue>(),
@@ -45,7 +60,6 @@ impl LazyValue {
         }
     }
 
-    /// `isUncachable()`.
     #[inline]
     pub fn is_uncachable(&self) -> bool {
         self.uncachable
@@ -53,31 +67,109 @@ impl LazyValue {
 
     #[inline]
     pub fn has_cached_value(&self) -> bool {
-        self.val.get().is_some()
+        self.first.get().is_some()
     }
 
     #[inline]
     pub fn cached(&self) -> Option<&Value> {
-        self.val.get()
+        if self.uncachable || self.overwritten.load(Ordering::Acquire) {
+            return None;
+        }
+        self.first.get().map(|entry| &entry.val)
     }
 
-    /// `setValue(aValue)`.
+    #[inline]
+    pub fn cached_for(
+        &self,
+        s0: Option<&State>,
+        s1: Option<&State>,
+        control: i32,
+    ) -> Option<&Value> {
+        if self.uncachable || self.overwritten.load(Ordering::Acquire) {
+            return None;
+        }
+        self.first
+            .get()
+            .filter(|entry| entry.matches(s0, s1, control))
+            .map(|entry| &entry.val)
+    }
+
+    #[inline]
+    pub fn get_cached(
+        &self,
+        s0: Option<&State>,
+        s1: Option<&State>,
+        control: i32,
+    ) -> Option<Value> {
+        if self.uncachable {
+            return None;
+        }
+        if !self.overwritten.load(Ordering::Acquire) {
+            return self
+                .first
+                .get()
+                .filter(|entry| entry.matches(s0, s1, control))
+                .map(|entry| entry.val.clone());
+        }
+        let cell = self.latest.get()?;
+        let guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+        guard.matches(s0, s1, control).then(|| guard.val.clone())
+    }
+
+    pub fn store_cached(&self, val: Value, s0: Option<&State>, s1: Option<&State>, control: i32) {
+        if self.uncachable {
+            return;
+        }
+        let entry = LazyCache {
+            val,
+            s0: s0.cloned(),
+            s1: s1.cloned(),
+            control,
+        };
+        if !self.overwritten.load(Ordering::Relaxed) {
+            if let Err(entry) = self.first.set(entry) {
+                self.write_latest(entry);
+                self.overwritten.store(true, Ordering::Release);
+            }
+            return;
+        }
+        self.write_latest(entry);
+    }
+
+    fn write_latest(&self, entry: LazyCache) {
+        if let Some(cell) = self.latest.get() {
+            let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+            *guard = entry;
+            return;
+        }
+        if let Err(boxed) = self.latest.set(Box::new(Mutex::new(entry))) {
+            let cell = self.latest.get().expect("latest initialized");
+            let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+            *guard = boxed.into_inner().unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
     pub fn set_value(&self, value: Value) {
         assert!(
             !self.is_uncachable(),
             "AssertionError: valor preguiçoso que não se guarda"
         );
-        let _ = self.val.set(value);
+        self.store_cached(value, None, None, eval_control::CLEAR);
     }
 
-    /// `getValue()`: o valor guardado, se há (o original devolve `null` ou `ValUndef` senão).
     pub fn get_value(&self) -> Option<Value> {
-        self.cached().cloned()
+        if self.uncachable {
+            return None;
+        }
+        if !self.overwritten.load(Ordering::Acquire) {
+            return self.first.get().map(|entry| entry.val.clone());
+        }
+        let cell = self.latest.get()?;
+        Some(cell.lock().unwrap_or_else(|e| e.into_inner()).val.clone())
     }
 
-    /// O valor guardado, ou o erro que o original lança quando se usa um valor ainda não avaliado.
-    fn stored(&self, what: &str) -> VResult<&Value> {
-        match self.cached() {
+    fn stored(&self, what: &str) -> VResult<Value> {
+        match self.get_value() {
             Some(value) => Ok(value),
             None => fail(format!("Error(TLC): {what}")),
         }
@@ -90,7 +182,7 @@ impl ExtKind for LazyValue {
 
 impl ExtValue for LazyValue {
     fn deep_copy(&self, me: &Value) -> VResult<Value> {
-        match self.cached() {
+        match self.get_value() {
             Some(Value::Undef) | None => Ok(me.clone()),
             Some(value) => value.deep_copy(),
         }
@@ -130,7 +222,7 @@ impl ExtValue for LazyValue {
     }
 
     fn is_normalized(&self) -> bool {
-        match self.cached() {
+        match self.get_value() {
             Some(value) => value.is_normalized(),
             None => panic!(
                 "util.Assert$TLCRuntimeException: Error(TLC): Attempted to normalize lazy value."
@@ -172,7 +264,7 @@ impl ExtValue for LazyValue {
     }
 
     fn print(&self, _me: &Value, out: &mut String, offset: i32, swallow: bool) -> VResult<()> {
-        match self.cached() {
+        match self.get_value() {
             Some(value) => value.print(out, offset, swallow),
             None => {
                 out.push_str(&format!("<LAZY {}>", self.tool.node_text(self.expr)));

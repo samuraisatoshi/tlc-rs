@@ -1,0 +1,116 @@
+const IGNORE_S1_BUG: Bool;
+const IGNORE_ENABLED_BUG: Bool;
+const SKIP_ACTION_CACHE_BUG: Bool;
+
+struct State {
+    cached: Bool,
+    cached_s1: Int,
+    cached_enabled: Bool,
+    cached_val: Int,
+    evals_in_same: Int,
+    stale_s1_hit: Bool,
+    stale_enabled_hit: Bool,
+    double_eval_hit: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            cached: false,
+            cached_s1: 0,
+            cached_enabled: false,
+            cached_val: 0,
+            evals_in_same: 0,
+            stale_s1_hit: false,
+            stale_enabled_hit: false,
+            double_eval_hit: false,
+        }
+    }
+
+    action eval_read(self, s1: Int, enabled: Bool) -> State {
+        require s1 == 1 || s1 == 2;
+        let s1_ok = IGNORE_S1_BUG || self.cached_s1 == s1;
+        let en_ok = IGNORE_ENABLED_BUG || self.cached_enabled == enabled;
+        let hit = !SKIP_ACTION_CACHE_BUG && self.cached && s1_ok && en_ok;
+        let val = if enabled { s1 + 10 } else { s1 };
+        let same_call = self.cached && self.cached_s1 == s1 && self.cached_enabled == enabled;
+        State {
+            cached: true,
+            cached_s1: if hit { self.cached_s1 } else { s1 },
+            cached_enabled: if hit { self.cached_enabled } else { enabled },
+            cached_val: if hit { self.cached_val } else { val },
+            evals_in_same: if same_call && !hit { self.evals_in_same + 1 } else { 0 },
+            stale_s1_hit: self.stale_s1_hit || (hit && self.cached_s1 != s1),
+            stale_enabled_hit: self.stale_enabled_hit || (hit && self.cached_enabled != enabled),
+            double_eval_hit: self.double_eval_hit || (same_call && !hit),
+        }
+    }
+
+    action next(self) -> State {
+        any s1 in 1..=2 {
+            any enabled in {false, true} {
+                self.eval_read(s1, enabled)
+            }
+        }
+    }
+
+    fn no_stale_s1(self) -> Bool {
+        !self.stale_s1_hit
+    }
+
+    fn no_stale_enabled(self) -> Bool {
+        !self.stale_enabled_hit
+    }
+
+    fn caches_same_call(self) -> Bool {
+        !self.double_eval_hit
+    }
+}
+
+model bug_ignore_s1_subset {
+    const IGNORE_S1_BUG = true;
+    const IGNORE_ENABLED_BUG = false;
+    const SKIP_ACTION_CACHE_BUG = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_stale_s1];
+    deadlock = false;
+    expect = invariant(State::no_stale_s1);
+}
+
+model bug_ignore_enabled_control {
+    const IGNORE_S1_BUG = false;
+    const IGNORE_ENABLED_BUG = true;
+    const SKIP_ACTION_CACHE_BUG = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_stale_enabled];
+    deadlock = false;
+    expect = invariant(State::no_stale_enabled);
+}
+
+model bug_skip_action_cache {
+    const IGNORE_S1_BUG = false;
+    const IGNORE_ENABLED_BUG = false;
+    const SKIP_ACTION_CACHE_BUG = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::caches_same_call];
+    deadlock = false;
+    expect = invariant(State::caches_same_call);
+}
+
+model fixed_lazy_cache {
+    const IGNORE_S1_BUG = false;
+    const IGNORE_ENABLED_BUG = false;
+    const SKIP_ACTION_CACHE_BUG = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_stale_s1,
+        State::no_stale_enabled,
+        State::caches_same_call,
+    ];
+    deadlock = false;
+    expect = ok;
+}

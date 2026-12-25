@@ -3,61 +3,7 @@ use std::str::FromStr;
 
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use tla_check::witness_port::{Clause, Literal, SatVerdict, WitnessOraclePort};
 use tla_value::exact_num::{ExactError, ExactNumberPort, ExactRatio};
-use varisat::{ExtendFormula, Lit, Solver};
-
-pub struct VarisatOracle;
-
-impl WitnessOraclePort for VarisatOracle {
-    fn solve(&self, clauses: &[Clause]) -> SatVerdict {
-        let mut solver = Solver::new();
-        for clause in clauses {
-            let mut lits = Vec::with_capacity(clause.0.len());
-            for lit in &clause.0 {
-                let dimacs = match dimacs_of(*lit) {
-                    Ok(value) => value,
-                    Err(msg) => return SatVerdict::Unknown(msg),
-                };
-                lits.push(Lit::from_dimacs(dimacs));
-            }
-            solver.add_clause(&lits);
-        }
-        match solver.solve() {
-            Ok(true) => {
-                let model = solver
-                    .model()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|lit| {
-                        let dimacs = lit.to_dimacs();
-                        if dimacs > 0 {
-                            Literal::pos(dimacs as u32)
-                        } else {
-                            Literal::neg((-dimacs) as u32)
-                        }
-                    })
-                    .collect();
-                SatVerdict::Sat(model)
-            }
-            Ok(false) => SatVerdict::Unsat,
-            Err(err) => SatVerdict::Unknown(err.to_string()),
-        }
-    }
-}
-
-fn dimacs_of(lit: Literal) -> Result<isize, String> {
-    if lit.var == 0 {
-        return Err("literal variable index must be >= 1".to_string());
-    }
-    let var = isize::try_from(lit.var)
-        .map_err(|_| "literal variable index exceeds platform isize range".to_string())?;
-    if lit.positive {
-        Ok(var)
-    } else {
-        Ok(-var)
-    }
-}
 
 pub struct BigRationalAdapter;
 
@@ -113,29 +59,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn varisat_oracle_distinguishes_sat_and_unsat() {
-        let oracle = VarisatOracle;
-        let sat = oracle.solve(&[
-            Clause(vec![Literal::pos(1), Literal::pos(2)]),
-            Clause(vec![Literal::neg(1)]),
-        ]);
-        match sat {
-            SatVerdict::Sat(model) => {
-                assert!(model.contains(&Literal::neg(1)));
-                assert!(model.contains(&Literal::pos(2)));
-            }
-            other => panic!("expected Sat, got {other:?}"),
-        }
-        let unsat = oracle.solve(&[Clause(vec![Literal::pos(1)]), Clause(vec![Literal::neg(1)])]);
-        assert_eq!(unsat, SatVerdict::Unsat);
-        let invalid = oracle.solve(&[Clause(vec![Literal::pos(0)])]);
-        assert_eq!(
-            invalid,
-            SatVerdict::Unknown("literal variable index must be >= 1".to_string())
-        );
-    }
-
-    #[test]
     fn big_rational_adapter_preserves_exact_arithmetic() {
         let ops = BigRationalAdapter;
         let one_third = ExactRatio::from_i128(1, 3).unwrap();
@@ -153,5 +76,17 @@ mod tests {
             Ordering::Less
         );
         assert_eq!(ops.div(&one, &zero), Err(ExactError::DivisionByZero));
+
+        let neg_both = ops
+            .normalize(&ExactRatio::from_i128(-2, -4).unwrap())
+            .unwrap();
+        assert_eq!(neg_both.numerator(), "1");
+        assert_eq!(neg_both.denominator(), "2");
+
+        let neg_den = ops
+            .normalize(&ExactRatio::from_i128(2, -4).unwrap())
+            .unwrap();
+        assert_eq!(neg_den.numerator(), "-1");
+        assert_eq!(neg_den.denominator(), "2");
     }
 }

@@ -12,6 +12,8 @@ mod integers;
 mod level;
 mod naturals;
 mod random;
+mod reals;
+mod reals_ops;
 mod sequences;
 pub(crate) use sequences::SeqSet;
 mod strings;
@@ -116,6 +118,20 @@ pub fn load_class(name: &str) -> Option<&'static JavaModule> {
         .iter()
         .copied()
         .find(|module| module.name == name)?;
+    tla_intern::once(module.name, module.init);
+    Some(module)
+}
+
+pub fn load_class_for_mode(name: &str, ext_mode: bool) -> Option<&'static JavaModule> {
+    if !ext_mode {
+        return load_class(name);
+    }
+    let module = match name {
+        "Reals" => &reals_ops::EXT_REALS,
+        "Integers" => &reals_ops::EXT_INTEGERS,
+        "Naturals" => &reals_ops::EXT_NATURALS,
+        _ => return load_class(name),
+    };
     tla_intern::once(module.name, module.init);
     Some(module)
 }

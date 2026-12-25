@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["tla-ext"]
+members = ["tla-ext", "tlc-rs-ext"]
 
 [profile.release]
 lto = "fat"

@@ -1,0 +1,16 @@
+[package]
+name = "tlc-rs-ext"
+version = "0.8.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "tlc-rs with arbitrary-precision exact Reals powered by tla-ext"
+
+[[bin]]
+name = "tlc-rs-ext"
+path = "src/main.rs"
+
+[dependencies]
+tla-cli = { path = "../../tla-cli" }
+tla-ext = { path = "../tla-ext" }
+tla-value = { path = "../../tla-value" }

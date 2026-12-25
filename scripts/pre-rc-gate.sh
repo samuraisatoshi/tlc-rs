@@ -175,7 +175,7 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask eval-check
 ./target/release/xtask check-check
 ./target/release/xtask cli-check --binary ./target/release/tlc-rs --work "$WORK_DIR/cli-check" --timeout-secs 300
-./target/release/xtask liveness-check --jar .refs/tla2tools.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/liveness-check"
+./target/release/xtask liveness-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/liveness-check"
 ./target/release/xtask tlc18-check --binary ./target/release/tlc-rs --work "$WORK_DIR/tlc18-check"
 ./target/release/xtask help-check --binary ./target/release/tlc-rs --work "$WORK_DIR/help-check"
 

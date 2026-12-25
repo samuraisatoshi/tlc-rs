@@ -17,7 +17,9 @@ use tla_value::Value;
 use super::support::{cast_int, eval_error, ppr};
 
 mod context;
+mod subset;
 pub use context::RandomContext;
+use subset::SubsetIndices;
 
 const MULTIPLIER: i64 = 0x5DEE_CE66D;
 const MASK: i64 = (1 << 48) - 1;
@@ -232,7 +234,7 @@ pub fn current_level() -> Option<u32> {
     })
 }
 
-fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
+pub(super) fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
     super::mark_impure();
     RANDOM.with(|random| {
         let mut random = random.borrow_mut();
@@ -260,41 +262,6 @@ fn with_random<T>(use_random: impl FnOnce(&mut JavaRandom) -> T) -> T {
         }
         use_random(rng)
     })
-}
-
-/// `EnumerableValue.SubsetEnumerator`: os índices `(x * i + a) % n` de uma amostra de `k` entre
-/// `n` elementos, com `a` sorteado.
-struct SubsetIndices {
-    x: i64,
-    a: i64,
-    n: i32,
-    k: i32,
-    i: i64,
-}
-
-impl SubsetIndices {
-    fn new(k: i32, n: i32) -> SubsetIndices {
-        let x = if n < 191 { 191 } else { i64::from(i32::MAX) };
-        let (k, a) = if n > 0 {
-            (k, i64::from(with_random(|random| random.next_int_bound(n))))
-        } else {
-            (0, 0)
-        };
-        SubsetIndices { x, a, n, k, i: 0 }
-    }
-
-    fn next(&mut self) -> Option<i32> {
-        if self.i >= i64::from(self.k) {
-            return None;
-        }
-        if self.n <= 0 {
-            self.i += 1;
-            return Some(0);
-        }
-        let index = ((self.x * self.i + self.a) % i64::from(self.n)) as i32;
-        self.i += 1;
-        Some(index)
-    }
 }
 
 /// `getRandomSubset(k)` de qualquer valor enumerável.

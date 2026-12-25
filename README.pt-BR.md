@@ -4,7 +4,7 @@ Idiomas: [EN-US](README.md) | **PT-BR** | [ES](README.es.md) | [FR](README.fr.md
 
 O `tlc-rs` é um verificador formal autônomo de máquinas de estados, sem JVM, para **TLA+** e **PlusCal** escrito em Rust (`0` crates externos).
 Equipes de engenharia e agentes de codificação com IA usam o `tlc-rs` para encontrar condições de corrida, deadlocks, livelocks, protocolos com split-brain e bugs combinatórios de regras de negócio **antes de escrever ou integrar código de produção**.
-O `tlc-rs` mantém **paridade byte a byte** com o [**Java TLC 2.19** (`tla2tools.jar v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus) oficial, executando de **`2.2x` a `23.2x` mais rápido** e consumindo de **`4.4x` a `29x` menos RAM**.
+O `tlc-rs` mantém **paridade byte a byte** com o oráculo primário congelado [**Java TLC `v1.8.0`** (`tla2tools-1.8.0.jar`, `rev 8650790`)](https://github.com/tlaplus/tlaplus), executando de **`2.2x` a `23.2x` mais rápido** e consumindo de **`4.4x` a `29x` menos RAM**.
 
 ---
 
@@ -212,9 +212,9 @@ cargo xtask doctor
 cargo run --release -q -p xtask -- check-check
 cargo run --release -q -p xtask -- eval-check
 cargo run --release -q -p xtask -- cli-check --binary target/release/tlc-rs --work /tmp/tlcrs-cli
-cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work /tmp/tlcrs-live
-cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs
-cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
+cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work /tmp/tlcrs-live
+cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs
+cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
 ```
 
 ### Crates do Workspace (`11` Crates, `0` Dependências Externas)

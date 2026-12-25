@@ -289,7 +289,10 @@ Prop == <>(a = 3)
         let out = folder.run("LiveFail", workers, false);
         assert_eq!(out.status.code(), Some(13), "LiveFail -workers {workers}");
         assert!(
-            stdout_of(&out).contains("Temporal properties were violated."),
+            stdout_of(&out).lines().any(|line| {
+                line.starts_with("Error: Temporal propert")
+                    && (line.ends_with("was violated.") || line.ends_with("were violated."))
+            }),
             "missing temporal violation message"
         );
     }

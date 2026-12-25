@@ -119,7 +119,7 @@ fn even_angle_action_detects_stutter_and_fair_violations() {
             );
             assert!(
                 r.stdout
-                    .contains("Error: Temporal properties were violated."),
+                    .contains("Error: Temporal property Prop was violated."),
                 "{name} w{workers} stdout:\n{}",
                 r.stdout
             );
@@ -205,7 +205,7 @@ fn implies_always_square_action_rejected_off_and_checked_on() {
         );
         assert!(
             fail.stdout
-                .contains("Error: Temporal properties were violated."),
+                .contains("Error: Temporal property Prop was violated."),
             "fail w{workers} stdout:\n{}",
             fail.stdout
         );

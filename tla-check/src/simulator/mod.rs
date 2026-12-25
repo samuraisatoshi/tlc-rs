@@ -149,6 +149,7 @@ impl Simulator<'_> {
         self.generated = self.init.len() as u64;
         self.publish(u32::from(self.generated > 0));
         report::computing_initial_states_progress(self.generated);
+        report::initial_states_generated(self.generated, self.init.len());
         if let Some(code) = self.check_init(seed) {
             self.publish(1);
             return code;

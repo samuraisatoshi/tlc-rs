@@ -66,6 +66,22 @@ impl OrderOfSolution {
     pub fn state_bin(&self) -> &[LiveExpr] {
         &self.state_bin
     }
+
+    pub fn has_empty_pem_and_box_free_promises(&self) -> bool {
+        !self.promises.iter().any(contains_box)
+            && self.pems.iter().all(PossibleErrorModel::is_empty)
+    }
+}
+
+fn contains_box(expr: &LiveExpr) -> bool {
+    match expr {
+        LiveExpr::All(_) => true,
+        LiveExpr::Neg(inner) | LiveExpr::Even(inner) | LiveExpr::NextExpr(inner) => {
+            contains_box(inner)
+        }
+        LiveExpr::Conj(items) | LiveExpr::Disj(items) => items.iter().any(contains_box),
+        _ => false,
+    }
 }
 
 /// O `OSExprPem` temporário: as quatro listas que viram PEM e tableau.

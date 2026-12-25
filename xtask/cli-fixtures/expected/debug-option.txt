@@ -1,10 +1,10 @@
-<TID>	TLC arguments:-debug -fp 0 -seed 1 -config <SPECDIR>/Ok.cfg Ok.tla
+<TID>	TLC arguments:-noGenerateSpecTE -debug -fp 0 -seed 1 -config <SPECDIR>/Ok.cfg Ok.tla
 
 <TID>	entering printMessage(int, String[]) with errorCode 2262
 <TID>	entering MP.getMessage() with error code 2262 and 1 parameters
-<TID>	param 0: 'Version 2.19 of 08 August 2024 (rev: 5a47802)'
+<TID>	param 0: 'Version 2026.12.24.010009 (rev: 8650790)'
 <TID>	Leaving getMessage()
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 <TID>	leaving printError(int, String[]) with errorCode 
 <TID>	entering printMessage(int, String[]) with errorCode 2187
 <TID>	entering MP.getMessage() with error code 2187 and 16 parameters

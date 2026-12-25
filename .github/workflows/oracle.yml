@@ -1,6 +1,6 @@
-# Tier 2 Oracle CI: differential parity rulers requiring the pinned tla2tools.jar and upstream corpora.
-# `fetch-oracle` downloads the v1.7.4 jar and clones both upstream corpora at pinned commits; `doctor`
-# verifies the jar SHA-256 and corpus HEAD commits before running any ruler.
+# Tier 2 Oracle CI: differential parity rulers requiring the pinned frozen TLC 1.8.0 jar and upstream corpora.
+# `fetch-oracle` downloads the mirrored TLC 1.8.0 jar (oracle-tlc18-8650790) and clones both upstream corpora
+# at pinned commits; `doctor` verifies the jar SHA-256 and corpus HEAD commits before running any ruler.
 name: Oracle (Tier 2)
 
 on:
@@ -70,8 +70,8 @@ jobs:
       - name: cargo build --release --workspace
         run: cargo build --release --workspace
 
-      - name: cargo xtask fetch-oracle --with-tlc18
-        run: cargo xtask fetch-oracle --with-tlc18
+      - name: cargo xtask fetch-oracle
+        run: cargo xtask fetch-oracle
 
       - name: cargo xtask doctor
         run: cargo xtask doctor
@@ -101,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/liveness-check.log"
-          ./target/release/xtask liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/liveness-check" | tee "$log"
+          ./target/release/xtask liveness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/liveness-check" | tee "$log"
           echo "::notice title=ruler liveness-check::$(grep -m1 'Liveness:' "$log")"
 
       - name: help-check
@@ -160,5 +160,5 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/bench-check.log"
-          ./target/release/xtask bench-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --classes same,difere --shard ${{ matrix.shard }}/8 --timeout-secs 600 --work "$RUNNER_TEMP/bench-check" | tee "$log"
+          ./target/release/xtask bench-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --classes same,difere --shard ${{ matrix.shard }}/8 --timeout-secs 600 --work "$RUNNER_TEMP/bench-check" | tee "$log"
           echo "::notice title=ruler bench-check ${{ matrix.shard }}/8::$(grep -m1 'comparados ' "$log" || tail -n 1 "$log")"

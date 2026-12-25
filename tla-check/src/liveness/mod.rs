@@ -16,6 +16,7 @@ pub(crate) mod compact_trace;
 pub(crate) mod compact_view;
 pub(crate) mod ext_temporal;
 pub(crate) mod ext_views;
+pub mod lasso_eval;
 pub(crate) mod late_states;
 #[cfg(test)]
 mod late_tests;

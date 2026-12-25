@@ -475,7 +475,7 @@ impl Checker {
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();
         }
-        self.print_summary(result == ec::NO_ERROR);
+        self.print_summary(result == ec::NO_ERROR && self.error_code == ec::NO_ERROR);
         result
     }
 

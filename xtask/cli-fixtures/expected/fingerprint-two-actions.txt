@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/FpTwoActions.tla
 Parsing file <STDLIB>/Integers.tla
@@ -17,9 +17,9 @@ Error: TLC threw an unexpected exception.
 This was probably caused by an error in the spec or model.
 See the User Output or TLC Console for clues to what happened.
 The exception was a java.lang.RuntimeException
-: Attempted to apply tuple
+: Attempted to access index 3 of tuple
 <<1, 2>>
-to integer 3 which is out of domain.
+which is out of bounds.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
 x = 0
@@ -27,12 +27,16 @@ x = 0
 Error: TLC was unable to fingerprint.
 
 Fingerprint Stack Trace:
-0) line 6, col 12 to line 6, col 19 of module FpTwoActions
+0. Line 6, column 6 to line 6, column 23 in FpTwoActions
+1. Line 6, column 11 to line 6, column 23 in FpTwoActions
+2. Line 6, column 12 to line 6, column 19 in FpTwoActions
+
 
 Reason:
-Attempted to apply tuple
+Attempted to access index 3 of tuple
 <<1, 2>>
-to integer 3 which is out of domain.
+which is out of bounds.
 2 states generated, 2 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 2.
 Finished in <DURATION> at (<DATETIME>)
 status exit:75

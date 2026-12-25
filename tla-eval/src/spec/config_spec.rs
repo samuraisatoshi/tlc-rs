@@ -43,6 +43,9 @@ impl ToolInner {
             deeper.push(pred);
             return self.process_config_spec(self.sema.subst_in_body(pred), c, &deeper);
         }
+        if self.sema.kind(pred) == LET_IN_KIND {
+            return self.process_config_spec(self.sema.let_in_body(pred), c, subs);
+        }
         if self.sema.kind(pred) == OP_APPL_KIND {
             let appl = self.sema.op_appl(pred).clone();
             let args = &appl.operands;
@@ -64,6 +67,17 @@ impl ToolInner {
             }
             if opcode == OPCODE_NOP {
                 return self.process_config_spec(args[0], c, subs);
+            }
+            if opcode == 0 && subs.is_empty() {
+                if let Obj::Node(def) = self.lookup(appl.operator, c, false) {
+                    if self.sema.is_op_def(def)
+                        && !self.sema.op_def(def).in_recursive
+                        && usize::try_from(self.sema.arity(def)) == Ok(args.len())
+                    {
+                        let c1 = self.get_op_context(def, args, c, false);
+                        return self.process_config_spec(self.sema.op_def(def).body, &c1, subs);
+                    }
+                }
             }
         }
         let level = self.get_level_bound(pred, c);
@@ -98,6 +112,10 @@ impl ToolInner {
                 } else {
                     self.process_config_spec(body, c, subs)
                 }
+            }
+            Obj::Value(val) if LazyValue::of(val).is_some() => {
+                let lazy = LazyValue::of(val).expect("lazy");
+                self.process_config_spec(lazy.expr, &lazy.con, subs)
             }
             other => match Self::is_true(other) {
                 Some(true) => Ok(()),
@@ -225,6 +243,7 @@ impl ToolInner {
     pub(super) fn process_config_props(
         &self,
         name: &str,
+        config_name: &str,
         pred: Nid,
         c: &Context,
         subs: &[Nid],
@@ -232,26 +251,41 @@ impl ToolInner {
         if self.sema.kind(pred) == SUBST_IN_KIND {
             let mut deeper = subs.to_vec();
             deeper.push(pred);
-            return self.process_config_props(name, self.sema.subst_in_body(pred), c, &deeper);
+            return self.process_config_props(
+                name,
+                config_name,
+                self.sema.subst_in_body(pred),
+                c,
+                &deeper,
+            );
+        }
+        if self.sema.kind(pred) == LET_IN_KIND {
+            return self.process_config_props(
+                name,
+                config_name,
+                self.sema.let_in_body(pred),
+                c,
+                subs,
+            );
         }
         if self.sema.kind(pred) == OP_APPL_KIND {
             let appl = self.sema.op_appl(pred).clone();
             let args = &appl.operands;
             if args.is_empty() {
-                return self.process_config_props_name(appl.operator, c, subs);
+                return self.process_config_props_name(appl.operator, config_name, c, subs);
             }
             let opcode = op_code(&self.sema.name(appl.operator));
             if opcode == OPCODE_CL || opcode == OPCODE_LAND {
                 for conj in args {
-                    self.process_config_props(&self.node_text(*conj), *conj, c, subs)?;
+                    self.process_config_props(&self.node_text(*conj), config_name, *conj, c, subs)?;
                 }
                 return Ok(());
             }
             if opcode == OPCODE_BOX {
-                return self.process_config_props_box(name, pred, args[0], c, subs);
+                return self.process_config_props_box(name, config_name, pred, args[0], c, subs);
             }
             if opcode == OPCODE_NOP {
-                return self.process_config_props(name, args[0], c, subs);
+                return self.process_config_props(name, config_name, args[0], c, subs);
             }
         }
         let level = self.get_level_bound(pred, c);
@@ -260,7 +294,8 @@ impl ToolInner {
         if level <= 1 {
             spec.implied_inits.push((action, name.to_string()));
         } else if level == 3 {
-            spec.implied_temporals.push((action, name.to_string()));
+            spec.implied_temporals
+                .push((action, config_name.to_string()));
         } else {
             drop(spec);
             return fail_code(
@@ -271,8 +306,13 @@ impl ToolInner {
         Ok(())
     }
 
-    /// Um nome sem argumentos dentro de uma propriedade.
-    fn process_config_props_name(&self, op_node: Nid, c: &Context, subs: &[Nid]) -> VResult<()> {
+    fn process_config_props_name(
+        &self,
+        op_node: Nid,
+        config_name: &str,
+        c: &Context,
+        subs: &[Nid],
+    ) -> VResult<()> {
         let name = self.sema.name(op_node).to_string();
         let val = self.lookup(op_node, c, false);
         match &val {
@@ -280,7 +320,11 @@ impl ToolInner {
                 if self.sema.arity(*def) != 0 {
                     return fail_code(ec::TLC_CONFIG_OP_NO_ARGS, name);
                 }
-                self.process_config_props(&name, self.sema.op_def(*def).body, c, subs)
+                self.process_config_props(&name, config_name, self.sema.op_def(*def).body, c, subs)
+            }
+            Obj::Value(val) if LazyValue::of(val).is_some() => {
+                let lazy = LazyValue::of(val).expect("lazy");
+                self.process_config_props(&name, config_name, lazy.expr, &lazy.con, subs)
             }
             other => match Self::is_true(other) {
                 Some(true) => Ok(()),
@@ -297,6 +341,7 @@ impl ToolInner {
     fn process_config_props_box(
         &self,
         name: &str,
+        config_name: &str,
         pred: Nid,
         box_arg: Nid,
         c: &Context,
@@ -323,7 +368,9 @@ impl ToolInner {
             lock(&self.spec).invariants.push((action, name));
         } else {
             let action = self.pred_action(pred, c, subs, None);
-            lock(&self.spec).implied_temporals.push((action, name));
+            lock(&self.spec)
+                .implied_temporals
+                .push((action, config_name.to_string()));
         }
         Ok(())
     }

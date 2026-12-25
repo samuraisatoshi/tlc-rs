@@ -120,6 +120,7 @@ impl CliChecker<'_> {
                 "0".into(),
                 "-seed".into(),
                 "1".into(),
+                "-noGenerateSpecTE".into(),
             ];
             // A classe manda no modo. `compare` compara a saída inteira e precisa de determinismo:
             // `-lncheck final` checa uma vez, no fim, sobre o grafo completo. `compare:verdict`

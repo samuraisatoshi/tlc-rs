@@ -70,6 +70,12 @@ pub fn exit_status(code: i32) -> i32 {
         | ec::TLC_CANT_HANDLE_REAL_NUMBERS
         | ec::TLC_NO_MODULES => ERROR_CONFIG_PARSE,
         ec::TLC_PARSING_FAILED2 | ec::TLC_PARSING_FAILED => ERROR_SPEC_PARSE,
+        ec::CFG_ERROR_READING_FILE
+        | ec::CFG_GENERAL
+        | ec::CFG_MISSING_ID
+        | ec::CFG_TWICE_KEYWORD
+        | ec::CFG_EXPECT_ID
+        | ec::CFG_EXPECTED_SYMBOL => ERROR_CONFIG_PARSE,
         _ => ERROR,
     }
 }
@@ -96,6 +102,8 @@ mod tests {
         assert_eq!(exit_status(ec::TLC_PROPERTY_VIOLATED_INITIAL), 13);
         assert_eq!(exit_status(ec::TLC_ACTION_PROPERTY_VIOLATED_BEHAVIOR), 13);
         assert_eq!(exit_status(ec::TLC_CONFIG_MISSING_NEXT), 151);
+        assert_eq!(exit_status(ec::CFG_ERROR_READING_FILE), 151);
+        assert_eq!(exit_status(ec::CFG_GENERAL), 151);
         assert_eq!(exit_status(ec::TLC_PARSING_FAILED2), 150);
     }
 

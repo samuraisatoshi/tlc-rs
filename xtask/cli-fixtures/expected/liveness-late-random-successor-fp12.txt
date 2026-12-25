@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/LateRandomSuccessor.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -17,7 +17,7 @@ Implied-temporal checking--satisfiability problem has 2 branches.
 Computing initial states...
 Finished computing initial states: 1 distinct state generated at <DATETIME>.
 Checking 2 branches of temporal properties for the complete state space with 27 total distinct states at (<DATETIME>)
-Error: Temporal properties were violated.
+Error: Temporal property Prop was violated.
 
 Error: The following behavior constitutes a counter-example:
 
@@ -38,7 +38,9 @@ State 4: <Next line 7, col 22 to line 9, col 48 of module LateRandomSuccessor>
 /\ y = 2
 
 State 5: Stuttering
+Warning: The stuttering counterexample above may be caused by the absence of a fairness constraint in the behavior specification Spec defined at line 10, col 1 to line 10, col 33 of module LateRandomSuccessor. To rule out such counterexamples, conjoin a suitable fairness constraint to Spec (compare Chapter 8, page 87ff of Specifying Systems at https://lamport.azurewebsites.net/tla/book.html).
 Finished checking temporal properties in <DURATION> at <DATETIME>
 16 states generated, 13 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 5.
 Finished in <DURATION> at (<DATETIME>)
 status exit:13

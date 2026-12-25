@@ -4,7 +4,7 @@ Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](READ
 
 `tlc-rs` is a standalone, zero-JVM formal state-machine verifier for **TLA+** and **PlusCal** written in Rust (`0` external crates).
 Engineering teams and AI coding agents use `tlc-rs` to find race conditions, deadlocks, livelocks, split-brain protocols, and combinatorial business-rule bugs **before writing or merging production code**.
-`tlc-rs` maintains **byte-for-byte parity** with upstream [**Java TLC 2.19** (`tla2tools.jar v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus) while running **`2.2x` to `23.2x` faster** and using **`4.4x` to `29x` less RAM**.
+`tlc-rs` maintains **byte-for-byte parity** with the frozen primary oracle [**Java TLC `v1.8.0`** (`tla2tools-1.8.0.jar`, `rev 8650790`)](https://github.com/tlaplus/tlaplus) while running **`2.2x` to `23.2x` faster** and using **`4.4x` to `29x` less RAM**.
 
 ---
 
@@ -218,26 +218,25 @@ cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --bina
 cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
 ```
 
-Fetch the pinned TLC `v1.8.0` jar beside the `v1.7.4` jar (opt-in):
+Fetch the frozen primary TLC `v1.8.0` oracle jar (`oracle-tlc18-8650790`) and verify all hashes:
 
 ```sh
-cargo xtask fetch-oracle --with-tlc18
+cargo xtask fetch-oracle
 cargo xtask doctor
 ```
 
-| Jar | File in `.refs/` | SHA-256 | Size | Fetch command |
+| Artifact | File in `.refs/` | SHA-256 | Size | Fetch command |
 |---|---|---|---|---|
-| TLC `v1.7.4` (rev `5a47802`) | `tla2tools.jar` | `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` | `2,274,532 B` | `cargo xtask fetch-oracle` |
-| TLC `v1.8.0` (rev `7c00e6c`) | `tla2tools-1.8.0.jar` | `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7` | `4,515,105 B` | `cargo xtask fetch-oracle --with-tlc18` |
+| TLC `v1.8.0` (`rev 8650790`, primary oracle) | `tla2tools-1.8.0.jar` | `146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89` | `4,515,162 B` | `cargo xtask fetch-oracle` |
 
-1. The `v1.7.4` rulers use only the `v1.7.4` jar. Do not pass `tla2tools-1.8.0.jar` to them. Only `tlc18-oracle` takes the `v1.8.0` jar.
-2. `fetch-oracle --with-tlc18` checks the SHA-256 before the rename. A wrong download is deleted.
-3. `doctor` shows the `v1.8.0` jar as the last item (`jar 1.8`). This item does not change the exit status.
-4. `doctor` always checks `.refs/tla2tools-1.8.0.jar`. `--jar` does not change this path. Do not use `--into` for the `v1.8.0` jar if you want `doctor` to find it.
+1. All rulers (`check-check`, `cli-check`, `liveness-check`, `tlc18-check`) target the single frozen `TLC v1.8.0` mirror (`oracle-tlc18-8650790`).
+2. `fetch-oracle` checks the SHA-256 before renaming. A wrong download is deleted.
+3. `--with-tlc18` remains accepted as a backwards-compatible no-op.
+4. `doctor` verifies `.refs/tla2tools-1.8.0.jar` and fails with non-zero exit status if missing or mismatched.
 
-#### TLC `v1.8.0` Fixture Ruler (`tlc18-check`, Additive)
+#### TLC `v1.8.0` Fixture Ruler (`tlc18-check`)
 
-The `tlc18-check` ruler compares `tlc-rs` with TLC `v1.8.0` on the small cases in `xtask/tlc18-fixtures/`. It does not change any `v1.7.4` ruler or golden file.
+The `tlc18-check` ruler compares `tlc-rs` with frozen TLC `v1.8.0` (`rev 8650790`) on `xtask/tlc18-fixtures/`.
 
 | File | Content |
 |---|---|
@@ -262,9 +261,9 @@ cargo run --release -q -p xtask -- tlc18-check --binary target/release/tlc-rs --
 | `new` | Different text, not in `known.tsv` | Fail |
 | `stale` | Same text, in `known.tsv` | Fail. Remove the row. |
 
-`tlc-rs` accepts `-noTE`, `-noGenerateSpecTEBin`, and `-noTEBin` as TLC `1.8` reads them. No case stops at a refused `-noTE` now. 18 cases measure startup or model checking. The `unknown-option` and `workers-zero` cases measure the usage error on purpose. No case is `equal` yet. Each `known.tsv` row names the remaining differences of its case.
+Current status: `equal 22 | known 4 | changed 0 | new 0 | stale 0`. The `4` remaining `known.tsv` rows classify upstream bugs or JVM artifacts (`postcondition-constant`, `generate-then-no-generate-spec-te`, `spec-missing`, `lazy-arg-liveness`).
 
-The `1.8` masks apply only on this path. The `v1.7.4` normalizer does not change.
+The `1.8` masks apply only on this path:
 
 | `1.8` mask | Result |
 |---|---|
@@ -276,7 +275,7 @@ The `1.8` masks apply only on this path. The `v1.7.4` normalizer does not change
 After a fixture change, regenerate `expected/` by hand. `tlc18-oracle` runs each case two times and refuses an unstable case:
 
 ```sh
-cargo xtask fetch-oracle --with-tlc18
+cargo xtask fetch-oracle
 cargo run --release -q -p xtask -- tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>] --work /tmp/tlcrs-tlc18-oracle
 ```
 
@@ -314,7 +313,7 @@ cargo run --release -q -p xtask -- tlc18-oracle --jar .refs/tla2tools-1.8.0.jar 
 - **Upstream TLA+ Tools (`v1.7.4`, `5a47802`)**: Copyright (c) 2003 **Compaq**; 2003, 2017 **Microsoft**; 2019 **Microsoft Research** (**Leslie Lamport**, **Yuan Yu**, **Markus Alexander Kuppe**, and the [**TLA+ Tools**](https://github.com/tlaplus/tlaplus) contributors).
 
 Derivative works must retain copyright and attribution notices for both **Júlio Fábio Chagas (`samuraisatoshi`)** and **TLA+ Tools**.
-`xtask fetch-oracle` downloads `tla2tools.jar` (and, with `--with-tlc18`, `tla2tools-1.8.0.jar`) only as an external Java TLC reference binary; this repository does not redistribute it.
+`xtask fetch-oracle` downloads `tla2tools-1.8.0.jar` only as an external Java TLC reference binary; this repository does not redistribute it.
 
 ---
 

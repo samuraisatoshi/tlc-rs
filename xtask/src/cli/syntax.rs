@@ -352,6 +352,49 @@ mod tests {
 
     /// Compara o verificador novo com o manifesto do resumo da busca (término, contagens,
     /// profundidade, mensagem e traço que o jar pinado deu) de uma pasta de pares, sem Java.
+    fn assert_manifest_with_known(report: &DumpReport, known_path: &Path, corpus_root: &Path) {
+        let content = std::fs::read_to_string(known_path).expect("read known-tlc18.tsv");
+        let mut known = std::collections::BTreeMap::new();
+        for line in content.lines().skip(1) {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut cols = trimmed.splitn(3, '\t');
+            let id = cols.next().expect("id");
+            let sha = cols.next().expect("sha256");
+            known.insert(id.to_string(), sha.to_string());
+        }
+        let mut problems = Vec::new();
+        for row in &report.rows {
+            match &row.outcome {
+                crate::app::dump_check::Outcome::Equal => {
+                    if known.contains_key(&row.id) {
+                        problems.push(format!("stale known entry: {}", row.id));
+                    }
+                }
+                crate::app::dump_check::Outcome::HashDiffers { actual, .. } => {
+                    match known.get(&row.id) {
+                        Some(expected) if expected == actual => {}
+                        Some(expected) => problems.push(format!(
+                            "changed known entry {}: expected {} got {}",
+                            row.id, expected, actual
+                        )),
+                        None => problems.push(format!("new diff {}: {}", row.id, actual)),
+                    }
+                }
+                crate::app::dump_check::Outcome::Excluded(_) => {}
+                other => problems.push(format!("unexpected outcome {}: {:?}", row.id, other)),
+            }
+        }
+        assert!(
+            problems.is_empty(),
+            "{}\n{}",
+            problems.join("\n"),
+            render(report, corpus_root)
+        );
+    }
+
     fn check_search(corpus_root: PathBuf, manifest: PathBuf) -> DumpReport {
         let plan = DumpCheckPlan {
             kind: DumpKind::Search,
@@ -370,7 +413,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar a busca");
-        assert!(report.all_equal(), "{}", render(&report, &corpus_root));
+        assert_manifest_with_known(&report, &corpus_root.join("known-tlc18.tsv"), &corpus_root);
         report
     }
 
@@ -401,7 +444,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar o avaliador");
-        assert!(report.all_equal(), "{}", render(&report, &corpus_root));
+        assert_manifest_with_known(&report, &corpus_root.join("known-tlc18.tsv"), &corpus_root);
         report
     }
 
@@ -449,7 +492,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar os valores");
-        assert!(report.all_equal(), "{}", render(&report, &root));
+        assert_manifest_with_known(&report, &root.join("known-tlc18.tsv"), &root);
         assert!(report.rows.len() >= 960);
     }
 

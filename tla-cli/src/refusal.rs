@@ -19,7 +19,7 @@ pub const EXIT_LIMIT: i32 = 4;
 pub fn unsupported_options(options: &[String]) -> Vec<String> {
     vec![
         format!(
-            "Error: tlc-rs does not support {} (TLC 2.19 accepts it).",
+            "Error: tlc-rs does not support {} (TLC 1.8.0 accepts it).",
             options.join(", ")
         ),
         "tlc-rs refuses instead of ignoring: no model checking was done.".to_string(),

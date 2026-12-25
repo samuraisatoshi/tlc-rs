@@ -34,7 +34,7 @@ impl World {
     pub(super) fn new() -> Self {
         World {
             download_sha: PINNED_JAR_SHA256.to_string(),
-            download_bytes: 2_274_532,
+            download_bytes: 4_515_162,
             clone_head: PIN.to_string(),
             bench_head: PIN_BENCH.to_string(),
             dir_bytes: 53_477_000,
@@ -53,7 +53,7 @@ impl World {
     pub(super) fn put_jar(&mut self, sha: &str) {
         self.files.insert(
             PathBuf::from("/dest").join(JAR_FILE),
-            (sha.to_string(), 2_274_532),
+            (sha.to_string(), 4_515_162),
         );
     }
 

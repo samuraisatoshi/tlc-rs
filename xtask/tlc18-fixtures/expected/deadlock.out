@@ -1,10 +1,9 @@
 TLC2 Version <VERSION>
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/Deadlock.tla
-Parsing file <STDLIB>/Naturals.tla (jar:file:<JAR>!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <STDLIB>/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Deadlock
-Linting of module Deadlock
 Starting... (<DATETIME>)
 Computing initial states...
 Finished computing initial states: 1 distinct state generated at <DATETIME>.

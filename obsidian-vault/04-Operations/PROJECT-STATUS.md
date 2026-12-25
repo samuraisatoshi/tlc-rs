@@ -14,14 +14,15 @@ Both artifacts target the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tl
 
 | Gate / Ruler | Measured Result | Reference Manifest / Mode |
 | :--- | :--- | :--- |
-| `check-check` | `267 / 268` (`1` `jvm-artifact`: `TLCGetNamedUndefined`) | `golden/check-corpus.tsv` (`TLC 1.8.0`) + `.refs/` corpus (`0` JVMs) |
-| `eval-check` | `290 / 297` (`1` excluded; `7` intentional `1.8.0` diffs) | `golden/eval-corpus.tsv` (`v1.7.4` manifest) + `.refs/` corpus (`0` JVMs) |
-| `cli-check` | `corpus 254 / 295`, decisions `295 / 295`, directed `98 / 0`, help `10 / 10` | `golden/cli-corpus.tsv` (`TLC 1.8.0`) + `.refs/` corpus (`0` JVMs) |
+| `check-check` | `267 / 268` equal + `1` verified `known-tlc18` (`TLCGetNamedUndefined`, `jvm-artifact`, exit `151`) | `golden/check-corpus.tsv` + `golden/check-known-tlc18.tsv` (`0` JVMs) |
+| `eval-check` | `236 / 297` equal + `1` excluded + `61` verified `known-tlc18` (`61/61` match live `TLC 1.8.0` exit and totals) | `golden/eval-corpus.tsv` (`v1.7.4`) + `golden/eval-known-tlc18.tsv` (`0` JVMs) |
+| `cli-check` | `corpus 254 / 295` + `41` verified `known-tlc18`, `ASB 294 / 295` + `1` verified (`RandomElementXandY` upstream NPE), directed `98 / 0`, help `10 / 10` | `golden/cli-corpus.tsv` + `golden/cli-known-tlc18.tsv` + `golden/cli-decision-known-tlc18.tsv` (`0` JVMs) |
 | `liveness-check` | `104 / 104` at `-fp 0,3,12,46` (`0` diffs, `0` excluded) | Live `tla2tools-1.8.0.jar` (`rev 8650790`) |
 | `tlc18-check` | `equal 22 \| known 4 \| changed 0 \| new 0 \| stale 0` | Official `tla2tools-1.8.0.jar` (`rev 8650790`) |
 | `help-check` | `341 / 341` | `golden/help-seals.tsv` (`0` JVMs) |
+| `stress-check` | `8 / 8` cases + `clean-fetch-oracle` (`4,515,162 B`, pinned SHA-256) | Live `tla2tools-1.8.0.jar` (`rev 8650790`) + `DFID` `check_fps` overflow fix (`#167`) |
 | `spock` | `152 / 152` models passed | `formal/spock/` (`--no-cache`) |
-| `pre-rc-gate.sh` | `6 / 6` gates (`PRE_RC_GATE_OK`) | Issues, `RefCell` audit (`14/14`), Tier 1, Spock, Oracle, `examples-parity.py` |
+| `pre-rc-gate.sh` | `6 / 6` gates (`PRE_RC_GATE_OK`, `7` differential rulers in Gate 5) | Issues, `RefCell` audit (`14/14`), Tier 1, Spock, Oracle, `examples-parity.py` |
 | `examples-parity.py` | `tlc-rs` `229` ok + `16` known; `tlc-rs-jit` `228` ok + `16` known + `1` `2PCwithBTM` | `245` official `tlaplus/Examples` specs vs `TLC 1.8.0` |
 | `pcal-*` (5 rulers) | `port 89/89`, `labels 93/93`, `ast-raw 89/89`, `gen 88/88`, `crc 10/10` | `corpus/pcal-test-model` and `corpus/pcal-examples` |
 
@@ -81,4 +82,5 @@ Fetch pinned oracle jars and run each differential ruler:
 ./target/release/xtask liveness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work .oracle-out/live-run
 ./target/release/xtask tlc18-check --binary target/release/tlc-rs --work .oracle-out/tlc18-run
 ./target/release/xtask help-check --binary target/release/tlc-rs --work .oracle-out/help-run
+./target/release/xtask stress-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work .oracle-out/stress-run --skip-fetch 1
 ```

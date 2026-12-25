@@ -25,6 +25,9 @@ impl UserObj for IntSet {
         if UserValue::obj_of::<NatSet>(val).is_some() {
             return Ok(1);
         }
+        if UserValue::obj_of::<super::reals::RealSet>(val).is_some() {
+            return Ok(-1);
+        }
         if matches!(val, Value::Model(_)) {
             return Ok(1);
         }
@@ -35,6 +38,12 @@ impl UserObj for IntSet {
     }
 
     fn member(&self, val: &Value) -> VResult<bool> {
+        if let Some(real) = super::reals::RealValue::of(val) {
+            return Ok(real.is_integer());
+        }
+        if super::reals::RealInfinity::of(val).is_some() {
+            return Ok(false);
+        }
         match val {
             Value::Int(_) => Ok(true),
             Value::Model(model) => model.model_value_member_of("Int"),

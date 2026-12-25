@@ -322,12 +322,39 @@ impl ToolInner {
     }
 }
 
-fn is_strict_first_order_method(sig: &str) -> bool {
-    let Some(pos) = sig.find("tlc2.module.") else {
-        return false;
+pub(super) fn std_method_name(sig: &str) -> Option<&str> {
+    let rest = if let Some(pos) = sig.find("tlc2.module.") {
+        &sig[pos + 12..]
+    } else {
+        sig.strip_prefix("tlcrs.ext.")?
     };
-    let rest = &sig[pos + 12..];
-    let Some((name, _)) = rest.split_once('(') else {
+    rest.split_once('(').map(|(name, _)| name)
+}
+
+pub(super) fn is_infinite_set_method(sig: &str) -> bool {
+    matches!(
+        std_method_name(sig),
+        Some(
+            "Naturals.Nat"
+                | "Integers.Nat"
+                | "Integers.Int"
+                | "Reals.Real"
+                | "Strings.STRING"
+                | "AnySet.ANY"
+                | "TLC.Any"
+        )
+    )
+}
+
+pub(super) fn is_dot_dot_method(sig: &str) -> bool {
+    matches!(
+        std_method_name(sig),
+        Some("Naturals.DotDot" | "Integers.DotDot")
+    )
+}
+
+fn is_strict_first_order_method(sig: &str) -> bool {
+    let Some(name) = std_method_name(sig) else {
         return false;
     };
     matches!(
@@ -358,6 +385,9 @@ fn is_strict_first_order_method(sig: &str) -> bool {
             | "Integers.Neg"
             | "Integers.Nat"
             | "Integers.Int"
+            | "Reals.Real"
+            | "Reals.RealDiv"
+            | "Reals.Infinity"
             | "FiniteSets.IsFiniteSet"
             | "FiniteSets.Cardinality"
             | "Sequences.Len"

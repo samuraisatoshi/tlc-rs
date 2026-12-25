@@ -1,0 +1,192 @@
+const BUG_SKIP_INT_CANONICALIZATION: Bool;
+const BUG_WRAP_ON_OVERFLOW: Bool;
+const BUG_CLASSIC_ENABLES_REALS: Bool;
+
+struct State {
+    phase: Int,
+    ext_mode: Bool,
+    reals_enabled: Bool,
+    is_int_variant: Bool,
+    num: Int,
+    den: Int,
+    fp_tag: Int,
+    expected_int: Bool,
+    expected_fp_tag: Int,
+    overflowed: Bool,
+    wrapped: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            ext_mode: false,
+            reals_enabled: false,
+            is_int_variant: true,
+            num: 0,
+            den: 1,
+            fp_tag: 1,
+            expected_int: true,
+            expected_fp_tag: 1,
+            overflowed: false,
+            wrapped: false,
+        }
+    }
+
+    action select_mode(self, ext_mode: Bool) -> State {
+        require self.phase == 0;
+        let enabled = ext_mode || BUG_CLASSIC_ENABLES_REALS;
+        State {
+            phase: if enabled { 1 } else { 4 },
+            ext_mode,
+            reals_enabled: enabled,
+            is_int_variant: true,
+            num: 0,
+            den: 1,
+            fp_tag: 1,
+            expected_int: true,
+            expected_fp_tag: 1,
+            overflowed: false,
+            wrapped: false,
+        }
+    }
+
+    action cancel_one_third_times_three(self) -> State {
+        require self.phase == 1;
+        let as_int = !BUG_SKIP_INT_CANONICALIZATION;
+        let tag = if as_int { 1 } else { 2 };
+        State {
+            phase: 2,
+            ext_mode: self.ext_mode,
+            reals_enabled: self.reals_enabled,
+            is_int_variant: as_int,
+            num: 1,
+            den: 1,
+            fp_tag: tag,
+            expected_int: true,
+            expected_fp_tag: 1,
+            overflowed: false,
+            wrapped: false,
+        }
+    }
+
+    action promote_and_demote_max(self) -> State {
+        require self.phase == 2;
+        let as_int = !BUG_SKIP_INT_CANONICALIZATION;
+        let tag = if as_int { 1 } else { 2 };
+        State {
+            phase: 3,
+            ext_mode: self.ext_mode,
+            reals_enabled: self.reals_enabled,
+            is_int_variant: as_int,
+            num: 10,
+            den: 1,
+            fp_tag: tag,
+            expected_int: true,
+            expected_fp_tag: 1,
+            overflowed: false,
+            wrapped: false,
+        }
+    }
+
+    action i128_overflow_op(self) -> State {
+        require self.phase == 3;
+        let did_wrap = BUG_WRAP_ON_OVERFLOW;
+        State {
+            phase: 4,
+            ext_mode: self.ext_mode,
+            reals_enabled: self.reals_enabled,
+            is_int_variant: self.is_int_variant,
+            num: if did_wrap { -1 } else { 0 },
+            den: 1,
+            fp_tag: self.fp_tag,
+            expected_int: self.expected_int,
+            expected_fp_tag: self.expected_fp_tag,
+            overflowed: !did_wrap,
+            wrapped: did_wrap,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any ext_mode: Bool {
+                self.select_mode(ext_mode)
+            },
+            self.cancel_one_third_times_three(),
+            self.promote_and_demote_max(),
+            self.i128_overflow_op(),
+        }
+    }
+
+    fn classic_unchanged(self) -> Bool {
+        self.ext_mode || !self.reals_enabled
+    }
+
+    fn fp_matches_int(self) -> Bool {
+        !self.expected_int || (self.is_int_variant && self.fp_tag == self.expected_fp_tag)
+    }
+
+    fn no_silent_wrap(self) -> Bool {
+        !self.wrapped
+    }
+}
+
+model bug_skip_int_canonicalization {
+    const BUG_SKIP_INT_CANONICALIZATION = true;
+    const BUG_WRAP_ON_OVERFLOW = false;
+    const BUG_CLASSIC_ENABLES_REALS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_unchanged,
+        State::fp_matches_int,
+        State::no_silent_wrap,
+    ];
+    deadlock = false;
+    expect = invariant(State::fp_matches_int);
+}
+
+model bug_wrap_on_overflow {
+    const BUG_SKIP_INT_CANONICALIZATION = false;
+    const BUG_WRAP_ON_OVERFLOW = true;
+    const BUG_CLASSIC_ENABLES_REALS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_unchanged,
+        State::fp_matches_int,
+        State::no_silent_wrap,
+    ];
+    deadlock = false;
+    expect = invariant(State::no_silent_wrap);
+}
+
+model bug_classic_enables_reals {
+    const BUG_SKIP_INT_CANONICALIZATION = false;
+    const BUG_WRAP_ON_OVERFLOW = false;
+    const BUG_CLASSIC_ENABLES_REALS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_unchanged,
+        State::fp_matches_int,
+        State::no_silent_wrap,
+    ];
+    deadlock = false;
+    expect = invariant(State::classic_unchanged);
+}
+
+model fixed_ext_reals_canonical {
+    const BUG_SKIP_INT_CANONICALIZATION = false;
+    const BUG_WRAP_ON_OVERFLOW = false;
+    const BUG_CLASSIC_ENABLES_REALS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_unchanged,
+        State::fp_matches_int,
+        State::no_silent_wrap,
+    ];
+    deadlock = false;
+    expect = ok;
+}

@@ -168,18 +168,10 @@ impl ToolInner {
                             DomKind::Unknown
                         };
                     }
-                    if sig.contains("tlc2.module.Naturals.Nat(")
-                        || sig.contains("tlc2.module.Integers.Nat(")
-                        || sig.contains("tlc2.module.Integers.Int(")
-                        || sig.contains("tlc2.module.Strings.STRING(")
-                        || sig.contains("tlc2.module.AnySet.ANY(")
-                        || sig.contains("tlc2.module.TLC.Any(")
-                    {
+                    if crate::tool::conjunct_reorder_sc::is_infinite_set_method(sig) {
                         return DomKind::InfiniteSet;
                     }
-                    if sig.contains("tlc2.module.Naturals.DotDot(")
-                        || sig.contains("tlc2.module.Integers.DotDot(")
-                    {
+                    if crate::tool::conjunct_reorder_sc::is_dot_dot_method(sig) {
                         return if args.len() == 2 {
                             DomKind::FiniteSet
                         } else {

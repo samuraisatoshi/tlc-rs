@@ -26,7 +26,9 @@ multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 allow = [
-    "tla-ext", "tla-intern", "tla-msg", "tla-value",
+    "tla-check", "tla-cli", "tla-eval", "tla-ext", "tla-flat", "tla-intern",
+    "tla-layout", "tla-msg", "tla-pcal", "tla-seal", "tla-sema", "tla-syntax",
+    "tla-value", "tlc-rs-ext",
     "autocfg@1.5.2",
     "num-bigint@0.4.8",
     "num-integer@0.1.47",

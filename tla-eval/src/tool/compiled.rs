@@ -289,6 +289,22 @@ fn ints(a: &Ir, b: &Ir, env: &mut EnvBuf, op: impl Fn(i32, i32) -> Option<Value>
     op(int(a, env)?, int(b, env)?)
 }
 
+fn is_action_branch_free(ir: &Ir) -> bool {
+    match ir {
+        Ir::And(a, b) => is_action_branch_free(a) && is_action_branch_free(b),
+        Ir::AndList(items) => items.iter().all(is_action_branch_free),
+        Ir::Let { body, .. } => is_action_branch_free(body),
+        Ir::Or(..)
+        | Ir::OrList(..)
+        | Ir::Exists { .. }
+        | Ir::Forall { .. }
+        | Ir::If(..)
+        | Ir::Case { .. }
+        | Ir::Implies(..) => false,
+        _ => true,
+    }
+}
+
 pub(crate) fn compile(tool: &ToolInner, body: Nid, params: &[Nid]) -> Option<CompiledOp> {
     super::compiled_build::compile_op(tool, body, params)
 }
@@ -314,11 +330,14 @@ impl ToolInner {
             }
             return Ok(None);
         };
-        if info.compiled.is_none() {
+        let Some(compiled) = &info.compiled else {
             if stats {
                 ir_stats::attempt();
                 ir_stats::miss(op, not_compiled_reason(self, op));
             }
+            return Ok(None);
+        };
+        if !is_action_branch_free(&compiled.ir) {
             return Ok(None);
         }
         if self.sema.node(info.op_body).lvl.level > 1 {

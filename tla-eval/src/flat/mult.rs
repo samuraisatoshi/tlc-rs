@@ -50,11 +50,16 @@ impl Cx<'_> {
                     OPCODE_IMPLIES if args.len() == 2 => self.ways_implies(args, env),
                     OPCODE_ITE if args.len() == 3 => self.ways_ite(args, env),
                     OPCODE_NOP if args.len() == 1 => self.ways(args[0], env),
+                    0 if self.std_method(appl.operator).is_some() => self.ways_atom(node, env),
+                    0 if !env.has(appl.operator)
+                        && tool.sema.kind(appl.operator) != tla_sema::ast::USER_DEFINED_OP_KIND =>
+                    {
+                        self.ways_atom(node, env)
+                    }
                     0 if args.is_empty() => match self.resolve(appl.operator, env, false)? {
                         Resolved::Body(body, inner) => self.ways(body, &inner),
                         Resolved::Value(_) => self.ways_atom(node, env),
                     },
-                    0 if self.std_method(appl.operator).is_some() => self.ways_atom(node, env),
                     0 => {
                         let (body, callee) = self.user_op_body(appl.operator, args, env)?;
                         self.ways(body, &callee)

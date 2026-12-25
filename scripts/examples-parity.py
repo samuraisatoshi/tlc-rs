@@ -23,7 +23,7 @@ DEPTH_RE = re.compile(
 )
 ENGINE_RE = re.compile(r"tlc-rs engine:.*")
 MIN_PREFIX_LEN = 3
-KNOWN_GEN_DIFF_IDS = {"specifications/transaction_commit/2PCwithBTM"}
+KNOWN_GEN_DIFF_IDS: set[str] = set()
 VALID_SEARCH_EXITS = {0, 12, 13, 14}
 
 

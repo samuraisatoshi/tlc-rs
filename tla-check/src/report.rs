@@ -203,8 +203,13 @@ pub fn state(number: u64, info: &str, text: &str, fingerprint: u64) {
 /// O texto do estado da busca em profundidade (`StatePrinter.printState(state, num)`).
 pub fn dfid_state(number: u64, text: &str) {
     sink::print_state(
-        ec::TLC_STATE_PRINT1,
-        &[number.to_string(), text.to_string()],
+        ec::TLC_STATE_PRINT2,
+        &[
+            number.to_string(),
+            String::new(),
+            text.to_string(),
+            "-1".to_string(),
+        ],
     );
 }
 
@@ -430,7 +435,7 @@ mod tests {
             lines(),
             [
                 "State 2: <Next line 5, col 9 to line 5, col 18 of module Violation>\nx = 1\n",
-                "State 1:\nx = 0\n",
+                "State 1: \nx = 0\n",
             ]
         );
     }

@@ -22,6 +22,7 @@ pub mod kind;
 pub mod lazy;
 pub mod model;
 mod ops;
+pub mod ordinal_sym;
 pub mod perm;
 mod permute;
 #[cfg(test)]
@@ -50,6 +51,7 @@ pub use except::ValueExcept;
 pub use ext::{ExtCell, ExtKind, ExtValue};
 pub use fingerprint::{state_fingerprint, state_fingerprint_opt};
 pub use fp64::Fp64;
+pub use ordinal_sym::OrdinalSymmetry;
 pub use perm::{permutation_subgroup, MVPerm};
 pub use pprint::{mypp, ppr};
 pub use print::print_version;

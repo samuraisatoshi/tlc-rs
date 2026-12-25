@@ -14,7 +14,7 @@ use crate::values::{LazyValue, MethodValue};
 use tla_msg::ec;
 use tla_sema::ast::*;
 use tla_sema::graph::Nid;
-use tla_value::error::{fail, fail_params, VResult};
+use tla_value::error::{fail_params, VResult};
 use tla_value::Value;
 
 type Next<'a> = &'a mut dyn NextStateFunctor;
@@ -62,6 +62,9 @@ impl ToolInner {
                                     Ok(())
                                 };
                             }
+                            if self.try_next_closure(action, op_node, args, acts, c, s0, s1, nss)? {
+                                return Ok(());
+                            }
                             let c1 = self.get_op_context(op_node, args, c, true);
                             return self.get_next_states_node(
                                 action,
@@ -76,8 +79,8 @@ impl ToolInner {
                     }
                     Some(Obj::Value(value)) => {
                         if let Some(lazy) = LazyValue::of(value) {
-                            match lazy.get_value() {
-                                Some(stored) if !lazy.is_uncachable() => {
+                            match lazy.get_cached(Some(s0), Some(s1), eval_control::CLEAR) {
+                                Some(stored) => {
                                     return self.finish_next_value_appl(
                                         stored, pred, args, acts, action, c, s0, s1, nss,
                                     );
@@ -130,6 +133,9 @@ impl ToolInner {
                                     Ok(())
                                 };
                             }
+                            if self.try_next_closure(action, *node, args, acts, c, s0, s1, nss)? {
+                                return Ok(());
+                            }
                             let c1 = self.get_op_context(*node, args, c, true);
                             let body = self.op_body(*node);
                             return self.get_next_states_node(action, body, acts, &c1, s0, s1, nss);
@@ -142,8 +148,8 @@ impl ToolInner {
                 }
                 if let Obj::Value(value) = &val {
                     if let Some(lazy) = LazyValue::of(value) {
-                        match lazy.get_value() {
-                            Some(stored) if !lazy.is_uncachable() => val = Obj::Value(stored),
+                        match lazy.get_cached(Some(s0), Some(s1), eval_control::CLEAR) {
+                            Some(stored) => val = Obj::Value(stored),
                             _ => {
                                 return self.get_next_states_node(
                                     action, lazy.expr, acts, &lazy.con, s0, s1, nss,
@@ -246,7 +252,7 @@ impl ToolInner {
                 let args = &self.sema.op_appl(pred).operands;
                 self.process_unchanged(action, args[0], acts, c, s0, s1, nss)
             }
-            OPCODE_CDOT => fail("The current version of TLC does not support action composition."),
+            OPCODE_CDOT => self.next_cdot(action, pred, acts, c, s0, s1, nss),
             OPCODE_NOP => {
                 let args = &self.sema.op_appl(pred).operands;
                 self.get_next_states_node(action, args[0], acts, c, s0, s1, nss)

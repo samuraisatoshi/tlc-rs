@@ -23,7 +23,7 @@ DEPTH_RE = re.compile(
 )
 ENGINE_RE = re.compile(r"tlc-rs engine:.*")
 MIN_PREFIX_LEN = 3
-KNOWN_GEN_DIFF_IDS = {"specifications/transaction_commit/2PCwithBTM"}
+KNOWN_GEN_DIFF_IDS: set[str] = set()
 VALID_SEARCH_EXITS = {0, 12, 13, 14}
 
 
@@ -199,22 +199,12 @@ def cfg_uses_alias(case: dict) -> bool:
     return re.search(r"^\s*ALIAS\b", text, re.MULTILINE) is not None
 
 
-def classify_vs_tlc18(
-    case_id: str, ref: dict, got: dict, has_alias: bool = False
-) -> tuple[str, str]:
-    alias_err = (
-        "ALIAS" in got["first_err"]
-        or "ConfigFileException" in got["first_err"]
-        or "configuration file" in got["first_err"]
-        or got.get("cfg_err", False)
-    )
+def classify_vs_tlc18(case_id: str, ref: dict, got: dict) -> tuple[str, str]:
     if ref["timed_out"] and got["timed_out"]:
         return "ok", "both_timeout"
     if ref["timed_out"] and not got["timed_out"]:
         if got["gen"] is not None and got["exit"] in VALID_SEARCH_EXITS:
             return "ok", "tlc18_timeout_rust_finished"
-        if has_alias and got["exit"] in (151, 255) and alias_err:
-            return "known_cli_diff", "tlc18_alias_keyword"
         return "semantic_diff", f"rust_failed_on_tlc18_timeout exit={got['exit']} gen={got['gen']}"
     if not ref["timed_out"] and got["timed_out"]:
         return "semantic_diff", "rust_timeout_tlc18_finished"
@@ -225,43 +215,9 @@ def classify_vs_tlc18(
             and "Cannot find source file for module" in ref["first_err"]
         ):
             return "known_cli_diff", "missing_external_module_exit_150_vs_255"
-        if (
-            ref["exit"] == 151
-            and got["exit"] == 255
-            and "configuration file" in ref["first_err"]
-        ):
-            return "known_cli_diff", "cfg_error_exit_151_vs_255"
-        if has_alias and got["exit"] in (151, 255) and alias_err:
-            return "known_cli_diff", "tlc18_alias_keyword"
-        if (
-            ref["exit"] == 0
-            and got["exit"] == 151
-            and "ALIAS" in got["first_err"]
-        ):
-            return "known_cli_diff", "tlc18_alias_keyword"
         return "semantic_diff", f"exit {ref['exit']}!={got['exit']}"
 
     if ref["gen"] is not None or got["gen"] is not None:
-        if (
-            ref["gen"] == 0
-            and ref["dist"] == 0
-            and ref["queue"] == 0
-            and ref["depth"] == 0
-            and got["gen"] == 0
-            and got["dist"] == 0
-            and got["queue"] == 0
-            and got["depth"] == 1
-        ):
-            return "known_cli_diff", "empty_init_depth_0_vs_1"
-        if (
-            ref["gen"] == got["gen"]
-            and ref["dist"] == got["dist"]
-            and ref["queue"] == got["queue"]
-            and ref["depth"] is not None
-            and got["depth"] is None
-            and "Temporal propert" in ref["first_err"]
-        ):
-            return "known_cli_diff", "liveness_depth_line_18"
         if (
             case_id in KNOWN_GEN_DIFF_IDS
             and ref["dist"] == got["dist"]
@@ -310,9 +266,8 @@ def run_case(case: dict, cfg: argparse.Namespace, work_root: pathlib.Path) -> di
     r18 = run_engine(case, "tlc18", cfg, work_root)
     r_rs = run_engine(case, "tlc-rs", cfg, work_root)
     r_jit = run_engine(case, "tlc-rs-jit", cfg, work_root)
-    has_alias = cfg_uses_alias(case)
-    status_rs, reason_rs = classify_vs_tlc18(case["id"], r18, r_rs, has_alias=has_alias)
-    status_jit, reason_jit = classify_vs_tlc18(case["id"], r18, r_jit, has_alias=has_alias)
+    status_rs, reason_rs = classify_vs_tlc18(case["id"], r18, r_rs)
+    status_jit, reason_jit = classify_vs_tlc18(case["id"], r18, r_jit)
     status_pair, reason_pair = classify_rs_vs_jit(case["id"], r_rs, r_jit)
     return {
         "id": case["id"],

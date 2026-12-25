@@ -24,8 +24,12 @@ impl Checker {
             self.reporting_queue(),
         );
 
+        report::depth(if self.total_generated() == 0 {
+            0
+        } else {
+            self.depth_for_reporting()
+        });
         if success {
-            report::depth(self.depth_for_reporting());
             report::outdegree(&self.outdegree);
         }
     }

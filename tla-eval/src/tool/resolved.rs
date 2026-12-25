@@ -30,7 +30,9 @@ pub(crate) struct Frozen {
     pub(crate) model_constraints: Vec<Nid>,
     pub(crate) action_constraints: Vec<Nid>,
     pub(crate) perms: Option<Vec<MVPerm>>,
+    pub(crate) ordinal_sym: Option<tla_value::OrdinalSymmetry>,
     pub(crate) view: Option<Nid>,
+    pub(crate) alias: Option<Nid>,
     pub(crate) variables: Vec<Nid>,
     /// `TLCState.Empty`, já com o número de variáveis do módulo: a checagem de cada invariante o
     /// tomava de uma trava a cada sucessor (CD-TLARS-091).
@@ -77,7 +79,9 @@ impl Resolved {
                     model_constraints: spec.model_constraints.clone(),
                     action_constraints: spec.action_constraints.clone(),
                     perms: spec.perms.clone(),
+                    ordinal_sym: spec.ordinal_sym.clone(),
                     view: spec.view,
+                    alias: spec.alias,
                     variables: spec.variables.clone(),
                     empty_state: crate::state::State::Mut(std::sync::Arc::new(
                         crate::state::StateMut::empty(),
@@ -417,7 +421,9 @@ impl Resolved {
             model_constraints: self.frozen.model_constraints.clone(),
             action_constraints: self.frozen.action_constraints.clone(),
             perms: self.frozen.perms.clone(),
+            ordinal_sym: self.frozen.ordinal_sym.clone(),
             view: self.frozen.view,
+            alias: self.frozen.alias,
             variables: self.frozen.variables.clone(),
             empty_state: crate::state::State::Mut(std::sync::Arc::new(
                 crate::state::StateMut::empty(),

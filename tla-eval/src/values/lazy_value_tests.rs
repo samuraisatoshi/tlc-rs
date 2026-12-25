@@ -104,18 +104,53 @@ fn an_uncachable_lazy_value_does_not_store_a_value() {
 }
 
 #[test]
-fn a_cachable_lazy_value_stores_the_first_value_once() {
+fn a_cachable_lazy_value_caches_first_and_overwrites_latest_by_key() {
     let _gate = tla_intern::exclusive();
-    let (tool, _) = load();
+    let (tool, state) = load();
     let value = lazy_of(&tool, true);
     let lazy = LazyValue::of(&value).expect("lazy");
     assert!(!lazy.is_uncachable());
     assert!(!lazy.has_cached_value());
-    lazy.set_value(Value::Int(7));
+    let s1_a = State::Mut(Arc::new(StateMut::from_values(vec![Value::Int(1)])));
+    let s1_b = State::Mut(Arc::new(StateMut::from_values(vec![Value::Int(2)])));
+    lazy.store_cached(
+        Value::Int(7),
+        Some(&state),
+        Some(&s1_a),
+        eval_control::CLEAR,
+    );
     assert!(lazy.has_cached_value());
     assert_eq!(int(lazy.cached()), Some(7));
-    lazy.set_value(Value::Int(8));
-    assert_eq!(int(lazy.get_value().as_ref()), Some(7));
+    assert_eq!(
+        int(lazy.cached_for(Some(&state), Some(&s1_a), eval_control::CLEAR)),
+        Some(7)
+    );
+    assert_eq!(
+        int(lazy.cached_for(Some(&state), Some(&s1_b), eval_control::CLEAR)),
+        None
+    );
+    assert_eq!(
+        int(lazy.cached_for(Some(&state), Some(&s1_a), eval_control::ENABLED)),
+        None
+    );
+    lazy.store_cached(
+        Value::Int(8),
+        Some(&state),
+        Some(&s1_b),
+        eval_control::CLEAR,
+    );
+    assert_eq!(
+        int(lazy
+            .get_cached(Some(&state), Some(&s1_a), eval_control::CLEAR)
+            .as_ref()),
+        None
+    );
+    assert_eq!(
+        int(lazy
+            .get_cached(Some(&state), Some(&s1_b), eval_control::CLEAR)
+            .as_ref()),
+        Some(8)
+    );
 }
 
 #[test]
@@ -147,9 +182,11 @@ fn concurrent_first_readers_share_one_stored_value() {
         });
         let stored = LazyValue::of(&value).and_then(LazyValue::get_value);
         assert!(seen.iter().any(|(missed, _)| *missed));
+        let stored_int = int(stored.as_ref());
+        assert!(matches!(stored_int, Some(0..=7)), "{stored_int:?}");
         assert!(seen
             .iter()
-            .all(|(_, got)| int(Some(got)) == int(stored.as_ref())));
+            .all(|(_, got)| matches!(int(Some(got)), Some(0..=7))));
     }
 }
 
@@ -193,7 +230,7 @@ fn a_cached_lazy_value_is_lent_only_on_the_eval_lazy_hit_condition() {
     assert!(!eval(Some(&state), eval_control::CLEAR));
     assert!(eval(None, eval_control::CLEAR));
     assert!(eval(Some(&state), eval_control::ENABLED));
-    assert!(!eval(Some(&state), eval_control::CLEAR));
+    assert!(eval(Some(&state), eval_control::CLEAR));
 }
 
 #[test]

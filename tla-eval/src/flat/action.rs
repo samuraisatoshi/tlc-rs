@@ -104,7 +104,14 @@ impl Cx<'_> {
                         }
                         0 if args.is_empty() => {
                             if self.is_state_level(node, &env) && !env.has(appl.operator) {
-                                self.guard(node, &env)?;
+                                if self.std_method(appl.operator).is_some()
+                                    || self.tool.sema.kind(appl.operator)
+                                        != tla_sema::ast::USER_DEFINED_OP_KIND
+                                {
+                                    self.guard(node, &env)?;
+                                } else {
+                                    self.ways_guard(node, &env)?;
+                                }
                             } else {
                                 match self.resolve(appl.operator, &env, false)? {
                                     Resolved::Body(body, inner) => work.push(Pend {
@@ -118,7 +125,13 @@ impl Cx<'_> {
                         0 if self.std_method(appl.operator).is_some() => self.guard(node, &env)?,
                         0 => {
                             if self.is_state_level(node, &env) && !env.has(appl.operator) {
-                                self.guard(node, &env)?;
+                                if self.tool.sema.kind(appl.operator)
+                                    != tla_sema::ast::USER_DEFINED_OP_KIND
+                                {
+                                    self.guard(node, &env)?;
+                                } else {
+                                    self.ways_guard(node, &env)?;
+                                }
                             } else {
                                 let (body, callee) =
                                     self.user_op_body(appl.operator, args, &env)?;

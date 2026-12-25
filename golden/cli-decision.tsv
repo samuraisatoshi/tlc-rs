@@ -62,7 +62,7 @@ ModuleOverwrites/ModuleOverwrites	invalid
 PlusCalOptions	invalid
 PrintTraceRace/MC	invalid
 RandomElement	invalid
-RandomElementXandY	excluded:unstable
+RandomElementXandY	invalid
 RandomSubset	invalid
 RandomSubsetNext	invalid
 RandomSubsetSetOfFcns	valid
@@ -255,7 +255,7 @@ suite/test58	valid
 suite/test59	valid
 suite/test6	valid
 suite/test60	valid
-suite/test61	invalid
+suite/test61	valid
 suite/test62	valid
 suite/test63	valid
 suite/test63a	valid

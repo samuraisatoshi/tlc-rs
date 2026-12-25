@@ -1,0 +1,177 @@
+const BUG_FP_HASHES_COMPACT_INDEX: Bool;
+const BUG_OOB_CLAMPS_INSTEAD_OF_TRAP: Bool;
+
+struct State {
+    phase: Int,
+    input_val: Int,
+    slot: Int,
+    decoded: Int,
+    trapped: Bool,
+    fp_val: Int,
+    dense_compacted: Bool,
+}
+
+impl State {
+    fn sparse_encode(v: Int) -> Int {
+        if v == 0 {
+            0
+        } else if v == 1000 {
+            1
+        } else if v == 1000000 {
+            2
+        } else {
+            -1
+        }
+    }
+
+    fn sparse_decode(s: Int) -> Int {
+        if s == 0 {
+            0
+        } else if s == 1 {
+            1000
+        } else if s == 2 {
+            1000000
+        } else {
+            -1
+        }
+    }
+
+    fn hash_int(v: Int) -> Int {
+        v * 31 + 17
+    }
+
+    action init() -> State {
+        State {
+            phase: 0,
+            input_val: 0,
+            slot: 0,
+            decoded: 0,
+            trapped: false,
+            fp_val: State::hash_int(0),
+            dense_compacted: false,
+        }
+    }
+
+    action encode_in_domain(self, idx: Int) -> State {
+        require self.phase == 0;
+        let v = if idx == 0 { 0 } else if idx == 1 { 1000 } else { 1000000 };
+        let s = State::sparse_encode(v);
+        let d = State::sparse_decode(s);
+        let fp = if BUG_FP_HASHES_COMPACT_INDEX {
+            State::hash_int(s)
+        } else {
+            State::hash_int(d)
+        };
+        State {
+            phase: 1,
+            input_val: v,
+            slot: s,
+            decoded: d,
+            trapped: false,
+            fp_val: fp,
+            dense_compacted: false,
+        }
+    }
+
+    action encode_out_of_domain(self, bad: Int) -> State {
+        require self.phase == 0;
+        let s = State::sparse_encode(bad);
+        let trapped = s < 0 && !BUG_OOB_CLAMPS_INSTEAD_OF_TRAP;
+        let eff_slot = if trapped { -1 } else { 0 };
+        State {
+            phase: 2,
+            input_val: bad,
+            slot: eff_slot,
+            decoded: if trapped { -1 } else { State::sparse_decode(eff_slot) },
+            trapped,
+            fp_val: State::hash_int(bad),
+            dense_compacted: false,
+        }
+    }
+
+    action check_dense(self, span: Int, card: Int) -> State {
+        require self.phase == 0 && span < 64 && card >= 2;
+        State {
+            phase: 3,
+            input_val: 0,
+            slot: 0,
+            decoded: 0,
+            trapped: false,
+            fp_val: State::hash_int(0),
+            dense_compacted: false,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any idx: 0..3 {
+                self.encode_in_domain(idx)
+            },
+            any bad_idx: 0..3 {
+                self.encode_out_of_domain(if bad_idx == 0 { 1 } else if bad_idx == 1 { 500 } else { 999999 })
+            },
+            self.check_dense(10, 10),
+        }
+    }
+
+    fn inv_roundtrip_exact(self) -> Bool {
+        self.phase != 1 || self.decoded == self.input_val
+    }
+
+    fn inv_fp_bit_identical(self) -> Bool {
+        self.phase != 1 || self.fp_val == State::hash_int(self.input_val)
+    }
+
+    fn inv_out_of_domain_traps(self) -> Bool {
+        self.phase != 2 || self.trapped
+    }
+
+    fn inv_dense_stays_unboxed(self) -> Bool {
+        self.phase != 3 || !self.dense_compacted
+    }
+}
+
+model bug_fp_hashes_compact_index {
+    const BUG_FP_HASHES_COMPACT_INDEX = true;
+    const BUG_OOB_CLAMPS_INSTEAD_OF_TRAP = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_roundtrip_exact,
+        State::inv_fp_bit_identical,
+        State::inv_out_of_domain_traps,
+        State::inv_dense_stays_unboxed,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_fp_bit_identical);
+}
+
+model bug_oob_clamps_instead_of_trap {
+    const BUG_FP_HASHES_COMPACT_INDEX = false;
+    const BUG_OOB_CLAMPS_INSTEAD_OF_TRAP = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_roundtrip_exact,
+        State::inv_fp_bit_identical,
+        State::inv_out_of_domain_traps,
+        State::inv_dense_stays_unboxed,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_out_of_domain_traps);
+}
+
+model fixed_flat_discrete_compaction {
+    const BUG_FP_HASHES_COMPACT_INDEX = false;
+    const BUG_OOB_CLAMPS_INSTEAD_OF_TRAP = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_roundtrip_exact,
+        State::inv_fp_bit_identical,
+        State::inv_out_of_domain_traps,
+        State::inv_dense_stays_unboxed,
+    ];
+    deadlock = false;
+    expect = ok;
+}

@@ -22,8 +22,8 @@ pub fn template(code: i32, parameters: &[String]) -> String {
         // largura (o da busca em profundidade é o `TLC_STATE_PRINT1`).
         ec::TLC_STATE_PRINT2 => "%1%: %2%\n%3%".to_string(),
         ec::TLC_STATE_NOT_COMPLETELY_SPECIFIED_NEXT => match n {
-            3 => "Successor state is not completely specified by action %1% of the next-state relation. The following variable%2% not assigned: %3%.\n".to_string(),
-            2 => "Successor state is not completely specified by the next-state action. The following variable%1% not assigned: %2%.\n".to_string(),
+            3 => "Successor state is not completely specified by action %1% of the next-state relation. The following variable%2% not defined: %3%.\n".to_string(),
+            2 => "Successor state is not completely specified by the next-state action. The following variable%1% not defined: %2%.\n".to_string(),
             _ => "Successor state is not completely specified by the next-state action.\n".to_string(),
         },
         ec::TLC_INVARIANT_VIOLATED_LEVEL => {
@@ -47,6 +47,25 @@ pub fn template(code: i32, parameters: &[String]) -> String {
             2 => "Evaluating action property %1% failed.\n%2%".to_string(),
             _ => String::new(),
         },
+        ec::TLC_TEMPORAL_PROPERTY_VIOLATED => match n {
+            0 => "Temporal properties were violated.\n".to_string(),
+            1 => "Temporal property %1% was violated.\n".to_string(),
+            _ => {
+                let mut text = String::from("Temporal properties ");
+                for i in 1..=n {
+                    if i > 1 && i < n {
+                        text.push_str(", ");
+                    } else if i == n {
+                        text.push_str(if n == 2 { " and " } else { ", and " });
+                    }
+                    text.push('%');
+                    text.push_str(&i.to_string());
+                    text.push('%');
+                }
+                text.push_str(" were violated.\n");
+                text
+            }
+        },
         ec::TLC_LIVE_CANNOT_HANDLE_FORMULA => {
             if n > 1 {
                 "TLC cannot handle the temporal formula %1%:\n%2%".to_string()
@@ -54,11 +73,21 @@ pub fn template(code: i32, parameters: &[String]) -> String {
                 "TLC cannot handle the temporal formula %1%".to_string()
             }
         }
+        ec::TLC_CONFIG_MISSING_INIT => {
+            "The configuration file did not specify the initial state predicate.".to_string()
+        }
         ec::TLC_CONFIG_ID_REQUIRES_NO_ARG => match n {
             1 => "TLC requires %1% not to take any argument.".to_string(),
             2 => "TLC requires %1% not to take any argument, but one was given: %2%".to_string(),
             _ => String::new(),
         },
+        tlc18::TLC_INVARIANT_CONSTANT_LEVEL => "The invariant %1% is a constant-level formula (i.e., it contains no variables, primes, or temporal operators) and evaluates to %2%. To assert constant-level formulas in your spec, use ASSUME ConstInv. If you optionally want to give the assumption a name, write ASSUME YourAssumption == ConstInv instead. See https://explain.tlapl.us/assumptions-and-invariants for additional details.".to_string(),
+        tlc18::TLC_CONFIG_NO_SPEC_BUT_LIVE_PROPERTY => "The stuttering counterexample above may be caused by the absence of a behavior specification (SPECIFICATION). Only INIT and NEXT have been provided, so TLC permits infinite stuttering. To rule out such counterexamples, use SPECIFICATION Spec, with Spec asserting a suitable fairness constraint (compare Chapter 8, page 87ff of Specifying Systems at https://lamport.azurewebsites.net/tla/book.html).".to_string(),
+        tlc18::TLC_CONFIG_NO_FAIRNESS_BUT_LIVE_PROPERTY => {
+            let spec = parameters.first().map(String::as_str).unwrap_or("%1%");
+            let loc = parameters.get(1).map(String::as_str).unwrap_or("%2%");
+            format!("The stuttering counterexample above may be caused by the absence of a fairness constraint in the behavior specification {spec} defined at {loc}. To rule out such counterexamples, conjoin a suitable fairness constraint to {spec} (compare Chapter 8, page 87ff of Specifying Systems at https://lamport.azurewebsites.net/tla/book.html).")
+        }
         tlc18::TLC_POSTCONDITION_FALSE => "Postcondition %1% at %2% is false.".to_string(),
         tlc18::TLC_POSTCONDITION_EVALUATION_ERROR => "Evaluating postcondition %1% at %2% failed.\n%3%".to_string(),
         ec::TLC_FEATURE_LIVENESS_CONSTRAINTS => "Declaring state or action constraints during liveness checking is dangerous: Please read section 14.3.5 on page 247 of Specifying Systems (https://lamport.azurewebsites.net/tla/book.html) and optionally the discussion at https://discuss.tlapl.us/msg00994.html for more details.".to_string(),

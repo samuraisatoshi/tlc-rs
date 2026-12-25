@@ -1,12 +1,12 @@
 name: Parity or Functional Defect Report
-description: Report a behavioral divergence against tla2tools.jar (v1.7.4) or an internal defect (exit 3)
+description: Report a behavioral divergence against frozen TLC 1.8.0 (oracle-tlc18-8650790) or an internal defect (exit 3)
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Every defect report requires an executable reproduction command and comparison against the pinned `tla2tools.jar` (`v1.7.4`, rev `5a47802`) oracle.
+        Every defect report requires an executable reproduction command and comparison against the frozen `tla2tools-1.8.0.jar` (`oracle-tlc18-8650790`, rev `8650790`) oracle.
   - type: textarea
     id: command
     attributes:
@@ -14,7 +14,7 @@ body:
       description: Exact CLI command executed for both `tlc-rs` and `tla2tools.jar`.
       placeholder: |
         tlc-rs -workers 1 -fp 0 -seed 1 -config Spec.cfg Spec.tla
-        java -cp tla2tools.jar tlc2.TLC -workers 1 -fp 0 -seed 1 -config Spec.cfg Spec.tla
+        java -cp tla2tools-1.8.0.jar tlc2.TLC -workers 1 -fp 0 -seed 1 -noGenerateSpecTE -config Spec.cfg Spec.tla
     validations:
       required: true
   - type: textarea

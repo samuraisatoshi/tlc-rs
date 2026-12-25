@@ -8,6 +8,7 @@ mod doctor;
 mod fetch_oracle;
 mod flat_check;
 mod help_check;
+mod known_ledger;
 mod layout_check;
 mod limits_check;
 mod liveness_check;
@@ -18,6 +19,7 @@ mod pcal;
 mod pcal_crc;
 mod pcal_gen;
 mod robust_check;
+mod stress_check;
 mod syntax;
 mod tlc18;
 
@@ -125,15 +127,15 @@ Comandos:
                  (StackOverflowError, OutOfMemoryError, erro de ligação) são classes próprias, e o
                  piso golden/robust-baseline.tsv recusa regressão dos casos iguais; roda também as
                  primeiras specs com -workers 4, comparando veredito e totais
-  doctor         diz o que falta para as réguas rodarem (java, jar pinado com o SHA-256, os dois
-                 corpus e o binário), com o comando exato que resolve cada falta; só diagnostica,
-                 não baixa nada; o jar do TLC 1.8.0 é só um aviso e não muda o código de saída
-  fetch-oracle   obtém o jar pinado da release oficial e os dois corpus nos commits fixados: o
-                 do tlaplus no 5a47802 (clone raso, só tlatools/org.lamport.tlatools) em .refs e o
-                 de tlaplus/Examples no 334c398 em benchmark/tlaplus-examples; confere o SHA-256 e
-                 o HEAD antes de renomear e não baixa de novo o que já está no lugar; com
-                 --with-tlc18 obtém também o jar do TLC 1.8.0 (tla2tools-1.8.0.jar) com o mesmo
-                 rito
+  stress-check   runs differential stress matrix against frozen TLC 1.8.0 jar
+  doctor         diz o que falta para as réguas rodarem (java, jar TLC 1.8.0 pinado com SHA-256,
+                 os dois corpus e o binário), com o comando exato que resolve cada falta; só
+                 diagnostica, não baixa nada
+  fetch-oracle   obtém o jar TLC 1.8.0 congelado (oracle-tlc18-8650790) e os dois corpus nos
+                 commits fixados: o do tlaplus no 5a47802 (clone raso, só
+                 tlatools/org.lamport.tlatools) em .refs e o de tlaplus/Examples no 334c398 em
+                 benchmark/tlaplus-examples; confere o SHA-256 e o HEAD antes de renomear e não
+                 baixa de novo o que já está no lugar; --with-tlc18 é aceito por compatibilidade
   tlc18-oracle   roda o jar do TLC 1.8.0 duas vezes em cada caso de xtask/tlc18-fixtures/cases.tsv
                  e grava expected/<id>.out; recusa um caso cujas duas saídas diferem
   tlc18-check    roda o tlc-rs nos mesmos casos e compara com expected/; cada caso fica equal,
@@ -257,18 +259,16 @@ Opções de limits-check:
   --filter <texto>      só os cenários cujo id contém o texto
 
 Opções de doctor:
-  --jar <caminho>       o jar a conferir (padrão: .refs/tla2tools.jar, onde `fetch-oracle` grava)
+  --jar <caminho>       o jar a conferir (padrão: .refs/tla2tools-1.8.0.jar, onde `fetch-oracle` grava)
   --java <comando>      executável do Java (padrão: java)
   --corpus <pasta>      corpus de specs (o mesmo padrão de oracle-run)
   --bench-corpus <pasta>   segundo corpus (padrão: benchmark/tlaplus-examples)
   --binary <caminho>    o binário novo (padrão: target/release/tlc-rs); ausente só avisa
-  o jar do TLC 1.8.0 é sempre conferido em .refs/tla2tools-1.8.0.jar (só aviso; --jar não o muda)
 
 Opções de fetch-oracle:
   --into <pasta>        onde gravar o jar e o primeiro corpus (padrão: .refs)
   --bench-into <pasta>  onde gravar o segundo corpus (padrão: benchmark/tlaplus-examples)
-  --with-tlc18          obtém também o jar pinado do TLC 1.8.0 em <into>/tla2tools-1.8.0.jar
-                        (sem valor; sem ela, só o jar 1.7.4)
+  --with-tlc18          aceito por compatibilidade (o jar TLC 1.8.0 já é o padrão)
 
 Opções de help-seal e help-check:
   --texts <arquivo>     os textos da ajuda (padrão: tla-cli/src/help/agent-help.txt)
@@ -382,6 +382,9 @@ pub fn run(args: Vec<String>) -> Result<()> {
         }
         Some("robust-check") => {
             robust_check::robust_check(&Options::parse(args, robust_check::ROBUST_CHECK_FLAGS)?)
+        }
+        Some("stress-check") => {
+            stress_check::stress_check(&Options::parse(args, stress_check::STRESS_CHECK_FLAGS)?)
         }
         Some("limits-check") => {
             limits_check::limits_check(&Options::parse(args, limits_check::LIMITS_CHECK_FLAGS)?)

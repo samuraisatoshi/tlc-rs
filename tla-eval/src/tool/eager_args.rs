@@ -36,13 +36,12 @@ fn concrete(val: &Value) -> bool {
     !matches!(val, Value::Ext(_) | Value::Undef | Value::Null)
 }
 
-fn bound_value_is_pure(val: &Value, s1: Option<&State>, control: i32) -> bool {
+fn bound_value_is_pure(val: &Value, s0: &State, s1: Option<&State>, control: i32) -> bool {
     match LazyValue::of(val) {
         Some(lazy) => {
             s1.is_some()
                 && !lazy.is_uncachable()
-                && !eval_control::is_enabled(control)
-                && lazy.cached().is_some_and(concrete)
+                && lazy.cached_for(Some(s0), s1, control).is_some_and(concrete)
         }
         None => concrete(val),
     }
@@ -95,17 +94,25 @@ pub(super) fn pure_argument(
         return false;
     }
     match bound_obj(tool, op, c, control) {
-        Some(Obj::Value(val)) => bound_value_is_pure(val, s1, control),
+        Some(Obj::Value(val)) => bound_value_is_pure(val, s0, s1, control),
         Some(Obj::Node(_)) => false,
         None => decl_is_pure(okind, s0, control),
     }
 }
 
 impl ToolInner {
-    pub(super) fn eager_prefix(&self, mask: u8, args: &[Nid], c: &Context, control: i32) -> u8 {
+    pub(super) fn eager_prefix(
+        &self,
+        mask: u8,
+        args: &[Nid],
+        c: &Context,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> u8 {
         for (k, &arg) in args.iter().enumerate().take(8) {
             let bit = 1u8 << k;
-            if (mask & bit) != 0 && !self.reread_is_unobservable(arg, c, control) {
+            if (mask & bit) != 0 && !self.reread_is_unobservable(arg, c, s0, s1, control) {
                 return mask & (bit - 1);
             }
         }
@@ -113,7 +120,14 @@ impl ToolInner {
     }
 
     #[inline]
-    pub(super) fn reread_is_unobservable(&self, arg: Nid, c: &Context, control: i32) -> bool {
+    pub(super) fn reread_is_unobservable(
+        &self,
+        arg: Nid,
+        c: &Context,
+        s0: &State,
+        s1: Option<&State>,
+        control: i32,
+    ) -> bool {
         if eval_control::is_enabled(control) {
             return self.yields_concrete(arg, c, control);
         }
@@ -128,8 +142,7 @@ impl ToolInner {
                 if let Some(Obj::Value(value)) = bound_obj(self, appl.operator, c, control) {
                     if let Some(lazy) = LazyValue::of(value) {
                         return !lazy.is_uncachable()
-                            && (lazy.has_cached_value()
-                                || self.sema.node(lazy.expr).lvl.level <= bound);
+                            && lazy.cached_for(Some(s0), s1, control).is_some();
                     }
                 }
             }

@@ -312,6 +312,16 @@ impl<'a> Cx<'a> {
                 self.b
                     .load(tla_flat::Addr::indexed(Region::Const, base, index, 1))
             }
+            Conv::SparseInt(pairs) => {
+                let mut out = self.b.konst(super::convert::ABSENT as i64);
+                for (src, dst) in pairs {
+                    let key = self.b.konst(src);
+                    let eq = self.b.bin(BinOp::Eq, reg, key);
+                    let val = self.b.konst(dst as i64);
+                    out = self.b.select(eq, val, out);
+                }
+                out
+            }
             Conv::Range(low, high) => {
                 let lo = self.b.konst(i64::from(low));
                 let below = self.b.bin(BinOp::Lt, reg, lo);

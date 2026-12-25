@@ -15,7 +15,7 @@ mod flat_plan;
 mod flat_queue;
 mod flat_trace;
 mod init;
-mod liveness;
+pub(crate) mod liveness;
 mod machine_closure_run;
 mod parallel;
 mod parallel_expand;
@@ -475,7 +475,7 @@ impl Checker {
         if self.stopped_by_limit {
             return self.stopped_by_limit_now();
         }
-        self.print_summary(result == ec::NO_ERROR);
+        self.print_summary(result == ec::NO_ERROR && self.error_code == ec::NO_ERROR);
         result
     }
 

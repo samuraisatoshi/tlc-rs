@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="${TLCRS_BIN:-$ROOT/target/release/tlc-rs}"
-JAR="${TLA2TOOLS_JAR:-$ROOT/.refs/tla2tools.jar}"
+JAR="${TLA2TOOLS_JAR:-$ROOT/.refs/tla2tools-1.8.0.jar}"
 
 [ -x "$BIN" ] || BIN="$(command -v tlc-rs)"
 [ -f "$JAR" ] || { echo "Missing oracle jar at $JAR (run: cargo xtask fetch-oracle)" >&2; exit 1; }

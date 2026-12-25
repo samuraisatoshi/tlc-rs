@@ -50,6 +50,7 @@ pub struct ModelConfig {
     pub init: String,
     pub next: String,
     pub view: String,
+    pub alias: String,
     pub symmetry: String,
     pub spec: String,
     pub type_name: String,

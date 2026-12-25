@@ -132,7 +132,7 @@ fn the_size_of_the_powerset_overflows_at_31_elements() {
     assert_eq!(error.code, 2178);
     assert_eq!(
         error.message,
-        "Overflow when computing the number of elements in:\nSUBSET 1..31"
+        "Overflow when computing the number of elements in:\nSUBSET (1..31)"
     );
     assert!(Value::subset(Value::interval(1, 30)).size().is_ok());
 }

@@ -81,7 +81,7 @@ impl Value {
         };
         let len = fcn.raw_len();
         if len == 0 {
-            out.push_str("<< >>");
+            out.push_str("<<>>");
         } else if is_rcd(fcn) {
             out.push('[');
             for i in 0..len {

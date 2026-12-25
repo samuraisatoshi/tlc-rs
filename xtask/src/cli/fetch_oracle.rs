@@ -52,7 +52,10 @@ mod tests {
     #[test]
     fn the_default_destination_is_where_the_doctor_looks_for_the_jar() {
         let default = PathBuf::from(DEFAULT_INTO);
-        assert_eq!(default.join(JAR_FILE), PathBuf::from(".refs/tla2tools.jar"));
+        assert_eq!(
+            default.join(JAR_FILE),
+            PathBuf::from(".refs/tla2tools-1.8.0.jar")
+        );
         assert_eq!(
             default.join(CORPUS_DIR),
             PathBuf::from(".refs/tlaplus-v1.7.4")

@@ -1,0 +1,2 @@
+id	sha256	reason
+RandomElementXandY	nondeterministic	upstream-bug: ASB mode uses unseeded RandomElement(0..1); TLC 1.8.0 throws NPE replaying counterexample while both exit 12 on violation

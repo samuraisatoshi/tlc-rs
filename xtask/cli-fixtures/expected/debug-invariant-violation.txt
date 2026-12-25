@@ -1,10 +1,10 @@
-<TID>	TLC arguments:-debug -fp 0 -seed 1 -config <SPECDIR>/Violation.cfg Violation.tla
+<TID>	TLC arguments:-noGenerateSpecTE -debug -fp 0 -seed 1 -config <SPECDIR>/Violation.cfg Violation.tla
 
 <TID>	entering printMessage(int, String[]) with errorCode 2262
 <TID>	entering MP.getMessage() with error code 2262 and 1 parameters
-<TID>	param 0: 'Version 2.19 of 08 August 2024 (rev: 5a47802)'
+<TID>	param 0: 'Version 2026.12.24.010009 (rev: 8650790)'
 <TID>	Leaving getMessage()
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 <TID>	leaving printError(int, String[]) with errorCode 
 <TID>	entering printMessage(int, String[]) with errorCode 2187
 <TID>	entering MP.getMessage() with error code 2187 and 16 parameters
@@ -99,6 +99,7 @@ State 3: <Next line 5, col 9 to line 5, col 18 of module Violation>
 x = 2
 
 <TID>	leaving printState(String[])
+<TID>	TLC terminated with error
 <TID>	entering printMessage(int, String[]) with errorCode 2199
 <TID>	entering MP.getMessage() with error code 2199 and 3 parameters
 <TID>	param 0: '3'
@@ -112,15 +113,6 @@ x = 2
 <TID>	param 0: '3'
 <TID>	Leaving getMessage()
 The depth of the complete state graph search is 3.
-<TID>	leaving printError(int, String[]) with errorCode 
-<TID>	entering printMessage(int, String[]) with errorCode 2268
-<TID>	entering MP.getMessage() with error code 2268 and 4 parameters
-<TID>	param 0: '1'
-<TID>	param 1: '1'
-<TID>	param 2: '1'
-<TID>	param 3: '1'
-<TID>	Leaving getMessage()
-The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
 <TID>	leaving printError(int, String[]) with errorCode 
 <TID>	exiting modelCheck()
 <TID>	entering printMessage(int, String[]) with errorCode 2186

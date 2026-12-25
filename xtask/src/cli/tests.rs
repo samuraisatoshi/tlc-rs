@@ -30,6 +30,7 @@ fn the_usage_text_lists_every_command() {
         "cli-check",
         "bench-check",
         "robust-check",
+        "stress-check",
         "limits-check",
         "doctor",
         "fetch-oracle",
@@ -76,5 +77,5 @@ fn the_usage_text_documents_each_flag_of_the_tlc18_commands() {
 fn the_usage_text_documents_the_tlc18_switch_of_fetch_oracle() {
     assert!(USAGE.contains(fetch_oracle::TLC18_SWITCH));
     assert!(USAGE.contains("tla2tools-1.8.0.jar"));
-    assert!(USAGE.contains(".refs/tla2tools-1.8.0.jar (só aviso"));
+    assert!(USAGE.contains("oracle-tlc18-8650790"));
 }

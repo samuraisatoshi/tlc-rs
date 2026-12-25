@@ -1,0 +1,42 @@
+id	sha256	reason
+BagsTest	cc6eca91f8d9b17f454e0ebe35150a0869c503209f19ef4f06082e94a206a1c4	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+Bug156/TE	3607191fd3a9de72b46297cc804e6288737189eb1a190f39385807b00f0a53c8	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+DoInitFunctor/DoInitFunctorProperty	a7b5fbedcb72b3f5686e4926413d3e73287924d16d0c7dc6b5f04df62a2eda79	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+EmptySubsetEq	5ef23e94645be7e9b0d2db4bd4f009461401edda0425af73929c34a272e49011	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+EvaluatingValueTest	7fcfa7e8a8a0bb0071cc068ac8fec05857420f2e13edc7a679a17b6354661708	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+FingerprintExceptionNext	6feb7d06f5c99931374793ffa17827b25c3b9fab676f4b8f9ec7af6ccfafdaf7	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+LivenessConstraintWarning	c7cf791a3c1406288975145c767291f1410d7d54788f44f82bdb76339b399774	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+PlusCalOptions	3ae73c355115eaea31ab69ebebedd4fc6c765e58483a965d05f43da312005c0b	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+PrintTraceRace/MC	bdd2c3e796d1501141663fbb40c2e25b9b00670630cb36844ea46b18210fc694	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+RandomElementXandY	a92753ae87e1e7e11131bb3905b9bab817b64d8082dee8090fc10616f4642ba2	upstream-bug: TLC 1.8.0 throws NPE replaying RandomElement; both exit 12
+StandardModules	faefae5a380f831bc17dce270b5617cb6172a01de64067efb6fee1a701373fc5	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+TLCGetNamedUndefined	d454e5932d17f0ade84ac69015ef9045e37488adbf7bc3255b29b47b65bc2b4d	jvm-artifact: Java reflection override message differs; both exit 151
+TLCSetInit	8508b9f71d47d173a554e011c5836fafed1b63066abc34412564b18f0f52e1b2	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+TSnapShot/MC	3b615a88208ffc137a19ab6407ad2fe0c0f9c727036d24ccc1cb3964e7416170	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+UserModuleOverrideBase	1bf259d3417fc9b1b36ec3cfd1f8843460dfbb7160c4c5531f7f16f0b19184ba	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+pcal/DetlefTest	d4ca96ab6e2744d5c6ec6a573fcf3f17dd713e677c9a3a700336d03338e0221b	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+simulation/NQSpec/MC	6eed8cbde171923648d867cb247fd1082b8f56182cc5779a3be5412f62c48c7c	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest1	6fd93bb960b2f532aed517d257b0ec753943a6ee14d17b75a08826d4c83a870a	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest16	b6a9eee32d9279701a2e929a1ad46b316a628b74b497dbb7db71eb59c3fd2d6f	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest2	e2bd9ef50bce2ce2f8702299f1fd9039246bfe0a4fee8d00126a3b7d034e61af	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest3	3ec5bc9c62284896fc413154f919bcae25a34f7e90fb502093fb492727ead7d4	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest5	1a3896102f26c4a658a3b7933137cb95b4b7d4576eb660f8d03f6a0d5865e059	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest6	701d0c6b935679185535e9cf0058f2d897dfb580ac4e894820456854e9a9c1d7	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/etest8	47c44772e8407774fc39c0c7e9857b9dcf8ec86b922c970d9ac9d86b47257923	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test	b1f961e7506ea3f0c016fb3df5c5ea464227f959af9589b0f83dd5b575683144	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test2	4bb381647036004c5c441e50c593fdfd07ad9f0284cbc3f5d1ecc1cfdd819f33	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test210	ae4baf7804d5ef9819ea3f86c55be90615fd5ce9a413e490c357a8df3ede628e	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test212	ff650e8d7d53ba3628ee7e1dbddb5bc80d98e076a995ed3c103c4ddfeb719f3b	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test213	c23d4c3abd9e7fb40d90506c6972109b2163180d1dbc96fa3cb900985c83e041	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test214	68cca3e53eb23aeffb33edd93053a05bf840d77d7b0a54b75371e175140523a0	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test215	1c7f0c85a28e9ea61af916928dbe5931f74d21677fdc66b4a0b58df87965a808	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test217	373ce20230818adaa9f220eb1cf3c8f192cd39dad89d67442e7b0895e080866c	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test23bis	7013afccc58df57dc75941d7ff0391734b00dd038082cc2e4e359d3ba33853b6	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test3	aafdc40a8d25a9834a697a868a905130e5ff0c7c3a7e871da55bb09b734b9e9d	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test30-true	60930818f5d2a1e0c95edd5d5a3a00d20a2844e877a4d1320ebefee01748a716	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test49b	8df15a6f924c3ebf854065377bad9b3563126d77bdb813ac33d1abb8e6782d72	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test49c	f21db8478822aa8bf234580f750a41e5a058b6e125e998b61b1a8d98d4f908cb	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test50	2c5d7f04aaf2fa2f6a73a9dcc74d627ca2d19c571d64aa6f3098321a504b9c42	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/test55	34bbfbbc9bb5e668313d19066b72682272555ec90c8a67c1c3168f5996c09ff8	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/testa	e54cab9ebe08fafa1db6c9528e2301e21ebbb092642be2e9c96d83b61c4ddb6b	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0
+suite/testfoo	95cbb22a964ebb9eab87eddfc576e8afc077078e1f95942770bd2ff01cf449a9	tlc18-sany-lint-or-wording: verified live match on exit and state totals against TLC 1.8.0

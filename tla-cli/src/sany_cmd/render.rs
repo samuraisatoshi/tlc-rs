@@ -163,7 +163,7 @@ pub(super) fn pcal_drift_warning(tla_path: &Path, root_name: &str) -> Option<Str
         .find(|m| m.starts_with("!! WARNING:") || m.contains("Unrecoverable error"))
 }
 
-pub(super) fn first_meaningful_error(text: &str) -> Option<String> {
+pub(crate) fn first_meaningful_error(text: &str) -> Option<String> {
     let mut picked = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         if line.starts_with("Parsing file ")
@@ -186,13 +186,13 @@ pub(super) fn first_meaningful_error(text: &str) -> Option<String> {
     }
 }
 
-pub(super) enum CfgResolution {
+pub(crate) enum CfgResolution {
     Present { path: PathBuf, display: String },
     MissingExplicit { path: PathBuf, display: String },
     None,
 }
 
-pub(super) fn resolve_cfg(
+pub(crate) fn resolve_cfg(
     tla_path: &Path,
     root_name: &str,
     explicit: Option<&str>,
@@ -247,7 +247,7 @@ pub(super) fn resolve_cfg(
     }
 }
 
-pub(super) fn absolute_parent(path: &Path) -> PathBuf {
+pub(crate) fn absolute_parent(path: &Path) -> PathBuf {
     let parent = path.parent().unwrap_or_else(|| Path::new(""));
     if parent.is_absolute() {
         return parent.to_path_buf();

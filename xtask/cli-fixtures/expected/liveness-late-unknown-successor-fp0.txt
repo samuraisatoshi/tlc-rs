@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/LateUnknownSuccessor.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -18,7 +18,7 @@ Computing initial states...
 Computed 2 initial states...
 Finished computing initial states: 4 states generated, with 2 of them distinct at <DATETIME>.
 Checking 2 branches of temporal properties for the complete state space with 9 total distinct states at (<DATETIME>)
-Error: Temporal properties were violated.
+Error: Temporal properties Prop0 and Prop1 were violated.
 
 Error: The following behavior constitutes a counter-example:
 
@@ -66,5 +66,6 @@ Back to state 3: <A3 line 11, col 7 to line 11, col 90 of module LateUnknownSucc
 
 Finished checking temporal properties in <DURATION> at <DATETIME>
 18 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 3.
 Finished in <DURATION> at (<DATETIME>)
 status exit:13

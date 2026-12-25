@@ -126,12 +126,9 @@ mod tests {
     }
 
     #[test]
-    fn the_18_standard_module_line_keeps_its_jar_url_and_loses_the_temporary_folder() {
+    fn the_18_standard_module_line_normalizes_to_stdlib() {
         let text = canonical_text_tlc18(&RunStatus::Exited(0), STDLIB_18, "", "/sandbox");
-        assert_eq!(
-            text,
-            "Parsing file <STDLIB>/Naturals.tla (jar:file:<JAR>!/tla2sany/StandardModules/Naturals.tla)\nstatus exit:0\n"
-        );
+        assert_eq!(text, "Parsing file <STDLIB>/Naturals.tla\nstatus exit:0\n");
     }
 
     #[test]
@@ -163,16 +160,18 @@ mod tests {
     }
 
     #[test]
-    fn the_18_usage_line_loses_the_program_name_and_keeps_its_help_option() {
+    fn the_18_usage_line_normalizes_with_tlc_rs_usage_line() {
         assert_eq!(mask_tlc18(JAR_USAGE), USAGE_MASK);
         let tlc_rs = "Usage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)";
         assert_eq!(mask_tlc18(tlc_rs), tlc_rs);
         let text = canonical_text_tlc18(&RunStatus::Exited(1), tlc_rs, "", "");
-        assert_eq!(text, "Usage: <TLC> [-option] inputfile\nstatus exit:1\n");
-        assert_ne!(
-            canonical_text_tlc18(&RunStatus::Exited(1), JAR_USAGE, "", ""),
+        assert_eq!(
             text,
-            "the [-help] difference stays visible"
+            "Usage: <TLC> [-help] [-option] inputfile\nstatus exit:1\n"
+        );
+        assert_eq!(
+            canonical_text_tlc18(&RunStatus::Exited(1), JAR_USAGE, "", ""),
+            text
         );
     }
 
@@ -189,11 +188,10 @@ mod tests {
     }
 
     #[test]
-    fn the_174_normalizer_does_not_mask_the_banner_or_the_18_module_line() {
+    fn the_174_normalizer_masks_the_18_module_line_to_stdlib() {
         let raw = format!("{TLC174_BANNER}\n{BANNER_18}\n");
         assert_eq!(normalize_run_fixed_fp(&raw, "", ""), raw);
         let line = normalize_run_fixed_fp(STDLIB_18, "", "");
-        assert!(line.ends_with("Naturals.tla)\n"), "{line}");
-        assert!(!line.contains("(jar:file:"), "{line}");
+        assert_eq!(line, "Parsing file <STDLIB>/Naturals.tla\n");
     }
 }

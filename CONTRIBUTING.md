@@ -36,10 +36,11 @@ Every pull request must satisfy these `6` non-negotiable engineering invariants:
 
 ---
 
-## 3. Behavioral Oracle Requirement (`tla2tools.jar v1.7.4`)
+## 3. Behavioral Oracle Requirement (Frozen `TLC 1.8.0`)
 
-The pinned `.refs/tla2tools.jar` (`v1.7.4`, commit `5a47802`) defines behavioral truth (`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`).
-Every bug report or semantic change must include an executable command and compare `tlc-rs` output against `tla2tools.jar`.
+The pinned mirror `.refs/tla2tools-1.8.0.jar` (`oracle-tlc18-8650790`, rev `8650790`) is the primary oracle (`obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md`).
+Follow the Four-Level Divergence Arbitration Contract for every behavioral difference.
+Every bug report or semantic change must include an executable command and compare `tlc-rs` output against `tla2tools-1.8.0.jar`.
 
 ---
 
@@ -69,10 +70,11 @@ cargo run --release -q -p xtask -- pcal-crc --corpus corpus/pcal-examples
 ./target/release/xtask cli-check --binary target/release/tlc-rs --work /tmp/tlc-cli-check
 ```
 
-   To also fetch the pinned TLC `v1.8.0` jar (`.refs/tla2tools-1.8.0.jar`), run `cargo xtask fetch-oracle --with-tlc18`.
-   The `v1.7.4` rulers use only the `v1.7.4` jar. `doctor` reports the `v1.8.0` jar as an advisory line only.
+   `cargo xtask fetch-oracle` downloads the frozen `TLC 1.8.0` mirror (`.refs/tla2tools-1.8.0.jar`).
+   `--with-tlc18` stays accepted as a backwards-compatible no-op flag.
+   `cargo xtask doctor` verifies the jar SHA-256 and both corpus commits.
 
-   Also run the additive TLC `v1.8.0` fixture ruler. It needs no jar:
+   Also run the `tlc18-check` fixture ruler. It needs no jar:
 
 ```sh
 ./target/release/xtask tlc18-check --binary target/release/tlc-rs --work /tmp/tlcrs-tlc18-check
@@ -84,7 +86,7 @@ cargo run --release -q -p xtask -- pcal-crc --corpus corpus/pcal-examples
    2. When a TLC `1.8` feature makes a case equal, remove its row in the same pull request. A `stale` row fails the check.
    3. When a change alters the `tlc-rs` text of a known case, the case is `changed` and the check fails. Read the text with `--outputs <folder>`. Then write its SHA-256 in the row.
    4. After a fixture change, regenerate `expected/` with `./target/release/xtask tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>] --work /tmp/tlcrs-tlc18-oracle`.
-   5. Do not add a `1.8` mask to the `v1.7.4` normalizer (`xtask/src/domain/normalizer.rs`). Put `1.8` masks in `xtask/src/domain/tlc18.rs`.
+   5. Keep `1.8` output masks minimal and documented in `xtask/src/domain/normalizer.rs` and `xtask/src/domain/tlc18.rs`.
 
 5. Open a pull request against `next` (or `rc/vX.Y.Z` with a `Fixes: <sha>` trailer) and complete [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
 

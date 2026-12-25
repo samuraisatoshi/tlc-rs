@@ -14,7 +14,24 @@ pub(super) enum Conv {
     Id,
     Table(Vec<u64>),
     Shifted(i64, Vec<u64>),
+    SparseInt(Vec<(i64, u64)>),
     Range(i32, i32),
+}
+
+const MAX_SPARSE_CONV: usize = 64;
+
+pub(super) fn sparse_int_lookup(target: &tla_layout::Universe) -> Option<Conv> {
+    if target.len() > MAX_SPARSE_CONV {
+        return None;
+    }
+    let mut pairs = Vec::with_capacity(target.len());
+    for (idx, elem) in target.elems().iter().enumerate() {
+        let Value::Int(n) = elem else {
+            continue;
+        };
+        pairs.push((i64::from(*n), idx as u64));
+    }
+    Some(Conv::SparseInt(pairs))
 }
 
 pub(super) fn int_lookup(
@@ -34,6 +51,7 @@ pub(super) fn int_lookup(
 pub(super) fn total(conv: &Conv) -> bool {
     match conv {
         Conv::Shifted(_, words) => words.iter().all(|word| *word != ABSENT),
+        Conv::SparseInt(_) => false,
         _ => true,
     }
 }
@@ -98,6 +116,7 @@ pub(super) fn partial(from: &FiniteType, to: &FiniteType) -> Option<Conv> {
         Kind::Enum(source) => Some(Conv::Table(source.elems().iter().map(find).collect())),
         Kind::Int { low, high } => {
             int_lookup(*low, *high, |number| Some(find(&Value::Int(number))))
+                .or_else(|| sparse_int_lookup(target))
         }
         _ => None,
     }

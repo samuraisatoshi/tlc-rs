@@ -135,7 +135,7 @@ impl ToolInner {
                                         u64::from(strict_mask),
                                         c,
                                     ) as u8;
-                                    self.eager_prefix(mask, args, c, control)
+                                    self.eager_prefix(mask, args, c, s0, s1, control)
                                 } else {
                                     0
                                 };
@@ -157,6 +157,11 @@ impl ToolInner {
                         }
                         opcode = self.op_code_of(op_node);
                         if opcode == 0 {
+                            if let Some(value) =
+                                self.try_eval_closure(op_node, args, c, s0, s1, control)?
+                            {
+                                return Ok(value);
+                            }
                             let c1 = self.get_op_context(op_node, args, c, true);
                             return self.eval(info.op_body, &c1, s0, s1, control);
                         }
@@ -180,6 +185,11 @@ impl ToolInner {
                         }
                         opcode = self.op_code_of(node);
                         if opcode == 0 {
+                            if let Some(value) =
+                                self.try_eval_closure(node, args, c, s0, s1, control)?
+                            {
+                                return Ok(value);
+                            }
                             let c1 = self.get_op_context(node, args, c, true);
                             let body = self.op_body(node);
                             res = Some(self.eval(body, &c1, s0, s1, control)?);
@@ -221,23 +231,25 @@ impl ToolInner {
         match s1 {
             None => self.eval(lexpr, lcon, s0, None, control),
             Some(next) => {
-                if lazy.is_uncachable() || eval_control::is_enabled(control) {
-                    self.eval(lexpr, lcon, s0, Some(next), control)
-                } else {
-                    match lazy.get_value() {
-                        Some(stored) => Ok(stored),
-                        None => {
-                            let res = self.eval(lexpr, lcon, s0, Some(next), control)?;
-                            let level = self.sema.node(lexpr).lvl.level;
-                            if (eval_control::is_init(control) && level <= CONSTANT_LEVEL)
-                                || (!eval_control::is_init(control) && level <= VARIABLE_LEVEL)
-                            {
-                                lazy.set_value(res.clone());
-                            }
-                            Ok(res)
-                        }
-                    }
+                if lazy.is_uncachable() {
+                    return self.eval(lexpr, lcon, s0, Some(next), control);
                 }
+                if let Some(stored) = lazy.get_cached(Some(s0), Some(next), control) {
+                    return Ok(stored);
+                }
+                let before_impure = crate::modules::impure_generation();
+                let res = self.eval(lexpr, lcon, s0, Some(next), control)?;
+                let was_impure = crate::modules::impure_generation() != before_impure;
+                let level = self.sema.node(lexpr).lvl.level;
+                let (store_s0, store_s1) = if was_impure || level >= ACTION_LEVEL {
+                    (Some(s0), Some(next))
+                } else if level <= CONSTANT_LEVEL {
+                    (None, None)
+                } else {
+                    (Some(s0), None)
+                };
+                lazy.store_cached(res.clone(), store_s0, store_s1, control);
+                Ok(res)
             }
         }
     }

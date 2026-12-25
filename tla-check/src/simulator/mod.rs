@@ -12,6 +12,7 @@ mod trace;
 
 use std::sync::Arc;
 use tla_eval::lock::lock;
+use tla_eval::modules::with_checked_level;
 
 use tla_eval::state::{State, StateMut};
 use tla_eval::tool::{StateFunctor, Tool};
@@ -118,7 +119,10 @@ pub(crate) fn simulate_with_liveness(
         last_published_gen: 0,
         liveness,
     };
-    simulator.run(settings, seed)
+    tla_eval::modules::install_checker();
+    let code = simulator.run(settings, seed);
+    tla_eval::modules::remove_checker();
+    code
 }
 
 impl Simulator<'_> {
@@ -145,6 +149,7 @@ impl Simulator<'_> {
         self.generated = self.init.len() as u64;
         self.publish(u32::from(self.generated > 0));
         report::computing_initial_states_progress(self.generated);
+        report::initial_states_generated(self.generated, self.init.len());
         if let Some(code) = self.check_init(seed) {
             self.publish(1);
             return code;
@@ -186,7 +191,7 @@ impl Simulator<'_> {
                 ));
             }
             for (action, name) in &invariants {
-                match catch_throwable(|| self.tool.is_valid_in(action, &state)) {
+                match catch_throwable(|| self.tool.is_valid_in_at(action, &state, 1)) {
                     Ok(true) => {}
                     Ok(false) => {
                         telemetry::record_init_invariant_violation(name);
@@ -288,7 +293,10 @@ impl Simulator<'_> {
     ) -> Option<Occurrence> {
         let mut current = Arc::clone(&self.init[pick_index(random, self.init.len())]);
         let mut states: Vec<Arc<StateMut>> = Vec::new();
-        let mut in_constraints = match self.tool.is_in_model(&State::Mut(Arc::clone(&current))) {
+        let mut in_constraints = match self
+            .tool
+            .is_in_model_at(&State::Mut(Arc::clone(&current)), 1)
+        {
             Ok(inside) => inside,
             Err(error) => return Some(self.thrown(error, &current, &states)),
         };
@@ -302,7 +310,8 @@ impl Simulator<'_> {
             if !in_constraints {
                 break;
             }
-            let next = match self.random_next_states(random, &current) {
+            let next = match with_checked_level(level, || self.random_next_states(random, &current))
+            {
                 Ok(Some(next)) => next,
                 Ok(None) => {
                     if self.check_deadlock {
@@ -316,7 +325,7 @@ impl Simulator<'_> {
                 }
                 Err(error) => return Some(self.thrown(error, &current, &states)),
             };
-            if let Some(failure) = self.check_successors(&current, &next, &states) {
+            if let Some(failure) = self.check_successors(&current, &next, &states, level) {
                 return Some(failure);
             }
             if self.generated.saturating_sub(self.last_published_gen) >= 4_096 {
@@ -325,12 +334,14 @@ impl Simulator<'_> {
             let Some(successor) = pick_state(random, &next) else {
                 break;
             };
-            in_constraints = match self.tool.is_in_model(&State::Mut(Arc::clone(&successor))) {
+            let sl = level.saturating_add(1);
+            let s_ref = State::Mut(Arc::clone(&successor));
+            in_constraints = match self.tool.is_in_model_at(&s_ref, sl) {
                 Ok(false) => false,
-                Ok(true) => match self.tool.is_in_actions(
-                    &State::Mut(Arc::clone(&current)),
-                    &State::Mut(Arc::clone(&successor)),
-                ) {
+                Ok(true) => match with_checked_level(level, || {
+                    self.tool
+                        .is_in_actions(&State::Mut(Arc::clone(&current)), &s_ref)
+                }) {
                     Ok(inside) => inside,
                     Err(error) => return Some(self.thrown(error, &successor, &states)),
                 },
@@ -412,9 +423,11 @@ impl Simulator<'_> {
         current: &Arc<StateMut>,
         next: &[Arc<StateMut>],
         states: &[Arc<StateMut>],
+        level: u32,
     ) -> Option<Occurrence> {
         let invariants = lock(&self.tool.spec).invariants.clone();
         let implied = lock(&self.tool.spec).implied_actions.clone();
+        let succ_level = level.saturating_add(1);
         for successor in next {
             self.generated += 1;
             let state = State::Mut(Arc::clone(successor));
@@ -426,7 +439,7 @@ impl Simulator<'_> {
                 });
             }
             for (action, name) in &invariants {
-                match catch_throwable(|| self.tool.is_valid_in(action, &state)) {
+                match catch_throwable(|| self.tool.is_valid_in_at(action, &state, succ_level)) {
                     Ok(true) => {}
                     Ok(false) => {
                         return Some(Occurrence {
@@ -452,7 +465,9 @@ impl Simulator<'_> {
                     State::Mut(Arc::clone(current)),
                     State::Mut(Arc::clone(successor)),
                 );
-                match catch_throwable(|| self.tool.is_valid(action, &pair.0, &pair.1)) {
+                match catch_throwable(|| {
+                    with_checked_level(level, || self.tool.is_valid(action, &pair.0, &pair.1))
+                }) {
                     Ok(true) => {}
                     Ok(false) => {
                         return Some(Occurrence {

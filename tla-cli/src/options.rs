@@ -355,7 +355,7 @@ impl Reader<'_> {
             dfid: self.dfid,
             cleanup: self.cleanup,
             difftrace: self.difftrace,
-            tool: self.tool || self.generate_spec_te,
+            tool: self.tool,
             debug: self.debug,
             generate_spec_te: self.generate_spec_te,
             aril: self.aril,

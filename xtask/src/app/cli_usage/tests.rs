@@ -201,3 +201,18 @@ fn a_case_that_does_not_repeat_or_does_not_finish_is_refused() {
     let hung = run(&runner(false, RunStatus::TimedOut)).expect_err("sem terminar");
     assert!(hung.to_string().contains("tem de terminar"), "{hung}");
 }
+
+#[test]
+fn verdict_cases_compare_exit_status_verdict_stats_and_depth() {
+    let expected = "jar output\nError: Invariant I is violated.\n3 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nstatus exit:12\n";
+    let ok = "rust output\nError: Invariant I is violated.\n3 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nstatus exit:12\n";
+    let bad_exit = "rust output\nError: Invariant I is violated.\n3 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nstatus exit:13\n";
+    let bad_verdict = "rust output\nModel checking completed. No error has been found.\n3 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nstatus exit:12\n";
+    let bad_stats = "rust output\nError: Invariant I is violated.\n4 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nstatus exit:12\n";
+    let bad_depth = "rust output\nError: Invariant I is violated.\n3 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 3.\nstatus exit:12\n";
+    assert!(verdict_problem(expected, ok).is_none());
+    assert!(verdict_problem(expected, bad_exit).is_some());
+    assert!(verdict_problem(expected, bad_verdict).is_some());
+    assert!(verdict_problem(expected, bad_stats).is_some());
+    assert!(verdict_problem(expected, bad_depth).is_some());
+}

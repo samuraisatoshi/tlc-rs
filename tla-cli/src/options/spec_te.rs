@@ -49,7 +49,7 @@ mod tests {
         assert!(!off.generate_spec_te);
         assert!(!off.hashed.iter().any(|(name, _)| name == "-generateSpecTE"));
         let on = run("-noTE -generateSpecTE Ok.tla");
-        assert!(on.generate_spec_te && on.tool);
+        assert!(on.generate_spec_te && !on.tool);
         assert_eq!(run("-noTE Ok.tla"), run("-noGenerateSpecTE Ok.tla"));
     }
 

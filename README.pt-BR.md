@@ -4,7 +4,7 @@ Idiomas: [EN-US](README.md) | **PT-BR** | [ES](README.es.md) | [FR](README.fr.md
 
 O `tlc-rs` é um verificador formal autônomo de máquinas de estados, sem JVM, para **TLA+** e **PlusCal** escrito em Rust (`0` crates externos).
 Equipes de engenharia e agentes de codificação com IA usam o `tlc-rs` para encontrar condições de corrida, deadlocks, livelocks, protocolos com split-brain e bugs combinatórios de regras de negócio **antes de escrever ou integrar código de produção**.
-O `tlc-rs` mantém **paridade byte a byte** com o [**Java TLC 2.19** (`tla2tools.jar v1.7.4`, commit `5a47802`)](https://github.com/tlaplus/tlaplus) oficial, executando de **`2.2x` a `23.2x` mais rápido** e consumindo de **`4.4x` a `29x` menos RAM**.
+O `tlc-rs` mantém **paridade byte a byte** com o oráculo primário congelado [**Java TLC `v1.8.0`** (`tla2tools-1.8.0.jar`, `rev 8650790`)](https://github.com/tlaplus/tlaplus), executando de **`2.2x` a `23.2x` mais rápido** e consumindo de **`4.4x` a `29x` menos RAM**.
 
 ---
 
@@ -85,7 +85,7 @@ curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/ins
 Ou baixe um pacote de release e verifique `SHA256SUMS.txt` manualmente em [**GitHub Releases**](https://github.com/samuraisatoshi/tlc-rs/releases/latest) (consulte [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md)):
 
 ```sh
-TAG="v0.6.0"
+TAG="v0.7.0"
 TARGET="x86_64-unknown-linux-gnu"   # ou aarch64-apple-darwin, x86_64-apple-darwin, aarch64-unknown-linux-gnu
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/tlc-rs-${TAG}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/samuraisatoshi/tlc-rs/releases/download/${TAG}/SHA256SUMS.txt"
@@ -212,9 +212,9 @@ cargo xtask doctor
 cargo run --release -q -p xtask -- check-check
 cargo run --release -q -p xtask -- eval-check
 cargo run --release -q -p xtask -- cli-check --binary target/release/tlc-rs --work /tmp/tlcrs-cli
-cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work /tmp/tlcrs-live
-cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs
-cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
+cargo run --release -q -p xtask -- liveness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work /tmp/tlcrs-live
+cargo run --release -q -p xtask -- limits-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs
+cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --specs 27 --concurrent-specs 18 --work /tmp/tlcrs-robust
 ```
 
 ### Crates do Workspace (`11` Crates, `0` Dependências Externas)
@@ -241,8 +241,8 @@ cargo run --release -q -p xtask -- robust-check --jar .refs/tla2tools.jar --bina
 
 - **Branches `main` Protegida e Trem `next`**: Pull Requests rotineiros de funcionalidades e correções apontam para `next` (ou `rc/vX.Y.Z` durante a estabilização), exigem aprovação de [`CODEOWNERS`](.github/CODEOWNERS) (`@samuraisatoshi`), passam em todos os gates de CI e de paridade com o Java TLC, e promovem para a `main` protegida sem force-pushes.
 - **Divulgação Responsável de Segurança**: Relate defeitos de segurança de memória ou de corretude de verificação de forma privada conforme [`SECURITY.md`](SECURITY.md).
-- **Contribuidores**: Consulte [`CONTRIBUTORS.md`](CONTRIBUTORS.md). Agradecemos a **Staszek Paśko ([`@p88h`](https://github.com/p88h))** e **`@BeLazy167`** pelas contribuições e relatos da `v0.6.0`.
-- **Notas da Release e Benchmarks (`v0.6.0`)**: Consulte [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.6.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.6.0.md) e [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). As releases incluem `tlc-rs` (zero dependências externas) e `tlc-rs-jit` (Cranelift `flat-jit`).
+- **Contribuidores**: Consulte [`CONTRIBUTORS.md`](CONTRIBUTORS.md). Agradecemos a **Staszek Paśko ([`@p88h`](https://github.com/p88h))** e **`@BeLazy167`** pelas contribuições e relatos da `v0.7.0`.
+- **Notas da Release e Benchmarks (`v0.7.0`)**: Consulte [`obsidian-vault/04-Operations/RELEASE-NOTES-v0.7.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.7.0.md) e [`obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md). As releases incluem `tlc-rs` (zero dependências externas) e `tlc-rs-jit` (Cranelift `flat-jit`).
 
 O `tlc-rs` utiliza a **Licença MIT** — consulte [`LICENSE`](LICENSE) e [`NOTICE`](NOTICE):
 

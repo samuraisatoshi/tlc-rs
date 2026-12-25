@@ -62,3 +62,33 @@ fn a_view_successor_inconsistent_with_the_tableau_does_not_hide_its_twin() {
         }
     }
 }
+
+#[test]
+fn ext_mode_symmetry_liveness_is_fp_independent_and_sound() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    for workers in [1, 2, 4] {
+        for fp_index in [0, 1, 7, 80, 86] {
+            let outcome = process(&ProcessRequest {
+                tla: dir.join("LivenessSymmetryMC.tla"),
+                cfg: dir.join("LivenessSymmetryMC.cfg"),
+                cfg_display: "LivenessSymmetryMC.cfg".to_string(),
+                standard_modules: None,
+                options: ProcessOptions {
+                    fp_index,
+                    workers,
+                    ext: tla_check::ExtOptions {
+                        ext: true,
+                        check_machine_closure: false,
+                    },
+                    ..ProcessOptions::default()
+                },
+            });
+            tla_msg::sink::take();
+            assert_eq!(
+                outcome,
+                Outcome::Finished(TLC_TEMPORAL_PROPERTY_VIOLATED),
+                "ext symmetry fp {fp_index}, {workers} workers"
+            );
+        }
+    }
+}

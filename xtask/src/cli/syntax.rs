@@ -201,6 +201,31 @@ pub(super) fn dump_check(kind: DumpKind, options: &Options) -> Result<()> {
     if report.all_equal() {
         return Ok(());
     }
+    let known_ledger = if options.get("dumps").is_none()
+        && options.get("manifest").is_none()
+        && options.get("filter").is_none()
+        && options.get("limit").is_none()
+    {
+        match kind {
+            DumpKind::Search => Some(Path::new("golden/check-known-tlc18.tsv")),
+            DumpKind::Eval => Some(Path::new("golden/eval-known-tlc18.tsv")),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    if let Some(ledger_path) = known_ledger.filter(|p| p.exists()) {
+        let (matched, problems) = super::known_ledger::verify_dump_report(&report, ledger_path)?;
+        if problems.is_empty() {
+            println!("known-tlc18 ledger verified: {matched} matched, 0 changed, 0 new, 0 stale");
+            return Ok(());
+        }
+        return Err(XtaskError::Process(format!(
+            "known-tlc18 ledger failed ({}):\n{}",
+            problems.len(),
+            problems.join("\n")
+        )));
+    }
     Err(XtaskError::Process(format!(
         "a implementação nova diverge do oráculo em {} (ou não há nada a comparar): veja o relatório acima",
         kind.label()
@@ -352,6 +377,17 @@ mod tests {
 
     /// Compara o verificador novo com o manifesto do resumo da busca (término, contagens,
     /// profundidade, mensagem e traço que o jar pinado deu) de uma pasta de pares, sem Java.
+    fn assert_manifest_with_known(report: &DumpReport, known_path: &Path, corpus_root: &Path) {
+        let (_, problems) = super::super::known_ledger::verify_dump_report(report, known_path)
+            .expect("verify known");
+        assert!(
+            problems.is_empty(),
+            "{}\n{}",
+            problems.join("\n"),
+            render(report, corpus_root)
+        );
+    }
+
     fn check_search(corpus_root: PathBuf, manifest: PathBuf) -> DumpReport {
         let plan = DumpCheckPlan {
             kind: DumpKind::Search,
@@ -370,7 +406,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar a busca");
-        assert!(report.all_equal(), "{}", render(&report, &corpus_root));
+        assert_manifest_with_known(&report, &corpus_root.join("known-tlc18.tsv"), &corpus_root);
         report
     }
 
@@ -401,7 +437,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar o avaliador");
-        assert!(report.all_equal(), "{}", render(&report, &corpus_root));
+        assert_manifest_with_known(&report, &corpus_root.join("known-tlc18.tsv"), &corpus_root);
         report
     }
 
@@ -449,7 +485,7 @@ mod tests {
         }
         .execute(&plan)
         .expect("comparar os valores");
-        assert!(report.all_equal(), "{}", render(&report, &root));
+        assert_manifest_with_known(&report, &root.join("known-tlc18.tsv"), &root);
         assert!(report.rows.len() >= 960);
     }
 

@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/StutteringCycleState.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -17,7 +17,7 @@ Implied-temporal checking--satisfiability problem has 2 branches.
 Computing initial states...
 Finished computing initial states: 2 states generated, with 1 of them distinct at <DATETIME>.
 Checking 2 branches of temporal properties for the complete state space with 12 total distinct states at (<DATETIME>)
-Error: Temporal properties were violated.
+Error: Temporal properties Prop0 and Prop1 were violated.
 
 Error: The following behavior constitutes a counter-example:
 
@@ -41,13 +41,10 @@ State 4: <A1 line 9, col 7 to line 9, col 103 of module StutteringCycleState>
 /\ p = s2
 /\ x = 2
 
-State 5: <A2 line 10, col 7 to line 10, col 54 of module StutteringCycleState>
-/\ h = 1
-/\ p = s2
-/\ x = 0
+Back to state 2: <A2 line 10, col 7 to line 10, col 54 of module StutteringCycleState>
 
-State 3: Stuttering
 Finished checking temporal properties in <DURATION> at <DATETIME>
 22 states generated, 6 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 3.
 Finished in <DURATION> at (<DATETIME>)
 status exit:13

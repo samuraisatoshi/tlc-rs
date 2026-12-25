@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/SymmetryLivenessTableauMC.tla
 Parsing file <SPECDIR>/SymmetryLivenessTableau.tla
@@ -31,87 +31,88 @@ State 1: <Initial predicate>
 /\ buf = (c :> NoVal @@ d :> NoVal)
 /\ memInt = <<c, NoVal>>
 
-State 2: <Req line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
+State 2: <Req(c) line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
 /\ mem = (e :> a @@ f :> a)
 /\ ctl = (c :> "busy" @@ d :> "rdy")
 /\ buf = (c :> [op |-> "Rd", adr |-> e] @@ d :> NoVal)
 /\ memInt = <<c, [op |-> "Rd", adr |-> e]>>
 
-State 3: <Req line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
+State 3: <Req(d) line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
 /\ mem = (e :> a @@ f :> a)
 /\ ctl = (c :> "busy" @@ d :> "busy")
 /\ buf = (c :> [op |-> "Rd", adr |-> e] @@ d :> [op |-> "Wr", adr |-> e, val |-> b])
 /\ memInt = <<d, [op |-> "Wr", adr |-> e, val |-> b]>>
 
-State 4: <Do line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
+State 4: <Do(c) line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
 /\ mem = (e :> a @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "busy")
 /\ buf = (c :> a @@ d :> [op |-> "Wr", adr |-> e, val |-> b])
 /\ memInt = <<d, [op |-> "Wr", adr |-> e, val |-> b]>>
 
-State 5: <Do line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
+State 5: <Do(d) line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "done")
 /\ buf = (c :> a @@ d :> NoVal)
 /\ memInt = <<d, [op |-> "Wr", adr |-> e, val |-> b]>>
 
-State 6: <Rsp line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
+State 6: <Rsp(d) line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "rdy")
 /\ buf = (c :> a @@ d :> NoVal)
 /\ memInt = <<d, NoVal>>
 
-State 7: <Req line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
+State 7: <Req(d) line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "busy")
 /\ buf = (c :> a @@ d :> [op |-> "Rd", adr |-> e])
 /\ memInt = <<d, [op |-> "Rd", adr |-> e]>>
 
-State 8: <Do line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
+State 8: <Do(d) line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "done")
 /\ buf = (c :> a @@ d :> b)
 /\ memInt = <<d, [op |-> "Rd", adr |-> e]>>
 
-State 9: <Rsp line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
+State 9: <Rsp(c) line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "rdy" @@ d :> "done")
 /\ buf = (c :> a @@ d :> b)
 /\ memInt = <<c, a>>
 
-State 10: <Req line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
+State 10: <Req(c) line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "busy" @@ d :> "done")
 /\ buf = (c :> [op |-> "Rd", adr |-> f] @@ d :> b)
 /\ memInt = <<c, [op |-> "Rd", adr |-> f]>>
 
-State 11: <Do line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
+State 11: <Do(c) line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "done")
 /\ buf = (c :> a @@ d :> b)
 /\ memInt = <<c, [op |-> "Rd", adr |-> f]>>
 
-State 12: <Rsp line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
+State 12: <Rsp(c) line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "rdy" @@ d :> "done")
 /\ buf = (c :> a @@ d :> b)
 /\ memInt = <<c, a>>
 
-State 13: <Req line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
+State 13: <Req(c) line 35, col 11 to line 40, col 26 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "busy" @@ d :> "done")
 /\ buf = (c :> [op |-> "Wr", adr |-> f, val |-> a] @@ d :> b)
 /\ memInt = <<c, [op |-> "Wr", adr |-> f, val |-> a]>>
 
-State 14: <Do line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
+State 14: <Do(c) line 43, col 3 to line 51, col 21 of module SymmetryLivenessTableau>
 /\ mem = (e :> b @@ f :> a)
 /\ ctl = (c :> "done" @@ d :> "done")
 /\ buf = (c :> NoVal @@ d :> b)
 /\ memInt = <<c, [op |-> "Wr", adr |-> f, val |-> a]>>
 
-Back to state 6: <Rsp line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
+Back to state 6: <Rsp(c) line 53, col 11 to line 56, col 35 of module SymmetryLivenessTableau>
 
 Finished checking temporal properties in <DURATION> at <DATETIME>
 779 states generated, 168 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 10.
 Finished in <DURATION> at (<DATETIME>)
 status exit:13

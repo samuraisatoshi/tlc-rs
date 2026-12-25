@@ -116,10 +116,7 @@ fn option_takes_separate_value(opt: &str) -> bool {
 pub fn execute(command: &Command) -> i32 {
     match command {
         Command::Version => {
-            sink::println(&format!(
-                "{} (TLC2 2.19 / v1.7.4 rev: 5a47802)",
-                crate::RELEASE
-            ));
+            sink::println(&format!("{} (TLC2 1.8.0 rev: 8650790)", crate::RELEASE));
             0
         }
         Command::Pcal(args) => pcal_cmd::execute(args),
@@ -278,6 +275,6 @@ mod tests {
         sink::set_echo(false);
         assert_eq!(execute(&Command::Version), 0);
         let out = sink::take().join("\n");
-        assert!(out.starts_with("tlc-rs ") && out.contains("TLC2 2.19"));
+        assert!(out.starts_with("tlc-rs ") && out.contains("TLC2 1.8.0"));
     }
 }

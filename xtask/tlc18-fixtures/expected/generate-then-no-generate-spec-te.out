@@ -1,13 +1,13 @@
 TLC2 Version <VERSION>
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/Counter.tla
-Parsing file <STDLIB>/Naturals.tla (jar:file:<JAR>!/tla2sany/StandardModules/Naturals.tla)
-Parsing file <STDLIB>/TLC.tla (jar:file:<JAR>!/tla2sany/StandardModules/TLC.tla)
-Parsing file <STDLIB>/_TLCTrace.tla (jar:file:<JAR>!/tla2sany/StandardModules/_TLCTrace.tla)
-Parsing file <STDLIB>/Sequences.tla (jar:file:<JAR>!/tla2sany/StandardModules/Sequences.tla)
-Parsing file <STDLIB>/FiniteSets.tla (jar:file:<JAR>!/tla2sany/StandardModules/FiniteSets.tla)
-Parsing file <STDLIB>/TLCExt.tla (jar:file:<JAR>!/tla2sany/StandardModules/TLCExt.tla)
-Parsing file <STDLIB>/Integers.tla (jar:file:<JAR>!/tla2sany/StandardModules/Integers.tla)
+Parsing file <STDLIB>/Naturals.tla
+Parsing file <STDLIB>/TLC.tla
+Parsing file <STDLIB>/_TLCTrace.tla
+Parsing file <STDLIB>/Sequences.tla
+Parsing file <STDLIB>/FiniteSets.tla
+Parsing file <STDLIB>/TLCExt.tla
+Parsing file <STDLIB>/Integers.tla
 Semantic processing of module Naturals
 Semantic processing of module Sequences
 Semantic processing of module FiniteSets
@@ -16,9 +16,6 @@ Semantic processing of module Integers
 Semantic processing of module TLCExt
 Semantic processing of module _TLCTrace
 Semantic processing of module Counter
-Linting of module TLCExt
-Linting of module _TLCTrace
-Linting of module Counter
 Starting... (<DATETIME>)
 Computing initial states...
 Finished computing initial states: 1 distinct state generated at <DATETIME>.

@@ -261,17 +261,9 @@ fn execute(
     sink::set_tool(options.tool);
     // `TLCGlobals.debug = true`: o rastro de cada chamada de `MP` e do model checker (`-debug`).
     sink::set_debug(options.debug);
-    tla_eval::action::set_show_params(options.llm_ux.action_params == Some(true));
+    tla_eval::action::set_show_params(options.llm_ux.action_params.unwrap_or(true));
     for note in &options.notes {
         sink::println(note);
-    }
-    if options.generate_spec_te {
-        // `handleParameters` avisa antes da linha de versão (`TLC.java:414-422`).
-        sink::print_message_text_with(
-            tla_msg::ec::GENERAL,
-            "Will generate a SpecTE file pair if error states are encountered.",
-            &["Will generate a SpecTE file pair if error states are encountered.".to_string()],
-        );
     }
     // `metadir = FileUtil.makeMetaDir(...)` (`TLC.java:958`), antes da linha de versão: o
     // diretório do carimbo é criado (ou, com `-cleanup`, o `states` relativo é apagado antes).

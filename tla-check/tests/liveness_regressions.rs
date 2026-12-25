@@ -84,7 +84,7 @@ fn the_counterexample_trace_is_printed() {
     assert_eq!(run.code, TLC_TEMPORAL_PROPERTY_VIOLATED);
     let text = run.output.join("\n");
     assert!(
-        text.contains("Temporal properties were violated."),
+        text.contains("Temporal property Prop was violated."),
         "{text}"
     );
     assert!(text.contains("counter-example"), "{text}");
@@ -113,7 +113,7 @@ fn the_counterexample_trace_is_printed() {
     let implied = position("Implied-temporal checking");
     let computing = position("Computing initial states");
     let checking = position("Checking temporal properties");
-    let violated = position("Temporal properties were violated");
+    let violated = position("Temporal property Prop was violated");
     let finished = position("Finished checking temporal properties");
     assert!(implied < computing, "{text}");
     assert!(computing < checking, "{text}");

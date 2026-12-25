@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/SyntaxError.tla
 ***Parse Error***
@@ -13,12 +13,15 @@ Module definition starting at line 1, column 1.
 
 Fatal errors while parsing TLA+ spec in file SyntaxError
 
-tla2sany.semantic.AbortException
-*** Abort messages: 1
+In module SyntaxError
+
+Could not parse module SyntaxError from file SyntaxError.tla
+*** Errors: 1
 
 In module SyntaxError
 
 Could not parse module SyntaxError from file SyntaxError.tla
+
 
 
 Starting... (<DATETIME>)

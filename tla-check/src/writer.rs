@@ -52,6 +52,7 @@ impl StateWriter {
         };
         if options.dot {
             let _ = writer.out.write_all(b"strict digraph DiskGraph {\n");
+            let _ = writer.out.write_all(b"node [shape=box,style=rounded]\n");
             if options.colorize {
                 let _ = writer.out.write_all(b"edge [colorscheme=\"paired12\"]\n");
             }

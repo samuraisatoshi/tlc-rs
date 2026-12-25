@@ -42,7 +42,6 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import tla2sany.drivers.InitException;
 import tla2sany.drivers.SANY;
 import tla2sany.drivers.SemanticException;
 import tla2sany.modanalyzer.SpecObj;
@@ -127,11 +126,9 @@ public class SemanticDump {
      */
     private static String frontEnd(SpecObj spec, PrintStream out) throws Exception {
         try {
-            SANY.frontEndInitialize(spec, out);
+            SANY.frontEndInitialize();
             SANY.frontEndParse(spec, out, false);
             SANY.frontEndSemanticAnalysis(spec, out, true);
-        } catch (InitException stop) {
-            return "init-failed";
         } catch (ParseException stop) {
             return "parse-failed";
         } catch (SemanticException stop) {

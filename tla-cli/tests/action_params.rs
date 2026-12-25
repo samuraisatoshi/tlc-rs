@@ -26,14 +26,15 @@ fn check(world: &World, extra: &[&str]) -> std::process::Output {
 }
 
 #[test]
-fn default_trace_headers_keep_byte_parity_without_parameters() {
+fn default_trace_headers_show_parameters_matching_tlc18() {
     let world = world("params-off");
     let output = check(&world, &[]);
     assert_eq!(code(&output), 12, "{}", text(&output));
-    assert!(text(&output).contains(PLAIN), "{}", text(&output));
-    assert!(!text(&output).contains("Step(p1)"));
+    assert!(text(&output).contains(WITH), "{}", text(&output));
     let off = check(&world, &["--tlcrs-action-params=off"]);
-    assert_eq!(masked(&text(&output)), masked(&text(&off)));
+    assert_eq!(code(&off), 12, "{}", text(&off));
+    assert!(text(&off).contains(PLAIN), "{}", text(&off));
+    assert!(!text(&off).contains("Step(p1)"));
 }
 
 #[test]

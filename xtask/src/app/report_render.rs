@@ -86,7 +86,7 @@ pub fn render_summary(report: &Report) -> String {
     line(
         &mut out,
         format!(
-            "# Relatório do oráculo ({}): jar pinado (TLC 2.19, rev 5a47802)",
+            "# Relatório do oráculo ({}): jar pinado (TLC 1.8.0, rev 8650790)",
             tool.label().to_uppercase()
         ),
     );

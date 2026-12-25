@@ -287,6 +287,12 @@ impl Checker {
         if thrown::is_stop(&error) {
             // `InvariantViolatedException` ou o embrulho de uma exceção de `addElement`.
             if let Some(Cause::Unexpected(inner)) = cause {
+                if thrown::is_eval_or_runtime(&inner) {
+                    if let Err(second) = self.do_next_failed(current, &inner) {
+                        panic!("trace replay failed: {}", second.message);
+                    }
+                    return false;
+                }
                 self.unexpected_failure(current, &inner, true);
             }
             return false;

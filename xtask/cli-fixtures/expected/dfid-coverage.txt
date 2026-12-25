@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running depth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/Ok.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -14,7 +14,8 @@ Model checking completed. No error has been found.
   because two distinct states had the same fingerprint:
   calculated (optimistic):  val = <PROB>
   based on the actual fingerprints:  val = <PROB>
-The coverage statistics at <DATETIME>
+The coverage statistics at <DATETIME> (see https://explain.tlapl.us/module-coverage-statistics for how to interpret the following statistics).
+<x line 3, col 10 to line 3, col 10 of module Ok>: 0
 <Init line 4, col 1 to line 4, col 4 of module Ok>: 1:1
   line 4, col 9 to line 4, col 13 of module Ok: 1
 <Next line 5, col 1 to line 5, col 4 of module Ok>: 0:6

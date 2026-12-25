@@ -5,11 +5,9 @@ use std::time::Duration;
 
 use super::spec_case::Pairing;
 
-/// SHA-256 do `tla2tools.jar` v1.7.4 pinado pelo ASB (TLC 2.19, rev 5a47802).
 pub const PINNED_JAR_SHA256: &str =
-    "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
-pub const PINNED_TLC18_JAR_SHA256: &str =
     "146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89";
+pub const PINNED_TLC18_JAR_SHA256: &str = PINNED_JAR_SHA256;
 
 /// Qual programa do jar é o oráculo: o verificador de modelo ou só o parser e a análise
 /// semântica (`tla2sany.SANY`), que mede L1 sem precisar de `.cfg`.

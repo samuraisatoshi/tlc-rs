@@ -66,6 +66,7 @@ impl ToolInner {
                     }
                     self.process_config_props(
                         prop,
+                        prop,
                         self.sema.op_def(def).body,
                         &Context::empty(),
                         &[],
@@ -209,7 +210,12 @@ impl ToolInner {
                         &["invariant".to_string(), name.clone()],
                     );
                 }
-                Some(Obj::Value(Value::Bool(true))) => {}
+                Some(Obj::Value(Value::Bool(true))) => {
+                    tla_msg::sink::print_warning(
+                        tla_msg::tlc18::TLC_INVARIANT_CONSTANT_LEVEL,
+                        &[name, "TRUE".to_string()],
+                    );
+                }
                 Some(other) => {
                     return fail_params(
                         ec::TLC_CONFIG_ID_HAS_VALUE,

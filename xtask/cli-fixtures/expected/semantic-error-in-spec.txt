@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/SemanticError.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -11,7 +11,6 @@ Semantic errors:
 line 4, col 13 to line 4, col 13 of module SemanticError
 
 Unknown operator: `y'.
-
 
 
 Starting... (<DATETIME>)

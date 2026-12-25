@@ -47,7 +47,7 @@ fn normalize_with(raw: &str, sandbox_dir: &str, keep: bool) -> String {
     // vira `<ENV>`.
     let mut in_start_message = false;
     for line in raw.replace("\r\n", "\n").lines() {
-        if line.starts_with("Progress(") {
+        if line.starts_with("Progress(") || line.starts_with("Linting of module ") {
             continue;
         }
         let mut text = mask_start_line(line)
@@ -63,6 +63,7 @@ fn normalize_with(raw: &str, sandbox_dir: &str, keep: bool) -> String {
         text = mask_start_message_env(&text, &mut in_start_message);
         text = mask_datetimes(&text);
         text = mask_checkpoint_stamp(&text);
+        text = mask_te_path(&text);
         text = mask_finished_duration(&text);
         text = mask_probability(&text, keep);
         text = mask_current_liveness_count(&text);
@@ -76,10 +77,11 @@ fn normalize_with(raw: &str, sandbox_dir: &str, keep: bool) -> String {
 }
 
 fn mask_usage_line(text: &str) -> String {
-    if text == "Usage: java tlc2.TLC [-option] inputfile"
+    if text == "Usage: java tlc2.TLC [-help] [-option] inputfile"
+        || text == "Usage: java tlc2.TLC [-option] inputfile"
         || text == "Usage: tlc-rs [options] <Spec>[.tla]   (run 'tlc-rs -h' for help)"
     {
-        return "Usage: <TLC> [-option] inputfile".to_string();
+        return "Usage: <TLC> [-help] [-option] inputfile".to_string();
     }
     if let Some(rest) = text.strip_prefix("Error: Error: ") {
         return format!("Error: {rest}");
@@ -147,14 +149,37 @@ fn mask_checkpoint_stamp(text: &str) -> String {
     format!("{HEAD}{dir}/<TIMESTAMP>")
 }
 
-/// `yy-MM-dd-HH-mm-ss`.
+fn mask_te_path(text: &str) -> String {
+    const HEAD: &str = "Trace exploration spec path: ";
+    const MARK: &str = "_TTrace_";
+    let Some(path) = text.strip_prefix(HEAD) else {
+        return text.to_string();
+    };
+    let Some((head, tail)) = path.rsplit_once(MARK) else {
+        return text.to_string();
+    };
+    let Some(epoch) = tail.strip_suffix(".tla") else {
+        return text.to_string();
+    };
+    if !epoch.is_empty() && epoch.bytes().all(|b| b.is_ascii_digit()) {
+        format!("{HEAD}{head}{MARK}<EPOCH>.tla")
+    } else {
+        text.to_string()
+    }
+}
+
 fn is_stamp(text: &str) -> bool {
     let bytes = text.as_bytes();
-    bytes.len() == 17
-        && bytes.iter().enumerate().all(|(at, byte)| match at {
+    let date_ok = bytes.len() >= 17
+        && bytes[..17].iter().enumerate().all(|(at, byte)| match at {
             2 | 5 | 8 | 11 | 14 => *byte == b'-',
             _ => byte.is_ascii_digit(),
-        })
+        });
+    if !date_ok {
+        return false;
+    }
+    bytes.len() == 17
+        || (bytes.len() == 21 && bytes[17] == b'.' && bytes[18..21].iter().all(u8::is_ascii_digit))
 }
 
 /// No `-debug`, o `DebugPrinter` ecoa os parâmetros da mensagem de início em linhas próprias
@@ -367,12 +392,14 @@ fn mask_jar_urls(text: &str) -> String {
 /// (já com o caminho trocado por `<JAR>`), e ela fica no mesmo `<STDLIB>/<Módulo>.tla`.
 /// Roda depois da troca do sandbox por `<SPECDIR>`, então as specs da própria pasta não casam.
 fn mask_external_parse_path(text: &str) -> String {
-    let Some(path) = text.strip_prefix("Parsing file ") else {
+    let Some(raw_path) = text.strip_prefix("Parsing file ") else {
         return text.to_string();
     };
-    // Um caminho absoluto (a pasta temporária do jar) ou um recurso de arquivo (`jar:file:...!/`,
-    // que o binário novo mostra para os módulos padrão embutidos no executável).
-    if !path.starts_with('/') && !path.starts_with("jar:file:") {
+    let path = match raw_path.split_once(" (jar:file:") {
+        Some((head, _)) => head,
+        None => raw_path,
+    };
+    if !path.starts_with('/') && !path.starts_with("jar:file:") && !path.starts_with("<STDLIB>/") {
         return text.to_string();
     }
     match path.rsplit_once('/') {

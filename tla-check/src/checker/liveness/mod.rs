@@ -380,6 +380,13 @@ impl Liveness {
         self.check_all_solutions(None, 1, true, false)
     }
 
+    pub(crate) fn should_warn_stuttering(&self) -> bool {
+        self.worker
+            .solutions()
+            .iter()
+            .any(|s| !s.has_empty_pem_and_box_free_promises())
+    }
+
     fn needs_concrete_states(&self) -> bool {
         self.graph.per_edge_tableau() && self.graph.any_tableau()
     }

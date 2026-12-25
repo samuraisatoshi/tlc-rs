@@ -117,8 +117,9 @@ fn generate_spec_te_after_no_te_still_asks_for_the_spec() {
     let folder = Folder::new("no-te-then-generate");
     let out = folder.run(&["-noTE", "-generateSpecTE"]);
     let text = stable_stdout(&out);
-    assert!(text.contains("Will generate a SpecTE"), "{text}");
-    assert!(text.contains("@!@!@STARTMSG"), "{text}");
+    assert_eq!(out.status.code(), Some(2), "{text}");
+    assert!(!text.contains("Will generate a SpecTE"), "{text}");
+    assert!(!text.contains("@!@!@STARTMSG"), "{text}");
 }
 
 #[test]

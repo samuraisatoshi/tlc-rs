@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/FpSubsetEqMember.tla
 Parsing file <STDLIB>/Integers.tla
@@ -28,8 +28,12 @@ x = 0
 Error: TLC was unable to fingerprint.
 
 Fingerprint Stack Trace:
-1) line 5, col 34 to line 5, col 45 of module FpSubsetEqMember
-0) line 5, col 17 to line 5, col 22 of module FpSubsetEqMember
+0. Line 5, column 9 to line 5, column 59 in FpSubsetEqMember
+1. Line 5, column 14 to line 5, column 59 in FpSubsetEqMember
+2. Line 5, column 17 to line 5, column 45 in FpSubsetEqMember
+3. Line 5, column 17 to line 5, column 22 in FpSubsetEqMember
+4. Line 5, column 34 to line 5, column 45 in FpSubsetEqMember
+
 
 Reason:
 Attempted to check if the non-enumerable value
@@ -37,5 +41,6 @@ Attempted to check if the non-enumerable value
 is element of
 {{}, {1}, {2}, {3}, {1, 2}, {1, 3}, {2, 3}, {1, 2, 3}}
 1 states generated, 1 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 1.
 Finished in <DURATION> at (<DATETIME>)
 status exit:75

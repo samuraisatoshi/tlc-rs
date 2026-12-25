@@ -21,7 +21,6 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import tla2sany.drivers.InitException;
 import tla2sany.drivers.SANY;
 import tla2sany.drivers.SemanticException;
 import tla2sany.modanalyzer.SpecObj;
@@ -90,11 +89,9 @@ public class InternDump {
     /** As etapas de SANY.frontEndMain, sem a validação PlusCal (as de SemanticDump). */
     private static String frontEnd(SpecObj spec, PrintStream out) throws Exception {
         try {
-            SANY.frontEndInitialize(spec, out);
+            SANY.frontEndInitialize();
             SANY.frontEndParse(spec, out, false);
             SANY.frontEndSemanticAnalysis(spec, out, true);
-        } catch (InitException stop) {
-            return "init-failed";
         } catch (ParseException stop) {
             return "parse-failed";
         } catch (SemanticException stop) {

@@ -1,14 +1,22 @@
 ---------------- MODULE trace_0_0 -----------------
+\* <Init line 4, col 9 to line 4, col 13 of module Ok>
 STATE_1 == 
 x = 0
 
 
+\* <Next line 5, col 9 to line 5, col 24 of module Ok>
 STATE_2 == 
 x = 1
 
 
+\* <Next line 5, col 9 to line 5, col 24 of module Ok>
 STATE_3 == 
 x = 2
+
+
+\* <Next line 5, col 9 to line 5, col 24 of module Ok>
+STATE_4 == 
+x = 0
 
 
 =================================================

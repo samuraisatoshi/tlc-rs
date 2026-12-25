@@ -2,23 +2,23 @@
 title: Project Status and Verification Runbook
 project: tlc-rs
 version: v0.7.0-next
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Project Status (`v0.7.0-next` on `next`, `v0.6.0` released)
 
 `tlc-rs` ships dual artifacts: `tlc-rs` (zero external crates) and `tlc-rs-jit` (Cranelift `flat-jit` compiled engine).
-Both artifacts maintain parity with **Java TLC** (`v1.7.4`, `5a47802`, and `v1.8.0`, `8650790`) across all active rulers.
+Both artifacts target the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tlc18-8650790`, `rev 8650790`, SHA-256 `146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89`).
 
 ## 1. Parity and Verification Summary
 
 | Gate / Ruler | Measured Result | Reference Manifest / Mode |
 | :--- | :--- | :--- |
-| `check-check` | `267 / 267` | `golden/check-corpus.tsv` + `.refs/` corpus (`0` JVMs) |
-| `eval-check` | `297 / 297` (`1` excluded: `UserModuleOverride`) | `golden/eval-corpus.tsv` + `.refs/` corpus (`0` JVMs) |
-| `cli-check` | `295 / 295`, decisions `294 / 294`, directed `98 / 98` | `golden/cli-corpus.tsv` + `.refs/` corpus (`0` JVMs) |
-| `liveness-check` | `108 / 108` at `-fp 0,3,12,46` (`1` spec excluded, `0` `LIVE-SYM-LATE`) | `golden/liveness-excluded.tsv` + live jar |
-| `tlc18-check` | `known 26`, `changed 0`, `new 0`, `stale 0` | Official `tla2tools-1.8.0.jar` (`rev 8650790`) |
+| `check-check` | `267 / 268` (`1` `jvm-artifact`: `TLCGetNamedUndefined`) | `golden/check-corpus.tsv` (`TLC 1.8.0`) + `.refs/` corpus (`0` JVMs) |
+| `eval-check` | `290 / 297` (`1` excluded; `7` intentional `1.8.0` diffs) | `golden/eval-corpus.tsv` (`v1.7.4` manifest) + `.refs/` corpus (`0` JVMs) |
+| `cli-check` | `corpus 254 / 295`, decisions `295 / 295`, directed `98 / 0`, help `10 / 10` | `golden/cli-corpus.tsv` (`TLC 1.8.0`) + `.refs/` corpus (`0` JVMs) |
+| `liveness-check` | `104 / 104` at `-fp 0,3,12,46` (`0` diffs, `0` excluded) | Live `tla2tools-1.8.0.jar` (`rev 8650790`) |
+| `tlc18-check` | `equal 22 \| known 4 \| changed 0 \| new 0 \| stale 0` | Official `tla2tools-1.8.0.jar` (`rev 8650790`) |
 | `help-check` | `341 / 341` | `golden/help-seals.tsv` (`0` JVMs) |
 | `spock` | `152 / 152` models passed | `formal/spock/` (`--no-cache`) |
 | `pre-rc-gate.sh` | `6 / 6` gates (`PRE_RC_GATE_OK`) | Issues, `RefCell` audit (`14/14`), Tier 1, Spock, Oracle, `examples-parity.py` |
@@ -74,11 +74,11 @@ cargo +1.97.1 test --workspace --locked
 Fetch pinned oracle jars and run each differential ruler:
 
 ```sh
-./target/release/xtask fetch-oracle --with-tlc18
+./target/release/xtask fetch-oracle
 ./target/release/xtask eval-check
 ./target/release/xtask check-check
 ./target/release/xtask cli-check --binary target/release/tlc-rs --work .oracle-out/cli-run
-./target/release/xtask liveness-check --jar .refs/tla2tools.jar --binary target/release/tlc-rs --work .oracle-out/live-run
+./target/release/xtask liveness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work .oracle-out/live-run
 ./target/release/xtask tlc18-check --binary target/release/tlc-rs --work .oracle-out/tlc18-run
 ./target/release/xtask help-check --binary target/release/tlc-rs --work .oracle-out/help-run
 ```

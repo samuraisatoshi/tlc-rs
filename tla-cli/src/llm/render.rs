@@ -134,7 +134,7 @@ mod tests {
     fn invariant_violation_renders_5w2h_and_step_deltas() {
         let captured = Captured {
             stdout: vec![
-                "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)".to_string(),
+                "TLC2 Version 2026.12.24.010009 (rev: 8650790)".to_string(),
                 "Error: Invariant MutualExclusion is violated.".to_string(),
                 "Error: The behavior up to this point is:".to_string(),
                 "State 1: <Initial predicate>".to_string(),

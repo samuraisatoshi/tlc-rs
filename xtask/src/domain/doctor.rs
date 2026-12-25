@@ -161,9 +161,9 @@ mod tests {
         use crate::domain::run::PINNED_TLC18_JAR_SHA256;
         let padded = format!(" {}\n", PINNED_TLC18_JAR_SHA256.to_uppercase());
         assert!(matches_sha(&padded, PINNED_TLC18_JAR_SHA256));
-        assert!(!matches_sha(PINNED_JAR_SHA256, PINNED_TLC18_JAR_SHA256));
+        assert!(!matches_sha(OTHER, PINNED_TLC18_JAR_SHA256));
         assert!(!matches_sha("", PINNED_TLC18_JAR_SHA256));
-        assert!(!is_pinned_sha(PINNED_TLC18_JAR_SHA256));
+        assert!(is_pinned_sha(PINNED_TLC18_JAR_SHA256));
     }
 
     #[test]

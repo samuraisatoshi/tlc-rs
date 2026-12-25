@@ -11,7 +11,7 @@ use crate::options::FP_POLYNOMIALS;
 
 /// `TLCGlobals.versionOfTLC` e a revisão: o binário reimplementa o comportamento do TLC 2.19, e a
 /// linha de versão sai com o mesmo texto do jar (é o formato que o ASB e as ferramentas leem).
-pub const VERSION: &str = "Version 2.19 of 08 August 2024 (rev: 5a47802)";
+pub const VERSION: &str = "Version 2026.12.24.010009 (rev: 8650790)";
 
 /// `printWelcome`: a linha de versão.
 pub fn print_version() {
@@ -282,10 +282,7 @@ mod tests {
         print_mode(3, 7, -3);
         print_finished(1500);
         let lines = sink::take();
-        assert_eq!(
-            lines[0],
-            "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)"
-        );
+        assert_eq!(lines[0], "TLC2 Version 2026.12.24.010009 (rev: 8650790)");
         assert!(lines[1].starts_with(
             "Running breadth-first search Model-Checking with fp 7 and seed -3 with 1 worker on "
         ));

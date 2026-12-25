@@ -128,22 +128,42 @@ impl ToolInner {
         if let Some((body, c1)) =
             self.try_direct_fcn_context(args, c, s0, Some(s1), eval_control::CLEAR)?
         {
-            return self.get_next_states_node(action, body, acts, &c1, s0, s1, nss);
+            if self.get_level_bound(body, &c1) >= 2 {
+                return self.get_next_states_node(action, body, acts, &c1, s0, s1, nss);
+            }
+            let bval = self.eval_bool_fast(body, &c1, s0, Some(s1), eval_control::CLEAR)?;
+            let Value::Bool(flag) = bval else {
+                return fail_params(
+                    ec::TLC_EXPECTED_EXPRESSION_IN_COMPUTING2,
+                    &[
+                        "next states".to_string(),
+                        "boolean".to_string(),
+                        self.node_text(pred),
+                    ],
+                );
+            };
+            return if flag {
+                self.get_next_states_acts(action, acts, s0, s1, nss)
+            } else {
+                Ok(())
+            };
         }
         let mut fval = self.eval(args[0], c, s0, Some(s1), eval_control::KEEP_LAZY)?;
         if let Some(fcn) = FcnLambdaValue::of(&fval) {
             match fcn.cached_rcd() {
                 None => {
-                    let c1 = self.get_fcn_context(
-                        fcn,
-                        &fval,
-                        args,
-                        c,
-                        s0,
-                        Some(s1),
-                        eval_control::CLEAR,
-                    )?;
-                    return self.get_next_states_node(action, fcn.body, acts, &c1, s0, s1, nss);
+                    if self.get_level_bound(fcn.body, &fcn.body_con(Some(&fval))) >= 2 {
+                        let c1 = self.get_fcn_context(
+                            fcn,
+                            &fval,
+                            args,
+                            c,
+                            s0,
+                            Some(s1),
+                            eval_control::CLEAR,
+                        )?;
+                        return self.get_next_states_node(action, fcn.body, acts, &c1, s0, s1, nss);
+                    }
                 }
                 Some(rcd) => fval = rcd,
             }

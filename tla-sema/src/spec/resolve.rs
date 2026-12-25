@@ -110,25 +110,65 @@ fn is_module_header(line: &str, name: &str) -> bool {
     right_dashes >= 4 && right_dashes == tail.trim_end().len()
 }
 
+fn is_any_module_header(line: &str) -> bool {
+    let left_dashes = line.bytes().take_while(|&b| b == b'-').count();
+    if left_dashes < 4 {
+        return false;
+    }
+    let rest = line[left_dashes..].trim_start();
+    let Some(after_kw) = rest.strip_prefix("MODULE") else {
+        return false;
+    };
+    if !after_kw.starts_with(char::is_whitespace) {
+        return false;
+    }
+    let rest = after_kw.trim_start();
+    let name_len = rest
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        .count();
+    if name_len == 0 {
+        return false;
+    }
+    let after_name = &rest[name_len..];
+    if !after_name.starts_with(char::is_whitespace) {
+        return false;
+    }
+    let tail = after_name.trim_start();
+    let right_dashes = tail.bytes().take_while(|&b| b == b'-').count();
+    right_dashes >= 4 && right_dashes == tail.trim_end().len()
+}
+
 fn extract_monolith_module(root_path: &std::path::Path, name: &str) -> Option<String> {
     let text = std::fs::read_to_string(root_path).ok()?;
     let mut active = false;
+    let mut depth = 0usize;
     let mut out = String::new();
     for line in text.lines() {
-        if active && line.starts_with("====") {
-            out.push_str(line);
-            out.push('\n');
-            break;
-        }
-        if !active && is_module_header(line, name) {
-            active = true;
-            out.push_str(line);
-            out.push('\n');
-            continue;
-        }
         if active {
             out.push_str(line);
             out.push('\n');
+            if is_any_module_header(line) {
+                depth += 1;
+            } else if line.starts_with("====") {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    break;
+                }
+            }
+            continue;
+        }
+        if is_any_module_header(line) {
+            if depth == 0 && is_module_header(line, name) {
+                active = true;
+                depth = 1;
+                out.push_str(line);
+                out.push('\n');
+                continue;
+            }
+            depth += 1;
+        } else if line.starts_with("====") {
+            depth = depth.saturating_sub(1);
         }
     }
     active.then_some(out)
@@ -165,11 +205,12 @@ mod tests {
         let file = dir.join("Root.tla");
         std::fs::write(
             &file,
-            "---- MODULE Root ----\nEXTENDS Helper\n====\n\n---- MODULE Helper ----\nX == 1\n====\n",
+            "---- MODULE Root ----\n---- MODULE Inner ----\nY == 2\n====\nEXTENDS Helper\n====\n\n---- MODULE Helper ----\nX == 1\n====\n",
         )
         .unwrap();
         let got = extract_monolith_module(&file, "Helper").expect("extracted");
         assert_eq!(got, "---- MODULE Helper ----\nX == 1\n====\n");
+        assert!(extract_monolith_module(&file, "Inner").is_none());
         assert!(extract_monolith_module(&file, "Missing").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }

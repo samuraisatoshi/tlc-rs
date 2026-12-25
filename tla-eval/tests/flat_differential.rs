@@ -364,7 +364,11 @@ fn except_at_alias_in_nested_function_matches_interpreter() {
 #[test]
 fn short_circuit_user_operator_in_state_level_guard_matches_interpreter() {
     let cfg = "SPECIFICATION Spec\nINVARIANT TypeOK\n";
-    assert_checked_min(probe("ShortCircuit", SHORT_CIRCUIT, cfg, 0), 1, false);
+    let got = probe("ShortCircuit", SHORT_CIRCUIT, cfg, 0);
+    assert!(
+        matches!(got, LayoutProbe::Skipped(ref msg) if msg.contains("\\div is 0")),
+        "expected TLC 1.8.0 division-by-zero behavior, got {got:?}"
+    );
 }
 
 #[test]

@@ -18,6 +18,7 @@ mod pcal;
 mod pcal_crc;
 mod pcal_gen;
 mod robust_check;
+mod stress_check;
 mod syntax;
 mod tlc18;
 
@@ -125,6 +126,7 @@ Comandos:
                  (StackOverflowError, OutOfMemoryError, erro de ligação) são classes próprias, e o
                  piso golden/robust-baseline.tsv recusa regressão dos casos iguais; roda também as
                  primeiras specs com -workers 4, comparando veredito e totais
+  stress-check   runs differential stress matrix against frozen TLC 1.8.0 jar
   doctor         diz o que falta para as réguas rodarem (java, jar TLC 1.8.0 pinado com SHA-256,
                  os dois corpus e o binário), com o comando exato que resolve cada falta; só
                  diagnostica, não baixa nada
@@ -379,6 +381,9 @@ pub fn run(args: Vec<String>) -> Result<()> {
         }
         Some("robust-check") => {
             robust_check::robust_check(&Options::parse(args, robust_check::ROBUST_CHECK_FLAGS)?)
+        }
+        Some("stress-check") => {
+            stress_check::stress_check(&Options::parse(args, stress_check::STRESS_CHECK_FLAGS)?)
         }
         Some("limits-check") => {
             limits_check::limits_check(&Options::parse(args, limits_check::LIMITS_CHECK_FLAGS)?)

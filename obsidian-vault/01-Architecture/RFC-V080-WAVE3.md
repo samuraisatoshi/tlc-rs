@@ -15,7 +15,7 @@ Wave 3 (`v0.8.0`) targets `10 / 10` while keeping the core `tlc-rs` artifact at 
 
 | ID | Feature | Workspace | Opt-In Flag | Goal |
 | :--- | :--- | :--- | :--- | :--- |
-| `3A` | Temporal existential `\EE` and refinement witnesses | `ext/` | `--tlcrs-ext` | Search hidden-variable witnesses and verify them in `tlc-rs` |
+| `3A` | Temporal existential `\EE` and refinement witnesses | core (`tla-check`) | `--tlcrs-ext` | Search hidden-variable witnesses with native safe-Rust `CdclOracle` and verify them in `tlc-rs` |
 | `3B` | Exact `Reals` and unbounded arithmetic | `ext/` | `--tlcrs-ext` | Eliminate `i32` overflow and IEEE 754 rounding drift |
 | `3C` | Ontology alignment and proof-assistant bridge | `ontology/` | `--tlcrs-ontology` | Query `Impl` to `Abstract` mappings, blast radius, and export Lean 4 obligations |
 
@@ -28,11 +28,11 @@ Each crate requires owner approval in a Pull Request and an exact version pin in
 
 | Domain | Candidate Crate | License | Pure Rust / No C Toolchain | Decision |
 | :--- | :--- | :--- | :---: | :--- |
-| SAT / CEGIS (`3A`) | `varisat` | `MIT OR Apache-2.0` | Yes | **Approved candidate** |
-| SAT ecosystem (`3A`) | `rustsat` (with `batsat`) | `MIT` | Yes (avoid C backends) | Optional alternative |
+| SAT / CEGIS (`3A`) | Native `CdclOracle` (`tla-check`) | `MIT` | Yes (`0` external crates, `0` `unsafe`) | **Approved** |
+| SAT ecosystem (`3A`) | `batsat` | `MIT` | Yes (optional future `ext/` adapter) | Optional alternative |
 | C/C++ SAT (`3A`) | `cadical`, `kissat` | `MIT` | No (`build.rs` C/C++) | **Rejected** |
 | Exact arithmetic (`3B`) | `num-bigint`, `num-rational` | `MIT OR Apache-2.0` | Yes | **Approved candidate** |
-| RDF / SPARQL (`3C`) | `oxigraph` (`oxrdf`, `oxrdfio`) | `MIT OR Apache-2.0` | Yes | **Approved candidate** |
+| RDF / SPARQL (`3C`) | `oxrdf`, `oxttl` | `MIT OR Apache-2.0` | Yes (`0` C/C++, no RocksDB) | **Approved candidate** |
 | RDF toolkit (`3C`) | `sophia` | `Apache-2.0 OR CECILL-B` | Yes | Secondary option |
 | OWL 2 (`3C`) | `horned-owl` | `LGPL-3.0` | Yes | **Rejected** (license policy) |
 
@@ -48,7 +48,7 @@ Each crate requires owner approval in a Pull Request and an exact version pin in
 
 1. Parse and classify `\EE h : Spec(v, h)` formulas when `--tlcrs-ext` is active.
 2. Encode bounded history/refinement constraints as CNF clauses via the `WitnessOracle` port.
-3. Solve candidate witness sequences with `varisat` inside `ext/`.
+3. Solve candidate witness sequences with native safe-Rust `CdclOracle` in `tla-check` (optional `batsat` adapter in `ext/` only if needed later).
 4. Verify every returned witness trace independently using `tlc-rs`'s exact transition evaluator.
 5. Reject unrefinable models with a deterministic `5W2H` and `tlcrs.trace.v1` diagnostic showing the failing step.
 
@@ -62,7 +62,7 @@ Each crate requires owner approval in a Pull Request and an exact version pin in
 ### 3.3 Wave `3C`: Ontology Alignment and Proof-Assistant Bridge
 
 1. Define an `OntologyExporter` port emitting spec entities, variables, invariants, and refinement edges.
-2. Store RDF triples and run SPARQL alignment queries via `oxigraph` inside `ontology/`.
+2. Serialize and query RDF triples via `oxrdf` and `oxttl` inside `ontology/` (avoiding `oxigraph` default `rocksdb` feature).
 3. Check `Impl` -> `Abstract` coverage gaps (missing refinement mappings, unverified invariants, disconnected states).
 4. Export deterministic Lean 4 / Teko skeleton obligations for human or prover completion.
 5. Keep `ukar` `Ontology` synchronized at `0` drift on every PR touching core semantics.
@@ -81,7 +81,7 @@ Each crate requires owner approval in a Pull Request and an exact version pin in
 | :--- | :--- | :--- | :--- |
 | `0` | Scaffold `ext/` and `ontology/` workspaces, `deny.toml`, and core ports | Owner PR sign-off on `deny.toml` | `cargo deny check`, `0` external core crates |
 | `1` (parallel) | Implement `3B` (Exact `Reals`) and `3C` (Ontology + Lean 4 export) | Phase `0` | Spock + independent oracles + `CI (Tier 1)` |
-| `2` | Implement `3A` (`\EE` refinement witness search via `varisat`) | Phase `0` | Exhaustive enumerator parity + verified witness traces |
+| `2` | Implement `3A` (`\EE` refinement witness search via native `CdclOracle`) | Phase `0` | Exhaustive enumerator parity + verified witness traces |
 | `3` | Update `agent-help.txt`, `help-seals.tsv`, `PROJECT-STATUS.md`, and run `pre-rc-gate.sh` | Phases `1`, `2` | `6/6 PRE_RC_GATE_OK`, `0` ontology drift |
 
 ## 6. Explicit Non-Goals

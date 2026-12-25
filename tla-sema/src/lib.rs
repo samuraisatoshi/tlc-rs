@@ -22,6 +22,7 @@ pub mod module;
 pub mod nodes;
 pub mod nodes_literal;
 pub mod nodes_proof;
+pub mod ontology_port;
 pub mod op_appl_util;
 pub mod proof_access;
 pub mod sema;

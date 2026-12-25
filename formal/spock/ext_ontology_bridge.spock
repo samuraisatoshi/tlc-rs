@@ -1,0 +1,107 @@
+const BUG_DROP_GAP: Bool;
+const BUG_UNDERCOUNT_TRIPLES: Bool;
+
+struct State {
+    phase: Int,
+    has_inv: Bool,
+    has_refines: Bool,
+    reported_missing_inv: Bool,
+    reported_missing_ref: Bool,
+    exported_count: Int,
+    actual_count: Int,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            has_inv: false,
+            has_refines: false,
+            reported_missing_inv: false,
+            reported_missing_ref: false,
+            exported_count: 0,
+            actual_count: 0,
+        }
+    }
+
+    action export_spec(self, has_inv: Bool, has_refines: Bool) -> State {
+        require self.phase == 0;
+        let inv_n = if has_inv { 1 } else { 0 };
+        let ref_n = if has_refines { 1 } else { 0 };
+        let actual = inv_n + ref_n;
+        let exported = if BUG_UNDERCOUNT_TRIPLES && actual > 0 {
+            actual - 1
+        } else {
+            actual
+        };
+        let miss_inv = !has_inv;
+        let miss_ref = if BUG_DROP_GAP { false } else { !has_refines };
+        State {
+            phase: 1,
+            has_inv,
+            has_refines,
+            reported_missing_inv: miss_inv,
+            reported_missing_ref: miss_ref,
+            exported_count: exported,
+            actual_count: actual,
+        }
+    }
+
+    action next(self) -> State {
+        any has_inv: Bool {
+            any has_refines: Bool {
+                self.export_spec(has_inv, has_refines)
+            }
+        }
+    }
+
+    fn gaps_complete(self) -> Bool {
+        self.phase != 1 || (
+            self.reported_missing_inv == !self.has_inv &&
+            self.reported_missing_ref == !self.has_refines
+        )
+    }
+
+    fn triple_count_exact(self) -> Bool {
+        self.phase != 1 || self.exported_count == self.actual_count
+    }
+}
+
+model bug_drop_gap {
+    const BUG_DROP_GAP = true;
+    const BUG_UNDERCOUNT_TRIPLES = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::gaps_complete,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::gaps_complete);
+}
+
+model bug_undercount_triples {
+    const BUG_DROP_GAP = false;
+    const BUG_UNDERCOUNT_TRIPLES = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::gaps_complete,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::triple_count_exact);
+}
+
+model fixed_ext_ontology_bridge {
+    const BUG_DROP_GAP = false;
+    const BUG_UNDERCOUNT_TRIPLES = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::gaps_complete,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = ok;
+}

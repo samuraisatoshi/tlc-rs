@@ -18,7 +18,7 @@ pub const CORPUS_SPARSE_PATH: &str = "tlatools/org.lamport.tlatools";
 pub const JAR_FILE: &str = "tla2tools.jar";
 pub const TLC18_TAG: &str = "v1.8.0";
 pub const TLC18_JAR_URL: &str =
-    "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar";
+    "https://github.com/samuraisatoshi/tlc-rs/releases/download/oracle-tlc18-8650790/tla2tools-1.8.0-8650790.jar";
 pub const TLC18_JAR_FILE: &str = "tla2tools-1.8.0.jar";
 pub const TLC18_JAR_BYTES: u64 = 4_515_162;
 pub const TLC18_GIT_REV: &str = "865079098ff49444e6e0b814adf9f88699db9d61";
@@ -205,8 +205,11 @@ mod tests {
     #[test]
     fn the_tlc18_pin_sits_beside_the_174_pin_and_does_not_collide_with_it() {
         assert!(TLC18_JAR_URL.starts_with("https://"), "{TLC18_JAR_URL}");
-        assert!(TLC18_JAR_URL.contains(TLC18_TAG), "{TLC18_JAR_URL}");
-        assert!(TLC18_JAR_URL.ends_with(JAR_FILE), "{TLC18_JAR_URL}");
+        assert!(
+            TLC18_JAR_URL.contains("oracle-tlc18-8650790"),
+            "{TLC18_JAR_URL}"
+        );
+        assert!(TLC18_JAR_URL.ends_with(".jar"), "{TLC18_JAR_URL}");
         assert_ne!(TLC18_JAR_FILE, JAR_FILE);
         assert_ne!(TLC18_JAR.sha256, TLC174_JAR.sha256);
         assert_ne!(TLC18_JAR.step, TLC174_JAR.step);

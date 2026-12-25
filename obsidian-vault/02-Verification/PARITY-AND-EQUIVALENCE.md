@@ -28,6 +28,7 @@ Run `cargo xtask fetch-oracle` to download pinned artifacts and `cargo xtask doc
 | Fetch command | `cargo xtask fetch-oracle --with-tlc18` |
 | Local path | `.refs/tla2tools-1.8.0.jar` (`4,515,162 B`) |
 | Release commit | `865079098ff49444e6e0b814adf9f88699db9d61` (`rev 8650790`) |
+| Immutable mirror URL | `https://github.com/samuraisatoshi/tlc-rs/releases/download/oracle-tlc18-8650790/tla2tools-1.8.0-8650790.jar` |
 | SHA-256 | `146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89` |
 | `doctor` line | `jar 1.8`: advisory only; it does not change the exit status |
 
@@ -39,6 +40,19 @@ Do not use the `v1.8.0` jar as the oracle of the `v1.7.4` rulers. The single sou
 2. **Byte-for-byte parity**: Normalized stdout/stderr, exit codes, generated/distinct state counts, search depth, outdegree statistics, and error traces match the jar.
 3. **Zero silent fallback**: Unsupported option combinations terminate immediately with exit code `2` (`tla-cli/src/refusal.rs:6`) and do not emit the completion banner.
 4. **Errors as values**: Specification evaluation faults map to `EC` codes and `ValueError`; unhandled panics classify as `EXIT_DEFECT` (`3`).
+
+### 2.1 Four-Level Divergence Arbitration Contract
+
+Neither `TLC 1.8.0` nor agreement between `1.7.4` and `1.8.0` is blind ground truth.
+Upstream builds can carry inherited `1.7.4` bugs or new rolling regressions.
+Use this table to arbitrate every divergence (`tlc-rs != TLC 1.8.0`).
+
+| Level | Arbiter | Scope | Rule |
+| :---: | :--- | :--- | :--- |
+| `1` | Pure TLA+ semantics (*Specifying Systems* + independent oracles) | Logic, sets, functions, actions, invariants, liveness | Independent mathematics decides correctness. Do not copy upstream mathematical bugs. |
+| `2` | Operational contracts (`StandardModules/*.tla` + commit provenance) | `TLC`, `TLCExt`, CLI behavior, exit codes | Check the formal contract and upstream commit to separate defects from intentional changes. |
+| `3` | `1.7.4` vs `1.8.0` triangulation | Origin triage only | Triangulation classifies whether a behavior is inherited or new. It does not prove correctness. |
+| `4` | Explicit divergence class | Every tracked exception | Label each exception `tlc-rs-defect`, `intentional-1.8-change`, `upstream-bug` (with reproducer and proof), or `--tlcrs-ext`. |
 
 ## 3. Mathematical Equivalence Mechanisms
 

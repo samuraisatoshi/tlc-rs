@@ -192,3 +192,77 @@ jobs:
           command: check
           manifest-path: jit/Cargo.toml
           arguments: --all-features --locked --config jit/deny.toml
+
+  ext:
+    name: ext (fmt + clippy + test + cargo-deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache ~/.cargo and ext/target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tier-1-ext
+          workspaces: ext -> target
+
+      - name: cargo fmt --manifest-path ext/Cargo.toml --all --check
+        run: cargo fmt --manifest-path ext/Cargo.toml --all --check
+
+      - name: cargo clippy --manifest-path ext/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --manifest-path ext/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test --manifest-path ext/Cargo.toml --workspace --locked
+        run: cargo test --manifest-path ext/Cargo.toml --workspace --locked
+
+      - name: cargo deny check (ext workspace)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: ext/Cargo.toml
+          arguments: --all-features --locked --config ext/deny.toml
+
+  ontology:
+    name: ontology (fmt + clippy + test + cargo-deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache ~/.cargo and ontology/target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tier-1-ontology
+          workspaces: ontology -> target
+
+      - name: cargo fmt --manifest-path ontology/Cargo.toml --all --check
+        run: cargo fmt --manifest-path ontology/Cargo.toml --all --check
+
+      - name: cargo clippy --manifest-path ontology/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --manifest-path ontology/Cargo.toml --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
+        run: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
+
+      - name: cargo deny check (ontology workspace)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: ontology/Cargo.toml
+          arguments: --all-features --locked --config ontology/deny.toml

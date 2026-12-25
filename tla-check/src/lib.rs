@@ -16,6 +16,7 @@ mod run;
 pub mod simulator;
 pub mod store;
 pub mod threads;
+pub mod witness_port;
 mod writer;
 
 pub use checker::{CheckOutcome, Checker};

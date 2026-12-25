@@ -1,0 +1,78 @@
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+    "0BSD",
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+allow = [
+    "tla-check", "tla-eval", "tla-ext", "tla-flat", "tla-intern", "tla-layout",
+    "tla-msg", "tla-pcal", "tla-sema", "tla-syntax", "tla-value",
+    "aho-corasick@1.1.5",
+    "anyhow@1.0.105",
+    "autocfg@1.5.2",
+    "itoa@0.4.8",
+    "leb128@0.2.7",
+    "log@0.4.35",
+    "memchr@2.8.4",
+    "num-bigint@0.4.8",
+    "num-integer@0.1.47",
+    "num-rational@0.4.2",
+    "num-traits@0.2.19",
+    "ordered-float@2.10.1",
+    "partial_ref@0.3.4",
+    "partial_ref_derive@0.3.3",
+    "proc-macro2@1.0.107",
+    "quote@1.0.47",
+    "regex-automata@0.4.19",
+    "regex-syntax@0.8.12",
+    "regex@1.13.2",
+    "rustc-hash@1.1.0",
+    "serde@1.0.230",
+    "serde_core@1.0.230",
+    "serde_derive@1.0.230",
+    "smallvec@1.16.7",
+    "syn@1.0.109",
+    "syn@2.0.119",
+    "syn@3.0.10",
+    "synstructure@0.12.6",
+    "thiserror-impl@1.0.69",
+    "thiserror@1.0.69",
+    "unicode-ident@1.0.27",
+    "unicode-xid@0.2.6",
+    "varisat-checker@0.2.2",
+    "varisat-dimacs@0.2.2",
+    "varisat-formula@0.2.2",
+    "varisat-internal-macros@0.2.2",
+    "varisat-internal-proof@0.2.2",
+    "varisat@0.2.2",
+    "vec_mut_scan@0.3.0",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

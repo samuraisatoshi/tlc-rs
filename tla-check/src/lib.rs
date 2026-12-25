@@ -2,6 +2,8 @@
 //!
 //! Derivado de `tlc2/tool/ModelChecker.java`, `Worker.java`, `TLCTrace.java`, `ConcurrentTLCTrace.java`, `tlc2/tool/queue/StateQueue.java`, `tlc2/tool/fp/FPSet.java` e `tlc2/TLC.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja NOTICE.
 
+#![forbid(unsafe_code)]
+
 pub mod cdcl_oracle;
 mod checker;
 pub mod checkpoint;

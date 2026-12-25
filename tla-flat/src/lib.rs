@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod error;
 mod ir;
 mod machine;

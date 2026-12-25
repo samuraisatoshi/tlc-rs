@@ -5,6 +5,8 @@
 //! (`-reportLabels`) e o módulo traduzido (o texto que ele deixa no arquivo de entrada).
 //! O golden de 93 specs está em `golden/pcal/` e o do módulo em `golden/pcal-gen/`.
 
+#![forbid(unsafe_code)]
+
 pub mod ast;
 pub mod crc;
 pub mod error;

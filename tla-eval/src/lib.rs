@@ -4,6 +4,7 @@
 // predicado, o contexto, os dois estados e quem recebe o resultado; e os construtores dos valores
 // do avaliador devolvem `Value`, que é o tipo que o resto do código manipula.
 #![allow(clippy::too_many_arguments, clippy::new_ret_no_self)]
+#![forbid(unsafe_code)]
 
 pub mod action;
 pub mod callstack;

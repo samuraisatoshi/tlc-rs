@@ -2,6 +2,8 @@
 //!
 //! O que o selo protege: a edição simples do texto dentro do binário. O programa recalcula o hash do conjunto e o do tópico e os confere com o manifesto embutido; se não baterem, o texto não é impresso. O que o selo não protege: quem troca o texto e o manifesto embutido juntos, ou muda o código que confere, não é detectado de dentro do binário; isso exige uma âncora de fora (o manifesto versionado em `golden/`, o SHA-256 do executável fixado por quem chama).
 
+#![forbid(unsafe_code)]
+
 mod corpus;
 mod manifest;
 mod sha256;

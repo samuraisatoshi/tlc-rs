@@ -40,7 +40,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-import tla2sany.configuration.Configuration;
 import tla2sany.parser.TLAplusParser;
 import tla2sany.parser.TLAplusParserConstants;
 import tla2sany.parser.TLAplusParserTokenManager;
@@ -67,7 +66,6 @@ public class TreeDump {
         // A tabela de operadores que o parser consulta é preenchida por Configuration.load, que o
         // SANY chama (drivers/SANY.java) antes de qualquer parse. Sem isso `=` não é operador.
         Context.reInit();
-        Configuration.load(new Errors());
         String[] names = kindNames();
         for (String line : Files.readAllLines(Path.of(args[1]), StandardCharsets.UTF_8)) {
             if (line.isEmpty()) {

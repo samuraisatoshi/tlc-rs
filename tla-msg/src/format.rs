@@ -100,4 +100,36 @@ mod tests {
             "Error: Overflow when computing x"
         );
     }
+
+    #[test]
+    fn temporal_property_violated_formats_zero_one_two_and_three_names() {
+        assert_eq!(
+            get_message(MessageClass::Error, ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]),
+            "Error: Temporal properties were violated.\n"
+        );
+        assert_eq!(
+            get_message(
+                MessageClass::Error,
+                ec::TLC_TEMPORAL_PROPERTY_VIOLATED,
+                &["P1".to_string()],
+            ),
+            "Error: Temporal property P1 was violated.\n"
+        );
+        assert_eq!(
+            get_message(
+                MessageClass::Error,
+                ec::TLC_TEMPORAL_PROPERTY_VIOLATED,
+                &["P1".to_string(), "P2".to_string()],
+            ),
+            "Error: Temporal properties P1 and P2 were violated.\n"
+        );
+        assert_eq!(
+            get_message(
+                MessageClass::Error,
+                ec::TLC_TEMPORAL_PROPERTY_VIOLATED,
+                &["P1".to_string(), "P2".to_string(), "P3".to_string()],
+            ),
+            "Error: Temporal properties P1, P2, and P3 were violated.\n"
+        );
+    }
 }

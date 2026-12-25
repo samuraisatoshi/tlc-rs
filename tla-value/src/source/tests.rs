@@ -181,7 +181,7 @@ fn the_fingerprint_of_a_marked_set_of_subsets_reports_the_chain_of_marked_values
     assert!(
         error
             .message
-            .starts_with("Overflow when computing the number of elements in:\nSUBSET 1..36"),
+            .starts_with("Overflow when computing the number of elements in:\nSUBSET (1..36)"),
         "{}",
         error.message
     );

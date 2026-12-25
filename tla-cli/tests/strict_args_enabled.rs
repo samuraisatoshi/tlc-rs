@@ -55,7 +55,7 @@ Inv == x = 0 \/ PrintT(<<"count", TLCGet(1)>>)
 "#;
 
 #[test]
-fn under_enabled_a_strict_argument_is_evaluated_at_each_read() {
+fn under_enabled_a_strict_argument_is_cached_per_state_and_control() {
     let folder = Folder::new(
         "reread",
         REREAD,
@@ -64,7 +64,7 @@ fn under_enabled_a_strict_argument_is_evaluated_at_each_read() {
     for extra in [&[][..], &["-coverage", "1"][..]] {
         let (code, text) = folder.run(extra);
         assert_eq!(code, Some(0), "{text}");
-        assert!(text.contains(r#"<<"count", 2>>"#), "{extra:?}\n{text}");
+        assert!(text.contains(r#"<<"count", 1>>"#), "{extra:?}\n{text}");
     }
 }
 

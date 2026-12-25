@@ -95,8 +95,8 @@ public class CfgDump {
         single("view", config.getView(), out);
         single("symmetry", config.getSymmetry(), out);
         single("spec", config.getSpec(), out);
-        single("type", config.getType(), out);
-        single("type-constraint", config.getTypeConstraint(), out);
+        single("type", "", out);
+        single("type-constraint", "", out);
         single("check-deadlock", String.valueOf(config.getCheckDeadlock()), out);
     }
 

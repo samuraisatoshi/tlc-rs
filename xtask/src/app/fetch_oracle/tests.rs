@@ -44,7 +44,7 @@ fn a_new_directory_gets_all_three_artifacts_with_the_size_the_sha_and_the_heads(
     assert_eq!(report.steps.len(), 3, "{text}");
     assert_eq!(report.steps[0].state, StepState::Fetched);
     assert_eq!(report.steps[0].name, "jar");
-    assert!(text.contains("2274532 bytes"), "{text}");
+    assert!(text.contains("4515162 bytes"), "{text}");
     assert!(text.contains(PINNED_JAR_SHA256), "{text}");
     assert_eq!(report.steps[1].state, StepState::Fetched);
     assert!(text.contains(PIN), "{text}");
@@ -56,7 +56,7 @@ fn a_new_directory_gets_all_three_artifacts_with_the_size_the_sha_and_the_heads(
     let world = world.borrow();
     assert!(world
         .files
-        .contains_key(&PathBuf::from("/dest/tla2tools.jar")));
+        .contains_key(&PathBuf::from("/dest").join(JAR_FILE)));
     assert!(world
         .dirs
         .contains_key(&PathBuf::from("/dest/tlaplus-v1.7.4")));
@@ -132,7 +132,7 @@ fn a_download_with_another_hash_aborts_with_expected_and_obtained_and_keeps_the_
     let world = world.borrow();
     let (sha, _) = world
         .files
-        .get(&PathBuf::from("/dest/tla2tools.jar"))
+        .get(&PathBuf::from("/dest").join(JAR_FILE))
         .expect("o jar antigo continua lá");
     assert_eq!(sha, OTHER_SHA, "o jar que existia não foi tocado");
     assert!(
@@ -160,7 +160,7 @@ fn a_wrong_jar_in_place_is_replaced_only_after_the_download_matches_the_pin() {
     let world = world.borrow();
     let (sha, _) = world
         .files
-        .get(&PathBuf::from("/dest/tla2tools.jar"))
+        .get(&PathBuf::from("/dest").join(JAR_FILE))
         .expect("o jar foi trocado");
     assert_eq!(sha, PINNED_JAR_SHA256);
 }
@@ -176,7 +176,7 @@ fn a_failed_download_reports_the_process_error_and_leaves_the_old_jar_alone() {
     let world = world.borrow();
     let (sha, _) = world
         .files
-        .get(&PathBuf::from("/dest/tla2tools.jar"))
+        .get(&PathBuf::from("/dest").join(JAR_FILE))
         .expect("o jar antigo continua lá");
     assert_eq!(sha, OTHER_SHA);
     assert!(!world.calls().iter().any(|c| c.starts_with("rename")));

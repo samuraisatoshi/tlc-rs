@@ -344,10 +344,14 @@ impl Adapter<'_> {
             });
             return Err(ValueError::stop());
         }
-        let in_model = tool.is_in_model(succ_ref)? && tool.is_in_actions(current, succ_ref)?;
+        let succ_level = self.current.level.saturating_add(1);
+        let in_model =
+            tool.is_in_model_at(succ_ref, succ_level)? && tool.is_in_actions(current, succ_ref)?;
         let mut unseen = true;
         if in_model {
-            let fingerprint = tool.state_fingerprint(succ_ref.as_mut_arc())?;
+            let fingerprint = tla_eval::modules::with_checked_level(succ_level, || {
+                tool.state_fingerprint(succ_ref.as_mut_arc())
+            })?;
             let seen = self.shared.put(fingerprint);
             if self.collect_live {
                 self.live_successors
@@ -393,7 +397,7 @@ impl Adapter<'_> {
         for (idx, (action, name)) in self.invariants.iter().enumerate() {
             self.stage = EvalStage::Invariant(idx, pushed);
             let succ_state = self.last_succ.as_ref().expect("installed");
-            match tool.is_valid_in(action, succ_state) {
+            match tool.is_valid_in_at(action, succ_state, self.current.level.saturating_add(1)) {
                 Ok(true) => {}
                 Ok(false) => {
                     let succ_arc = Arc::clone(succ_state.as_mut_arc());

@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/FpCupChain.tla
 Parsing file <STDLIB>/Integers.tla
@@ -13,9 +13,9 @@ Semantic processing of module FpCupChain
 Starting... (<DATETIME>)
 Computing initial states...
 Error: Overflow when computing the number of elements in:
-SUBSET 1..36
+SUBSET (1..36)
 While working on the initial state:
-x = {1} \cup SUBSET SUBSET 1..36
+x = ({1}) \cup (SUBSET SUBSET (1..36))
 
 Error: TLC was unable to fingerprint.
 
@@ -26,7 +26,8 @@ Fingerprint Stack Trace:
 
 Reason:
 Overflow when computing the number of elements in:
-SUBSET 1..36
+SUBSET (1..36)
 1 states generated, 0 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 1.
 Finished in <DURATION> at (<DATETIME>)
 status exit:75

@@ -7,7 +7,7 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use tla_eval::lock::lock;
 
-use tla_eval::spec::{construct, ConstructError, SpecSource};
+use tla_eval::spec::{ConstructError, SpecSource};
 use tla_msg::sink;
 
 use tla_value::error::{java_class_of_panic, java_message, ErrorClass};
@@ -152,7 +152,11 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             text
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Outcome::Finished(report_missing_config(&request.cfg_display))
+            let code = sink::print_error(
+                tla_msg::ec::CFG_ERROR_READING_FILE,
+                &[request.cfg_display.clone(), "File not found.".to_string()],
+            );
+            return Outcome::Exited(exit_status(code));
         }
         Err(error) => panic!("não foi possível ler {}: {error}", request.cfg.display()),
     };
@@ -175,7 +179,9 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
     });
     // `RandomEnumerableValues.setSeed(seed)`.
     tla_eval::modules::set_random_seed(request.options.seed);
-    match catch_unwind(AssertUnwindSafe(|| construct(&source, fp64))) {
+    match catch_unwind(AssertUnwindSafe(|| {
+        tla_eval::spec::construct_with_ext(&source, fp64, request.options.ext.ext)
+    })) {
         Ok(Ok(tool)) => {
             tool.set_ext_mode(request.options.ext.ext);
             let deadlock = request.options.check_deadlock && lock(&tool.spec).config.check_deadlock;
@@ -202,7 +208,7 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                 // seguem o caminho do jar, medidos nos casos dirigidos.
                 if request.options.recover.is_some() {
                     return Outcome::Refused(
-                        "Error: tlc-rs does not support -dfid with -recover (TLC 2.19 accepts it)."
+                        "Error: tlc-rs does not support -dfid with -recover (TLC 1.8.0 accepts it)."
                             .to_string(),
                     );
                 }
@@ -369,19 +375,6 @@ fn absolute_dir(dir: &Path) -> PathBuf {
     }
 }
 
-/// O `ConfigFileException` do arquivo que não existe: o aviso de exceção inesperada com a mensagem
-/// do `ModelConfig`.
-fn report_missing_config(display: &str) -> i32 {
-    report::unexpected_exception(
-        "tlc2.tool.ConfigFileException",
-        Some(&format!(
-            "TLC encountered the following error when trying to read the configuration file {display}:\nFile not found."
-        )),
-    )
-}
-
-/// As linhas da saída padrão, sem o que o SANY e o início do TLC escrevem ao carregar a
-/// especificação.
 fn output_lines() -> Vec<String> {
     sink::take()
         .into_iter()
@@ -402,7 +395,12 @@ fn report_construction_failure(error: ConstructError) -> i32 {
         ConstructError::Value(error) => report::escaped(&error),
 
         ConstructError::Config(failure) => {
-            report::unexpected_exception(failure.kind.class_name(), Some(&failure.message))
+            if failure.kind.class_name() == "tlc2.tool.ConfigFileException" {
+                sink::println(&format!("Error: {}", failure.message));
+                tla_msg::ec::CFG_GENERAL
+            } else {
+                report::unexpected_exception(failure.kind.class_name(), Some(&failure.message))
+            }
         }
         ConstructError::Java { class, message } => {
             report::unexpected_exception(&class, Some(&message))

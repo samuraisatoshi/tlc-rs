@@ -197,7 +197,18 @@ impl LazySet for SetSubset {
             Value::Set(set).print(out, offset, swallow)
         } else {
             out.push_str("SUBSET ");
-            self.set.print(out, offset, swallow)
+            let parens = matches!(
+                self.set,
+                Value::Interval(_) | Value::Cup(_) | Value::Cap(_) | Value::Diff(_)
+            );
+            if parens {
+                out.push('(');
+            }
+            self.set.print(out, offset, swallow)?;
+            if parens {
+                out.push(')');
+            }
+            Ok(())
         }
     }
 

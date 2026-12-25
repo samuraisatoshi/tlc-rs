@@ -1,4 +1,4 @@
-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+TLC2 Version 2026.12.24.010009 (rev: 8650790)
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/StateTextInit.tla
 Parsing file <STDLIB>/Naturals.tla
@@ -7,6 +7,6 @@ Semantic processing of module StateTextInit
 Starting... (<DATETIME>)
 Computing initial states...
 Error: Overflow when computing the number of elements in:
-SUBSET 1..36
+SUBSET (1..36)
 Finished in <DURATION> at (<DATETIME>)
 status exit:255

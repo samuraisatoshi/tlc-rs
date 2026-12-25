@@ -134,7 +134,9 @@ impl<'t> ConcreteLateStates<'t> {
             let fp = behavior.node_fp(node);
             let current = Some((StateId::from_state(&state), fp, level));
             let mut random = RandomContext::worker_for(current);
-            let outcome = guarded(|| random.run(|| in_model_successors(self.tool, &state)));
+            let outcome = guarded(|| {
+                random.run(|| in_model_successors(self.tool, &state, level.saturating_add(1)))
+            });
             let successors = self.settle(outcome)?;
             self.generated.insert(node, successors);
         }
@@ -174,11 +176,12 @@ impl<'t> ConcreteLateStates<'t> {
         &mut self,
         state: &Arc<StateMut>,
         fp: u64,
+        succ_level: u32,
         random: &mut RandomContext,
     ) -> VResult<(Successors, PreparedLiveStep, usize)> {
         guarded(|| {
             random.run(|| {
-                let successors = in_model_successors(self.tool, state)?;
+                let successors = in_model_successors(self.tool, state, succ_level)?;
                 let mut with_stutter = successors.clone();
                 with_stutter.push((Arc::clone(state), fp));
                 let mut multiplier = 1;
@@ -213,15 +216,21 @@ impl<'t> ConcreteLateStates<'t> {
                 .take()
                 .unwrap_or_else(|| (RandomContext::worker_for(current), false));
             let start = random.clone();
-            let mut outcome = self.concrete_step(&state, fp, &mut random);
+            let succ_level = expanding
+                .as_ref()
+                .map_or(1, |(_, _, level)| level.saturating_add(1));
+            let mut outcome = self.concrete_step(&state, fp, succ_level, &mut random);
             if !primed && random.drew() {
                 random = start;
-                if let Some((expanding, _, _)) = expanding.as_ref() {
-                    let primed =
-                        guarded(|| random.run(|| in_model_successors(self.tool, expanding)));
+                if let Some((expanding, _, level)) = expanding.as_ref() {
+                    let primed = guarded(|| {
+                        random.run(|| {
+                            in_model_successors(self.tool, expanding, level.saturating_add(1))
+                        })
+                    });
                     self.settle(primed)?;
                 }
-                outcome = self.concrete_step(&state, fp, &mut random);
+                outcome = self.concrete_step(&state, fp, succ_level, &mut random);
             }
             let primed = primed || random.drew();
             self.random = Some((random, primed));
@@ -374,8 +383,11 @@ impl StateFunctor for FirstInitial<'_> {
             return Err(ValueError::eval(ec::TLC_FAILED_TO_RECOVER_INIT, &[]));
         }
         if self.found.is_none()
-            && self.tool.is_in_model(&State::Mut(Arc::clone(&state)))?
-            && self.tool.state_fingerprint(&state)? == self.fp
+            && self
+                .tool
+                .is_in_model_at(&State::Mut(Arc::clone(&state)), 1)?
+            && tla_eval::modules::with_checked_level(1, || self.tool.state_fingerprint(&state))?
+                == self.fp
         {
             self.found = Some(state);
         }
@@ -395,6 +407,7 @@ fn first_initial(tool: &ToolInner, fp: u64) -> VResult<Option<Arc<StateMut>>> {
 
 struct InModel<'a> {
     tool: &'a ToolInner,
+    succ_level: u32,
     successors: Successors,
 }
 
@@ -409,17 +422,26 @@ impl NextStateFunctor for InModel<'_> {
         if !self.tool.is_good_state(&next) {
             return Err(ValueError::eval(ec::TLC_FAILED_TO_RECOVER_NEXT, &[]));
         }
-        if self.tool.is_in_model(&next)? && self.tool.is_in_actions(current, &next)? {
-            let fp = self.tool.state_fingerprint(&successor)?;
+        if self.tool.is_in_model_at(&next, self.succ_level)?
+            && self.tool.is_in_actions(current, &next)?
+        {
+            let fp = tla_eval::modules::with_checked_level(self.succ_level, || {
+                self.tool.state_fingerprint(&successor)
+            })?;
             self.successors.push((successor, fp));
         }
         Ok(())
     }
 }
 
-fn in_model_successors(tool: &ToolInner, state: &Arc<StateMut>) -> VResult<Successors> {
+fn in_model_successors(
+    tool: &ToolInner,
+    state: &Arc<StateMut>,
+    succ_level: u32,
+) -> VResult<Successors> {
     let mut collect = InModel {
         tool,
+        succ_level,
         successors: Vec::new(),
     };
     tool.get_next_states(&mut collect, &State::Mut(Arc::clone(state)))?;

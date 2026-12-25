@@ -1,0 +1,404 @@
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+
+use tla_eval::state::{State, StateMut};
+use tla_eval::tool::ToolInner;
+use tla_value::error::{fail, VResult};
+use tla_value::{MVPerm, Value};
+
+use super::compact_check::check_compact_solution;
+use super::compact_graph::{CompactBehaviorGraph, CompactStep};
+use super::live_check::Counterexample;
+use super::solution::OrderOfSolution;
+use super::while_plus::{check_while_plus_graph, fair_reachable_fps, WhilePlusObligation};
+use crate::checker::liveness::{EvalPlan, EvalScratch};
+
+const MAX_LIFTED_STATES: usize = 2_000_000;
+
+#[derive(Debug, Clone)]
+pub(crate) struct SymGroup {
+    pub(crate) perms: Vec<MVPerm>,
+    pub(crate) mul: Vec<Vec<usize>>,
+    pub(crate) inv: Vec<usize>,
+}
+
+impl SymGroup {
+    pub(crate) fn from_perms(input: &[MVPerm]) -> SymGroup {
+        let mut perms = Vec::with_capacity(input.len() + 1);
+        perms.push(MVPerm::new());
+        for p in input {
+            if !p.is_identity() && !perms.contains(p) {
+                perms.push(p.clone());
+            }
+        }
+        let n = perms.len();
+        let mut mul = vec![vec![0usize; n]; n];
+        let mut inv = vec![0usize; n];
+        for a in 0..n {
+            for b in 0..n {
+                let composed = perms[a].compose(&perms[b]);
+                let idx = perms.iter().position(|p| p == &composed).unwrap_or(0);
+                mul[a][b] = idx;
+                if idx == 0 {
+                    inv[a] = b;
+                }
+            }
+        }
+        SymGroup { perms, mul, inv }
+    }
+
+    pub(crate) fn find_mapping(&self, src: &StateMut, dst: &StateMut) -> VResult<Option<usize>> {
+        for (idx, perm) in self.perms.iter().enumerate() {
+            let mapped = permute_state(src, perm)?;
+            if states_equal(&mapped, dst)? {
+                return Ok(Some(idx));
+            }
+        }
+        Ok(None)
+    }
+}
+
+pub(crate) fn permute_state(state: &StateMut, perm: &MVPerm) -> VResult<Arc<StateMut>> {
+    if perm.is_identity() {
+        return Ok(Arc::new(state.unshared_copy()));
+    }
+    let values = state.with_values(|slots| -> VResult<Vec<Value>> {
+        let mut out = Vec::with_capacity(slots.len());
+        for slot in slots {
+            match slot {
+                Some(v) => out.push(v.permute(perm)?),
+                None => out.push(Value::Null),
+            }
+        }
+        Ok(out)
+    })?;
+    Ok(Arc::new(StateMut::from_values(values)))
+}
+
+pub(crate) fn states_equal(a: &StateMut, b: &StateMut) -> VResult<bool> {
+    a.with_values(|sa| {
+        b.with_values(|sb| {
+            if sa.len() != sb.len() {
+                return Ok(false);
+            }
+            for (x, y) in sa.iter().zip(sb.iter()) {
+                match (x, y) {
+                    (None, None) => {}
+                    (Some(vx), Some(vy)) => {
+                        if !vx.equals(vy)? {
+                            return Ok(false);
+                        }
+                    }
+                    _ => return Ok(false),
+                }
+            }
+            Ok(true)
+        })
+    })
+}
+
+pub(crate) struct SymPreparedStep {
+    pub(crate) current: Arc<StateMut>,
+    pub(crate) current_fp: u64,
+    pub(crate) successors: Vec<(Arc<StateMut>, u64)>,
+}
+
+type RawStep = (usize, Arc<StateMut>, Vec<(Arc<StateMut>, u64)>);
+type Aqg = (Vec<Vec<(usize, usize)>>, Vec<(usize, usize)>);
+
+pub(crate) struct SymEmersonSistlaTrack {
+    group: SymGroup,
+    init_states: Vec<(Arc<StateMut>, u64)>,
+    seen_init_raw: HashSet<u64>,
+    orbit_by_fp: HashMap<u64, usize>,
+    orbit_reps: Vec<Arc<StateMut>>,
+    raw_steps: Vec<RawStep>,
+}
+
+struct LiftedGraphs {
+    main_graph: CompactBehaviorGraph,
+    mc_graph: Option<CompactBehaviorGraph>,
+    wp_graph: Option<CompactBehaviorGraph>,
+    concrete_by_fp: HashMap<u64, Arc<StateMut>>,
+}
+
+impl SymEmersonSistlaTrack {
+    pub(crate) fn new(perms: &[MVPerm]) -> Self {
+        Self {
+            group: SymGroup::from_perms(perms),
+            init_states: Vec::new(),
+            seen_init_raw: HashSet::new(),
+            orbit_by_fp: HashMap::new(),
+            orbit_reps: Vec::new(),
+            raw_steps: Vec::new(),
+        }
+    }
+
+    fn ensure_orbit(&mut self, sym_fp: u64, rep: &Arc<StateMut>) -> usize {
+        if let Some(&idx) = self.orbit_by_fp.get(&sym_fp) {
+            return idx;
+        }
+        let idx = self.orbit_reps.len();
+        self.orbit_by_fp.insert(sym_fp, idx);
+        self.orbit_reps.push(Arc::new(rep.unshared_copy()));
+        idx
+    }
+
+    pub(crate) fn add_init_state(
+        &mut self,
+        tool: &ToolInner,
+        state: &Arc<StateMut>,
+        sym_fp: u64,
+    ) -> VResult<()> {
+        self.ensure_orbit(sym_fp, state);
+        let raw_fp = tool.raw_state_fingerprint(state)?;
+        if self.seen_init_raw.insert(raw_fp) {
+            self.init_states
+                .push((Arc::new(state.unshared_copy()), sym_fp));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn record_step(&mut self, step: SymPreparedStep) {
+        let orbit_idx = self.ensure_orbit(step.current_fp, &step.current);
+        let copied_succs = step
+            .successors
+            .into_iter()
+            .map(|(s, fp)| (Arc::new(s.unshared_copy()), fp))
+            .collect();
+        self.raw_steps.push((
+            orbit_idx,
+            Arc::new(step.current.unshared_copy()),
+            copied_succs,
+        ));
+    }
+
+    fn build_aqg(&self) -> VResult<Aqg> {
+        let orbit_count = self.orbit_reps.len();
+        let mut edge_sets: Vec<BTreeSet<(usize, usize)>> = vec![BTreeSet::new(); orbit_count];
+        for (src_orbit, src_state, succs) in &self.raw_steps {
+            let src_rep = &self.orbit_reps[*src_orbit];
+            let Some(alpha) = self.group.find_mapping(src_rep, src_state)? else {
+                return fail(
+                    "Symmetry liveness could not match source state to orbit representative.",
+                );
+            };
+            let alpha_inv = self.group.inv[alpha];
+            for (succ_state, succ_fp) in succs {
+                let Some(&dst_orbit) = self.orbit_by_fp.get(succ_fp) else {
+                    continue;
+                };
+                let dst_rep = &self.orbit_reps[dst_orbit];
+                let Some(beta) = self.group.find_mapping(dst_rep, succ_state)? else {
+                    return fail("Symmetry liveness could not match successor state to orbit representative.");
+                };
+                let gamma = self.group.mul[beta][alpha_inv];
+                edge_sets[*src_orbit].insert((dst_orbit, gamma));
+            }
+        }
+        let edges = edge_sets
+            .into_iter()
+            .map(|s| s.into_iter().collect())
+            .collect();
+        let mut inits = Vec::with_capacity(self.init_states.len());
+        let mut seen_inits = BTreeSet::new();
+        for (init_state, init_fp) in &self.init_states {
+            let Some(&orbit_idx) = self.orbit_by_fp.get(init_fp) else {
+                continue;
+            };
+            let rep = &self.orbit_reps[orbit_idx];
+            let Some(g) = self.group.find_mapping(rep, init_state)? else {
+                return fail(
+                    "Symmetry liveness could not match initial state to orbit representative.",
+                );
+            };
+            if seen_inits.insert((orbit_idx, g)) {
+                inits.push((orbit_idx, g));
+            }
+        }
+        Ok((edges, inits))
+    }
+
+    fn lift_graphs(
+        &self,
+        tool: &ToolInner,
+        solutions: &[OrderOfSolution],
+        plan: &EvalPlan,
+        mc_bundle: Option<(&[OrderOfSolution], &EvalPlan)>,
+        wp_bundle: Option<(&OrderOfSolution, &EvalPlan)>,
+    ) -> VResult<LiftedGraphs> {
+        let (aqg_edges, aqg_inits) = self.build_aqg()?;
+        let mut main_graph = CompactBehaviorGraph::from_solutions(solutions, false);
+        let mut mc_graph = mc_bundle.map(|(s, _)| CompactBehaviorGraph::from_solutions(s, false));
+        let mut wp_graph = wp_bundle
+            .map(|(s, _)| CompactBehaviorGraph::from_solutions(std::slice::from_ref(s), false));
+
+        let main_plan = plan.unshared_copy_base();
+        let mut mc_plan = mc_bundle.map(|(_, p)| p.unshared_copy_base());
+        let mut wp_plan = wp_bundle.map(|(_, p)| p.unshared_copy_base());
+        let mut main_scratch = EvalScratch::default();
+        let mut mc_scratch = EvalScratch::default();
+        let mut wp_scratch = EvalScratch::default();
+        let (mut main_mult, mut mc_mult, mut wp_mult) = (1usize, 1usize, 1usize);
+
+        let mut concrete_by_fp: HashMap<u64, Arc<StateMut>> = HashMap::new();
+        let mut queue: VecDeque<(usize, usize, u64, Arc<StateMut>)> = VecDeque::new();
+        let mut visited: HashSet<u64> = HashSet::new();
+
+        for (orbit_idx, g_idx) in aqg_inits {
+            let state = permute_state(&self.orbit_reps[orbit_idx], &self.group.perms[g_idx])?;
+            let raw_fp = tool.raw_state_fingerprint(&state)?;
+            if visited.insert(raw_fp) {
+                let st_ref = State::Mut(Arc::clone(&state));
+                if !solutions.is_empty() {
+                    let bits = main_plan.eval_init_bits(tool, &st_ref)?;
+                    main_graph.add_init(raw_fp, &bits);
+                }
+                if let (Some(g), Some(p)) = (mc_graph.as_mut(), mc_plan.as_mut()) {
+                    let bits = p.eval_init_bits(tool, &st_ref)?;
+                    g.add_init(raw_fp, &bits);
+                }
+                if let (Some(g), Some(p)) = (wp_graph.as_mut(), wp_plan.as_mut()) {
+                    let bits = p.eval_init_bits(tool, &st_ref)?;
+                    g.add_init(raw_fp, &bits);
+                }
+                concrete_by_fp.insert(raw_fp, Arc::clone(&state));
+                queue.push_back((orbit_idx, g_idx, raw_fp, state));
+            }
+        }
+
+        while let Some((orbit_idx, g_idx, cur_fp, cur_state)) = queue.pop_front() {
+            if concrete_by_fp.len() > MAX_LIFTED_STATES {
+                return fail(format!(
+                    "Symmetry liveness lifted state space exceeded {MAX_LIFTED_STATES} states."
+                ));
+            }
+            let mut succs: Vec<(Arc<StateMut>, u64)> = Vec::new();
+            let mut seen_succ: HashSet<u64> = HashSet::new();
+            for &(dst_orbit, gamma) in &aqg_edges[orbit_idx] {
+                let g_next = self.group.mul[gamma][g_idx];
+                let dst_state =
+                    permute_state(&self.orbit_reps[dst_orbit], &self.group.perms[g_next])?;
+                let dst_fp = tool.raw_state_fingerprint(&dst_state)?;
+                if seen_succ.insert(dst_fp) {
+                    if visited.insert(dst_fp) {
+                        concrete_by_fp.insert(dst_fp, Arc::clone(&dst_state));
+                        queue.push_back((dst_orbit, g_next, dst_fp, Arc::clone(&dst_state)));
+                    }
+                    succs.push((dst_state, dst_fp));
+                }
+            }
+            if seen_succ.insert(cur_fp) {
+                succs.push((Arc::clone(&cur_state), cur_fp));
+            }
+            let cur_ref = State::Mut(cur_state);
+            if !solutions.is_empty() {
+                let step = main_plan.prepare_step(
+                    tool,
+                    &cur_ref,
+                    cur_fp,
+                    &succs,
+                    &mut main_mult,
+                    &mut main_scratch,
+                )?;
+                record_into(&mut main_graph, &step);
+            }
+            if let (Some(g), Some(p)) = (mc_graph.as_mut(), mc_plan.as_mut()) {
+                let step = p.prepare_step(
+                    tool,
+                    &cur_ref,
+                    cur_fp,
+                    &succs,
+                    &mut mc_mult,
+                    &mut mc_scratch,
+                )?;
+                record_into(g, &step);
+            }
+            if let (Some(g), Some(p)) = (wp_graph.as_mut(), wp_plan.as_mut()) {
+                let step = p.prepare_step(
+                    tool,
+                    &cur_ref,
+                    cur_fp,
+                    &succs,
+                    &mut wp_mult,
+                    &mut wp_scratch,
+                )?;
+                record_into(g, &step);
+            }
+        }
+        Ok(LiftedGraphs {
+            main_graph,
+            mc_graph,
+            wp_graph,
+            concrete_by_fp,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn check(
+        &self,
+        tool: &ToolInner,
+        solutions: &[OrderOfSolution],
+        plan: &EvalPlan,
+        mc_bundle: Option<(&[OrderOfSolution], &EvalPlan)>,
+        wp_bundle: Option<(&OrderOfSolution, &EvalPlan, &[WhilePlusObligation])>,
+    ) -> VResult<Option<Counterexample>> {
+        let wp_lift = wp_bundle.map(|(sol, p, _)| (sol, p));
+        let lifted = self.lift_graphs(tool, solutions, plan, mc_bundle, wp_lift)?;
+        if let (Some((_, _, obligations)), Some(wp_graph)) = (wp_bundle, &lifted.wp_graph) {
+            let fair_fps = mc_bundle
+                .zip(lifted.mc_graph.as_ref())
+                .map(|((mc_sols, _), mc_g)| fair_reachable_fps(mc_sols, mc_g));
+            let fair_mask = fair_fps.as_ref().map(|fps| {
+                (0..wp_graph.node_count())
+                    .map(|idx| fps.contains(&wp_graph.node_fp(idx)))
+                    .collect::<Vec<bool>>()
+            });
+            if let Some(mut cex) =
+                check_while_plus_graph(obligations, wp_graph, fair_mask.as_deref())
+            {
+                attach_concrete(&mut cex, &lifted.concrete_by_fp);
+                return Ok(Some(cex));
+            }
+        }
+        for (index, solution) in solutions.iter().enumerate() {
+            if let Some(mut cex) =
+                check_compact_solution(index, solution, &lifted.main_graph, true, None)
+            {
+                attach_concrete(&mut cex, &lifted.concrete_by_fp);
+                return Ok(Some(cex));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn record_into(
+    graph: &mut CompactBehaviorGraph,
+    step: &crate::checker::liveness::PreparedLiveStep,
+) {
+    graph.record_step(CompactStep {
+        current_fp: step.current_fp,
+        state_bits: &step.state_bits,
+        target_fps: &step.target_fps,
+        per_solution_actions: &step.per_solution_actions,
+        per_solution_consistent: &step.per_solution_consistent,
+        generation: &step.generation,
+        has_dup_fp: step.has_dup_fp,
+    });
+}
+
+fn attach_concrete(cex: &mut Counterexample, concrete_by_fp: &HashMap<u64, Arc<StateMut>>) {
+    let mut states = Vec::with_capacity(cex.path.len());
+    for fp in &cex.path {
+        let Some(state) = concrete_by_fp.get(fp) else {
+            return;
+        };
+        states.push(Arc::clone(state));
+    }
+    cex.concrete_states = Some(states);
+}
+
+#[cfg(test)]
+#[path = "sym_emerson_sistla_tests.rs"]
+mod tests;

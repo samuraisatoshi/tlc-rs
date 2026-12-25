@@ -11,7 +11,7 @@ use tla_sema::graph::Nid;
 
 use crate::context::Context;
 
-static SHOW_PARAMS: AtomicBool = AtomicBool::new(false);
+static SHOW_PARAMS: AtomicBool = AtomicBool::new(true);
 
 pub fn set_show_params(on: bool) {
     SHOW_PARAMS.store(on, Ordering::Relaxed);

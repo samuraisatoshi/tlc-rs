@@ -287,6 +287,12 @@ impl Checker {
         if thrown::is_stop(&error) {
             // `InvariantViolatedException` ou o embrulho de uma exceção de `addElement`.
             if let Some(Cause::Unexpected(inner)) = cause {
+                if thrown::is_eval_or_runtime(&inner) {
+                    if let Err(second) = self.do_next_failed(current, &inner) {
+                        panic!("trace replay failed: {}", second.message);
+                    }
+                    return false;
+                }
                 self.unexpected_failure(current, &inner, true);
             }
             return false;
@@ -359,12 +365,15 @@ impl NextAdapter<'_> {
                 .do_next_set_err_incomplete(&entry, successor, action)?;
             return Err(ValueError::stop());
         }
-        let in_model =
-            tool.is_in_model(&succ_state)? && tool.is_in_actions(current, &succ_state)?;
+        let succ_level = entry.level.saturating_add(1);
+        let in_model = tool.is_in_model_at(&succ_state, succ_level)?
+            && tool.is_in_actions(current, &succ_state)?;
         let mut unseen = true;
         let mut location = None;
         if in_model {
-            let fingerprint = tool.state_fingerprint(successor)?;
+            let fingerprint = tla_eval::modules::with_checked_level(succ_level, || {
+                tool.state_fingerprint(successor)
+            })?;
             let seen = self.checker.fps.put(fingerprint);
             if let Some(writer) = self.checker.dump.as_mut() {
                 let current_fp = self.checker.trace.record(entry.loc).fingerprint;
@@ -440,7 +449,9 @@ impl NextAdapter<'_> {
         let tool = Arc::clone(&self.checker.tool);
         let invariants = Arc::clone(&self.checker.invariants);
         for (action, name) in invariants.iter() {
-            match catch_throwable(|| tool.is_valid_in(action, succ_state)) {
+            match catch_throwable(|| {
+                tool.is_valid_in_at(action, succ_state, current.level.saturating_add(1))
+            }) {
                 Ok(true) => {}
                 Ok(false) => {
                     if self.checker.continuation {

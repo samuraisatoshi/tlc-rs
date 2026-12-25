@@ -4,7 +4,6 @@ use std::process::Command;
 
 const SPEC: &str = "LivenessSymmetryOrder";
 const RUNS: usize = 8;
-const FIRST: &str = "Error: Temporal properties were violated.";
 const TOTALS: &str = " distinct states found, ";
 
 struct Folder {
@@ -51,11 +50,16 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/cli-fixtures")
 }
 
+fn is_first(line: &str) -> bool {
+    line.starts_with("Error: Temporal propert")
+        && (line.ends_with("was violated.") || line.ends_with("were violated."))
+}
+
 fn verdict(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()
-        .position(|line| *line == FIRST)
+        .position(|line| is_first(line))
         .expect("the run reports a temporal violation");
     let end = lines[start..]
         .iter()

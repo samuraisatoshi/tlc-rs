@@ -20,27 +20,68 @@ use crate::tool::ToolInner;
 use crate::vars;
 
 impl ToolInner {
-    /// `TLCStateMut.fingerPrint()`: com simetria o estado vale o menor, na ordem dos valores, entre
-    /// ele e suas imagens pelas permutações; com visão se imprime o valor da visão.
+    pub fn raw_state_fingerprint(&self, state: &Arc<StateMut>) -> VResult<u64> {
+        state.with_values(|slots| tla_value::state_fingerprint_opt(&self.fp64, slots))
+    }
+
+    pub fn symmetry_perms(&self) -> Option<Vec<MVPerm>> {
+        if let Some(frozen) = self.frozen() {
+            return frozen.perms.clone();
+        }
+        lock(&self.spec).perms.clone()
+    }
+
     pub fn state_fingerprint(&self, state: &Arc<StateMut>) -> VResult<u64> {
         if let Some(frozen) = self.frozen() {
-            return self.state_fingerprint_with(state, frozen.perms.as_deref(), frozen.view);
+            return self.state_fingerprint_with(
+                state,
+                frozen.perms.as_deref(),
+                frozen.ordinal_sym.as_ref(),
+                frozen.view,
+            );
         }
-        let (perms, view) = {
+        let (perms, ordinal_sym, view) = {
             let spec = lock(&self.spec);
-            (spec.perms.clone(), spec.view)
+            (spec.perms.clone(), spec.ordinal_sym.clone(), spec.view)
         };
-        self.state_fingerprint_with(state, perms.as_deref(), view)
+        self.state_fingerprint_with(state, perms.as_deref(), ordinal_sym.as_ref(), view)
     }
 
     fn state_fingerprint_with(
         &self,
         state: &Arc<StateMut>,
         perms: Option<&[MVPerm]>,
+        ordinal_sym: Option<&tla_value::OrdinalSymmetry>,
         view: Option<Nid>,
     ) -> VResult<u64> {
-        // Sem simetria e sem `VIEW` — o caso comum — a impressão digital é a dos valores na ordem
-        // das variáveis; montar o `Vec<Value>` intermediário só custava alocação e cópias.
+        if let Some(ord) = ordinal_sym {
+            if !ord.is_trivial() {
+                let canon = state.with_values(|slots| ord.canonicalize_slots(slots))?;
+                return match view {
+                    None => {
+                        let mut fp = self.fp64.new_fp();
+                        for value in &canon {
+                            fp = value.fingerprint(&self.fp64, fp)?;
+                        }
+                        Ok(fp)
+                    }
+                    Some(view) => {
+                        let target = Arc::new(StateMut::from_values(canon));
+                        let empty = self.empty_state();
+                        let val = crate::callstack::untracked(|| {
+                            self.eval(
+                                view,
+                                &Context::empty(),
+                                &State::Mut(target),
+                                Some(&empty),
+                                eval_control::CLEAR,
+                            )
+                        })?;
+                        val.fingerprint(&self.fp64, self.fp64.new_fp())
+                    }
+                };
+            }
+        }
         if perms.is_none() && view.is_none() {
             return state.with_values(|slots| tla_value::state_fingerprint_opt(&self.fp64, slots));
         }
@@ -251,6 +292,13 @@ impl ToolInner {
                 })?;
                 return value.ppr();
             }
+        } else if let Some(alias) = self
+            .frozen()
+            .and_then(|frozen| frozen.alias)
+            .or_else(|| lock(&self.spec).alias)
+        {
+            let value = self.eval_state_expr(alias, state)?;
+            return format_alias_value(&value);
         }
         let names = vars::var_names();
         let mut out = String::new();
@@ -288,6 +336,18 @@ impl ToolInner {
         if use_view {
             return self.state_text_using(state, true);
         }
+        if let Some(alias) = self
+            .frozen()
+            .and_then(|frozen| frozen.alias)
+            .or_else(|| lock(&self.spec).alias)
+        {
+            let cur = self.eval_state_expr(alias, state)?;
+            let prev = self.eval_state_expr(alias, last)?;
+            if let (Value::Record(cur_rcd), Value::Record(prev_rcd)) = (&cur, &prev) {
+                return format_alias_record_diff(cur_rcd, prev_rcd);
+            }
+            return format_alias_value(&cur);
+        }
         let names = vars::var_names();
         let one = names.len() == 1;
         let mut out = String::new();
@@ -318,4 +378,63 @@ fn tok_text(tok: tla_intern::Tok) -> String {
     tla_intern::text_of(tok)
         .map(|text| text.to_string())
         .unwrap_or_default()
+}
+
+impl ToolInner {
+    fn eval_state_expr(&self, expr: Nid, state: &Arc<StateMut>) -> VResult<Value> {
+        let empty = self.empty_state();
+        crate::callstack::untracked(|| {
+            self.eval(
+                expr,
+                &Context::empty(),
+                &State::Mut(Arc::clone(state)),
+                Some(&empty),
+                eval_control::CLEAR,
+            )
+        })
+    }
+}
+
+fn format_alias_value(value: &Value) -> VResult<String> {
+    let Value::Record(rcd) = value else {
+        return value.ppr();
+    };
+    let names = rcd.names_vec();
+    let values = tla_value::spin::lock(&rcd.values).clone();
+    let mut out = String::new();
+    let one = names.len() == 1;
+    for (name, val) in names.iter().zip(values.iter()) {
+        out.push_str(if one { "" } else { "/\\ " });
+        out.push_str(&tok_text(*name));
+        out.push_str(" = ");
+        out.push_str(&val.ppr()?);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+fn format_alias_record_diff(
+    cur: &tla_value::record::Record,
+    prev: &tla_value::record::Record,
+) -> VResult<String> {
+    let names = cur.names_vec();
+    let values = tla_value::spin::lock(&cur.values).clone();
+    let prev_names = prev.names_vec();
+    let prev_values = tla_value::spin::lock(&prev.values).clone();
+    let mut out = String::new();
+    let one = names.len() == 1;
+    for (name, val) in names.iter().zip(values.iter()) {
+        let changed = match prev_names.iter().position(|n| n == name) {
+            Some(idx) => !val.equals(&prev_values[idx])?,
+            None => true,
+        };
+        if changed {
+            out.push_str(if one { "" } else { "/\\ " });
+            out.push_str(&tok_text(*name));
+            out.push_str(" = ");
+            out.push_str(&val.ppr()?);
+            out.push('\n');
+        }
+    }
+    Ok(out)
 }

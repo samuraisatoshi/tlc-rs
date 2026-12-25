@@ -38,6 +38,7 @@ pub enum Expect {
     /// Um pedido `--help-llm` com uma palavra que não cabe (card 027): o jar recusa a opção, e o
     /// binário tem de sair com código 1, nada no padrão e um erro limpo no erro padrão.
     HelpRefused,
+    Verdict,
 }
 
 impl Expect {
@@ -47,6 +48,7 @@ impl Expect {
             "refuse" => Some(Expect::Refuse),
             "agent-help" => Some(Expect::AgentHelp),
             "help-refused" => Some(Expect::HelpRefused),
+            "verdict" => Some(Expect::Verdict),
             _ => None,
         }
     }
@@ -98,7 +100,7 @@ pub fn parse_cases(text: &str) -> Result<Vec<UsageCase>> {
         }
         let expect = Expect::parse(label).ok_or_else(|| {
             XtaskError::Corpus(format!(
-                "caso {id}: a expectativa precisa ser same, refuse, agent-help ou help-refused, e veio {label:?}"
+                "caso {id}: a expectativa precisa ser same, refuse, agent-help, help-refused ou verdict, e veio {label:?}"
             ))
         })?;
         let files: Vec<String> = files
@@ -295,6 +297,21 @@ pub fn check_cases(
                 None => check.refused.push(case.id.clone()),
                 Some(problem) => check.refusal_violations.push((case.id.clone(), problem)),
             },
+            Expect::Verdict => {
+                let text = canonical_text_masked(
+                    &raw.status,
+                    &String::from_utf8_lossy(&raw.stdout),
+                    &String::from_utf8_lossy(&raw.stderr),
+                    &dir.display().to_string(),
+                );
+                let expected = ground.expected_texts.get(&case.id).ok_or_else(|| {
+                    XtaskError::Corpus(format!("o caso {} não tem gabarito em expected/", case.id))
+                })?;
+                match verdict_problem(expected, &text) {
+                    None => check.equal.push(case.id.clone()),
+                    Some(problem) => check.different.push((case.id.clone(), problem)),
+                }
+            }
             Expect::Same => {
                 let text = canonical_text_masked(
                     &raw.status,
@@ -323,6 +340,59 @@ pub fn check_cases(
         }
     }
     Ok(check)
+}
+
+fn verdict_problem(expected: &str, actual: &str) -> Option<String> {
+    fn exit_of(text: &str) -> &str {
+        text.lines()
+            .rev()
+            .find(|line| line.starts_with("status exit:"))
+            .unwrap_or("")
+    }
+    fn line_ending_with<'a>(text: &'a str, needle: &str) -> Option<&'a str> {
+        text.lines().rev().find(|line| line.contains(needle))
+    }
+    let verdict_of = |text: &str| {
+        if text.contains("Model checking completed. No error has been found.") {
+            "success"
+        } else if text.contains("Error: Parsing or semantic analysis failed.") {
+            "parse-failed"
+        } else if text.contains("Error: Invariant ") && text.contains(" is violated") {
+            "invariant"
+        } else if text.contains("Error: Deadlock reached.") {
+            "deadlock"
+        } else if text.contains("Error: Temporal propert") {
+            "liveness"
+        } else if text.contains("Error: ") {
+            "eval-error"
+        } else {
+            "other"
+        }
+    };
+    let exp_exit = exit_of(expected);
+    let act_exit = exit_of(actual);
+    if exp_exit != act_exit {
+        return Some(format!("status esperado {exp_exit:?}, obtido {act_exit:?}"));
+    }
+    let exp_verdict = verdict_of(expected);
+    let act_verdict = verdict_of(actual);
+    if exp_verdict != act_verdict {
+        return Some(format!(
+            "veredito esperado {exp_verdict:?}, obtido {act_verdict:?}"
+        ));
+    }
+    for marker in [
+        " states left on queue.",
+        "The depth of the complete state graph search is ",
+    ] {
+        if let Some(exp_line) = line_ending_with(expected, marker) {
+            let act_line = line_ending_with(actual, marker).unwrap_or("");
+            if exp_line != act_line {
+                return Some(format!("resumo esperado {exp_line:?}, obtido {act_line:?}"));
+            }
+        }
+    }
+    None
 }
 
 /// O que há de errado nos arquivos gerados do caso: a primeira linha que difere do gabarito.

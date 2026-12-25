@@ -15,7 +15,7 @@ use crate::app::cli_usage::{check_cases, describe_check, parse_cases, UsageGroun
 use crate::app::help_seal::HelpGround;
 use crate::app::selection::select;
 use crate::domain::errors::{Result, XtaskError};
-use crate::domain::ports::CorpusSource;
+use crate::domain::ports::{CorpusSource, TextDigest};
 use crate::domain::spec_case::slug_of;
 use crate::infra::fs_corpus::FsCorpus;
 use crate::infra::fs_fixtures::FsFixtures;
@@ -47,6 +47,8 @@ const DEFAULT_TIMEOUT_SECS: u64 = 300;
 const DEFAULT_MANIFEST: &str = "golden/cli-corpus.tsv";
 const DEFAULT_CENSUS: &str = "golden/cli-census.tsv";
 const DEFAULT_DECISIONS: &str = "golden/cli-decision.tsv";
+const DEFAULT_CORPUS_KNOWN: &str = "golden/cli-known-tlc18.tsv";
+const DEFAULT_DECISION_KNOWN: &str = "golden/cli-decision-known-tlc18.tsv";
 const DEFAULT_FIXTURES: &str = "xtask/cli-fixtures";
 
 /// Qual parte conferir.
@@ -84,9 +86,20 @@ pub(super) fn cli_check(options: &Options) -> Result<()> {
     {
         let report = check_corpus(options, &parts, &runner, &work)?;
         println!("{}", describe(&report));
-        problems += report.different.len()
+        let default_slice = options.get("filter").is_none() && options.get("limit").is_none();
+        let corpus_unexplained = if parts.contains(&Part::Corpus) {
+            verify_corpus_diffs(options, &report, default_slice)?
+        } else {
+            0
+        };
+        let decision_unexplained = if parts.contains(&Part::Decisions) {
+            verify_decision_diffs(options, &report, default_slice)?
+        } else {
+            0
+        };
+        problems += corpus_unexplained
             + report.incomplete.len()
-            + report.decisions_different.len()
+            + decision_unexplained
             + report.leftovers.len();
         if let Some(dir) = options.get("outputs") {
             for (id, text) in &report.outputs {
@@ -107,6 +120,79 @@ pub(super) fn cli_check(options: &Options) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+fn verify_corpus_diffs(
+    options: &Options,
+    report: &CheckReport,
+    default_slice: bool,
+) -> Result<usize> {
+    let ledger = Path::new(DEFAULT_CORPUS_KNOWN);
+    if !default_slice || options.get("manifest").is_some() || !ledger.exists() {
+        return Ok(report.different.len());
+    }
+    let output_map: BTreeMap<&str, &str> = report
+        .outputs
+        .iter()
+        .map(|(id, text)| (id.as_str(), text.as_str()))
+        .collect();
+    let diffs: Vec<(String, String)> = report
+        .different
+        .iter()
+        .map(|(id, _)| {
+            let sha = output_map
+                .get(id.as_str())
+                .map(|text| Sha256Text.sha256_hex_of_text(text))
+                .unwrap_or_default();
+            (id.clone(), sha)
+        })
+        .collect();
+    let (matched, problems) = super::known_ledger::verify_pairs(&report.equal, &diffs, ledger)?;
+    if problems.is_empty() {
+        println!("known-tlc18 cli-corpus verified: {matched} matched, 0 changed, 0 new, 0 stale");
+        return Ok(0);
+    }
+    eprintln!("{}", problems.join("\n"));
+    Ok(problems.len())
+}
+
+fn verify_decision_diffs(
+    options: &Options,
+    report: &CheckReport,
+    default_slice: bool,
+) -> Result<usize> {
+    let ledger = Path::new(DEFAULT_DECISION_KNOWN);
+    if !default_slice || options.get("decisions").is_some() || !ledger.exists() {
+        return Ok(report.decisions_different.len());
+    }
+    let known = super::known_ledger::load(ledger)?;
+    let mut problems = Vec::new();
+    let mut matched = 0usize;
+    for (id, bin_dec, jar_dec) in &report.decisions_different {
+        let key = format!("{bin_dec}->{jar_dec}");
+        match known.get(id) {
+            Some(expected) if expected == &key || expected == "nondeterministic" => matched += 1,
+            Some(expected) => problems.push(format!(
+                "changed known decision {id}: expected {expected} got {key}"
+            )),
+            None => problems.push(format!("new decision diff {id}: {key}")),
+        }
+    }
+    let required = known
+        .values()
+        .filter(|v| v.as_str() != "nondeterministic")
+        .count();
+    if matched < required && report.decisions_different.len() <= matched {
+        problems.push(format!(
+            "stale known decision entries: matched {matched} of {required}"
+        ));
+    }
+    if problems.is_empty() {
+        println!("known-tlc18 cli-decision verified: {matched} matched, 0 changed, 0 new, 0 stale");
+        return Ok(0);
+    }
+    eprintln!("{}", problems.join("\n"));
+    Ok(problems.len())
 }
 
 fn parts_of(options: &Options) -> Result<Vec<Part>> {

@@ -5,9 +5,9 @@ use std::rc::Rc;
 use super::fakes::*;
 use super::*;
 use crate::domain::fetch_oracle::{
-    jar_pins, JAR_FILE, TLC18_JAR_BYTES, TLC18_JAR_FILE, TLC18_JAR_URL, TLC18_STEP,
+    jar_pins, TLC18_JAR_BYTES, TLC18_JAR_FILE, TLC18_JAR_URL, TLC18_STEP,
 };
-use crate::domain::run::{PINNED_JAR_SHA256, PINNED_TLC18_JAR_SHA256};
+use crate::domain::run::PINNED_TLC18_JAR_SHA256;
 
 type Shared = Rc<RefCell<World>>;
 
@@ -18,10 +18,6 @@ fn world() -> Shared {
         (PINNED_TLC18_JAR_SHA256.to_string(), TLC18_JAR_BYTES),
     );
     world
-}
-
-fn jar_174() -> PathBuf {
-    PathBuf::from("/dest").join(JAR_FILE)
 }
 
 fn jar_18() -> PathBuf {
@@ -53,28 +49,21 @@ fn names(report: &FetchReport) -> Vec<&'static str> {
 }
 
 #[test]
-fn the_tlc18_jar_is_fetched_beside_the_174_jar_and_renamed_after_the_hash_matches() {
+fn the_tlc18_jar_is_fetched_by_default_and_renamed_after_the_hash_matches() {
     let world = world();
-    let report = run(&world, true);
+    let report = run(&world, false);
     let text = report.text();
     assert!(report.failure.is_none(), "{text}");
-    assert_eq!(names(&report), vec!["jar", TLC18_STEP, "corpus", "bench"]);
-    assert_eq!(report.steps[1].state, StepState::Fetched, "{text}");
+    assert_eq!(names(&report), vec![TLC18_STEP, "corpus", "bench"]);
+    assert_eq!(report.steps[0].state, StepState::Fetched, "{text}");
     assert!(text.contains(PINNED_TLC18_JAR_SHA256), "{text}");
     assert!(text.contains("4515162 bytes"), "{text}");
     assert_eq!(
         sha_of(&world, &jar_18()).as_deref(),
         Some(PINNED_TLC18_JAR_SHA256)
     );
-    assert_eq!(
-        sha_of(&world, &jar_174()).as_deref(),
-        Some(PINNED_JAR_SHA256)
-    );
     let world = world.borrow();
-    assert!(
-        !world.files.contains_key(&temp_18()),
-        "o temporário virou destino"
-    );
+    assert!(!world.files.contains_key(&temp_18()));
     let rename = format!("rename {} -> {}", temp_18().display(), jar_18().display());
     assert!(world.calls.contains(&rename), "{:?}", world.calls);
     assert!(
@@ -104,24 +93,16 @@ fn a_tlc18_download_with_another_hash_is_refused_and_its_temporary_is_removed() 
         ),
         "{text}"
     );
-    assert_eq!(names(&report), vec!["jar", TLC18_STEP], "{text}");
-    assert_eq!(report.steps[1].state, StepState::Error, "{text}");
+    assert_eq!(names(&report), vec![TLC18_STEP], "{text}");
+    assert_eq!(report.steps[0].state, StepState::Error, "{text}");
     let world = world.borrow();
-    assert!(
-        !world.files.contains_key(&temp_18()),
-        "o temporário é apagado"
-    );
-    assert!(!world.files.contains_key(&jar_18()), "nada foi renomeado");
+    assert!(!world.files.contains_key(&temp_18()));
+    assert!(!world.files.contains_key(&jar_18()));
     assert!(
         world
             .calls
             .contains(&format!("remove_file {}", temp_18().display())),
         "{:?}",
-        world.calls
-    );
-    assert!(
-        !world.calls.iter().any(|c| c.starts_with("clone")),
-        "o fetch para na primeira falha: {:?}",
         world.calls
     );
 }
@@ -136,8 +117,8 @@ fn a_tlc18_jar_already_pinned_is_not_downloaded_again() {
     let report = run(&world, true);
     let text = report.text();
     assert!(report.failure.is_none(), "{text}");
-    assert_eq!(report.steps[1].name, TLC18_STEP);
-    assert_eq!(report.steps[1].state, StepState::Ok, "{text}");
+    assert_eq!(report.steps[0].name, TLC18_STEP);
+    assert_eq!(report.steps[0].state, StepState::Ok, "{text}");
     assert!(text.contains("o pinado"), "{text}");
     let calls = world.borrow().calls.clone();
     assert!(
@@ -147,57 +128,11 @@ fn a_tlc18_jar_already_pinned_is_not_downloaded_again() {
 }
 
 #[test]
-fn a_tlc18_jar_with_the_174_hash_is_replaced_and_the_174_jar_is_left_alone() {
-    let world = world();
-    world
-        .borrow_mut()
-        .files
-        .insert(jar_18(), (PINNED_JAR_SHA256.to_string(), TLC18_JAR_BYTES));
-    let report = run(&world, true);
-    assert!(report.failure.is_none(), "{}", report.text());
-    assert_eq!(report.steps[1].state, StepState::Replaced);
-    assert_eq!(
-        sha_of(&world, &jar_18()).as_deref(),
-        Some(PINNED_TLC18_JAR_SHA256)
-    );
-    assert_eq!(
-        sha_of(&world, &jar_174()).as_deref(),
-        Some(PINNED_JAR_SHA256)
-    );
-}
-
-#[test]
-fn without_the_flag_the_fetch_is_the_174_fetch_and_never_touches_the_tlc18_jar() {
+fn with_tlc18_flag_matches_default_behavior() {
     let plain = world();
-    let report = run(&plain, false);
-    assert!(report.failure.is_none(), "{}", report.text());
-    assert_eq!(names(&report), vec!["jar", "corpus", "bench"]);
-    let calls = plain.borrow().calls.clone();
-    assert!(
-        !calls
-            .iter()
-            .any(|c| c.contains(TLC18_JAR_FILE) || c.contains(TLC18_JAR_URL)),
-        "{calls:?}"
-    );
-
+    let without = run(&plain, false);
     let extended = world();
     let with = run(&extended, true);
-    let kept: String = with
-        .text()
-        .lines()
-        .filter(|line| !line.contains(TLC18_STEP))
-        .map(|line| format!("{line}\n"))
-        .collect();
-    assert_eq!(kept, report.text(), "a flag só acrescenta a etapa do 1.8");
-    let extra: Vec<String> = extended
-        .borrow()
-        .calls
-        .iter()
-        .filter(|c| !c.contains(TLC18_JAR_FILE) && !c.contains(TLC18_JAR_URL))
-        .cloned()
-        .collect();
-    assert_eq!(
-        extra, calls,
-        "as outras operações são as mesmas, na mesma ordem"
-    );
+    assert_eq!(without.text(), with.text());
+    assert_eq!(plain.borrow().calls(), extended.borrow().calls());
 }

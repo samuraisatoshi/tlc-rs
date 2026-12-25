@@ -22,23 +22,24 @@ fn distinct_states_from_output() -> u64 {
         .expect("numeric distinct count")
 }
 
-fn run_repro(pool: usize) -> (Outcome, u64) {
+fn run_repro(pool: usize, bound: u32) -> (Outcome, u64) {
     let id = SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "tlcrs-barrier-141-{}-{id}-{pool}",
+        "tlcrs-barrier-141-{}-{id}-{pool}-{bound}",
         std::process::id()
     ));
     std::fs::create_dir_all(&dir).expect("mkdir");
-    let tla = dir.join("Repro141L2.tla");
-    let cfg = dir.join("Repro141L2.cfg");
+    let tla = dir.join("Repro141.tla");
+    let cfg = dir.join("Repro141.cfg");
     std::fs::write(
         &tla,
-        "\
----- MODULE Repro141L2 ----
+        format!(
+            "\
+---- MODULE Repro141 ----
 EXTENDS Naturals, TLC
 VARIABLE pc, x
 
-Init == pc \\in {\"slow\", \"fast\"} /\\ x = 0
+Init == pc \\in {{\"slow\", \"fast\"}} /\\ x = 0
 
 Slow ==
   /\\ pc = \"slow\"
@@ -63,9 +64,10 @@ Fan ==
   /\\ pc' = \"tail\"
 
 Next == Slow \\/ Fast \\/ Mid \\/ Fan
-LevelConstraint == TLCGet(\"level\") <= 2
+LevelConstraint == TLCGet(\"level\") <= {bound}
 ====
-",
+"
+        ),
     )
     .expect("write tla");
     std::fs::write(
@@ -76,7 +78,7 @@ LevelConstraint == TLCGet(\"level\") <= 2
     let outcome = process(&ProcessRequest {
         tla,
         cfg,
-        cfg_display: "Repro141L2.cfg".to_string(),
+        cfg_display: "Repro141.cfg".to_string(),
         standard_modules: None,
         options: ProcessOptions {
             pool,
@@ -91,12 +93,21 @@ LevelConstraint == TLCGet(\"level\") <= 2
 
 #[test]
 fn parallel_level_barrier_preserves_exact_states_for_tlc_get_level() {
-    let (seq_outcome, seq_distinct) = run_repro(1);
+    let (seq_outcome, seq_distinct) = run_repro(1, 3);
     assert_eq!(seq_outcome, Outcome::Finished(0));
     assert_eq!(seq_distinct, 54);
     for iter in 0..5 {
-        let (par_outcome, par_distinct) = run_repro(4);
+        let (par_outcome, par_distinct) = run_repro(4, 3);
         assert_eq!(par_outcome, Outcome::Finished(0), "iter {iter}");
         assert_eq!(par_distinct, 54, "iter {iter}");
+    }
+}
+
+#[test]
+fn level_bound_two_matches_tlc_four_distinct_states() {
+    for pool in [1, 4] {
+        let (outcome, distinct) = run_repro(pool, 2);
+        assert_eq!(outcome, Outcome::Finished(0));
+        assert_eq!(distinct, 4);
     }
 }

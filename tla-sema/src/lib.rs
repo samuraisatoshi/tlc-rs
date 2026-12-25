@@ -5,6 +5,8 @@
 pub mod accessors;
 pub mod analysis;
 pub mod ast;
+pub mod audit;
+mod audit_walk;
 pub mod context;
 pub mod errors;
 pub mod export;

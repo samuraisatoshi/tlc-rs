@@ -16,7 +16,7 @@ fn llm_stdout_mode_emits_compact_5w2h_for_valid_and_violated_models() {
         "{out}"
     );
     assert!(out.contains("\nHOW_MUCH\tgen="), "{out}");
-    assert!(!out.contains("TLC2 Version 2.19"), "{out}");
+    assert!(!out.contains("TLC2 Version 2026.12.24.010009"), "{out}");
 
     let viol = world.run(&[
         "--tlcrs-llm",
@@ -60,7 +60,7 @@ fn sideband_llm_file_and_html_report_preserve_standard_tlc_stdout() {
         "Violation.tla",
     ]);
     assert_eq!(code(&output), 12);
-    assert!(text(&output).contains("TLC2 Version 2.19"));
+    assert!(text(&output).contains("TLC2 Version 2026.12.24.010009"));
     let tsv = fs::read_to_string(&llm_file).unwrap();
     assert!(tsv.contains("WHAT\tINVARIANT_VIOLATED\texit=12\tproof=no\t"));
     let html = fs::read_to_string(&html_file).unwrap();

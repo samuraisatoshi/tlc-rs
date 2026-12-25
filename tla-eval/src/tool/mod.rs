@@ -3,6 +3,9 @@
 //! Derivado de `tlc2/tool/impl/Tool.java, Spec.java e FastTool.java` do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
+mod action_comp;
+#[cfg(test)]
+mod action_comp_tests;
 mod action_dispatch;
 mod action_ir;
 mod action_ir_compile;
@@ -36,6 +39,7 @@ mod eval_logic;
 mod eval_sets;
 mod eval_sso;
 mod init;
+mod init_bind;
 pub mod ir_stats;
 mod layout_learn;
 mod let_guards;
@@ -138,10 +142,10 @@ pub struct SpecData {
     pub assumption_is_axiom: Vec<bool>,
     /// As ações em que o Next se divide (`Tool.actions`).
     pub actions: Vec<Action>,
-    /// As permutações da simetria, se há (`getSymmetryPerms`).
     pub perms: Option<Vec<MVPerm>>,
-    /// A visão (`VIEW`), se há.
+    pub ordinal_sym: Option<tla_value::OrdinalSymmetry>,
     pub view: Option<Nid>,
+    pub alias: Option<Nid>,
     pub root_module: Option<Nid>,
     /// Todos os módulos da tabela de módulos externos, na ordem em que a análise os terminou.
     pub module_nodes: Vec<Nid>,

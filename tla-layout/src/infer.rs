@@ -64,9 +64,14 @@ fn scalar_set(set: &Value) -> Result<FiniteType, LayoutError> {
             Ok(FiniteType::bool())
         }
         Some(Value::Int(_)) if elems.iter().all(|e| matches!(e, Value::Int(_))) => {
-            let numbers = ints(&elems);
-            let low = numbers.iter().copied().min().unwrap_or(0);
-            let high = numbers.iter().copied().max().unwrap_or(0);
+            let mut numbers = ints(&elems);
+            numbers.sort_unstable();
+            numbers.dedup();
+            if crate::compact_domain::should_compact_sorted_ints(&numbers) {
+                return crate::compact_domain::compact_int_type(&numbers);
+            }
+            let low = numbers.first().copied().unwrap_or(0);
+            let high = numbers.last().copied().unwrap_or(0);
             Ok(FiniteType::int(low, high))
         }
         Some(_) if elems.iter().all(|e| key_of(e).is_some()) => {

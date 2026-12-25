@@ -10,10 +10,13 @@ use super::search_summary::SearchSummary;
 /// (liveness), a propriedade de estado inicial e a propriedade de ação; só o primeiro depende da
 /// checagem de liveness.
 const EXIT_PROPERTY_VIOLATED: i32 = 13;
-/// A primeira linha da mensagem do TLC quando a propriedade violada é temporal.
-const TEMPORAL_VIOLATION_MESSAGE: &str = "Temporal properties were violated.";
-/// Código de saída do TLC para falha de avaliação na checagem de liveness.
 const EXIT_LIVENESS_EVALUATION_FAILED: i32 = 77;
+
+fn is_temporal_violation_message(line: &str) -> bool {
+    line == "Temporal properties were violated."
+        || (line.starts_with("Temporal property ") && line.ends_with(" was violated."))
+        || (line.starts_with("Temporal properties ") && line.ends_with(" were violated."))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exclusion {
@@ -121,8 +124,12 @@ pub fn classify(id: &str, attempts: &[Attempt]) -> Result<CheckClass> {
     }
     match first.status.exit_code() {
         Some(EXIT_PROPERTY_VIOLATED)
-            if first.summary.message.first().map(String::as_str)
-                == Some(TEMPORAL_VIOLATION_MESSAGE) =>
+            if first
+                .summary
+                .message
+                .first()
+                .map(String::as_str)
+                .is_some_and(is_temporal_violation_message) =>
         {
             return Ok(CheckClass::Excluded(Exclusion::LivenessViolation))
         }
@@ -182,6 +189,12 @@ mod tests {
         let temporal = format!("Error: Temporal properties were violated.\n\n{OK}");
         let class =
             classify("A", &[attempt(13, &temporal), attempt(13, &temporal)]).expect("classe");
+        assert_eq!(class.label(), "excluded:liveness-violation");
+        let named = format!("Error: Temporal property Prop was violated.\n\n{OK}");
+        let class = classify("A", &[attempt(13, &named), attempt(13, &named)]).expect("classe");
+        assert_eq!(class.label(), "excluded:liveness-violation");
+        let plural = format!("Error: Temporal properties P1 and P2 were violated.\n\n{OK}");
+        let class = classify("A", &[attempt(13, &plural), attempt(13, &plural)]).expect("classe");
         assert_eq!(class.label(), "excluded:liveness-violation");
         let initial = format!("Error: Property P is violated by the initial state:\nx = 1\n\n{OK}");
         let class = classify("A", &[attempt(13, &initial), attempt(13, &initial)]).expect("classe");

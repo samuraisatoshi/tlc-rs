@@ -429,7 +429,7 @@ impl ToolInner {
                                 && !lazy.is_uncachable()
                                 && !eval_control::is_enabled(control)
                             {
-                                if let Some(cached) = lazy.cached() {
+                                if let Some(cached) = lazy.cached_for(Some(s0), s1, control) {
                                     if !matches!(cached, Value::Ext(_)) {
                                         return Ok(Some(cached));
                                     }

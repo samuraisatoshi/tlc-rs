@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const VERSION_LINE: &str = "TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)";
+const VERSION_LINE: &str = "TLC2 Version 2026.12.24.010009 (rev: 8650790)";
 const SUCCESS: &str = "Model checking completed. No error has been found.";
 
 /// Uma pasta nova com as fixtures `.tla` e `.cfg`, e as linhas de comando rodando nela.
@@ -265,7 +265,7 @@ fn the_simulator_checks_temporal_properties() {
     assert_eq!(code_of(&output), 13, "{}", stderr_of(&output));
     let text = stdout_of(&output);
     assert!(
-        text.contains("Error: Temporal properties were violated."),
+        text.contains("Error: Temporal property Eventually was violated."),
         "{text}"
     );
     assert!(text.contains("Back to state 1:"), "{text}");
@@ -283,7 +283,11 @@ fn the_simulator_checks_temporal_properties() {
     assert_eq!(code_of(&continued), 13, "{}", stderr_of(&continued));
     assert_eq!(
         stdout_of(&continued)
-            .matches("Error: Temporal properties were violated.")
+            .lines()
+            .filter(|line| {
+                line.starts_with("Error: Temporal propert")
+                    && (line.ends_with("was violated.") || line.ends_with("were violated."))
+            })
             .count(),
         1
     );
@@ -551,13 +555,9 @@ fn a_topic_before_the_help_flag_selects_the_topic_even_where_the_jar_reads_a_val
 fn a_missing_config_and_a_missing_spec_end_like_in_the_jar() {
     let folder = Folder::new("missing");
     let output = folder.run(&["-config", "Nope.cfg", "Ok.tla"]);
-    assert_eq!(code_of(&output), 255);
+    assert_eq!(code_of(&output), 151);
     let text = stdout_of(&output);
-    assert!(
-        text.contains("The exception was a tlc2.tool.ConfigFileException"),
-        "{text}"
-    );
-    assert!(text.contains(": TLC encountered the following error when trying to read the configuration file Nope.cfg:\nFile not found."), "{text}");
+    assert!(text.contains("Error: TLC encountered the following error when trying to read the configuration file Nope.cfg:\nFile not found."), "{text}");
     // A spec que falta usa uma pasta nova: o metadir da falha anterior fica (sem cleanup) e o nome
     // do diretório leva o segundo.
     let folder = Folder::new("missing-spec");

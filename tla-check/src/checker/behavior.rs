@@ -107,12 +107,30 @@ impl Checker {
         found: crate::liveness::Counterexample,
         elapsed_ms: u64,
     ) -> VResult<()> {
-        self.print_liveness_counterexample(
-            &found.path,
-            found.cycle_start,
-            found.stuttering,
-            found.cycle_position,
-        )?;
+        if let Some(concrete) = &found.concrete_states {
+            print_concrete_liveness_trace(
+                &self.tool,
+                self.use_view,
+                concrete,
+                found.stuttering,
+                found.cycle_position,
+            )?;
+        } else {
+            let warn_stuttering = found.stuttering
+                && self
+                    .liveness
+                    .as_ref()
+                    .is_some_and(super::Liveness::should_warn_stuttering);
+            self.print_liveness_counterexample(
+                &found.path,
+                found.cycle_start,
+                found.stuttering,
+                found.cycle_position,
+            )?;
+            if warn_stuttering {
+                warn_if_no_fairness_stuttering(&self.tool);
+            }
+        }
 
         report::checking_temporal_props_end(elapsed_ms);
         super::telemetry_reg::record_temporal_property_violation(&self.tool);
@@ -157,7 +175,7 @@ impl Checker {
             }
             Err(error) => {
                 self.error_code = report::general_failure(&error);
-                self.print_summary(true);
+                self.print_summary(false);
                 return Some(self.error_code);
             }
         }
@@ -273,39 +291,94 @@ pub(crate) fn print_liveness_trace(
     cycle_position: usize,
 ) -> VResult<()> {
     let _random_worker = RandomWorkerGuard::enter();
-    sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
-    sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
     tla_eval::modules::reset_random();
     tla_eval::modules::set_current_state(None);
     let split = cycle_position.clamp(1, path.len().max(1)).min(path.len());
-    let mut prefix: Vec<Replayed> = Vec::with_capacity(split);
+    let mut all_steps: Vec<Replayed> = Vec::with_capacity(path.len());
     for (index, fingerprint) in path[..split].iter().enumerate() {
-        let step = match prefix.last() {
+        let step = match all_steps.last() {
             None => replay::initial_by_fingerprint(tool, *fingerprint)?
                 .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_INIT))?,
             Some(previous) => next_or_fail(tool, *fingerprint, &previous.state, index as u32)?,
         };
-        prefix.push(step);
+        all_steps.push(step);
     }
-    for (index, step) in prefix.iter().enumerate() {
-        show_liveness_state(tool, use_view, index as u64 + 1, &step.info, &step.state)?;
-    }
-    let mut shown = prefix.len() as u64;
-    let mut previous = prefix.pop();
+    let mut shown = all_steps.len() as u64;
     for fingerprint in &path[split..] {
-        let Some(last) = previous.as_ref() else {
+        let Some(last) = all_steps.last() else {
             break;
         };
         let step = next_or_fail(tool, *fingerprint, &last.state, shown as u32)?;
         shown += 1;
-        show_liveness_state(tool, use_view, shown, &step.info, &step.state)?;
-        previous = Some(step);
+        all_steps.push(step);
+    }
+    let state_arcs: Vec<Arc<StateMut>> = all_steps.iter().map(|s| Arc::clone(&s.state)).collect();
+    let cycle_idx = if stuttering {
+        state_arcs.len().saturating_sub(1)
+    } else {
+        cycle_position
+            .saturating_sub(1)
+            .min(state_arcs.len().saturating_sub(1))
+    };
+    let violated =
+        crate::liveness::lasso_eval::find_violated_properties(tool, &state_arcs, cycle_idx);
+    sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &violated);
+    sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
+    for (index, step) in all_steps.iter().enumerate() {
+        show_liveness_state(tool, use_view, index as u64 + 1, &step.info, &step.state)?;
     }
     if stuttering {
         report::stuttering(split as u64 + 1);
-    } else if let Some(last) = previous {
+    } else if let Some(last) = all_steps.last() {
         let step = next_or_fail(tool, cycle_start, &last.state, shown as u32)?;
         report::back_to_state(cycle_position as u64, &step.info);
+    }
+    Ok(())
+}
+
+fn print_concrete_liveness_trace(
+    tool: &tla_eval::tool::Tool,
+    use_view: bool,
+    states: &[Arc<StateMut>],
+    stuttering: bool,
+    cycle_position: usize,
+) -> VResult<()> {
+    let _random_worker = RandomWorkerGuard::enter();
+    let cycle_idx = if stuttering {
+        states.len().saturating_sub(1)
+    } else {
+        cycle_position
+            .saturating_sub(1)
+            .min(states.len().saturating_sub(1))
+    };
+    let violated = crate::liveness::lasso_eval::find_violated_properties(tool, states, cycle_idx);
+    sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &violated);
+    sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
+    tla_eval::modules::reset_random();
+    tla_eval::modules::set_current_state(None);
+    if states.is_empty() {
+        return Ok(());
+    }
+    let split = cycle_position.clamp(1, states.len());
+    let first = &states[0];
+    let first_info = replay::initial_by_fingerprint(tool, tool.state_fingerprint(first)?)?
+        .map_or_else(|| INITIAL_INFO.to_string(), |s| s.info);
+    show_liveness_state(tool, use_view, 1, &first_info, first)?;
+    for idx in 1..states.len() {
+        let prev = &states[idx - 1];
+        let curr = &states[idx];
+        let step = replay::next_equal_to(tool, curr, prev, idx as u32)?
+            .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT))?;
+        show_liveness_state(tool, use_view, idx as u64 + 1, &step.info, &step.state)?;
+    }
+    if stuttering {
+        report::stuttering(split as u64 + 1);
+    } else {
+        let last = states.last().expect("non-empty trace");
+        let target = &states[split - 1];
+        let step = replay::next_equal_to(tool, target, last, states.len() as u32)?
+            .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT))?;
+        report::back_to_state(split as u64, &step.info);
     }
     Ok(())
 }
@@ -322,6 +395,29 @@ fn next_or_fail(
 
 fn not_recovered(code: i32) -> tla_value::error::ValueError {
     tla_value::error::ValueError::eval(code, &[])
+}
+
+fn warn_if_no_fairness_stuttering(tool: &tla_eval::tool::Tool) {
+    let spec = tla_eval::lock::lock(&tool.spec);
+    let spec_name = spec.config.spec.clone();
+    let has_temporals = !spec.temporals.is_empty();
+    drop(spec);
+    if has_temporals {
+        return;
+    }
+    if spec_name.is_empty() {
+        sink::print_warning(tla_msg::tlc18::TLC_CONFIG_NO_SPEC_BUT_LIVE_PROPERTY, &[]);
+        return;
+    }
+    if let Some(tla_eval::obj::Obj::Node(def)) = tool.defn(tla_intern::intern(&spec_name)) {
+        if tool.sema.is_op_def(def) {
+            let loc = tool.node_text(def);
+            sink::print_warning(
+                tla_msg::tlc18::TLC_CONFIG_NO_FAIRNESS_BUT_LIVE_PROPERTY,
+                &[spec_name, loc],
+            );
+        }
+    }
 }
 
 fn show_liveness_state(

@@ -26,6 +26,18 @@ pub struct OrderOfSolution {
 }
 
 impl OrderOfSolution {
+    pub(crate) fn from_bins(check_state: Vec<LiveExpr>, check_action: Vec<LiveExpr>) -> Self {
+        let state_bin = check_state.clone();
+        Self {
+            tableau: None,
+            promises: Vec::new(),
+            pems: Vec::new(),
+            check_state,
+            check_action,
+            state_bin,
+        }
+    }
+
     pub fn has_tableau(&self) -> bool {
         self.tableau.is_some()
     }
@@ -53,6 +65,22 @@ impl OrderOfSolution {
     /// O bin de estado do comportamento: os índices dos PEMs continuam válidos no começo.
     pub fn state_bin(&self) -> &[LiveExpr] {
         &self.state_bin
+    }
+
+    pub fn has_empty_pem_and_box_free_promises(&self) -> bool {
+        !self.promises.iter().any(contains_box)
+            && self.pems.iter().all(PossibleErrorModel::is_empty)
+    }
+}
+
+fn contains_box(expr: &LiveExpr) -> bool {
+    match expr {
+        LiveExpr::All(_) => true,
+        LiveExpr::Neg(inner) | LiveExpr::Even(inner) | LiveExpr::NextExpr(inner) => {
+            contains_box(inner)
+        }
+        LiveExpr::Conj(items) | LiveExpr::Disj(items) => items.iter().any(contains_box),
+        _ => false,
     }
 }
 

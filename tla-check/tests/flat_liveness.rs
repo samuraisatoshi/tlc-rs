@@ -215,7 +215,7 @@ Prop == []<>(x = 0)
             assert!(
                 flat.lines
                     .iter()
-                    .any(|line| line.contains("Temporal properties were violated")),
+                    .any(|line| line.contains("Temporal property Prop was violated")),
                 "{name} pool={pool}: {:?}",
                 flat.lines
             );
@@ -406,10 +406,10 @@ Prop == []<>(x = 0)
             let flat = run_spec(name, tla, cfg, EngineKind::Flat, pool, None);
             assert_eq!(flat.outcome, expected, "{name} pool={pool}");
             assert!(
-                !flat
-                    .lines
-                    .iter()
-                    .any(|line| line.contains("Temporal properties were violated")),
+                !flat.lines.iter().any(|line| {
+                    line.contains("Temporal property") && line.contains("was violated")
+                        || line.contains("Temporal properties were violated")
+                }),
                 "{name} pool={pool}: {:?}",
                 flat.lines
             );

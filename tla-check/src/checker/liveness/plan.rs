@@ -24,6 +24,8 @@ pub(crate) struct EvalPlan {
     pub(super) action_atoms: Vec<ActionAtom>,
     pub(super) solutions: Vec<SolutionPlan>,
     pub(super) mc_plan: Option<Box<EvalPlan>>,
+    pub(super) wp_plan: Option<Box<EvalPlan>>,
+    pub(super) track_sym_es: bool,
 }
 
 impl EvalPlan {
@@ -34,6 +36,8 @@ impl EvalPlan {
             action_atoms: Vec::new(),
             solutions: Vec::with_capacity(solutions.len()),
             mc_plan: None,
+            wp_plan: None,
+            track_sym_es: false,
         };
         for solution in solutions {
             let state_bin = solution
@@ -58,6 +62,10 @@ impl EvalPlan {
 
     pub(super) fn attach_machine_closure(&mut self, plan: EvalPlan) {
         self.mc_plan = Some(Box::new(plan));
+    }
+
+    pub(super) fn attach_while_plus(&mut self, plan: EvalPlan) {
+        self.wp_plan = Some(Box::new(plan));
     }
 
     fn intern_state_atom(
@@ -215,7 +223,7 @@ impl EvalPlan {
         TableauPlan { leaf_ids, nodes }
     }
 
-    pub(super) fn eval_init_bits(
+    pub(crate) fn eval_init_bits(
         &self,
         tool: &ToolInner,
         state: &State,

@@ -28,7 +28,7 @@ DoInitFunctor/DoInitFunctorInvariant	compare
 DoInitFunctor/DoInitFunctorInvariantContinue	compare	
 DoInitFunctor/DoInitFunctorMinimalErrorStack	compare	
 DoInitFunctor/DoInitFunctorProperty	compare	
-EWD840/MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+EWD840/MC	excluded:timeout	o jar passou do prazo ou foi morto por sinal
 EWD840/MC06	compare	
 Empty	compare	
 EmptyOrderOfSolutions	excluded:liveness-evaluation-failure	o veredito do jar é falha de avaliação na liveness (card 009)
@@ -84,7 +84,7 @@ UserModuleOverride	excluded:user-java-override	o jar carregou uma classe Java do
 UserModuleOverrideAnnotation	compare	
 UserModuleOverrideBase	compare	
 ViewMap	compare	
-VoteProof/MC	excluded:liveness-violation	o veredito do jar é propriedade temporal violada (card 009)
+VoteProof/MC	compare	
 checkpoint/InfiniteStateSpace	excluded:timeout	o jar passou do prazo ou foi morto por sinal
 coverage/A	compare	
 coverage/B	compare	

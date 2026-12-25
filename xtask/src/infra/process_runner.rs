@@ -97,6 +97,7 @@ fn tlc_arguments(
             args.push(flag.into());
             args.push(value.into());
         }
+        args.push("-noGenerateSpecTE".into());
         if let Some(mode) = &settings.lncheck {
             args.push("-lncheck".into());
             args.push(mode.into());
@@ -375,6 +376,7 @@ mod tests {
             "0",
             "-seed",
             "1",
+            "-noGenerateSpecTE",
             "-metadir",
             "/meta/dir",
             "-config",

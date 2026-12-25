@@ -87,7 +87,10 @@ pub(super) fn emit() {
         let Some(table) = cell.as_mut() else {
             return;
         };
-        sink::println(&format!("The coverage statistics at {}", clock::now()));
+        sink::println(&format!(
+            "The coverage statistics at {} (see https://explain.tlapl.us/module-coverage-statistics for how to interpret the following statistics).",
+            clock::now()
+        ));
         for root in &mut table.roots {
             let location = root.spec.label.clone();
             match root.spec.relation {

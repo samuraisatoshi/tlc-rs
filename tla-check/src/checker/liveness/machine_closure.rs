@@ -51,6 +51,14 @@ impl MachineClosureTrack {
         self.plan.unshared_copy()
     }
 
+    pub(super) fn solutions(&self) -> &[OrderOfSolution] {
+        &self.solutions
+    }
+
+    pub(super) fn plan(&self) -> &EvalPlan {
+        &self.plan
+    }
+
     pub(super) fn add_init_state(
         &mut self,
         tool: &ToolInner,
@@ -82,5 +90,9 @@ impl MachineClosureTrack {
 
     pub(super) fn check(&self) -> MachineClosureResult {
         check_machine_closure(&self.solutions, &self.graph)
+    }
+
+    pub(super) fn fair_reachable_fps(&self) -> std::collections::HashSet<u64> {
+        crate::liveness::while_plus::fair_reachable_fps(&self.solutions, &self.graph)
     }
 }

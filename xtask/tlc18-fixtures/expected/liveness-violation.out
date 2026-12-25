@@ -1,10 +1,9 @@
 TLC2 Version <VERSION>
 Running breadth-first search Model-Checking with fp <FP> and seed <SEED> with 1 worker on <CORES> cores with <HEAP>MB heap and <OFFHEAP>MB offheap memory [pid: <PID>] (<ENV>).
 Parsing file <SPECDIR>/LiveViolation.tla
-Parsing file <STDLIB>/Naturals.tla (jar:file:<JAR>!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <STDLIB>/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module LiveViolation
-Linting of module LiveViolation
 Starting... (<DATETIME>)
 Implied-temporal checking--satisfiability problem has 1 branches.
 Computing initial states...

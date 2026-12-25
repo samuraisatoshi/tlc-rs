@@ -48,7 +48,7 @@ import tlc2.tool.EvalControl;
 import tlc2.tool.EvalException;
 import tlc2.util.FP64;
 import tlc2.value.Values;
-import tlc2.value.impl.Applicable;
+import tlc2.value.impl.FunctionValue;
 import tlc2.value.impl.BoolValue;
 import tlc2.value.impl.Enumerable;
 import tlc2.value.impl.Reducible;
@@ -372,19 +372,19 @@ public class ValueDump {
                 return define(v(t[1]).takeExcept(exs));
             }
             case "apply" -> {
-                return define(((Applicable) v(t[1])).apply(v(t[2]), EvalControl.Clear));
+                return define(((FunctionValue) v(t[1])).apply(v(t[2]), EvalControl.Clear));
             }
             case "applyargs" -> {
-                return define(((Applicable) v(t[1])).apply(values(t, 2), EvalControl.Clear));
+                return define(((FunctionValue) v(t[1])).apply(values(t, 2), EvalControl.Clear));
             }
             case "select" -> {
-                return define(((Applicable) v(t[1])).select(v(t[2])));
+                return define(((FunctionValue) v(t[1])).select(v(t[2])));
             }
             case "selectpath" -> {
                 return define(v(t[1]).select(values(t, 2)));
             }
             case "domain" -> {
-                return define(((Applicable) v(t[1])).getDomain());
+                return define(((FunctionValue) v(t[1])).getDomain());
             }
             case "rcup" -> {
                 return define(((Reducible) v(t[1])).cup(v(t[2])));

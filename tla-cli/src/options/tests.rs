@@ -150,9 +150,9 @@ const CHECKPOINT_NOT_INT: &str =
     "Error: An integer for checkpoint interval is required. But encountered abc";
 
 #[test]
-fn generate_spec_te_turns_on_the_tool_protocol_like_the_jar() {
+fn generate_spec_te_does_not_turn_on_the_tool_protocol_like_tlc18() {
     let generated = run("-generateSpecTE nomonolith -config /w/Ok.cfg Ok.tla");
-    assert!(generated.generate_spec_te && generated.tool);
+    assert!(generated.generate_spec_te && !generated.tool);
     assert_eq!(generated.main_file, "Ok");
     assert!(!run("-tool Ok.tla").generate_spec_te);
     assert!(!run("Ok.tla").generate_spec_te);

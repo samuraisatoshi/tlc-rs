@@ -2,27 +2,24 @@
 //! cada um e como o `fetch-oracle` relata cada etapa. Sem E/S: a aplicação mede pelas portas.
 
 use super::errors::{Result, XtaskError};
-use super::run::{PINNED_JAR_SHA256, PINNED_TLC18_JAR_SHA256};
+use super::run::PINNED_TLC18_JAR_SHA256;
 
-/// O asset do jar na release oficial, o mesmo que o ASB usa.
 pub const JAR_URL: &str =
-    "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar";
-/// O repositório do corpus; a tag abaixo é a que aponta para o commit pinado.
+    "https://github.com/samuraisatoshi/tlc-rs/releases/download/oracle-tlc18-8650790/tla2tools-1.8.0-8650790.jar";
 pub const CORPUS_URL: &str = "https://github.com/tlaplus/tlaplus";
 pub const CORPUS_TAG: &str = "v1.7.4";
-/// O commit de `CORPUS_TAG`, conferido com `git ls-remote` e com o HEAD do `.refs` desta máquina.
 pub const PINNED_CORPUS_COMMIT: &str = "5a47802b5c391f59ecdd44117981f4ff8c0656ba";
-/// O que o corpus precisa de verdade: o resto do repositório só engorda o clone (205 MiB → 51 MiB).
 pub const CORPUS_SPARSE_PATH: &str = "tlatools/org.lamport.tlatools";
-/// O nome do jar dentro do destino, o mesmo que o `doctor` procura.
-pub const JAR_FILE: &str = "tla2tools.jar";
+pub const JAR_FILE: &str = "tla2tools-1.8.0.jar";
+#[cfg(test)]
 pub const TLC18_TAG: &str = "v1.8.0";
-pub const TLC18_JAR_URL: &str =
-    "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar";
-pub const TLC18_JAR_FILE: &str = "tla2tools-1.8.0.jar";
+pub const TLC18_JAR_URL: &str = JAR_URL;
+pub const TLC18_JAR_FILE: &str = JAR_FILE;
+#[cfg(test)]
 pub const TLC18_JAR_BYTES: u64 = 4_515_162;
+#[cfg(test)]
 pub const TLC18_GIT_REV: &str = "865079098ff49444e6e0b814adf9f88699db9d61";
-pub const TLC18_STEP: &str = "jar-1.8";
+pub const TLC18_STEP: &str = "jar";
 /// A pasta do corpus dentro do destino, a mesma que `oracle-run` usa como padrão.
 pub const CORPUS_DIR: &str = "tlaplus-v1.7.4";
 /// O segundo corpus: as specs reais de `tlaplus/Examples`, que a `bench-check` mede.
@@ -40,13 +37,6 @@ pub struct JarPin {
     pub sha256: &'static str,
 }
 
-pub const TLC174_JAR: JarPin = JarPin {
-    step: "jar",
-    url: JAR_URL,
-    file: JAR_FILE,
-    sha256: PINNED_JAR_SHA256,
-};
-
 pub const TLC18_JAR: JarPin = JarPin {
     step: TLC18_STEP,
     url: TLC18_JAR_URL,
@@ -54,17 +44,13 @@ pub const TLC18_JAR: JarPin = JarPin {
     sha256: PINNED_TLC18_JAR_SHA256,
 };
 
-const ONLY_TLC174: &[JarPin] = &[TLC174_JAR];
-const WITH_TLC18: &[JarPin] = &[TLC174_JAR, TLC18_JAR];
+const PRIMARY_TLC18: &[JarPin] = &[TLC18_JAR];
 
-pub fn jar_pins(with_tlc18: bool) -> &'static [JarPin] {
-    if with_tlc18 {
-        WITH_TLC18
-    } else {
-        ONLY_TLC174
-    }
+pub fn jar_pins(_with_tlc18: bool) -> &'static [JarPin] {
+    PRIMARY_TLC18
 }
 
+#[cfg(test)]
 pub fn tlc18_provenance() -> String {
     format!(
         "TLC {} rev {TLC18_GIT_REV}, {TLC18_JAR_BYTES} bytes",
@@ -182,6 +168,7 @@ pub fn human_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::run::PINNED_JAR_SHA256;
 
     const OTHER: &str = "0000000000000000000000000000000000000000";
 
@@ -196,28 +183,28 @@ mod tests {
         assert!(JAR_URL.starts_with("https://"));
         assert!(CORPUS_URL.starts_with("https://"));
         assert!(BENCH_CORPUS_URL.starts_with("https://"));
-        assert!(JAR_URL.ends_with(JAR_FILE), "{JAR_URL}");
-        assert!(JAR_URL.contains(CORPUS_TAG), "{JAR_URL}");
+        assert!(JAR_URL.ends_with(".jar"), "{JAR_URL}");
+        assert!(JAR_URL.contains("oracle-tlc18-8650790"), "{JAR_URL}");
         assert!(CORPUS_SPARSE_PATH.starts_with("tlatools/"));
         assert_eq!(CORPUS_DIR, format!("tlaplus-{CORPUS_TAG}"));
     }
 
     #[test]
-    fn the_tlc18_pin_sits_beside_the_174_pin_and_does_not_collide_with_it() {
+    fn the_tlc18_pin_is_the_single_primary_oracle_jar() {
         assert!(TLC18_JAR_URL.starts_with("https://"), "{TLC18_JAR_URL}");
-        assert!(TLC18_JAR_URL.contains(TLC18_TAG), "{TLC18_JAR_URL}");
-        assert!(TLC18_JAR_URL.ends_with(JAR_FILE), "{TLC18_JAR_URL}");
-        assert_ne!(TLC18_JAR_FILE, JAR_FILE);
-        assert_ne!(TLC18_JAR.sha256, TLC174_JAR.sha256);
-        assert_ne!(TLC18_JAR.step, TLC174_JAR.step);
+        assert!(
+            TLC18_JAR_URL.contains("oracle-tlc18-8650790"),
+            "{TLC18_JAR_URL}"
+        );
+        assert!(TLC18_JAR_URL.ends_with(".jar"), "{TLC18_JAR_URL}");
+        assert_eq!(TLC18_JAR_FILE, JAR_FILE);
+        assert_eq!(TLC18_JAR.sha256, PINNED_JAR_SHA256);
+        assert_eq!(TLC18_JAR.step, "jar");
         assert_eq!(TLC18_JAR.sha256.len(), 64);
         assert!(TLC18_JAR.sha256.chars().all(|c| c.is_ascii_hexdigit()));
         assert_eq!(TLC18_GIT_REV.len(), 40);
         assert!(TLC18_GIT_REV.chars().all(|c| c.is_ascii_hexdigit()));
         assert_eq!(TLC18_JAR_BYTES, 4_515_162);
-        assert_eq!(TLC174_JAR.step, "jar");
-        assert_eq!(TLC174_JAR.url, JAR_URL);
-        assert_eq!(TLC174_JAR.file, JAR_FILE);
         let provenance = tlc18_provenance();
         assert!(
             provenance.starts_with("TLC 1.8.0 rev 86507909"),
@@ -227,9 +214,9 @@ mod tests {
     }
 
     #[test]
-    fn without_the_switch_only_the_174_jar_is_selected() {
-        assert_eq!(jar_pins(false), &[TLC174_JAR]);
-        assert_eq!(jar_pins(true), &[TLC174_JAR, TLC18_JAR]);
+    fn both_switch_values_select_the_frozen_tlc18_jar() {
+        assert_eq!(jar_pins(false), &[TLC18_JAR]);
+        assert_eq!(jar_pins(true), &[TLC18_JAR]);
     }
 
     #[test]

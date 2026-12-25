@@ -21,4 +21,4 @@ Paste the executed commands and results:
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
 - [ ] `cargo test --workspace`
 - [ ] `5 / 5` PlusCal rulers (`pcal-port`, `pcal-labels`, `pcal-ast-raw`, `pcal-gen`, `pcal-crc`)
-- [ ] Oracle parity (`eval-check` / `check-check` / `cli-check` against `tla2tools.jar v1.7.4`, when applicable)
+- [ ] Oracle parity (`eval-check` / `check-check` / `cli-check` / `tlc18-check` against frozen `tla2tools-1.8.0.jar`, when applicable)

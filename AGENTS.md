@@ -25,10 +25,12 @@
 1. Do not modify files or branches outside the active workspace repository.
 2. Preserve `100%` classic CLI behavior (`tlc-rs [options] <Spec>`).
 3. Keep the core workspace and the `tlc-rs` artifact at zero external crates (`0` dependencies).
-4. Allow external crates only in the separate `jit/` workspace and the `tlc-rs-jit` artifact.
-5. List every `jit/` crate with an exact version in `jit/deny.toml`.
-6. Require owner approval in a Pull Request for each new crate or version change in `jit/deny.toml`.
-7. Do not make any core crate depend on a `jit/` crate.
+4. Allow mature external crates only in isolated workspaces (`jit/`, `ontology/`, `ext/`).
+5. Prefer pure-Rust crates with permissive licenses (`MIT`/`Apache-2.0`) and zero `build.rs` C toolchains.
+6. Isolate each external crate behind hexagonal ports and adapters without leaking external types into core crates.
+7. List every isolated-workspace crate with an exact version in that workspace's `deny.toml`.
+8. Require owner approval in a Pull Request for each new crate or version change in any `deny.toml`.
+9. Do not make any core crate depend on an isolated workspace crate.
 
 ## 4. Architecture and Design Patterns
 
@@ -74,3 +76,10 @@
 7. Audit `gh issue list --state open` before proposing any Release Candidate cut.
 8. Do not propose a Release Candidate while any `P0` issue, oracle regression, or Spock failure remains open.
 9. Verify `tlc-rs` and `tlc-rs-jit` parity against `TLC 1.8.0` on `benchmark/tlaplus-examples/` before cutting `rc/vX.Y.Z`.
+10. Do not validate classic-mode tests using only `tlc-rs` against itself.
+11. Verify every classic regression test against TLA+ semantics, `StandardModules/*.tla`, or the pinned oracle.
+12. Audit all call sites via `DomainMap` before editing shared invariants or thread-local state.
+13. Cover `BFS`, parallel, replay, `DFID`, `simulate`, and late liveness when changing checker state rules.
+14. Model nested frames, error unwinds, and negative counterexamples (`bug_*`) in `formal/spock/`.
+15. Audit all existing tests in a modified subsystem before opening a Pull Request.
+16. Consult `ukar` `DomainMap` and `Ontology` before planning edits to `tla-value`, `tla-eval`, or `tla-check`.

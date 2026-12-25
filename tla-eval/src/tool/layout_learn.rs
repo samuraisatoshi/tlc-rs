@@ -175,6 +175,7 @@ impl ToolInner {
         note(!spec.implied_actions.is_empty(), "action properties");
         note(!spec.action_constraints.is_empty(), "action constraints");
         note(spec.view.is_some(), "VIEW");
+        note(spec.ordinal_sym.is_some(), "ordinal symmetry");
         found
     }
 

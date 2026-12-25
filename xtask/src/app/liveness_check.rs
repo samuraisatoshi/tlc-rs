@@ -229,6 +229,7 @@ pub fn run_args(
         fp.to_string(),
         "-seed".into(),
         "1".into(),
+        "-noGenerateSpecTE".into(),
     ];
     if let Some(mode) = lncheck {
         args.push("-lncheck".into());

@@ -376,7 +376,9 @@ impl ToolInner {
                         if let Obj::Value(val) = self.lookup(appl.operator, c, false) {
                             if let Some(method) = MethodValue::of(&val) {
                                 return (method.signature.contains("tlc2.module.Naturals.DotDot(")
-                                    || method.signature.contains("tlc2.module.Integers.DotDot("))
+                                    || method.signature.contains("tlc2.module.Integers.DotDot(")
+                                    || method.signature.contains("tlcrs.ext.Naturals.DotDot(")
+                                    || method.signature.contains("tlcrs.ext.Integers.DotDot("))
                                     && match (
                                         &self.sema.node(args[0]).data,
                                         &self.sema.node(args[1]).data,

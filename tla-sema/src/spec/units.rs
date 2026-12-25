@@ -81,6 +81,7 @@ impl Spec {
         };
         let text = match &source {
             Source::Standard(text) => (*text).to_string(),
+            Source::Extracted(text) => text.to_string(),
             Source::File(path) => match std::fs::read(path) {
                 Ok(bytes) => {
                     // O hash do trabalho do histórico de execuções (card 020) cobre o que foi lido.

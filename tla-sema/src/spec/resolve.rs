@@ -62,6 +62,20 @@ impl Spec {
                 display_path: display,
             });
         }
+        if let Some(root_path) = self.units.first().and_then(|unit| match &unit.source {
+            Source::File(path) => Some(path.clone()),
+            _ => None,
+        }) {
+            if let Some(extracted) = extract_monolith_module(&root_path, &source_module_name) {
+                let display = format!("{source_file_name} ({})", root_path.display());
+                return Some(Resolved {
+                    file_name: source_file_name,
+                    module_name: source_module_name,
+                    source: Source::Extracted(std::sync::Arc::from(extracted)),
+                    display_path: display,
+                });
+            }
+        }
         let text = format!(
             "File does not exist: {} while looking in these directories: {}",
             user_file.display(),
@@ -69,5 +83,94 @@ impl Spec {
         );
         self.eprintln(&text);
         None
+    }
+}
+
+fn is_module_header(line: &str, name: &str) -> bool {
+    let left_dashes = line.bytes().take_while(|&b| b == b'-').count();
+    if left_dashes < 4 {
+        return false;
+    }
+    let rest = line[left_dashes..].trim_start();
+    let Some(after_kw) = rest.strip_prefix("MODULE") else {
+        return false;
+    };
+    if !after_kw.starts_with(char::is_whitespace) {
+        return false;
+    }
+    let rest = after_kw.trim_start();
+    let Some(after_name) = rest.strip_prefix(name) else {
+        return false;
+    };
+    if !after_name.starts_with(char::is_whitespace) {
+        return false;
+    }
+    let tail = after_name.trim_start();
+    let right_dashes = tail.bytes().take_while(|&b| b == b'-').count();
+    right_dashes >= 4 && right_dashes == tail.trim_end().len()
+}
+
+fn extract_monolith_module(root_path: &std::path::Path, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(root_path).ok()?;
+    let mut active = false;
+    let mut out = String::new();
+    for line in text.lines() {
+        if active && line.starts_with("====") {
+            out.push_str(line);
+            out.push('\n');
+            break;
+        }
+        if !active && is_module_header(line, name) {
+            active = true;
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+        if active {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    active.then_some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn header_matching_requires_four_dashes_and_exact_name() {
+        assert!(is_module_header("---- MODULE Common ----", "Common"));
+        assert!(is_module_header(
+            "-------- MODULE RandomAccessFile --------",
+            "RandomAccessFile"
+        ));
+        assert!(!is_module_header("--- MODULE Common ----", "Common"));
+        assert!(!is_module_header("---- MODULE Common2 ----", "Common"));
+        assert!(!is_module_header("---- MODULE Common ---", "Common"));
+        assert!(!is_module_header("---- MODULE Common ---- extra", "Common"));
+    }
+
+    #[test]
+    fn extract_monolith_module_returns_exact_bounded_slice() {
+        let dir = std::env::temp_dir().join(format!(
+            "tlcrs-monolith-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Root.tla");
+        std::fs::write(
+            &file,
+            "---- MODULE Root ----\nEXTENDS Helper\n====\n\n---- MODULE Helper ----\nX == 1\n====\n",
+        )
+        .unwrap();
+        let got = extract_monolith_module(&file, "Helper").expect("extracted");
+        assert_eq!(got, "---- MODULE Helper ----\nX == 1\n====\n");
+        assert!(extract_monolith_module(&file, "Missing").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

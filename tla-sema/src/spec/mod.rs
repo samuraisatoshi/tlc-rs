@@ -71,6 +71,7 @@ pub struct MpId(pub usize);
 pub enum Source {
     File(PathBuf),
     Standard(&'static str),
+    Extracted(Arc<str>),
 }
 
 /// `ParseUnit`: um arquivo e a árvore que o parser tirou dele.

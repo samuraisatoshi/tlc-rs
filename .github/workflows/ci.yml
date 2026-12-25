@@ -303,6 +303,43 @@ jobs:
       - name: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
         run: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
 
+      - name: Build and smoke-check tlc-rs-ontology release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path ontology/Cargo.toml --release --locked -p tlc-rs-ontology
+          ONT_BIN="ontology/target/release/tlc-rs-ontology"
+          "${ONT_BIN}" --help-llm general >/dev/null
+          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-ont-smoke.XXXXXX")"
+          trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
+          cat > "${SMOKE_DIR}/Abstract.tla" <<'EOF'
+          ---- MODULE Abstract ----
+          EXTENDS Integers
+          VARIABLE a
+          Init == a = 0
+          Next == a' = a
+          ====
+          EOF
+          cat > "${SMOKE_DIR}/Impl.tla" <<'EOF'
+          ---- MODULE Impl ----
+          EXTENDS Integers
+          VARIABLE x
+          Abs == INSTANCE Abstract WITH a <- x
+          Init == x = 0
+          Next == x' = 1 - x
+          TypeOK == x \in {0, 1}
+          ====
+          EOF
+          printf 'INIT Init\nNEXT Next\nINVARIANT TypeOK\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Impl.cfg"
+          "${ONT_BIN}" --tlcrs-ontology --tlcrs-llm=stdout \
+            --tlcrs-ontology-turtle "${SMOKE_DIR}/out.ttl" \
+            --tlcrs-ontology-lean "${SMOKE_DIR}/Impl.lean" \
+            -config "${SMOKE_DIR}/Impl.cfg" "${SMOKE_DIR}/Impl.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
+          grep -F "ONTOLOGY_OK" "${SMOKE_DIR}/out.txt"
+          grep -F "hasInvariant" "${SMOKE_DIR}/out.ttl"
+          grep -F "refines" "${SMOKE_DIR}/out.ttl"
+          grep -F "RefinementTo_Abstract" "${SMOKE_DIR}/Impl.lean"
+
       - name: cargo deny check (ontology workspace)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:

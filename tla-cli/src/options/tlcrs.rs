@@ -113,6 +113,27 @@ impl Reader<'_> {
                 .apply_audit(val.as_deref(), super::ext::OPTION_AUDIT)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_ONTOLOGY {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_ontology(val.as_deref(), super::ext::OPTION_ONTOLOGY)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_ONTOLOGY_TURTLE {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_ontology_turtle(val.as_deref(), super::ext::OPTION_ONTOLOGY_TURTLE)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_ONTOLOGY_LEAN {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_ontology_lean(val.as_deref(), super::ext::OPTION_ONTOLOGY_LEAN)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

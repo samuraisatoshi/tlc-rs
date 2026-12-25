@@ -23,7 +23,7 @@ Both artifacts target the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tl
 | `stress-check` | `8 / 8` cases + `clean-fetch-oracle` (`4,515,162 B`, pinned SHA-256) | Live `tla2tools-1.8.0.jar` (`rev 8650790`) + `DFID` `check_fps` overflow fix (`#167`) |
 | `spock` | `152 / 152` models passed | `formal/spock/` (`--no-cache`) |
 | `pre-rc-gate.sh` | `6 / 6` gates (`PRE_RC_GATE_OK`, `7` differential rulers in Gate 5) | Issues, `RefCell` audit (`14/14`), Tier 1, Spock, Oracle, `examples-parity.py` |
-| `examples-parity.py` | `tlc-rs` `229` ok + `16` known; `tlc-rs-jit` `228` ok + `16` known + `1` `2PCwithBTM` | `245` official `tlaplus/Examples` specs vs `TLC 1.8.0` |
+| `examples-parity.py` | `tlc-rs` `244` ok + `BRAF` verified solo (`245 / 245`); `tlc-rs-jit` `244` ok + `BRAF` verified solo (`245 / 245`); `rs` vs `jit` `245 / 245`; `2PCwithBTM` fixed (`#169`), `BRAF` monolith extract fixed (`#170`); wall (`139` searched): `TLC18=274.28s`, `rs=130.38s` (`2.10x` agg, `22.47x` med), `jit=136.45s` (`2.01x` agg, `6.16x` med) | `245` official `tlaplus/Examples` specs vs `TLC 1.8.0` (`60s` timeout default in `pre-rc-gate.sh`) |
 | `pcal-*` (5 rulers) | `port 89/89`, `labels 93/93`, `ast-raw 89/89`, `gen 88/88`, `crc 10/10` | `corpus/pcal-test-model` and `corpus/pcal-examples` |
 
 ## 2. Beyond-TLC Wave 2 Capabilities on `next`

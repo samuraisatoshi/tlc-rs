@@ -8,6 +8,7 @@ mod doctor;
 mod fetch_oracle;
 mod flat_check;
 mod help_check;
+mod known_ledger;
 mod layout_check;
 mod limits_check;
 mod liveness_check;

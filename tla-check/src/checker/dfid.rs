@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use tla_eval::lock::lock;
+use tla_eval::modules::with_checked_level;
 
 use tla_eval::state::{State, StateMut};
 use tla_eval::tool::NextStateFunctor;
@@ -304,7 +305,8 @@ impl Checker {
             };
             let outcome = catch_throwable(|| {
                 let state = State::Mut(Arc::clone(&entry.state));
-                tool.get_next_states(&mut adapter, &state)
+                let lv = u32::try_from(path.len()).unwrap_or(u32::MAX);
+                with_checked_level(lv, || tool.get_next_states(&mut adapter, &state))
             });
             (
                 adapter.all_succ_done,
@@ -434,10 +436,12 @@ impl DfidNext<'_> {
                 .dfid_set_err_incomplete(&self.path, successor, action)?;
             return Err(ValueError::stop());
         }
-        let in_model = tool.is_in_model(&succ)? && tool.is_in_actions(current, &succ)?;
+        let succ_level = (self.path.len().min(u32::MAX as usize) as u32).saturating_add(1);
+        let in_model =
+            tool.is_in_model_at(&succ, succ_level)? && tool.is_in_actions(current, &succ)?;
         let mut status = NEW;
         if in_model {
-            let fingerprint = tool.state_fingerprint(successor)?;
+            let fingerprint = with_checked_level(succ_level, || tool.state_fingerprint(successor))?;
             status = self.checker.levels.set_status(fingerprint, NEW);
             self.checker.fps.put(fingerprint);
             self.all_succ_done &= status & DONE == DONE;
@@ -455,7 +459,7 @@ impl DfidNext<'_> {
         }
         if status == NEW {
             for (invariant, name) in self.checker.invariants.clone().iter() {
-                match catch_throwable(|| tool.is_valid_in(invariant, &succ)) {
+                match catch_throwable(|| tool.is_valid_in_at(invariant, &succ, succ_level)) {
                     Ok(true) => {}
                     Ok(false) => {
                         // Com `-continue` o jar imprime o traço e segue a busca: o erro não é

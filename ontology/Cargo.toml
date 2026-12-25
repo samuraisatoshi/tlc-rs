@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["tla-ontology"]
+members = ["tla-ontology", "tlc-rs-ontology"]
 
 [profile.release]
 lto = "fat"

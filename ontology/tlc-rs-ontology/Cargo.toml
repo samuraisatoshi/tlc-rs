@@ -1,0 +1,16 @@
+[package]
+name = "tlc-rs-ontology"
+version = "0.8.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "tlc-rs with RDF/Turtle ontology alignment and Lean 4 obligation export"
+
+[[bin]]
+name = "tlc-rs-ontology"
+path = "src/main.rs"
+
+[dependencies]
+tla-cli = { path = "../../tla-cli" }
+tla-ontology = { path = "../tla-ontology" }
+tla-sema = { path = "../../tla-sema" }

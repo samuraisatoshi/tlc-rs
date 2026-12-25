@@ -21,6 +21,7 @@ PURE_SAFE_ROOTS = [
     "ext/tla-ext/src/lib.rs",
     "ext/tlc-rs-ext/src/main.rs",
     "ontology/tla-ontology/src/lib.rs",
+    "ontology/tlc-rs-ontology/src/main.rs",
     "jit/jit-check/src/main.rs",
 ]
 

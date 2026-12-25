@@ -27,7 +27,9 @@ multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 allow = [
-    "tla-intern", "tla-msg", "tla-ontology", "tla-pcal", "tla-sema", "tla-syntax",
+    "tla-check", "tla-cli", "tla-eval", "tla-flat", "tla-intern", "tla-layout",
+    "tla-msg", "tla-ontology", "tla-pcal", "tla-seal", "tla-sema", "tla-syntax",
+    "tla-value", "tlc-rs-ontology",
     "cfg-if@1.0.5",
     "chacha20@0.10.2",
     "cpufeatures@0.3.2",

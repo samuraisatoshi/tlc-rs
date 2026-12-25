@@ -145,6 +145,7 @@ pub struct SpecData {
     pub perms: Option<Vec<MVPerm>>,
     pub ordinal_sym: Option<tla_value::OrdinalSymmetry>,
     pub view: Option<Nid>,
+    pub alias: Option<Nid>,
     pub root_module: Option<Nid>,
     /// Todos os módulos da tabela de módulos externos, na ordem em que a análise os terminou.
     pub module_nodes: Vec<Nid>,

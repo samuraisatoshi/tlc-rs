@@ -144,6 +144,12 @@ pub mod eval_control {
     pub const ENABLED: i32 = 1 << 2;
     pub const INIT: i32 = 1 << 3;
     pub const CLEAR: i32 = 0;
+    pub const IGNORED_CACHE_FLAGS: i32 = KEEP_LAZY | INIT;
+
+    #[inline]
+    pub fn semantically_equivalent(c1: i32, c2: i32) -> bool {
+        (c1 & !IGNORED_CACHE_FLAGS) == (c2 & !IGNORED_CACHE_FLAGS)
+    }
 
     fn is_set(control: i32, constant: i32) -> bool {
         (control & constant) > 0

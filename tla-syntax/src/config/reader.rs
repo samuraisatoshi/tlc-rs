@@ -12,7 +12,7 @@ use crate::lexer::{LexState, Lexer};
 use crate::token::TokenKind;
 
 /// As palavras-chave do `.cfg`: qualquer uma delas encerra a seção em andamento.
-const KEYWORDS: [&str; 20] = [
+const KEYWORDS: [&str; 21] = [
     "CONSTANT",
     "CONSTANTS",
     "CONSTRAINT",
@@ -24,6 +24,7 @@ const KEYWORDS: [&str; 20] = [
     "INIT",
     "NEXT",
     "VIEW",
+    "ALIAS",
     "SYMMETRY",
     "SPECIFICATION",
     "PROPERTY",
@@ -129,6 +130,7 @@ impl Reader {
                 "NEXT" => self.single("NEXT", loc, |c| &mut c.next)?,
                 "SPECIFICATION" => self.single("SPECIFICATION", loc, |c| &mut c.spec)?,
                 "VIEW" => self.single("VIEW", loc, |c| &mut c.view)?,
+                "ALIAS" => self.single("ALIAS", loc, |c| &mut c.alias)?,
                 "SYMMETRY" => self.single("SYMMETRY", loc, |c| &mut c.symmetry)?,
                 "TYPE" => self.single("TYPE", loc, |c| &mut c.type_name)?,
                 "TYPE_CONSTRAINT" => {

@@ -292,6 +292,13 @@ impl ToolInner {
                 })?;
                 return value.ppr();
             }
+        } else if let Some(alias) = self
+            .frozen()
+            .and_then(|frozen| frozen.alias)
+            .or_else(|| lock(&self.spec).alias)
+        {
+            let value = self.eval_state_expr(alias, state)?;
+            return format_alias_value(&value);
         }
         let names = vars::var_names();
         let mut out = String::new();
@@ -329,6 +336,18 @@ impl ToolInner {
         if use_view {
             return self.state_text_using(state, true);
         }
+        if let Some(alias) = self
+            .frozen()
+            .and_then(|frozen| frozen.alias)
+            .or_else(|| lock(&self.spec).alias)
+        {
+            let cur = self.eval_state_expr(alias, state)?;
+            let prev = self.eval_state_expr(alias, last)?;
+            if let (Value::Record(cur_rcd), Value::Record(prev_rcd)) = (&cur, &prev) {
+                return format_alias_record_diff(cur_rcd, prev_rcd);
+            }
+            return format_alias_value(&cur);
+        }
         let names = vars::var_names();
         let one = names.len() == 1;
         let mut out = String::new();
@@ -359,4 +378,63 @@ fn tok_text(tok: tla_intern::Tok) -> String {
     tla_intern::text_of(tok)
         .map(|text| text.to_string())
         .unwrap_or_default()
+}
+
+impl ToolInner {
+    fn eval_state_expr(&self, expr: Nid, state: &Arc<StateMut>) -> VResult<Value> {
+        let empty = self.empty_state();
+        crate::callstack::untracked(|| {
+            self.eval(
+                expr,
+                &Context::empty(),
+                &State::Mut(Arc::clone(state)),
+                Some(&empty),
+                eval_control::CLEAR,
+            )
+        })
+    }
+}
+
+fn format_alias_value(value: &Value) -> VResult<String> {
+    let Value::Record(rcd) = value else {
+        return value.ppr();
+    };
+    let names = rcd.names_vec();
+    let values = tla_value::spin::lock(&rcd.values).clone();
+    let mut out = String::new();
+    let one = names.len() == 1;
+    for (name, val) in names.iter().zip(values.iter()) {
+        out.push_str(if one { "" } else { "/\\ " });
+        out.push_str(&tok_text(*name));
+        out.push_str(" = ");
+        out.push_str(&val.ppr()?);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+fn format_alias_record_diff(
+    cur: &tla_value::record::Record,
+    prev: &tla_value::record::Record,
+) -> VResult<String> {
+    let names = cur.names_vec();
+    let values = tla_value::spin::lock(&cur.values).clone();
+    let prev_names = prev.names_vec();
+    let prev_values = tla_value::spin::lock(&prev.values).clone();
+    let mut out = String::new();
+    let one = names.len() == 1;
+    for (name, val) in names.iter().zip(values.iter()) {
+        let changed = match prev_names.iter().position(|n| n == name) {
+            Some(idx) => !val.equals(&prev_values[idx])?,
+            None => true,
+        };
+        if changed {
+            out.push_str(if one { "" } else { "/\\ " });
+            out.push_str(&tok_text(*name));
+            out.push_str(" = ");
+            out.push_str(&val.ppr()?);
+            out.push('\n');
+        }
+    }
+    Ok(out)
 }

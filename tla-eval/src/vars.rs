@@ -59,6 +59,10 @@ pub fn var_names() -> Vec<Tok> {
     VARS.with(|table| table.borrow().names.clone())
 }
 
+pub fn var_name(loc: usize) -> Option<Tok> {
+    VARS.with(|table| table.borrow().names.get(loc).copied())
+}
+
 /// A tabela desta thread, para uma thread da busca em paralelo partir da mesma (CD-TLARS-091).
 #[derive(Default, Clone)]
 pub struct Variables(VarTable);

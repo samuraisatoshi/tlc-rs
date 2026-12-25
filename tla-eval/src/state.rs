@@ -197,6 +197,22 @@ impl StateMut {
     }
 
     #[inline]
+    pub fn same_backing(&self, other: &StateMut) -> bool {
+        Arc::ptr_eq(&self.values, &other.values)
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.assigned_mask == 0
+            && (self.values.len() <= 64 || self.values[64..].iter().all(Option::is_none))
+    }
+
+    #[inline]
+    pub fn assigned_mask_raw(&self) -> u64 {
+        self.assigned_mask
+    }
+
+    #[inline]
     pub fn all_assigned(&self) -> bool {
         if self.assigned_mask != self.full_mask {
             return false;
@@ -305,6 +321,11 @@ impl StateFun {
         }
     }
 
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
+    }
+
     pub fn for_each_binding(&self, mut f: impl FnMut(Nid, Tok, &Value)) {
         let mut cur = self;
         while let Some(link) = &cur.0 {
@@ -366,6 +387,18 @@ impl State {
     }
 
     /// O `Arc<StateMut>` interno de um estado mutável.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        match self {
+            State::Mut(state) => state.is_empty(),
+            State::Fun(state) => state.is_empty(),
+        }
+    }
+
+    pub fn is_subset(s1: Option<&State>, s2: Option<&State>) -> bool {
+        crate::state_subset::is_subset(s1, s2)
+    }
+
     #[inline]
     pub fn as_mut_arc(&self) -> &Arc<StateMut> {
         match self {

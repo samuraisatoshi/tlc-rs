@@ -143,6 +143,7 @@ thread_local! {
     static STRING_SET: Value = UserValue::new(Box::new(strings::StringSet));
     static ANY: Value = UserValue::new(Box::new(strings::AnySet));
     static IMPURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static IMPURE_GEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 #[inline]
@@ -153,6 +154,12 @@ pub fn clear_impure() {
 #[inline]
 pub fn mark_impure() {
     IMPURE.with(|flag| flag.set(true));
+    IMPURE_GEN.with(|gen| gen.set(gen.get().wrapping_add(1)));
+}
+
+#[inline]
+pub fn impure_generation() -> u64 {
+    IMPURE_GEN.with(std::cell::Cell::get)
 }
 
 #[inline]

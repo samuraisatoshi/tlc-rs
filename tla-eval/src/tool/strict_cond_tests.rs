@@ -104,7 +104,7 @@ fn a_lazy_parameter_is_read_before_a_failing_let_definition() {
 }
 
 #[test]
-fn a_forwarded_action_level_argument_is_read_at_each_read() {
+fn a_forwarded_action_level_argument_is_cached_per_state_and_control() {
     let _gate = tla_intern::exclusive();
     let (tool, state) = load();
     let body = lock(&tool.spec).action_constraints[0];
@@ -124,7 +124,7 @@ fn a_forwarded_action_level_argument_is_read_at_each_read() {
         .iter()
         .filter(|line| line.contains("strict-fwd"))
         .count();
-    assert_eq!(reads, 2);
+    assert_eq!(reads, 1);
 }
 
 #[test]

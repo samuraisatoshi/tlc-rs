@@ -17,9 +17,9 @@ impl ExactRatio {
     ) -> Result<Self, ExactError> {
         let num = numerator.into();
         let den = denominator.into();
-        if num.is_empty() || den.is_empty() {
+        if !is_valid_int_text(&num) || !is_valid_int_text(&den) {
             return Err(ExactError::InvalidInput(
-                "empty rational component".to_string(),
+                "invalid integer rational component".to_string(),
             ));
         }
         if is_zero_text(&den) {
@@ -63,6 +63,14 @@ pub trait ExactNumberPort {
     ) -> Result<std::cmp::Ordering, ExactError>;
 }
 
+fn is_valid_int_text(value: &str) -> bool {
+    let digits = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
 fn is_zero_text(value: &str) -> bool {
     let digits = value
         .strip_prefix('+')
@@ -76,18 +84,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exact_ratio_rejects_zero_denominator_and_empty_components() {
+    fn exact_ratio_rejects_zero_denominator_and_invalid_components() {
+        let invalid = Err(ExactError::InvalidInput(
+            "invalid integer rational component".to_string(),
+        ));
         assert_eq!(ExactRatio::from_i128(1, 0), Err(ExactError::DivisionByZero));
         assert_eq!(ExactRatio::new("1", "00"), Err(ExactError::DivisionByZero));
         assert_eq!(ExactRatio::new("1", "-0"), Err(ExactError::DivisionByZero));
-        assert_eq!(
-            ExactRatio::new("", "2"),
-            Err(ExactError::InvalidInput(
-                "empty rational component".to_string()
-            ))
-        );
-        let r = ExactRatio::from_i128(3, 6).unwrap();
-        assert_eq!(r.numerator(), "3");
-        assert_eq!(r.denominator(), "6");
+        assert_eq!(ExactRatio::new("1", "+0"), Err(ExactError::DivisionByZero));
+        assert_eq!(ExactRatio::new("", "2"), invalid);
+        assert_eq!(ExactRatio::new("abc", "2"), invalid);
+        assert_eq!(ExactRatio::new(" 1", "2"), invalid);
+        assert_eq!(ExactRatio::new("1 ", "2"), invalid);
+        assert_eq!(ExactRatio::new("1", " 0 "), invalid);
+        assert_eq!(ExactRatio::new("+", "2"), invalid);
+        assert_eq!(ExactRatio::new("-", "2"), invalid);
+        assert_eq!(ExactRatio::new("1", "++2"), invalid);
+        let pos = ExactRatio::new("+42", "7").unwrap();
+        assert_eq!(pos.numerator(), "+42");
+        assert_eq!(pos.denominator(), "7");
+        let neg = ExactRatio::new("-42", "7").unwrap();
+        assert_eq!(neg.numerator(), "-42");
+        assert_eq!(neg.denominator(), "7");
     }
 }

@@ -62,7 +62,7 @@ Each crate requires owner approval in a Pull Request and an exact version pin in
 ### 3.3 Wave `3C`: Ontology Alignment and Proof-Assistant Bridge
 
 1. Define an `OntologyExporter` port emitting spec entities, variables, invariants, and refinement edges.
-2. Store RDF triples and run SPARQL alignment queries via `oxigraph` inside `ontology/`.
+2. Serialize and query RDF triples via `oxrdf` and `oxttl` inside `ontology/` (avoiding `oxigraph` default `rocksdb` feature).
 3. Check `Impl` -> `Abstract` coverage gaps (missing refinement mappings, unverified invariants, disconnected states).
 4. Export deterministic Lean 4 / Teko skeleton obligations for human or prover completion.
 5. Keep `ukar` `Ontology` synchronized at `0` drift on every PR touching core semantics.

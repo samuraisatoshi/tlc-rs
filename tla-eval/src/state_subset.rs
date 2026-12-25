@@ -66,11 +66,35 @@ fn mut_in_state(sup: &State, b: &StateMut) -> bool {
 fn fun_in_state(sup: &State, b: &StateFun) -> bool {
     let mut ok = true;
     b.for_each_binding(|_, name, bv| {
-        if ok && matches!(b.lookup(name), Some(ref latest) if matches!(latest.equals(bv), Ok(true)))
-        {
-            ok = matches!(sup.lookup(name), Some(av) if matches!(av.equals(bv), Ok(true)));
+        if !ok {
+            return;
+        }
+        if let Some(latest) = b.lookup(name) {
+            match latest.equals(bv) {
+                Ok(true) => {
+                    ok = matches!(sup.lookup(name), Some(av) if matches!(av.equals(bv), Ok(true)));
+                }
+                Ok(false) => {}
+                Err(_) => ok = false,
+            }
         }
     });
+    if ok {
+        b.for_each_param(|node, bv| {
+            if !ok {
+                return;
+            }
+            if let Some(latest) = b.lookup_node(node) {
+                match latest.equals(bv) {
+                    Ok(true) => {
+                        ok = matches!(sup.lookup_node(node), Some(av) if matches!(av.equals(bv), Ok(true)));
+                    }
+                    Ok(false) => {}
+                    Err(_) => ok = false,
+                }
+            }
+        });
+    }
     ok
 }
 
@@ -110,5 +134,29 @@ mod tests {
         assert!(is_subset(Some(&full), Some(&fun_sub)));
         assert!(!is_subset(Some(&other), Some(&fun_sub)));
         vars::reset();
+    }
+
+    #[test]
+    fn bind_param_resolves_by_nid_and_is_subset_compares_params() {
+        let _gate = tla_intern::exclusive();
+        let tok = tla_intern::intern("param_iso_x");
+        let f1 = StateFun::empty()
+            .bind(Nid(10), tok, Value::Int(1))
+            .bind_param(Nid(20), Value::Int(99));
+        let f2 = StateFun::empty()
+            .bind(Nid(10), tok, Value::Int(1))
+            .bind_param(Nid(20), Value::Int(100));
+        assert!(f1.lookup(tok).unwrap().equals(&Value::Int(1)).unwrap());
+        assert!(f1
+            .lookup_node(Nid(20))
+            .unwrap()
+            .equals(&Value::Int(99))
+            .unwrap());
+        assert!(f1.lookup_node(Nid(10)).is_none());
+        assert!(f1.lookup_node(Nid::NULL).is_none());
+        let s1 = State::Fun(f1);
+        let s2 = State::Fun(f2);
+        assert!(is_subset(Some(&s1), Some(&s1)));
+        assert!(!is_subset(Some(&s1), Some(&s2)));
     }
 }

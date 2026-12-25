@@ -122,6 +122,7 @@ fn check_view_pems_with_ext<V: ProductView, E: ProductView>(
             stuttering,
             cycle_position,
             concrete_states: None,
+            property_name: None,
         });
     }
     None

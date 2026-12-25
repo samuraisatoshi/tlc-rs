@@ -35,6 +35,7 @@ pub struct Counterexample {
     /// Número (1-based) do estado de partida do ciclo no traço impresso.
     pub cycle_position: usize,
     pub concrete_states: Option<Vec<Arc<StateMut>>>,
+    pub property_name: Option<String>,
 }
 
 impl PartialEq for Counterexample {
@@ -46,6 +47,7 @@ impl PartialEq for Counterexample {
             && self.cycle_start == other.cycle_start
             && self.stuttering == other.stuttering
             && self.cycle_position == other.cycle_position
+            && self.property_name == other.property_name
             && match (&self.concrete_states, &other.concrete_states) {
                 (None, None) => true,
                 (Some(a), Some(b)) => {
@@ -179,6 +181,7 @@ impl LiveWorker {
                 stuttering,
                 cycle_position,
                 concrete_states: None,
+                property_name: None,
             });
         }
         None

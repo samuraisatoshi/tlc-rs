@@ -1,0 +1,259 @@
+const BUG_CLASSIC_ALLOWS_TE: Bool;
+const BUG_UNBOUNDED_DOMAIN_ACCEPT: Bool;
+const BUG_ACCEPT_UNVERIFIED_WITNESS: Bool;
+const BUG_UNSAT_MAPPING_AS_REFUTATION: Bool;
+const BUG_UNCHECKED_CEX_WITNESS: Bool;
+
+struct State {
+    phase: Int,
+    ext_mode: Bool,
+    rejected: Bool,
+    domain_certified: Bool,
+    mapping_sat: Bool,
+    mapping_verified: Bool,
+    history_ok: Bool,
+    cex_unsat_confirmed: Bool,
+    accepted: Bool,
+    refuted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            ext_mode: false,
+            rejected: false,
+            domain_certified: false,
+            mapping_sat: false,
+            mapping_verified: false,
+            history_ok: false,
+            cex_unsat_confirmed: false,
+            accepted: false,
+            refuted: false,
+        }
+    }
+
+    action classify(self, ext_mode: Bool, domain_certified: Bool) -> State {
+        require self.phase == 0;
+        let reject_classic = !ext_mode && !BUG_CLASSIC_ALLOWS_TE;
+        let reject_domain = ext_mode && !domain_certified && !BUG_UNBOUNDED_DOMAIN_ACCEPT;
+        let rejected = reject_classic || reject_domain;
+        let next_phase = if rejected { 3 } else { 1 };
+        State {
+            phase: next_phase,
+            ext_mode,
+            rejected,
+            domain_certified,
+            mapping_sat: false,
+            mapping_verified: false,
+            history_ok: false,
+            cex_unsat_confirmed: false,
+            accepted: false,
+            refuted: false,
+        }
+    }
+
+    action solve_stage1(self, mapping_sat: Bool, mapping_verified: Bool) -> State {
+        require self.phase == 1;
+        let valid_sat = mapping_sat && mapping_verified;
+        let accept_now = if BUG_ACCEPT_UNVERIFIED_WITNESS {
+            mapping_sat
+        } else {
+            valid_sat
+        };
+        let reject_now = !mapping_sat && BUG_UNSAT_MAPPING_AS_REFUTATION;
+        let next_phase = if accept_now || reject_now {
+            3
+        } else if mapping_sat && !mapping_verified {
+            3
+        } else {
+            2
+        };
+        let rejected = self.rejected || (mapping_sat && !mapping_verified && !BUG_ACCEPT_UNVERIFIED_WITNESS);
+        State {
+            phase: next_phase,
+            ext_mode: self.ext_mode,
+            rejected,
+            domain_certified: self.domain_certified,
+            mapping_sat,
+            mapping_verified,
+            history_ok: false,
+            cex_unsat_confirmed: false,
+            accepted: accept_now,
+            refuted: reject_now,
+        }
+    }
+
+    action solve_stage2(self, history_ok: Bool, cex_unsat_confirmed: Bool) -> State {
+        require self.phase == 2;
+        let accept_now = history_ok;
+        let refute_now = !history_ok && (cex_unsat_confirmed || BUG_UNCHECKED_CEX_WITNESS);
+        let rejected = !history_ok && !cex_unsat_confirmed && !BUG_UNCHECKED_CEX_WITNESS;
+        State {
+            phase: 3,
+            ext_mode: self.ext_mode,
+            rejected,
+            domain_certified: self.domain_certified,
+            mapping_sat: self.mapping_sat,
+            mapping_verified: self.mapping_verified,
+            history_ok,
+            cex_unsat_confirmed,
+            accepted: accept_now,
+            refuted: refute_now,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any ext_mode: Bool {
+                any domain_certified: Bool {
+                    self.classify(ext_mode, domain_certified)
+                }
+            },
+            any mapping_sat: Bool {
+                any mapping_verified: Bool {
+                    self.solve_stage1(mapping_sat, mapping_verified)
+                }
+            },
+            any history_ok: Bool {
+                any cex_unsat_confirmed: Bool {
+                    self.solve_stage2(history_ok, cex_unsat_confirmed)
+                }
+            },
+        }
+    }
+
+    fn classic_rejects_te(self) -> Bool {
+        self.phase == 0 || self.ext_mode || self.rejected
+    }
+
+    fn certified_domain_required(self) -> Bool {
+        self.phase == 0 || !self.ext_mode || self.domain_certified || self.rejected
+    }
+
+    fn accepted_stage1_is_verified(self) -> Bool {
+        !self.accepted || !self.mapping_sat || self.mapping_verified
+    }
+
+    fn refuted_respects_history(self) -> Bool {
+        !self.refuted || self.phase != 3 || (!self.mapping_sat && !self.history_ok && !BUG_UNSAT_MAPPING_AS_REFUTATION)
+    }
+
+    fn refuted_has_unsat_crosscheck(self) -> Bool {
+        !self.refuted || self.cex_unsat_confirmed
+    }
+}
+
+model bug_classic_allows_te {
+    const BUG_CLASSIC_ALLOWS_TE = true;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = false;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = false;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = false;
+    const BUG_UNCHECKED_CEX_WITNESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = invariant(State::classic_rejects_te);
+}
+
+model bug_unbounded_domain_accept {
+    const BUG_CLASSIC_ALLOWS_TE = false;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = true;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = false;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = false;
+    const BUG_UNCHECKED_CEX_WITNESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = invariant(State::certified_domain_required);
+}
+
+model bug_accept_unverified_witness {
+    const BUG_CLASSIC_ALLOWS_TE = false;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = false;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = true;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = false;
+    const BUG_UNCHECKED_CEX_WITNESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = invariant(State::accepted_stage1_is_verified);
+}
+
+model bug_unsat_mapping_as_refutation {
+    const BUG_CLASSIC_ALLOWS_TE = false;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = false;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = false;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = true;
+    const BUG_UNCHECKED_CEX_WITNESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = invariant(State::refuted_respects_history);
+}
+
+model bug_unchecked_cex_witness {
+    const BUG_CLASSIC_ALLOWS_TE = false;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = false;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = false;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = false;
+    const BUG_UNCHECKED_CEX_WITNESS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = invariant(State::refuted_has_unsat_crosscheck);
+}
+
+model fixed_ext_temporal_exists {
+    const BUG_CLASSIC_ALLOWS_TE = false;
+    const BUG_UNBOUNDED_DOMAIN_ACCEPT = false;
+    const BUG_ACCEPT_UNVERIFIED_WITNESS = false;
+    const BUG_UNSAT_MAPPING_AS_REFUTATION = false;
+    const BUG_UNCHECKED_CEX_WITNESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::classic_rejects_te,
+        State::certified_domain_required,
+        State::accepted_stage1_is_verified,
+        State::refuted_respects_history,
+        State::refuted_has_unsat_crosscheck,
+    ];
+    deadlock = false;
+    expect = ok;
+}

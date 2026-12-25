@@ -140,6 +140,7 @@ mod tests {
             mc_step: None,
             wp_step: None,
             sym_step: None,
+            te_step: None,
         }
     }
 

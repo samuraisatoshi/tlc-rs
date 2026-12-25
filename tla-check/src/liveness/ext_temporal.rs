@@ -355,5 +355,6 @@ pub(crate) fn check_ext_pem<V: ProductView>(
         stuttering,
         cycle_position,
         concrete_states: None,
+        property_name: None,
     })
 }

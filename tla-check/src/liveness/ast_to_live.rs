@@ -25,7 +25,7 @@ pub fn from_action_with_ext(
     ext_mode: bool,
 ) -> VResult<LiveExpr> {
     let con = tool.action_context(action, false);
-    ast_to_live(tool, action.pred, &con, ext_mode, true)
+    ast_to_live(tool, action.pred, &con, ext_mode, true, ext_mode)
 }
 
 fn ast_to_live(
@@ -34,16 +34,17 @@ fn ast_to_live(
     con: &Context,
     ext_mode: bool,
     allow_arrow: bool,
+    allow_te: bool,
 ) -> VResult<LiveExpr> {
     match &tool.sema.node(node).data {
-        Data::OpAppl(_) => ast_to_live_appl(tool, node, con, ext_mode, allow_arrow),
-        Data::LetIn(let_in) => ast_to_live(tool, let_in.body, con, ext_mode, allow_arrow),
+        Data::OpAppl(_) => ast_to_live_appl(tool, node, con, ext_mode, allow_arrow, allow_te),
+        Data::LetIn(let_in) => ast_to_live(tool, let_in.body, con, ext_mode, allow_arrow, allow_te),
         Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
             let mut con1 = con.clone();
             for sub in &subst.substs {
-                con1.push(sub.op, tool.get_val(sub.expr, &con1, false));
+                con1.push(sub.op, tool.get_val(sub.expr, con, false));
             }
-            ast_to_live(tool, subst.body, &con1, ext_mode, allow_arrow)
+            ast_to_live(tool, subst.body, &con1, ext_mode, allow_arrow, allow_te)
         }
         _ => leaf_by_level(tool, node, con, tool.get_level_bound(node, con)),
     }
@@ -55,6 +56,7 @@ fn ast_to_live_appl(
     con: &Context,
     ext_mode: bool,
     allow_arrow: bool,
+    allow_te: bool,
 ) -> VResult<LiveExpr> {
     let appl = tool.sema.op_appl(node);
     let args = &appl.operands;
@@ -65,9 +67,16 @@ fn ast_to_live_appl(
             Obj::Node(def) if tool.sema.is_op_def(def) => {
                 opcode = op_code(&tool.sema.name(def));
                 if opcode == 0 {
-                    if let Ok(Some(result)) =
-                        expand_user_operator(tool, node, con, def, ext_mode, allow_arrow)
-                    {
+                    let next_allow_te = allow_te && args.is_empty();
+                    if let Ok(Some(result)) = expand_user_operator(
+                        tool,
+                        node,
+                        con,
+                        def,
+                        ext_mode,
+                        allow_arrow,
+                        next_allow_te,
+                    ) {
                         return Ok(result);
                     }
                 }
@@ -80,20 +89,27 @@ fn ast_to_live_appl(
         }
     }
     match opcode {
-        OPCODE_BE => expand_quantifier(tool, node, con, true, ext_mode, false),
-        OPCODE_BF => expand_quantifier(tool, node, con, false, ext_mode, allow_arrow),
+        OPCODE_BE => expand_quantifier(tool, node, con, true, ext_mode, false, false),
+        OPCODE_BF => expand_quantifier(tool, node, con, false, ext_mode, allow_arrow, false),
         OPCODE_CL | OPCODE_LAND => {
-            let result = LiveExpr::Conj(translate_all(tool, args, con, ext_mode, allow_arrow)?);
+            let result = LiveExpr::Conj(translate_all(
+                tool,
+                args,
+                con,
+                ext_mode,
+                allow_arrow,
+                allow_te,
+            )?);
             temporal_or_level(tool, node, con, result)
         }
         OPCODE_DL | OPCODE_LOR => {
-            let result = LiveExpr::Disj(translate_all(tool, args, con, ext_mode, false)?);
+            let result = LiveExpr::Disj(translate_all(tool, args, con, ext_mode, false, false)?);
             temporal_or_level(tool, node, con, result)
         }
         OPCODE_ITE => {
-            let guard = ast_to_live(tool, args[0], con, ext_mode, false)?;
-            let if_true = ast_to_live(tool, args[1], con, ext_mode, false)?;
-            let if_false = ast_to_live(tool, args[2], con, ext_mode, false)?;
+            let guard = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
+            let if_true = ast_to_live(tool, args[1], con, ext_mode, false, false)?;
+            let if_false = ast_to_live(tool, args[2], con, ext_mode, false, false)?;
             let result = LiveExpr::Disj(vec![
                 LiveExpr::Conj(vec![guard.clone(), if_true]),
                 LiveExpr::Conj(vec![LiveExpr::Neg(Box::new(guard)), if_false]),
@@ -101,12 +117,12 @@ fn ast_to_live_appl(
             temporal_or_level(tool, node, con, result)
         }
         OPCODE_LNOT => {
-            let body = ast_to_live(tool, args[0], con, ext_mode, false)?;
+            let body = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
             temporal_or_level(tool, node, con, LiveExpr::Neg(Box::new(body)))
         }
         OPCODE_IMPLIES => {
-            let left = ast_to_live(tool, args[0], con, ext_mode, false)?;
-            let right = ast_to_live(tool, args[1], con, ext_mode, allow_arrow)?;
+            let left = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
+            let right = ast_to_live(tool, args[1], con, ext_mode, allow_arrow, false)?;
             let result = LiveExpr::Disj(vec![LiveExpr::Neg(Box::new(left)), right]);
             temporal_or_level(tool, node, con, result)
         }
@@ -114,9 +130,15 @@ fn ast_to_live_appl(
             if !ext_mode || !allow_arrow {
                 return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(node)]);
             }
-            let left = ast_to_live(tool, args[0], con, true, true)?;
-            let right = ast_to_live(tool, args[1], con, true, true)?;
+            let left = ast_to_live(tool, args[0], con, true, true, false)?;
+            let right = ast_to_live(tool, args[1], con, true, true, false)?;
             Ok(LiveExpr::Disj(vec![LiveExpr::Neg(Box::new(left)), right]))
+        }
+        OPCODE_TE => {
+            if !ext_mode || !allow_te {
+                return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(node)]);
+            }
+            Ok(LiveExpr::Bool(true))
         }
         OPCODE_PRIME => Ok(LiveExpr::Action(node, con.clone(), 0, None)),
         OPCODE_SF => {
@@ -149,8 +171,8 @@ fn ast_to_live_appl(
             )))))
         }
         OPCODE_LEADTO => {
-            let left = ast_to_live(tool, args[0], con, ext_mode, false)?;
-            let right = ast_to_live(tool, args[1], con, ext_mode, false)?;
+            let left = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
+            let right = ast_to_live(tool, args[1], con, ext_mode, false, false)?;
             Ok(LiveExpr::All(Box::new(LiveExpr::Disj(vec![
                 LiveExpr::Neg(Box::new(left)),
                 LiveExpr::Even(Box::new(right)),
@@ -162,13 +184,14 @@ fn ast_to_live_appl(
             con,
             ext_mode,
             allow_arrow,
+            false,
         )?))),
         OPCODE_DIAMOND => Ok(LiveExpr::Even(Box::new(ast_to_live(
-            tool, args[0], con, ext_mode, false,
+            tool, args[0], con, ext_mode, false, false,
         )?))),
         // `<<A>>_v`: o subscrito `v` é o segundo argumento e decide o stuttering.
         OPCODE_AA => Ok(LiveExpr::Action(args[0], con.clone(), 0, Some(args[1]))),
-        OPCODE_NOP => ast_to_live(tool, args[0], con, ext_mode, allow_arrow),
+        OPCODE_NOP => ast_to_live(tool, args[0], con, ext_mode, allow_arrow, allow_te),
         OPCODE_ENABLED => Ok(LiveExpr::StateEnabled(node, con.clone(), 0, None)),
         _ => leaf_by_level(tool, node, con, tool.get_level_bound(node, con)),
     }
@@ -181,6 +204,7 @@ fn expand_user_operator(
     def: Nid,
     ext_mode: bool,
     allow_arrow: bool,
+    allow_te: bool,
 ) -> VResult<Option<LiveExpr>> {
     let Some(formals) = tool.sema.op_def(def).params.as_deref() else {
         return Ok(None);
@@ -201,6 +225,7 @@ fn expand_user_operator(
         &con1,
         ext_mode,
         allow_arrow,
+        allow_te,
     )?;
     let level = result.level();
     if level > 2 {
@@ -216,6 +241,7 @@ fn expand_quantifier(
     disjunction: bool,
     ext_mode: bool,
     allow_arrow: bool,
+    allow_te: bool,
 ) -> VResult<LiveExpr> {
     let body = tool.sema.op_appl(node).operands[0];
     let empty = tool.empty_state();
@@ -223,7 +249,14 @@ fn expand_quantifier(
         let mut contexts = tool.contexts(node, con, &empty, Some(&empty), eval_control::CLEAR)?;
         let mut items = Vec::new();
         while let Some(con1) = contexts.next_context()? {
-            items.push(ast_to_live(tool, body, &con1, ext_mode, allow_arrow)?);
+            items.push(ast_to_live(
+                tool,
+                body,
+                &con1,
+                ext_mode,
+                allow_arrow,
+                allow_te,
+            )?);
         }
         let result = if disjunction {
             LiveExpr::Disj(items)
@@ -244,9 +277,10 @@ fn translate_all(
     con: &Context,
     ext_mode: bool,
     allow_arrow: bool,
+    allow_te: bool,
 ) -> VResult<Vec<LiveExpr>> {
     args.iter()
-        .map(|arg| ast_to_live(tool, *arg, con, ext_mode, allow_arrow))
+        .map(|arg| ast_to_live(tool, *arg, con, ext_mode, allow_arrow, allow_te))
         .collect()
 }
 

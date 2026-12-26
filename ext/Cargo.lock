@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "tla-check"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-eval",
  "tla-flat",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "tla-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-check",
  "tla-eval",
@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "tla-eval"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-flat",
  "tla-intern",
@@ -98,15 +98,15 @@ dependencies = [
 
 [[package]]
 name = "tla-flat"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "tla-intern"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "tla-layout"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-intern",
  "tla-value",
@@ -114,19 +114,19 @@ dependencies = [
 
 [[package]]
 name = "tla-msg"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "tla-pcal"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "tla-seal"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "tla-sema"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-intern",
  "tla-msg",
@@ -136,14 +136,14 @@ dependencies = [
 
 [[package]]
 name = "tla-syntax"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-intern",
 ]
 
 [[package]]
 name = "tla-value"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tla-intern",
  "tla-msg",

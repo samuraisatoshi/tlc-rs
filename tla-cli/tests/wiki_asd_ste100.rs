@@ -121,6 +121,10 @@ fn official_wiki_enforces_human_llm_pairs_sidebar_and_asd_ste100() {
             "Sample-09-PlusCal-Token-Bucket.md",
             "Sample-09-PlusCal-Token-Bucket-LLM.md",
         ),
+        (
+            "10-Beyond-TLC-Practical-Guide.md",
+            "10-Beyond-TLC-Practical-Guide-LLM.md",
+        ),
     ];
 
     let sidebar = fs::read_to_string(wiki.join("_Sidebar.md")).expect("_Sidebar.md");

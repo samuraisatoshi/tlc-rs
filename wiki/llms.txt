@@ -14,6 +14,7 @@
 - [07-Guided-Samples-For-Developers-LLM](./07-Guided-Samples-For-Developers-LLM.md): Developer-friendly router across nine runnable TLA+ and PlusCal code decompositions.
 - [08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM.md): Differential FuzzTLA parity adapter, campaign triage, and fixed performance measurement contract.
 - [09-Domain-Map-And-Blast-Radius-LLM](./09-Domain-Map-And-Blast-Radius-LLM.md): Interactive v0.3.0 component map and Cargo blast-radius contract.
+- [10-Beyond-TLC-Practical-Guide-LLM](./10-Beyond-TLC-Practical-Guide-LLM.md): Practical guide and problem-to-flag router for all 10 Beyond-TLC capabilities plus exact discrete compaction.
 
 ## Guided Sample Pages (LLM Editions)
 

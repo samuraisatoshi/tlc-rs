@@ -3,8 +3,8 @@
 Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](README.fr.md)
 
 `tlc-rs` is a standalone, zero-JVM Rust model checker for **TLA+** and **PlusCal** (`0` external crates in core `tlc-rs`).  
-By default, it preserves `100%` classic **Java TLC `v1.8.0`** (`rev 8650790`) behavior while running `2.2x–23.2x` faster with `4.4x–29x` less RAM.  
-With opt-in flags, `v0.8.0` adds `10 / 10` Beyond-TLC capabilities and a native `7`-tool STDIO MCP server for AI coding agents.
+By default, it preserves `100%` classic **Java TLC `1.8.0`** (`rev 8650790`) parity while cutting median Peak RSS up to `25.6x` across official `tlaplus/Examples` models (`0` semantic mismatches).  
+With opt-in flags, `v0.8.0` unlocks **`10 / 10` Beyond-TLC capabilities** that did not exist in Java TLC `1.8.0`, plus a native `7`-tool STDIO MCP server.
 
 ---
 
@@ -31,7 +31,7 @@ tlc-rs --tlcrs-sany -config MySpec.cfg MySpec.tla
 # 2. Classic exhaustive check with dead-action coverage
 tlc-rs -workers auto -coverage 1 -config MySpec.cfg MySpec.tla
 
-# 3. Optional pre-proof audit, Beyond-TLC mode, and Mermaid trace
+# 3. Opt-in pre-proof audit, Beyond-TLC mode, and Mermaid trace
 tlc-rs --tlcrs-audit --tlcrs-llm -config MySpec.cfg MySpec.tla
 tlc-rs --tlcrs-ext --tlcrs-mermaid=trace.mmd -config MySpec.cfg MySpec.tla
 ```
@@ -40,28 +40,40 @@ See [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) for manual archive 
 
 ---
 
-## What `tlc-rs` Solves
+## Beyond Java TLC `1.8.0` (`10 / 10` Previously Unsupported Capabilities)
 
-### Classic Mode (Default)
+Classic `TLC 1.8.0` behavior stays unchanged unless you pass an opt-in flag (`2D` runs transparently with identical fingerprints).
 
-`tlc-rs` accepts standard `tlc2.TLC` flags and `.cfg` directives as a drop-in replacement.  
-It checks invariants, deadlocks, temporal liveness, and fairness across `10M–60M+` state spaces in `< 1 GiB` RAM.  
-All `12 / 12` differential parity rulers and `139 / 139` `tlaplus/Examples` match the pinned reference (`rev 8650790`).
-
-### Beyond-TLC Opt-In (`v0.8.0`, `10 / 10` Head-to-Head)
-
-Classic behavior stays unchanged unless you pass an opt-in flag.
-
-| Theme | Tracks | Flag / Binary | Problem Solved |
-| :--- | :---: | :--- | :--- |
-| **Natural Math** | `1A`, `2B`, `3B` | `--tlcrs-ext` / `tlc-rs-ext` | Primed conjunct ordering, action composition (`\cdot`), and exact `Reals` to `10^96`. |
-| **Temporal & Fairness** | `1B`, `1C`, `2A`, `2C` | `--tlcrs-check-machine-closure` / `--tlcrs-ext` | Unclosed fairness, `<><<A>>_v`, while-plus (`-+->`), and sound `SYMMETRY` liveness. |
-| **Refinement Witnesses** | `3A` | `--tlcrs-ext` | Temporal `\EE` refinement checks (for example, `TwoPhase` → `TCommit`) via native CDCL. |
-| **Audit & Ontology** | `2E`, `3C` | `--tlcrs-audit` / `tlc-rs-ontology` | Weak invariants, orphan vars, term drift, RDF Turtle, and Lean 4 skeletons (`proof=no`). |
-| **Memory Packing** | `2D` | Automatic (`tla-layout` + `jit/`) | Exact discrete compaction (`1.99x–2.73x`) with identical fingerprints and verdicts. |
+| Track | Capability | Java TLC `1.8.0` (Before) | `tlc-rs v0.8.0` Opt-In | Problem Solved |
+| :---: | :--- | :--- | :--- | :--- |
+| `1A` | Def-use conjunct reordering | `exit 75` (rejects unassigned `x'`) | `tlc-rs --tlcrs-ext` (`exit 0`) | Write natural math order without brittle line rewrites. |
+| `1B` | Fairness machine-closure linter | `exit 0` (no closure check) | `tlc-rs --tlcrs-check-machine-closure` (`exit 13`) | Catch false-green unclosed liveness specs. |
+| `1C` | Temporal action equations (`<><<A>>_v`, `P => [][A]_v`) | `exit 255` (rejects form) | `tlc-rs --tlcrs-ext` (`exit 0`) | Verify SLA milestones and phase locks. |
+| `2A` | While-plus assume-guarantee (`-+->`) | `exit 255` (rejects `-+->`) | `tlc-rs --tlcrs-ext` (`exit 0` / `13`) | Check compositional microservice contracts. |
+| `2B` | Action composition (`\cdot`) & `ENABLED Next^+` | `exit 75` (rejects `\cdot`) | `tlc-rs --tlcrs-ext` (`exit 0`) | Model multi-hop sagas and macro-steps cleanly. |
+| `2C` | Sound `SYMMETRY` liveness & `OrdinalSymmetry` | `exit 0` (warns unsound `2279`) | `tlc-rs --tlcrs-ext` (`exit 13`, `0` warning) | Catch cluster starvation without disabling symmetry. |
+| `2D` | Exact discrete domain compaction | Baseline (no sparse compaction) | Automatic (`tla-layout` + `jit/`) | `1.99x–2.73x` throughput win with identical fingerprints. |
+| `2E` | Static pre-proof spec auditor | `exit 0` (no quality audit) | `tlc-rs --tlcrs-audit` (`exit 5`, `proof=no`) | Catch `Inv == TRUE`, orphan state, and weak specs early. |
+| `3A` | Temporal `\EE` refinement witnesses | `exit 255` (rejects `\EE`) | `tlc-rs --tlcrs-ext` (`exit 0` / `13`) | Prove `TwoPhase` implements `TCommit` via native CDCL. |
+| `3B` | Exact `Reals` rationals to `10^96` | `exit 75` (rejects `Reals` `/`) | `tlc-rs-ext --tlcrs-ext` (`exit 0`) | Financial ledgers and tax ratios with zero rounding drift. |
+| `3C` | Ontology alignment & Lean 4 export | `exit 0` (no ontology/export) | `tlc-rs-ontology --tlcrs-ontology` (`exit 0` / `6`, `proof=no`) | Detect domain-term drift and emit Lean 4 skeletons. |
 
 Read [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) for analogies and examples.  
-Read [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for exact scope boundaries and reproduction commands.
+Read [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for declared bounds and reproduction commands.
+
+---
+
+## Classic Parity & Verified `TLC 1.8.0` Metrics
+
+Measured against **Java TLC `1.8.0`** on official `tlaplus/Examples` and sparse-domain models (Apple M5, `0` semantic mismatches):
+
+| Campaign | Scope | Measured Result vs Java TLC `1.8.0` | Report |
+| :--- | :--- | :--- | :--- |
+| **Full Official Corpus** | `124` non-zero searched models (`-workers 1`, `20s` cap) | `tlc-rs`: `2.36x` aggregate / `24.67x` median speedup (`84.08s` vs `198.19s`). Lamport subset (`45/45`): `5.97x` aggregate. | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
+| **Heavy Official Suite** | `18` completed models (`-workers 4`) | `tlc-rs-jit`: `2.18x` aggregate / `6.47x` median (`22.99x` on `7` pure `flat-jit` models). Median Peak RSS: `117.4 MiB` (`tlc-rs`, **`25.6x` less**) vs `229.7 MiB` (`tlc-rs-jit`, `13.1x` less) vs `3,001.9 MiB` (`TLC 1.8.0`). | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
+| **Wave `2D` Compaction** | `SparseEpochNet` & `SparsePortRouter` (`-workers 1`) | `1.99x–2.02x` (`flat-interp`) and `2.06x–2.73x` (`flat-jit`) vs `interp`, with `0` fallbacks and identical counts. | [`V070-DISCRETE-COMPACTION-BENCH.md`](obsidian-vault/03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) |
+
+See [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) and [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) for parity rulers and exclusions.
 
 ---
 
@@ -78,7 +90,7 @@ Read [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORE
 
 ## AI Agent & IDE Integration
 
-`tlc-rs` includes a native `7`-tool STDIO MCP server (`--tlcrs-mcp`), `ASD-STE100 5W2H` output (`--tlcrs-llm`), and `tlcrs.trace.v1` JSON (`--tlcrs-trace-json`).  
+`tlc-rs` embeds a native `7`-tool STDIO MCP server (`--tlcrs-mcp`), `ASD-STE100 5W2H` output (`--tlcrs-llm`), and `tlcrs.trace.v1` JSON (`--tlcrs-trace-json`).  
 It ships lazy `SKILL.md` bundles for Claude Code, Antigravity, OpenCode, Hermes, Cursor, Codex, and Grok.
 
 ```sh

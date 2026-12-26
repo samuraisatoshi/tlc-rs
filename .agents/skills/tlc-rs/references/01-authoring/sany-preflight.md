@@ -8,7 +8,19 @@
 4. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
 5. Do not write weak invariants that only repeat action guards.
 6. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
-7. Divide large integers before multiplying to prevent `32`-bit TLA+ integer overflow (`exit=75`).
+7. Use exact `Reals` (`--tlcrs-ext` or `tlc-rs-ext`) for fractions or integers exceeding `32`-bit classic bounds.
+
+## `.cfg` Configuration Guide
+
+| Directive | When to Use | Key Interaction / Limit |
+| :--- | :--- | :--- |
+| `SPECIFICATION Spec` | PlusCal models, `WF_`/`SF_` fairness, and `<>` liveness | Required for temporal `PROPERTY` checks |
+| `INIT Init` / `NEXT Next` | Safety-only TLA+ specs without fairness | Faster setup for invariant and deadlock checks |
+| `SYMMETRY Sym` | Equivalent model-value permutations or `OrdinalSymmetry(D)` | Enable `--tlcrs-ext` for sound liveness (`0` warning `2279`) |
+| `CONSTRAINT StateBound` | Infinite counters, retries, or queues | Bounds reachable graph for exhaustive BFS |
+| `POSTCONDITION CheckStats` | Check `TLCGet("stats")` after search ends | Exits `10` on failure |
+| `VIEW ViewExpr` | Project states during fingerprinting | Do not combine with temporal `\EE` (`3A`) |
+| `CHECK_DEADLOCK FALSE` | Intentionally terminating flows or PlusCal `"Done"` | Keep enabled for concurrent lock/protocol specs |
 
 ## Commands
 

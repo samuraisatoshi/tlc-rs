@@ -132,12 +132,20 @@ Regenerate `expected/` only by hand with `tlc18-oracle --jar .refs/tla2tools-1.8
 
 ### 5.4 Independent Beyond-TLC Verification Oracles
 
-Wave 2 features exceed Java TLC capabilities. Each feature uses an independent verification oracle with zero Java TLC dependency.
+Beyond-TLC features (`Waves 1–3`) exceed Java TLC capabilities. Each feature uses an independent verification oracle with zero Java TLC dependency.
+See [`BEYOND-TLC-SCORECARD.md`](BEYOND-TLC-SCORECARD.md) for the live head-to-head `10 / 10` scorecard against frozen `TLC 1.8.0`.
 
-| Wave | Feature | Test Suites | Independent Oracle Method |
+| Wave | Feature | Test Suites | Independent Oracle and Bounds |
 | :--- | :--- | :--- | :--- |
+| `1A` | Def-use conjunct reordering | `tla-cli/tests/ext_conjunct_reorder*.rs` | Metamorphic parity vs canonical order (`top-level conjuncts`) |
+| `1B` | Fairness machine-closure linter | `tla-check/tests/ext_machine_closure_oracle.rs`, `tla-cli/tests/ext_machine_closure.rs` | Brute-force finite-graph reachability oracle |
+| `1C` | `<><<A>>_v` and `P => [][A]_v` | `tla-check/tests/ext_temporal_actions_oracle.rs`, `tla-cli/tests/ext_temporal_actions.rs` | Exhaustive finite-lasso oracle (`P` level `<= 1`) |
 | `2A` | `-+->` (*while-plus*) | `tla-check/src/liveness/while_plus_tests.rs`, `tla-cli/tests/wave2_while_plus.rs` | Brute-force prefix oracle over `80` random finite graphs |
-| `2B` | `\cdot` and `ENABLED Next^+` | `tla-eval/src/tool/action_comp_tests.rs`, `tla-cli/tests/wave2_action_comp.rs` | Boolean relation-matrix + Warshall/Floyd oracle |
-| `2C` | Sound `SYMMETRY` liveness & `OrdinalSymmetry` | `tla-check/tests/liveness_symmetry.rs`, `tla-cli/tests/wave2_symmetry_liveness.rs` | Differential oracle vs unsymmetrized model + non-abelian $S_3$ |
+| `2B` | `\cdot` and `ENABLED Next^+` | `tla-eval/src/tool/action_comp_tests.rs`, `tla-cli/tests/wave2_action_comp.rs` | Boolean relation-matrix + Warshall/Floyd oracle (`<= 100k` states) |
+| `2C` | Sound `SYMMETRY` liveness & `OrdinalSymmetry` | `tla-check/tests/liveness_symmetry.rs`, `tla-cli/tests/wave2_symmetry_liveness.rs` | Differential oracle vs unsymmetrized model + non-abelian $S_3$ (`<= 2M` states) |
 | `2D` | Exact discrete compaction | `tla-layout/src/compact_domain_tests.rs`, `tla-cli/tests/wave2_discrete_compaction.rs` | Metamorphic equivalence vs uncompacted interpreter + A/B benchmark |
-| `2E` | Static pre-proof auditor | `tla-sema/src/audit_tests.rs`, `tla-cli/tests/wave2_static_audit.rs` | Synthetic defect corpus (`4` finding codes) + MCP round-trip |
+| `2E` | Static pre-proof auditor | `tla-sema/src/audit_tests.rs`, `tla-cli/tests/wave2_static_audit.rs` | Synthetic defect corpus (`4` finding codes, `proof=no`) + MCP round-trip |
+| `3A` | Temporal `\EE` refinement witnesses | `tla-check/tests/ext_temporal_exists_fuzz.rs`, `tla-cli/tests/wave3_temporal_exists_cli.rs` | `1,000`-graph brute-force fuzz, `500` CNF fuzz, `TwoPhase` → `TCommit` (`<= 512` tuples) |
+| `3B` | Exact `Reals` rationals | `ext/tla-ext/tests/exact_reals_fuzz.rs`, `ext/tlc-rs-ext/tests/ext_reals_cli.rs` | `1,500` `CoreI128Exact` vs `BigRationalAdapter` pairs, `300` chains `> i128::MAX` ($\mathbb{Q}$ only) |
+| `3C` | Ontology alignment & Lean 4 export | `ontology/tla-ontology/tests/ontology_fuzz.rs`, `ontology/tlc-rs-ontology/tests/ontology_cli.rs` | `300`-graph `oxttl` round-trip fuzz + `lean` exit `0` (skeletons, `proof=no`) |
+| `FUZZ` | Front-end mutation fuzz | `tla-sema/tests/parser_sany_fuzz.rs` | `500` mutated TLA+ and `.cfg` inputs (`0` panics) |

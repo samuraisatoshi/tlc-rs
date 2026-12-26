@@ -24,6 +24,7 @@ Default CLI runs without opt-in flags preserve `100%` classic `tlc2.TLC` behavio
 | `HARD` | `#182` | Track 1 deterministic fuzz suites, CLI E2E, and `4`-binary `release.yml` | `14 / 14` new tests pass, `8 / 8` CI green |
 
 The Hillel Wayne Beyond-TLC challenge score rises from `7 / 10` to `10 / 10`.
+See [`../02-Verification/BEYOND-TLC-SCORECARD.md`](../02-Verification/BEYOND-TLC-SCORECARD.md) for the reproducible head-to-head scorecard against frozen `TLC 1.8.0`.
 
 ## 2. Known Scope Boundaries
 

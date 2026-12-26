@@ -22,7 +22,9 @@ impl UserObj for NatSet {
         if UserValue::obj_of::<NatSet>(val).is_some() {
             return Ok(0);
         }
-        if UserValue::obj_of::<IntSet>(val).is_some() {
+        if UserValue::obj_of::<IntSet>(val).is_some()
+            || UserValue::obj_of::<super::reals::RealSet>(val).is_some()
+        {
             return Ok(-1);
         }
         if matches!(val, Value::Model(_)) {
@@ -35,6 +37,12 @@ impl UserObj for NatSet {
     }
 
     fn member(&self, val: &Value) -> VResult<bool> {
+        if let Some(real) = super::reals::RealValue::of(val) {
+            return Ok(real.is_integer() && !real.is_negative());
+        }
+        if super::reals::RealInfinity::of(val).is_some() {
+            return Ok(false);
+        }
         match val {
             Value::Int(number) => Ok(*number >= 0),
             Value::Model(model) => model.model_value_member_of("Nat"),

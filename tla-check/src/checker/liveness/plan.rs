@@ -26,6 +26,7 @@ pub(crate) struct EvalPlan {
     pub(super) mc_plan: Option<Box<EvalPlan>>,
     pub(super) wp_plan: Option<Box<EvalPlan>>,
     pub(super) track_sym_es: bool,
+    pub(super) track_te: bool,
 }
 
 impl EvalPlan {
@@ -38,6 +39,7 @@ impl EvalPlan {
             mc_plan: None,
             wp_plan: None,
             track_sym_es: false,
+            track_te: false,
         };
         for solution in solutions {
             let state_bin = solution

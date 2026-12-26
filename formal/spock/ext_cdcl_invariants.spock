@@ -1,0 +1,170 @@
+const BUG_DROP_WATCH_ON_CONFLICT: Bool;
+const BUG_BACKTRACK_LEAKS_VAR: Bool;
+const BUG_RESTART_WIPES_LEVEL_ZERO: Bool;
+
+struct State {
+    phase: Int,
+    level: Int,
+    watch_count: Int,
+    l0_assigned: Bool,
+    l1_assigned: Bool,
+    conflict: Bool,
+    backtracked: Bool,
+    restarted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            level: 0,
+            watch_count: 2,
+            l0_assigned: true,
+            l1_assigned: false,
+            conflict: false,
+            backtracked: false,
+            restarted: false,
+        }
+    }
+
+    action decide(self) -> State {
+        require self.phase == 0 && self.level == 0;
+        State {
+            phase: 1,
+            level: 1,
+            watch_count: self.watch_count,
+            l0_assigned: self.l0_assigned,
+            l1_assigned: true,
+            conflict: false,
+            backtracked: false,
+            restarted: false,
+        }
+    }
+
+    action propagate_conflict(self) -> State {
+        require self.phase == 1 && !self.conflict;
+        let next_watches = if BUG_DROP_WATCH_ON_CONFLICT { 1 } else { self.watch_count };
+        State {
+            phase: 2,
+            level: self.level,
+            watch_count: next_watches,
+            l0_assigned: self.l0_assigned,
+            l1_assigned: self.l1_assigned,
+            conflict: true,
+            backtracked: false,
+            restarted: false,
+        }
+    }
+
+    action backtrack(self) -> State {
+        require self.phase == 2 && self.conflict;
+        let next_l1 = BUG_BACKTRACK_LEAKS_VAR;
+        State {
+            phase: 3,
+            level: 0,
+            watch_count: self.watch_count,
+            l0_assigned: self.l0_assigned,
+            l1_assigned: next_l1,
+            conflict: false,
+            backtracked: true,
+            restarted: false,
+        }
+    }
+
+    action restart(self) -> State {
+        require self.phase == 1 || self.phase == 3;
+        let next_l0 = if BUG_RESTART_WIPES_LEVEL_ZERO { false } else { self.l0_assigned };
+        let next_l1 = BUG_BACKTRACK_LEAKS_VAR && self.l1_assigned;
+        State {
+            phase: 4,
+            level: 0,
+            watch_count: self.watch_count,
+            l0_assigned: next_l0,
+            l1_assigned: next_l1,
+            conflict: false,
+            backtracked: self.backtracked,
+            restarted: true,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.decide(),
+            self.propagate_conflict(),
+            self.backtrack(),
+            self.restart(),
+        }
+    }
+
+    fn watches_preserved(self) -> Bool {
+        self.watch_count == 2
+    }
+
+    fn backtrack_clears_above_target(self) -> Bool {
+        (!self.backtracked && !self.restarted) || !self.l1_assigned
+    }
+
+    fn restart_preserves_level_zero(self) -> Bool {
+        !self.restarted || self.l0_assigned
+    }
+}
+
+model bug_drop_watch_on_conflict {
+    const BUG_DROP_WATCH_ON_CONFLICT = true;
+    const BUG_BACKTRACK_LEAKS_VAR = false;
+    const BUG_RESTART_WIPES_LEVEL_ZERO = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::watches_preserved,
+        State::backtrack_clears_above_target,
+        State::restart_preserves_level_zero,
+    ];
+    deadlock = false;
+    expect = invariant(State::watches_preserved);
+}
+
+model bug_backtrack_leaks_var {
+    const BUG_DROP_WATCH_ON_CONFLICT = false;
+    const BUG_BACKTRACK_LEAKS_VAR = true;
+    const BUG_RESTART_WIPES_LEVEL_ZERO = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::watches_preserved,
+        State::backtrack_clears_above_target,
+        State::restart_preserves_level_zero,
+    ];
+    deadlock = false;
+    expect = invariant(State::backtrack_clears_above_target);
+}
+
+model bug_restart_wipes_level_zero {
+    const BUG_DROP_WATCH_ON_CONFLICT = false;
+    const BUG_BACKTRACK_LEAKS_VAR = false;
+    const BUG_RESTART_WIPES_LEVEL_ZERO = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::watches_preserved,
+        State::backtrack_clears_above_target,
+        State::restart_preserves_level_zero,
+    ];
+    deadlock = false;
+    expect = invariant(State::restart_preserves_level_zero);
+}
+
+model fixed_ext_cdcl_invariants {
+    const BUG_DROP_WATCH_ON_CONFLICT = false;
+    const BUG_BACKTRACK_LEAKS_VAR = false;
+    const BUG_RESTART_WIPES_LEVEL_ZERO = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::watches_preserved,
+        State::backtrack_clears_above_target,
+        State::restart_preserves_level_zero,
+    ];
+    deadlock = false;
+    expect = ok;
+}

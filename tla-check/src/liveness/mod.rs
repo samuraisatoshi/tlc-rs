@@ -32,6 +32,7 @@ pub mod solution;
 pub(crate) mod sym_emerson_sistla;
 pub mod tb_graph;
 pub mod tb_par;
+pub mod temporal_exists;
 pub mod while_plus;
 #[cfg(test)]
 mod while_plus_tests;

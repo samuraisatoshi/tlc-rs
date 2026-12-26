@@ -114,6 +114,7 @@ impl Checker {
                 concrete,
                 found.stuttering,
                 found.cycle_position,
+                found.property_name.as_deref(),
             )?;
         } else {
             let warn_stuttering = found.stuttering
@@ -342,6 +343,7 @@ fn print_concrete_liveness_trace(
     states: &[Arc<StateMut>],
     stuttering: bool,
     cycle_position: usize,
+    property_name: Option<&str>,
 ) -> VResult<()> {
     let _random_worker = RandomWorkerGuard::enter();
     let cycle_idx = if stuttering {
@@ -351,7 +353,13 @@ fn print_concrete_liveness_trace(
             .saturating_sub(1)
             .min(states.len().saturating_sub(1))
     };
-    let violated = crate::liveness::lasso_eval::find_violated_properties(tool, states, cycle_idx);
+    let mut violated =
+        crate::liveness::lasso_eval::find_violated_properties(tool, states, cycle_idx);
+    if let Some(name) = property_name {
+        if !violated.iter().any(|v| v == name) {
+            violated.push(name.to_string());
+        }
+    }
     sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &violated);
     sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
     tla_eval::modules::reset_random();
@@ -367,9 +375,13 @@ fn print_concrete_liveness_trace(
     for idx in 1..states.len() {
         let prev = &states[idx - 1];
         let curr = &states[idx];
-        let step = replay::next_equal_to(tool, curr, prev, idx as u32)?
-            .ok_or_else(|| not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT))?;
-        show_liveness_state(tool, use_view, idx as u64 + 1, &step.info, &step.state)?;
+        if let Some(step) = replay::next_equal_to(tool, curr, prev, idx as u32)? {
+            show_liveness_state(tool, use_view, idx as u64 + 1, &step.info, &step.state)?;
+        } else if tool.raw_state_fingerprint(curr)? == tool.raw_state_fingerprint(prev)? {
+            show_liveness_state(tool, use_view, idx as u64 + 1, "<Stuttering>", curr)?;
+        } else {
+            return Err(not_recovered(ec::TLC_FAILED_TO_RECOVER_NEXT));
+        }
     }
     if stuttering {
         report::stuttering(split as u64 + 1);

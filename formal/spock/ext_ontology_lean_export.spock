@@ -1,0 +1,242 @@
+const BUG_SUBSTRING_HEURISTIC: Bool;
+const BUG_IGNORE_DANGLING_TARGET: Bool;
+const BUG_DROP_DISCONNECTED_VAR: Bool;
+const BUG_DROP_LEAN_OBLIGATION: Bool;
+
+struct State {
+    phase: Int,
+    subject_is_typed_spec: Bool,
+    subject_has_spec_path: Bool,
+    has_inv: Bool,
+    has_refines: Bool,
+    target_declared: Bool,
+    has_var: Bool,
+    var_checked: Bool,
+    reported_spec: Bool,
+    reported_dangling: Bool,
+    reported_disconnected_var: Bool,
+    inv_count: Int,
+    ref_count: Int,
+    obligation_count: Int,
+    exported_triples: Int,
+    actual_triples: Int,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            subject_is_typed_spec: false,
+            subject_has_spec_path: false,
+            has_inv: false,
+            has_refines: false,
+            target_declared: false,
+            has_var: false,
+            var_checked: false,
+            reported_spec: false,
+            reported_dangling: false,
+            reported_disconnected_var: false,
+            inv_count: 0,
+            ref_count: 0,
+            obligation_count: 0,
+            exported_triples: 0,
+            actual_triples: 0,
+        }
+    }
+
+    action analyze(
+        self,
+        typed_spec: Bool,
+        spec_path: Bool,
+        has_inv: Bool,
+        has_refines: Bool,
+        target_declared: Bool,
+        has_var: Bool,
+        var_checked: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let inv_n = if has_inv { 1 } else { 0 };
+        let ref_n = if has_refines { 1 } else { 0 };
+        let type_n = if typed_spec { 1 } else { 0 };
+        let var_n = if has_var { 1 } else { 0 };
+        let check_n = if has_var && var_checked { 1 } else { 0 };
+        let actual = type_n + inv_n + ref_n + var_n + check_n;
+        let expected_obls = 2 * inv_n + 2 * ref_n;
+        let emitted_obls = if BUG_DROP_LEAN_OBLIGATION && expected_obls > 0 {
+            expected_obls - 1
+        } else {
+            expected_obls
+        };
+        let classified_spec = if BUG_SUBSTRING_HEURISTIC {
+            spec_path
+        } else {
+            typed_spec
+        };
+        let actual_dangling = has_refines && !target_declared;
+        let rep_dangling = if BUG_IGNORE_DANGLING_TARGET {
+            false
+        } else {
+            actual_dangling
+        };
+        let actual_disc_var = has_var && !var_checked;
+        let rep_disc_var = if BUG_DROP_DISCONNECTED_VAR {
+            false
+        } else {
+            actual_disc_var
+        };
+        State {
+            phase: 1,
+            subject_is_typed_spec: typed_spec,
+            subject_has_spec_path: spec_path,
+            has_inv,
+            has_refines,
+            target_declared,
+            has_var,
+            var_checked,
+            reported_spec: classified_spec,
+            reported_dangling: rep_dangling,
+            reported_disconnected_var: rep_disc_var,
+            inv_count: inv_n,
+            ref_count: ref_n,
+            obligation_count: emitted_obls,
+            exported_triples: actual,
+            actual_triples: actual,
+        }
+    }
+
+    action next(self) -> State {
+        any typed_spec: Bool {
+            any spec_path: Bool {
+                any has_inv: Bool {
+                    any has_refines: Bool {
+                        any target_declared: Bool {
+                            any has_var: Bool {
+                                any var_checked: Bool {
+                                    self.analyze(
+                                        typed_spec,
+                                        spec_path,
+                                        has_inv,
+                                        has_refines,
+                                        target_declared,
+                                        has_var,
+                                        var_checked,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn spec_typing_exact(self) -> Bool {
+        self.phase != 1 || self.reported_spec == self.subject_is_typed_spec
+    }
+
+    fn dangling_target_exact(self) -> Bool {
+        self.phase != 1 || self.reported_dangling == (self.has_refines && !self.target_declared)
+    }
+
+    fn disconnected_var_exact(self) -> Bool {
+        self.phase != 1 || self.reported_disconnected_var == (self.has_var && !self.var_checked)
+    }
+
+    fn lean_obligations_exact(self) -> Bool {
+        self.phase != 1 || self.obligation_count == 2 * self.inv_count + 2 * self.ref_count
+    }
+
+    fn triple_count_exact(self) -> Bool {
+        self.phase != 1 || self.exported_triples == self.actual_triples
+    }
+}
+
+model bug_substring_heuristic {
+    const BUG_SUBSTRING_HEURISTIC = true;
+    const BUG_IGNORE_DANGLING_TARGET = false;
+    const BUG_DROP_DISCONNECTED_VAR = false;
+    const BUG_DROP_LEAN_OBLIGATION = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::spec_typing_exact,
+        State::dangling_target_exact,
+        State::disconnected_var_exact,
+        State::lean_obligations_exact,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::spec_typing_exact);
+}
+
+model bug_ignore_dangling_target {
+    const BUG_SUBSTRING_HEURISTIC = false;
+    const BUG_IGNORE_DANGLING_TARGET = true;
+    const BUG_DROP_DISCONNECTED_VAR = false;
+    const BUG_DROP_LEAN_OBLIGATION = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::spec_typing_exact,
+        State::dangling_target_exact,
+        State::disconnected_var_exact,
+        State::lean_obligations_exact,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::dangling_target_exact);
+}
+
+model bug_drop_disconnected_var {
+    const BUG_SUBSTRING_HEURISTIC = false;
+    const BUG_IGNORE_DANGLING_TARGET = false;
+    const BUG_DROP_DISCONNECTED_VAR = true;
+    const BUG_DROP_LEAN_OBLIGATION = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::spec_typing_exact,
+        State::dangling_target_exact,
+        State::disconnected_var_exact,
+        State::lean_obligations_exact,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::disconnected_var_exact);
+}
+
+model bug_drop_lean_obligation {
+    const BUG_SUBSTRING_HEURISTIC = false;
+    const BUG_IGNORE_DANGLING_TARGET = false;
+    const BUG_DROP_DISCONNECTED_VAR = false;
+    const BUG_DROP_LEAN_OBLIGATION = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::spec_typing_exact,
+        State::dangling_target_exact,
+        State::disconnected_var_exact,
+        State::lean_obligations_exact,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = invariant(State::lean_obligations_exact);
+}
+
+model fixed_ext_ontology_lean_export {
+    const BUG_SUBSTRING_HEURISTIC = false;
+    const BUG_IGNORE_DANGLING_TARGET = false;
+    const BUG_DROP_DISCONNECTED_VAR = false;
+    const BUG_DROP_LEAN_OBLIGATION = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::spec_typing_exact,
+        State::dangling_target_exact,
+        State::disconnected_var_exact,
+        State::lean_obligations_exact,
+        State::triple_count_exact,
+    ];
+    deadlock = false;
+    expect = ok;
+}

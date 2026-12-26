@@ -9,6 +9,8 @@ mod convert;
 mod deep_copy;
 mod enumerate;
 pub mod error;
+pub mod exact_i128;
+pub mod exact_num;
 pub mod except;
 pub mod ext;
 pub mod fcn_cmp;

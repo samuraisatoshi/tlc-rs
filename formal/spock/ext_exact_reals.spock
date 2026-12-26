@@ -1,0 +1,119 @@
+const BUG_ALLOW_ZERO_DEN: Bool;
+const BUG_TRUNCATED_DIV: Bool;
+
+struct State {
+    phase: Int,
+    num_a: Int,
+    den_a: Int,
+    num_b: Int,
+    den_b: Int,
+    rejected: Bool,
+    sum_num: Int,
+    sum_den: Int,
+    exact_equal: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            num_a: 0,
+            den_a: 1,
+            num_b: 0,
+            den_b: 1,
+            rejected: false,
+            sum_num: 0,
+            sum_den: 1,
+            exact_equal: true,
+        }
+    }
+
+    action add_ratios(self, na: Int, da: Int, nb: Int, db: Int) -> State {
+        require self.phase == 0;
+        let has_zero = da == 0 || db == 0;
+        let rejected = has_zero && !BUG_ALLOW_ZERO_DEN;
+        let next_phase = if rejected { 2 } else { 1 };
+        let exact_n = na * db + nb * da;
+        let exact_d = da * db;
+        let impl_n = if BUG_TRUNCATED_DIV && !has_zero {
+            (na / da + nb / db) * exact_d
+        } else {
+            exact_n
+        };
+        let eq = if has_zero {
+            false
+        } else {
+            impl_n * exact_d == exact_n * exact_d
+        };
+        State {
+            phase: next_phase,
+            num_a: na,
+            den_a: da,
+            num_b: nb,
+            den_b: db,
+            rejected,
+            sum_num: impl_n,
+            sum_den: exact_d,
+            exact_equal: eq,
+        }
+    }
+
+    action next(self) -> State {
+        any na: 0..2 {
+            any da: 0..3 {
+                any nb: 0..2 {
+                    any db: 0..3 {
+                        self.add_ratios(na, da, nb, db)
+                    }
+                }
+            }
+        }
+    }
+
+    fn no_zero_denominator(self) -> Bool {
+        self.phase != 1 || (self.den_a != 0 && self.den_b != 0 && self.sum_den != 0)
+    }
+
+    fn exact_add_matches_cross_mul(self) -> Bool {
+        self.phase != 1 || self.exact_equal
+    }
+}
+
+model bug_allow_zero_den {
+    const BUG_ALLOW_ZERO_DEN = true;
+    const BUG_TRUNCATED_DIV = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_zero_denominator,
+        State::exact_add_matches_cross_mul,
+    ];
+    deadlock = false;
+    expect = invariant(State::no_zero_denominator);
+}
+
+model bug_truncated_div {
+    const BUG_ALLOW_ZERO_DEN = false;
+    const BUG_TRUNCATED_DIV = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_zero_denominator,
+        State::exact_add_matches_cross_mul,
+    ];
+    deadlock = false;
+    expect = invariant(State::exact_add_matches_cross_mul);
+}
+
+model fixed_ext_exact_reals {
+    const BUG_ALLOW_ZERO_DEN = false;
+    const BUG_TRUNCATED_DIV = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_zero_denominator,
+        State::exact_add_matches_cross_mul,
+    ];
+    deadlock = false;
+    expect = ok;
+}

@@ -112,14 +112,20 @@ pub(super) fn let_strict_mask(
 }
 
 pub(super) fn is_pure_method_sig(sig: &str) -> bool {
-    let Some(pos) = sig.find("tlc2.module.") else {
+    let rest = if let Some(pos) = sig.find("tlc2.module.") {
+        &sig[pos + 12..]
+    } else if let Some(rest) = sig.strip_prefix("tlcrs.ext.") {
+        rest
+    } else {
         return false;
     };
-    let rest = &sig[pos + 12..];
     let Some((module, _)) = rest.split_once('.') else {
         return false;
     };
-    matches!(module, "Naturals" | "Integers" | "FiniteSets" | "Sequences")
+    matches!(
+        module,
+        "Naturals" | "Integers" | "Reals" | "FiniteSets" | "Sequences"
+    )
 }
 
 fn is_pure_s0_expr(

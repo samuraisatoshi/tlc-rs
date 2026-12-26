@@ -195,7 +195,9 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                         &["Depth-First Iterative Deepening mode does not support multiple workers (https://github.com/tlaplus/tlaplus/issues/548).  Please run TLC with a single worker.".to_string()],
                     ));
                 }
-                if !lock(&tool.spec).temporals.is_empty() {
+                if !lock(&tool.spec).temporals.is_empty()
+                    || (request.options.ext.ext && !lock(&tool.spec).implied_temporals.is_empty())
+                {
                     return Outcome::Finished(sink::print_error(
                         tla_msg::ec::GENERAL,
                         &["Depth-First Iterative Deepening mode does not support checking liveness properties (https://github.com/tlaplus/tlaplus/issues/548).  Please check liveness properties in Breadth-First-Search mode.".to_string()],

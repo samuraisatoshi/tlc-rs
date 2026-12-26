@@ -19,7 +19,9 @@ It requires zero external runtimes (no Java, no Node.js, no Python, and no exter
 | Tool Name | Purpose |
 | :--- | :--- |
 | `tlcrs_sany_check` | Validate `.tla` and `.cfg` syntax and semantics in milliseconds. |
+| `tlcrs_spec_audit` | Run `--tlcrs-audit` static quality checks (`exit=0` or `exit=5`, `proof=no`). |
+| `tlcrs_ontology_check` | Run `--tlcrs-ontology` gap checks and optional confined exports (`exit=0` or `exit=6`, `proof=no`). |
 | `tlcrs_pcal_translate` | Translate PlusCal (`--algorithm`) or check CRC-32 drift without JVM. |
-| `tlcrs_check_run` | Run bounded model checking (`sync` or `async`) returning `5W2H` + `tlcrs.trace.v1`. |
+| `tlcrs_check_run` | Run bounded model checking (`ext`, `check_machine_closure`) returning `5W2H` + `tlcrs.trace.v1`. |
 | `tlcrs_runs_query` | Query `250 ms` live telemetry and `DECISION` (`KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`). |
 | `tlcrs_runs_control` | Send cooperative `pause` (atomic checkpoint), `stop`, or `list` for managed runs. |

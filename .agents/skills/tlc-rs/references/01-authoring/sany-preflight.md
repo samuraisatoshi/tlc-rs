@@ -18,11 +18,15 @@
 | Validate against a custom `.cfg` | `tlc-rs --tlcrs-sany --tlcrs-llm -config <Cfg>.cfg <Spec>.tla` |
 | Query structured dependency JSON via MCP | Call `tlcrs_sany_check` (`action_reads`, `action_writes`, `independent_pairs`) |
 | Show human coach excerpt on syntax error | `tlc-rs --tlcrs-sany --tlcrs-explain=human <Spec>.tla` |
+| Audit spec quality before BFS (`proof=no`) | `tlc-rs --tlcrs-audit --tlcrs-llm <Spec>.tla` or `tlcrs_spec_audit` |
+| Check ontology terms and gaps (`proof=no`) | `tlc-rs --tlcrs-ontology --tlcrs-llm <Spec>.tla` or `tlcrs_ontology_check` |
 
 ## Exit Codes
 
 | Exit | Verdict | Required Action |
 | :--- | :--- | :--- |
 | `0` | `SANY_VALID` | Inspect `WHO` and `INDEPENDENT_PAIRS`, then run bounded BFS. |
+| `5` | `QUALITY_WEAK` | Fix weak invariants, missing failures, or orphan state (`--tlcrs-audit`). |
+| `6` | `ONTOLOGY_GAPS` | Resolve coverage or refinement gaps (`--tlcrs-ontology`). |
 | `150` | `SYNTAX_OR_SEMA_ERROR` | Fix the `.tla` line in `WHERE`, then re-run `--tlcrs-sany`. |
 | `151` | `CONFIG_ERROR` | Fix undefined identifiers or syntax in `.cfg`, then re-run. |

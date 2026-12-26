@@ -53,6 +53,7 @@ Teams find race conditions, deadlocks, livelocks, and business-rule bugs before 
 | **Chapter 7** | [`07-Guided-Samples-For-Developers`](./07-Guided-Samples-For-Developers) | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | Learn TLA+ and PlusCal without math background across nine dedicated per-sample code decompositions (`Sample-01` to `Sample-09`). |
 | **Chapter 8** | [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy) | [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM) | Differential FuzzTLA parity, generic checker integration, and fixed performance measurement contracts. |
 | **Chapter 9** | [`09-Domain-Map-And-Blast-Radius`](./09-Domain-Map-And-Blast-Radius) | [`09-Domain-Map-And-Blast-Radius-LLM`](./09-Domain-Map-And-Blast-Radius-LLM) | Interactive `v0.3.0` component map, Cargo dependencies, and blast-radius analysis. |
+| **Chapter 10** | [`10-Beyond-TLC-Practical-Guide`](./10-Beyond-TLC-Practical-Guide) | [`10-Beyond-TLC-Practical-Guide-LLM`](./10-Beyond-TLC-Practical-Guide-LLM) | Practical guide to all `10` Beyond-TLC superpowers, exact compaction (`2D`), analogies, and scope boundaries. |
 
 ---
 
@@ -67,3 +68,4 @@ Teams find race conditions, deadlocks, livelocks, and business-rule bugs before 
 7. Open [`07-Guided-Samples-For-Developers`](./07-Guided-Samples-For-Developers) if you are a developer learning TLA+ through step-by-step code samples.
 8. Open [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy) to plan differential hardening and fixed performance measurements.
 9. Open [`09-Domain-Map-And-Blast-Radius`](./09-Domain-Map-And-Blast-Radius) to inspect the `v0.3.0` component map and blast radius.
+10. Open [`10-Beyond-TLC-Practical-Guide`](./10-Beyond-TLC-Practical-Guide) to see how Beyond-TLC features solve real formal-spec problems.

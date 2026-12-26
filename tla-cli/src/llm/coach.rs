@@ -82,9 +82,8 @@ pub fn build_coach(digest: &Digest) -> CoachReport {
         }
         "TEMPORAL_VIOLATED" => {
             let loop_start = digest.lasso_step.unwrap_or(1);
-            let head = format!(
-                "Infinite Retry / Starvation Loop (Cycles back to Step {loop_start})"
-            );
+            let head =
+                format!("Infinite Retry / Starvation Loop (Cycles back to Step {loop_start})");
             let summary = format!(
                 "No data-corrupting safety bug occurred, and the system never froze, yet execution can loop forever from Step {last_step_num} ('{}') back to Step {loop_start} without ever satisfying your temporal PROPERTY.",
                 digest.who_action
@@ -105,7 +104,14 @@ pub fn build_coach(digest: &Digest) -> CoachReport {
                 "tlc-rs stopped before completing state exploration because of a specification or config error: {}",
                 digest.why_text
             );
-            let fixes = setup_error_fixes(&digest.why_text, &digest.where_cfg);
+            let mut fixes = setup_error_fixes(&digest.why_text, &digest.where_cfg);
+            if let Some(opt_fix) = extract_opt_in_fix(&digest.how_text) {
+                fixes.insert(0, opt_fix.to_string());
+            } else if let Some(hint) =
+                crate::llm::ext_hints::beyond_tlc_hint(Some(&digest.why_text), &[])
+            {
+                fixes.insert(0, hint.to_string());
+            }
             (head, summary, fixes)
         }
         "LIMIT_STOPPED" | "PAUSED_CHECKPOINT" | "CLIENT_STOPPED" => {
@@ -146,19 +152,37 @@ pub fn build_coach(digest: &Digest) -> CoachReport {
             ];
             (head, summary, fixes)
         }
-        _ if digest.proof => (
-            "All Safety & Liveness Rules Hold Exhaustively".to_string(),
-            format!(
-                "tlc-rs explored all {} distinct states ({} transitions, max depth {}) with zero errors and zero dead actions.",
-                digest.distinct, digest.generated, digest.depth
-            ),
-            vec!["No fix needed for the configured constants. Keep '-coverage 1' enabled in CI to guard against dead branches.".to_string()],
-        ),
-        _ => (
-            format!("Verification Ended Without Proof ({})", digest.what_code),
-            digest.why_text.clone(),
-            vec![digest.how_text.clone()],
-        ),
+        _ if digest.proof => {
+            let mut fixes = vec!["No fix needed for the configured constants. Keep '-coverage 1' enabled in CI to guard against dead branches.".to_string()];
+            if let Some(opt_fix) = extract_opt_in_fix(&digest.how_text) {
+                fixes.push(opt_fix.to_string());
+            }
+            (
+                "All Safety & Liveness Rules Hold Exhaustively".to_string(),
+                format!(
+                    "tlc-rs explored all {} distinct states ({} transitions, max depth {}) with zero errors and zero dead actions.",
+                    digest.distinct, digest.generated, digest.depth
+                ),
+                fixes,
+            )
+        }
+        _ => {
+            let mut fixes = vec![digest.how_text.clone()];
+            if let Some(opt_fix) = extract_opt_in_fix(&digest.how_text) {
+                if !digest.how_text.starts_with(opt_fix) {
+                    fixes.insert(0, opt_fix.to_string());
+                }
+            } else if let Some(hint) =
+                crate::llm::ext_hints::beyond_tlc_hint(Some(&digest.why_text), &[])
+            {
+                fixes.insert(0, hint.to_string());
+            }
+            (
+                format!("Verification Ended Without Proof ({})", digest.what_code),
+                digest.why_text.clone(),
+                fixes,
+            )
+        }
     };
 
     let crash_diffs = extract_crash_diffs(digest);
@@ -273,6 +297,16 @@ fn violated_invariant(why: &str) -> Option<String> {
     let rest = why.strip_prefix("Invariant ")?;
     let name = rest.strip_suffix(" is violated.")?;
     Some(name.trim().to_string())
+}
+
+fn extract_opt_in_fix(how: &str) -> Option<&str> {
+    let start = how.find("Opt-in fix:")?;
+    let rest = &how[start..];
+    if let Some((prefix, _)) = rest.split_once(" Inspect ") {
+        Some(prefix.trim())
+    } else {
+        Some(rest.trim())
+    }
 }
 
 fn setup_error_fixes(why: &str, cfg: &str) -> Vec<String> {

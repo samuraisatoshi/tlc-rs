@@ -11,7 +11,7 @@ WHEN=authoring-auditing-or-debugging-tla-pluscal
 WHERE=confined-workspace
 WHY=prove-bounded-invariants-or-extract-minimal-counterexample
 HOW=pcal-then-sany-then-tlc-5w2h-trace-json-mermaid
-HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
+HOW_MUCH=steps=4,outputs=7,mcp_tools=7,deps=0
 ```
 
 ## 2. Deterministic 4-Step Verification Sequence
@@ -45,6 +45,7 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
 | Category | Flags & Syntax | Key Notes |
 | :--- | :--- | :--- |
 | **Preflight** | `--tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>` / `--tlcrs-pcal [--check\|--stdout\|--report-labels] <Spec>` / `--tlcrs-translate` (`TLCRS_TRANSLATE=1`) | Zero-JVM PlusCal + SANY (`< 2 ms`); emits `ACTION_READS`, `ACTION_WRITES`, and `INDEPENDENT_PAIRS`. |
+| **Beyond-TLC Opt-In** | `--tlcrs-ext` (`TLCRS_EXT`), `--tlcrs-check-machine-closure` (`TLCRS_CHECK_MACHINE_CLOSURE`), `--tlcrs-audit` (`TLCRS_AUDIT`), `--tlcrs-ontology` (`TLCRS_ONTOLOGY`, `--tlcrs-ontology-turtle`, `--tlcrs-ontology-lean`) | Default runs keep `TLC 1.8.0` parity; `2D` compaction runs automatically; use `tlc-rs-ext` for `3B` above `i128`. |
 | **Resource Caps** | `--tlcrs-max-time <60s\|10m\|2h>` (`TLCRS_MAX_TIME`), `--tlcrs-max-memory <2GiB>` (`TLCRS_MAX_MEMORY`), `--tlcrs-max-output <10MiB>` (`TLCRS_MAX_OUTPUT`), `--tlcrs-max-disk <1GiB\|10%>` (`TLCRS_MAX_DISK`) | Halts cleanly with partial totals (`exit=4`, `WHAT=LIMIT_STOPPED`, `proof=no`). Inside a long set evaluation, the output adds `Stopped inside: <place>.` and `WHY` names the place. |
 | **Slow Evaluation Notice** | `TLCRS_EVAL_NOTICE=<seconds\|0\|off>` (default `30`) | Writes `tlc-rs notice:` lines on `stderr` for a long set filter, set map, or quantifier. Does not stop the run. Does not change `exit`. |
 | **Evaluation Engine** | `TLCRS_ENGINE=<interp\|auto\|flat\|metal>` (default `interp`; `auto` in `tlc-rs-jit`) | Picks the flat engine for breadth-first searches. `auto` falls back to `interp` when the model needs symmetry, `VIEW`, action constraints, or liveness. `metal` is opt-in in `tlc-rs-jit` on macOS aarch64. Writes one `tlc-rs engine:` line on `stderr`. Does not change `exit`, counts, or traces. |
@@ -56,8 +57,10 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
 | Tool | Input JSON Schema (`*` required) | Output JSON Keys |
 | :--- | :--- | :--- |
 | `tlcrs_sany_check` | `{spec*, config?}` | `{tool, exit, ok, action_reads, action_writes, independent_pairs, report_5w2h, stderr}` |
+| `tlcrs_spec_audit` | `{spec*, config?}` | `{tool, exit, ok, status, report_5w2h, trace_json, stderr}` |
+| `tlcrs_ontology_check` | `{spec*, config?, turtle_out?, lean_out?}` (`turtle_out`/`lean_out` disabled in `readonly`) | `{tool, exit, ok, proof, status, report_5w2h, trace_json, stderr}` |
 | `tlcrs_pcal_translate` | `{spec*, check_only?: bool}` (`check_only:true` required in `readonly`) | `{tool, exit, ok, report_5w2h, stderr}` |
-| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, action_params?: bool, workers?: 1..64 (auto default), max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
+| `tlcrs_check_run` | `{spec*, config?, translate_pcal?: bool, action_params?: bool, ext?: bool, check_machine_closure?: bool, workers?: 1..64 (auto default), max_time?: "60s", max_memory?: "2GiB", coverage?: true, recover_from?, async_run?: bool, home?}` | Sync: `{tool, exit, ok, proof, report_5w2h, trace, mermaid, stderr}` \| Async (`full` only): `{tool, async, run_id, home}` |
 | `tlcrs_runs_query` | `{run_id?, home?}` (`full` mode only) | `{tool, exit, ok, report_5w2h}` |
 | `tlcrs_runs_control` | `{action*: "pause"\|"stop"\|"list", run_id?, home?}` (`full` mode only) | `{tool, action, exit, ok, stdout, stderr}` |
 
@@ -75,7 +78,9 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=5,deps=0
 | `0` | `VALID_EXHAUSTIVE` (`dead_count=0`, `queue=0`) | `yes` | Report verified `CONSTANT` bounds and `distinct` state count. |
 | `0` | `VALID_EXHAUSTIVE` (`dead_count>0`) | `yes*` | Do not accept vacuous model; fix false guards on `dead_actions` in `WHO`. |
 | `0` | `DFID_BOUNDED_VALID` \| `SIMULATION_COMPLETED` \| `EARLY_EXIT_INCOMPLETE` | `no` | Report bounded/partial check only; run exhaustive BFS for proof. |
-| `0` | `SANY_VALID` \| `PCAL_TRANSLATED` \| `PCAL_SYNCED` | `no` | Proceed to `tlc-rs --tlcrs-llm` (`tlcrs_check_run`). |
+| `0` | `SANY_VALID` \| `PCAL_TRANSLATED` \| `PCAL_SYNCED` \| `AUDIT_PASS` \| `ONTOLOGY_OK` | `no` | Proceed to `tlc-rs --tlcrs-llm` (`tlcrs_check_run`). |
+| `5` | `QUALITY_WEAK` | `no` | Fix static audit findings (`TRIVIAL_INVARIANT`, `UNDER_SAMPLED_CONCURRENCY`, `MISSING_FAILURE_MODES`, `DISCONNECTED_STATE`). |
+| `6` | `ONTOLOGY_GAPS` | `no` | Resolve domain-term coverage or refinement gaps reported by `--tlcrs-ontology`. |
 | `1` | `USAGE_OR_IO_ERROR` \| `PCAL_DRIFT` | `no` | Fix CLI syntax or run `--tlcrs-pcal` to resync checksums. |
 | `1` | `TRACE_REPLAY_FAILED` | `no` | Report the spec: a liveness counterexample state did not replay. |
 | `2` | `REFUSED_UNSUPPORTED` | `no` | Read `stderr` refusal reason (`--help-llm refused-options`). |

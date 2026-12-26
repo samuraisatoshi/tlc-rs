@@ -347,7 +347,7 @@ fn repository_docs_stay_decoupled_from_external_projects() {
     }
     let readme_text = fs::read_to_string(&readme).expect("read README.md");
     let lower = readme_text.to_ascii_lowercase();
-    let marker = "## 10. built with";
+    let marker = "## built with";
     assert!(
         lower.contains(marker),
         "README.md must contain the Built With section"

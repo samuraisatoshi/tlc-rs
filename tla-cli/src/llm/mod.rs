@@ -1,6 +1,7 @@
 pub mod coach;
 pub mod collector;
 pub mod engine;
+pub mod ext_hints;
 pub mod html;
 pub mod json;
 pub mod mermaid;

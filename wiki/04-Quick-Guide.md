@@ -175,8 +175,10 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 | MCP Tool | Input Arguments (`*` = required) | JSON Response Keys | `readonly` Mode |
 | :--- | :--- | :--- | :---: |
 | `tlcrs_sany_check` | `spec*`, `config` | `tool`, `exit`, `ok`, `action_reads`, `action_writes`, `independent_pairs`, `report_5w2h`, `stderr` | Allowed |
+| `tlcrs_spec_audit` | `spec*`, `config` | `tool`, `exit`, `ok`, `status`, `report_5w2h`, `trace_json`, `stderr` | Allowed |
+| `tlcrs_ontology_check` | `spec*`, `config`, `turtle_out`, `lean_out` | `tool`, `exit`, `ok`, `proof`, `status`, `report_5w2h`, `trace_json`, `stderr` | Allowed without file exports |
 | `tlcrs_pcal_translate` | `spec*`, `check_only` (`bool`) | `tool`, `exit`, `ok`, `report_5w2h`, `stderr` | Requires `check_only: true` |
-| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `action_params` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
+| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `action_params` (`bool`), `ext` (`bool`), `check_machine_closure` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
 | `tlcrs_runs_query` | `run_id`, `home` | `tool`, `exit`, `ok`, `report_5w2h` (includes `DECISION=KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`) | Disabled (`full` only) |
 | `tlcrs_runs_control` | `action*` (`pause\|stop\|list`), `run_id`, `home` | `tool`, `action`, `exit`, `ok`, `stdout`, `stderr` | Disabled (`full` only) |
 
@@ -188,7 +190,9 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 | :---: | :--- | :--- |
 | **`0`** | `VALID_EXHAUSTIVE` | Exhaustive check passed. Claim formal proof ONLY if `proof=yes`, `queue=0`, and `dead_count=0`. |
 | **`0`** | `DFID_BOUNDED_VALID` / `SIMULATION_COMPLETED` | Bounded `-dfid` or random `-simulate` passed (`proof=no`: non-exhaustive). |
-| **`0`** | `SANY_VALID` / `PCAL_TRANSLATED` / `PCAL_SYNCED` | Static preflight or PlusCal subcommand succeeded (`proof=no`). |
+| **`0`** | `SANY_VALID` / `PCAL_TRANSLATED` / `PCAL_SYNCED` / `AUDIT_PASS` / `ONTOLOGY_OK` | Static preflight, PlusCal, audit, or ontology check succeeded (`proof=no`). |
+| **`5`** | `QUALITY_WEAK` | Static pre-proof audit (`--tlcrs-audit`) found quality issues (`proof=no`). |
+| **`6`** | `ONTOLOGY_GAPS` | Ontology alignment (`--tlcrs-ontology`) found coverage or refinement gaps (`proof=no`). |
 | **`1`** | `USAGE_OR_IO_ERROR` / `PCAL_DRIFT` | Invalid CLI flag, missing file, or PlusCal `--check` checksum drift. |
 | **`1`** | `TRACE_REPLAY_FAILED` | A liveness counterexample state did not replay (`TLC_FAILED_TO_RECOVER_NEXT` or `_INIT`). |
 | **`2`** | `REFUSED_UNSUPPORTED` | Unsupported flag combination refused explicitly on `stderr` (nothing checked). |

@@ -199,7 +199,7 @@ jobs:
           EXTENDS Reals
           VARIABLE x
           Init == x = 1 / 3
-          Next == x' = x + 1 / 6 \/ UNCHANGED x
+          Next == (x < 1 /\ x' = x + 1 / 6) \/ UNCHANGED x
           Inv == x \in Real
           ====
           EOF

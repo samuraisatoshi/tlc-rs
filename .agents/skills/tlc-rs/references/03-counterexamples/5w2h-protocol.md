@@ -26,3 +26,5 @@ Note: `--tlcrs-sany` reports static symbol lists (`variables`, `constants`, `act
 3. Use `--tlcrs-explain=human` or `--tlcrs-report-html <file>` when presenting errors to developers.
 4. Add `--tlcrs-action-params` to show the actor in each step, for example `Step(p1)`.
 5. Read `WHY=Limit reached inside a <place>.` on `LIMIT_STOPPED`. `HOW` tells you to reduce the constants or the set.
+6. Treat `exit=5` (`QUALITY_WEAK`) and `exit=6` (`ONTOLOGY_GAPS`) as static findings (`proof=no`).
+7. Follow `Opt-in fix:` guidance in `HOW` when classic TLC rejects Beyond-TLC syntax.

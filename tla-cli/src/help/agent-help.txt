@@ -39,6 +39,7 @@ TOPICS
   native MCP server (off by default):   --tlcrs-mcp, --tlcrs-mcp-config
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
   beyond-TLC extensions (off by default):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
+  ontology alignment and Lean 4 export (off by default):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
   evaluation engine (interp by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
 
 OPTIONS TLC 1.8.0 HAS AND THIS PROGRAM ALSO RUNS
@@ -79,6 +80,7 @@ A caller that truncates the output can lose the success line; the exit code alon
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
 5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no)
+6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
 11   deadlock reached
 12   an invariant is violated
@@ -90,7 +92,7 @@ A caller that truncates the output can lose the success line; the exit code alon
 150  the specification could not be parsed
 151  the configuration file could not be parsed
 255  any other error
-Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3 and 4 are tlc-rs only and no TLC code uses them.
+Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5 and 6 are tlc-rs only and no TLC code uses them.
 
 @topic output
 Standard output carries everything TLC writes: the banner, progress, "Error: ..." messages, the counterexample trace, the totals and the last "Finished in ..." line.
@@ -477,13 +479,37 @@ Enables static def-use conjunct reordering in next-state actions (for example, x
 Enables extended temporal action equations (<><<A>>_v and P => [][A]_v) and while-plus (F -+-> G) in PROPERTY checks.
 Enables action composition (\cdot) and bounded ENABLED Next^+ /\ P closure.
 Enables sound SYMMETRY liveness (Emerson-Sistla) and OrdinalSymmetry(D) canonicalization.
+Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
+Enables exact Reals rational arithmetic (128-bit exact rationals in tlc-rs; arbitrary-precision BigRational in tlc-rs-ext) with zero IEEE 754 rounding drift.
 With the option off, output, errors, and exit codes match TLC 1.8.0.
 
 @topic --tlcrs-check-machine-closure
 --tlcrs-check-machine-closure[=on|off]   (or TLCRS_CHECK_MACHINE_CLOSURE=1 or 0)
 Off by default. Checks that every reachable state has a fair continuation under fairness and temporal assumptions.
 
+@topic --tlcrs-ontology
+--tlcrs-ontology[=on|off]   (or TLCRS_ONTOLOGY=1 or 0)
+Off by default. Runs static ontology extraction, refinement gap analysis, blast-radius reporting, and Lean 4 obligation export (proof=no).
+Does not run state-space exploration. Cannot be combined with --tlcrs-audit.
+Returns exit code 0 (ONTOLOGY_OK), 6 (ONTOLOGY_GAPS), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
+Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write Lean 4 skeleton obligations.
+Combine with --tlcrs-llm for ASD-STE100 5W2H output, --tlcrs-explain for Developer Coach output, or --tlcrs-trace-json for RFC 8259 JSON.
+tlc-rs uses the built-in zero-crate exporter; tlc-rs-ontology uses the isolated oxrdf/oxttl adapter.
+
+@topic --tlcrs-ontology-turtle
+--tlcrs-ontology-turtle <file>
+Writes the extracted specification ontology graph as RDF Turtle triples to <file>.
+Turns on --tlcrs-ontology automatically when --tlcrs-ontology is not set.
+Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
+
+@topic --tlcrs-ontology-lean
+--tlcrs-ontology-lean <file>
+Writes deterministic Lean 4 skeleton obligations for the extracted specification ontology to <file>.
+Turns on --tlcrs-ontology automatically when --tlcrs-ontology is not set.
+Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
+
 @alias TLCRS_EXT --tlcrs-ext
+@alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_AUDIT --tlcrs-audit
 @alias TLCRS_CHECK_MACHINE_CLOSURE --tlcrs-check-machine-closure
 @alias TLCRS_MAX_TIME --tlcrs-max-time
@@ -637,3 +663,10 @@ Off by default. Checks that every reachable state has a fair continuation under 
 @synonym parameters --tlcrs-action-params
 @synonym params --tlcrs-action-params
 @synonym actor --tlcrs-action-params
+@synonym ontology --tlcrs-ontology
+@synonym rdf --tlcrs-ontology-turtle
+@synonym turtle --tlcrs-ontology-turtle
+@synonym lean --tlcrs-ontology-lean
+@synonym lean4 --tlcrs-ontology-lean
+@synonym witness --tlcrs-ext
+@synonym reals --tlcrs-ext

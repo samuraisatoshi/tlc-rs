@@ -33,3 +33,4 @@ description: >-
 | Convert `tlcrs.trace.v1` JSON into a regression test | [trace-json-to-test.md](./references/03-counterexamples/trace-json-to-test.md) |
 | Connect `tlc-rs --tlcrs-mcp` in Claude Code, OpenCode, or Antigravity | [setup.md](./references/04-mcp-hosts/setup.md) |
 | Render Mermaid `stateDiagram-v2` charts and enforce pre-swarm gates | [statechart-mermaid.md](./references/05-statechart/statechart-mermaid.md) |
+| Harden specs with Beyond-TLC flags (`--tlcrs-audit`, `--tlcrs-ext`, `--tlcrs-ontology`) | [spec-hardening-and-ext.md](./references/06-beyond-tlc/spec-hardening-and-ext.md) |

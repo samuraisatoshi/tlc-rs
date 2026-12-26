@@ -1,6 +1,7 @@
 mod audit_tool;
 pub mod exec;
 pub mod jsonrpc;
+mod ontology_tool;
 pub mod policy;
 pub mod schema;
 pub mod stream;

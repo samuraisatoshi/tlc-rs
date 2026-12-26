@@ -455,7 +455,8 @@ Returns exit code 150 without starting BFS if PlusCal translation fails. Leaves 
 tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <abs_dir>] [--tlcrs-mcp-mode full|stateless|readonly]
 Runs a standalone Model Context Protocol (MCP) JSON-RPC 2.0 server over standard input and standard output.
 Requires zero external runtimes or orchestrators. Optional --tlcrs-mcp-root and --tlcrs-mcp-mode confine Security Proxy gateways.
-Exposes six tools: tlcrs_sany_check, tlcrs_spec_audit, tlcrs_pcal_translate, tlcrs_check_run, tlcrs_runs_query and tlcrs_runs_control.
+Exposes seven tools: tlcrs_sany_check, tlcrs_spec_audit, tlcrs_ontology_check, tlcrs_pcal_translate, tlcrs_check_run, tlcrs_runs_query and tlcrs_runs_control.
+tlcrs_ontology_check runs --tlcrs-ontology (and optional confined turtle_out/lean_out in full/stateless modes; proof=no).
 tlcrs_check_run streams live notifications/progress events when _meta.progressToken is set, supports notifications/cancelled, and accepts ext and check_machine_closure flags.
 
 @topic --tlcrs-progress-json
@@ -670,3 +671,15 @@ Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
 @synonym lean4 --tlcrs-ontology-lean
 @synonym witness --tlcrs-ext
 @synonym reals --tlcrs-ext
+@synonym while-plus --tlcrs-ext
+@synonym composition --tlcrs-ext
+@synonym cdot --tlcrs-ext
+@synonym symmetry --tlcrs-ext
+@synonym refinement --tlcrs-ext
+@synonym rationals --tlcrs-ext
+@synonym reordering --tlcrs-ext
+@synonym machine-closure --tlcrs-check-machine-closure
+@synonym closure --tlcrs-check-machine-closure
+@synonym quality --tlcrs-audit
+@synonym weak --tlcrs-audit
+@synonym linter --tlcrs-audit

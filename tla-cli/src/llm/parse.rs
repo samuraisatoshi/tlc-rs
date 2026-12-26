@@ -182,6 +182,7 @@ pub fn build(
         .unwrap_or_else(|| "-".to_string());
 
     let stuck = tla_msg::slow::stuck();
+    let ext_hint = crate::llm::ext_hints::beyond_tlc_hint(error_line.as_deref(), &captured.stdout);
     let why_text = build_why(
         what_code,
         error_line.as_deref(),
@@ -190,7 +191,14 @@ pub fn build(
         queue,
         stuck.as_deref(),
     );
-    let how_text = build_how(what_code, ctx, &dead_actions, &where_spec, stuck.is_some());
+    let how_text = build_how(
+        what_code,
+        ctx,
+        &dead_actions,
+        &where_spec,
+        stuck.is_some(),
+        ext_hint,
+    );
     let spec_dir = std::path::Path::new(&ctx.spec)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -382,6 +390,7 @@ fn build_how(
     dead_actions: &[String],
     where_spec: &str,
     slow_eval: bool,
+    ext_hint: Option<&'static str>,
 ) -> String {
     let q_cfg = shell_arg(&ctx.cfg);
     let q_spec = shell_arg(&ctx.spec);
@@ -401,19 +410,32 @@ fn build_how(
         }
     }
     if what_code == "VALID_EXHAUSTIVE" && !dead_actions.is_empty() {
-        return format!(
+        let base = format!(
             "Inspect dead action guards ({}) before accepting this model.",
             dead_actions.join(", ")
         );
+        return match ext_hint {
+            Some(hint) => format!("{base} {hint}"),
+            None => base,
+        };
     }
     if what_code == "VALID_EXHAUSTIVE" {
-        return "No action required. Model is valid for the configured constants.".to_string();
+        return match ext_hint {
+            Some(hint) => hint.to_string(),
+            None => "No action required. Model is valid for the configured constants.".to_string(),
+        };
     }
     let q_where = shell_arg(where_spec);
-    format!(
-        "Inspect {q_where} and replay with: tlc-rs -workers 1 -fp {} -seed {} -config {q_cfg} {q_spec}",
-        ctx.fp_index, ctx.seed
-    )
+    match ext_hint {
+        Some(hint) => format!(
+            "{hint} Inspect {q_where} and replay with: tlc-rs -workers 1 -fp {} -seed {} -config {q_cfg} {q_spec}",
+            ctx.fp_index, ctx.seed
+        ),
+        None => format!(
+            "Inspect {q_where} and replay with: tlc-rs -workers 1 -fp {} -seed {} -config {q_cfg} {q_spec}",
+            ctx.fp_index, ctx.seed
+        ),
+    }
 }
 
 fn parse_totals(line: &str) -> Option<(u64, u64, u64)> {

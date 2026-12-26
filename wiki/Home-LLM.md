@@ -11,7 +11,7 @@ WHEN=session-bootstrap
 WHERE=samuraisatoshi/tlc-rs.wiki
 WHY=select-minimal-chapter-context
 HOW=lazy-read-single-llm-chapter
-HOW_MUCH=chapters=9,sample_pages=9,deps=0
+HOW_MUCH=chapters=10,sample_pages=9,deps=0
 ```
 
 ## 2. Deterministic Chapter Dispatch Table
@@ -27,6 +27,7 @@ HOW_MUCH=chapters=9,sample_pages=9,deps=0
 | Learn or teach TLA+ / PlusCal via 9 step-by-step developer samples | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | `Sample-01..09-*-LLM` |
 | Plan FuzzTLA parity or fixed performance measurements | [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM) | `checkers = ["tlc", "generic"]` |
 | Inspect the v0.3.0 component map or blast radius | [`09-Domain-Map-And-Blast-Radius-LLM`](./09-Domain-Map-And-Blast-Radius-LLM) | `09-Domain-Map-And-Blast-Radius.html` |
+| Map formal-spec problems to Beyond-TLC flags and limits | [`10-Beyond-TLC-Practical-Guide-LLM`](./10-Beyond-TLC-Practical-Guide-LLM) | `tlc-rs --tlcrs-ext`, `--tlcrs-audit`, `tlc-rs-ext`, `tlc-rs-ontology` |
 
 ## 3. Mandatory Agent Invariants
 

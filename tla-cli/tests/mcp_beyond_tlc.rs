@@ -395,6 +395,13 @@ fn help_llm_resolves_beyond_tlc_synonyms() {
         ("quality", "--tlcrs-audit"),
         ("weak", "--tlcrs-audit"),
         ("linter", "--tlcrs-audit"),
+        ("directives", "cfg-guide"),
+        ("cfg-directives", "cfg-guide"),
+        ("authoring", "pluscal-guide"),
+        ("fair-algorithm", "pluscal-guide"),
+        ("extensions", "beyond-tlc"),
+        ("tracks", "beyond-tlc"),
+        ("scorecard", "beyond-tlc"),
     ];
     for (syn, topic) in cases {
         let by_syn = Command::new(bin())
@@ -414,6 +421,21 @@ fn help_llm_resolves_beyond_tlc_synonyms() {
         assert_eq!(
             by_syn.stdout, by_topic.stdout,
             "synonym '{syn}' did not match topic '{topic}'"
+        );
+    }
+    for guide in ["cfg-guide", "pluscal-guide", "beyond-tlc"] {
+        let out = Command::new(bin())
+            .args(["--help-llm", guide])
+            .output()
+            .expect("guide");
+        assert_eq!(out.status.code(), Some(0));
+        let txt = String::from_utf8_lossy(&out.stdout);
+        assert!(txt.contains("WHO=llm-agent"), "{guide}: {txt}");
+        assert!(
+            txt.lines()
+                .last()
+                .is_some_and(|l| l.starts_with("seal: sha256:")),
+            "{guide}: {txt}"
         );
     }
 }

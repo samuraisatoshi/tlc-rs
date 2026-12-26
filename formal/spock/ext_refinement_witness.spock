@@ -1,0 +1,141 @@
+const BUG_ACCEPT_UNVERIFIED: Bool;
+const BUG_ALIAS_VAR_ZERO: Bool;
+
+struct State {
+    phase: Int,
+    input_var: Int,
+    mapped_var: Int,
+    rejected_input: Bool,
+    sat_candidate: Bool,
+    candidate_valid: Bool,
+    verified: Bool,
+    accepted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            input_var: 1,
+            mapped_var: 1,
+            rejected_input: false,
+            sat_candidate: false,
+            candidate_valid: false,
+            verified: false,
+            accepted: false,
+        }
+    }
+
+    action encode_lit(self, input_var: Int) -> State {
+        require self.phase == 0 && (input_var == 0 || input_var == 1 || input_var == 2);
+        let reject = input_var == 0 && !BUG_ALIAS_VAR_ZERO;
+        let mapped = if input_var == 0 && BUG_ALIAS_VAR_ZERO { 1 } else { input_var };
+        let next_phase = if reject { 3 } else { 1 };
+        State {
+            phase: next_phase,
+            input_var,
+            mapped_var: mapped,
+            rejected_input: reject,
+            sat_candidate: false,
+            candidate_valid: false,
+            verified: false,
+            accepted: false,
+        }
+    }
+
+    action solve_candidate(self, sat_candidate: Bool, candidate_valid: Bool) -> State {
+        require self.phase == 1;
+        let valid = sat_candidate && candidate_valid;
+        State {
+            phase: 2,
+            input_var: self.input_var,
+            mapped_var: self.mapped_var,
+            rejected_input: self.rejected_input,
+            sat_candidate,
+            candidate_valid: valid,
+            verified: false,
+            accepted: false,
+        }
+    }
+
+    action verify_and_decide(self) -> State {
+        require self.phase == 2;
+        let did_verify = self.sat_candidate;
+        let accept = if BUG_ACCEPT_UNVERIFIED {
+            self.sat_candidate
+        } else {
+            self.sat_candidate && self.candidate_valid
+        };
+        State {
+            phase: 3,
+            input_var: self.input_var,
+            mapped_var: self.mapped_var,
+            rejected_input: self.rejected_input,
+            sat_candidate: self.sat_candidate,
+            candidate_valid: self.candidate_valid,
+            verified: did_verify,
+            accepted: accept,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any v: 0..2 {
+                self.encode_lit(v)
+            },
+            any sat: Bool {
+                any valid: Bool {
+                    self.solve_candidate(sat, valid)
+                }
+            },
+            self.verify_and_decide(),
+        }
+    }
+
+    fn no_var_zero_alias(self) -> Bool {
+        self.phase == 0 || self.rejected_input || (self.input_var != 0 && self.mapped_var == self.input_var)
+    }
+
+    fn accepted_is_verified(self) -> Bool {
+        !self.accepted || (self.verified && self.candidate_valid)
+    }
+}
+
+model bug_accept_unverified {
+    const BUG_ACCEPT_UNVERIFIED = true;
+    const BUG_ALIAS_VAR_ZERO = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_var_zero_alias,
+        State::accepted_is_verified,
+    ];
+    deadlock = false;
+    expect = invariant(State::accepted_is_verified);
+}
+
+model bug_alias_var_zero {
+    const BUG_ACCEPT_UNVERIFIED = false;
+    const BUG_ALIAS_VAR_ZERO = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_var_zero_alias,
+        State::accepted_is_verified,
+    ];
+    deadlock = false;
+    expect = invariant(State::no_var_zero_alias);
+}
+
+model fixed_ext_refinement_witness {
+    const BUG_ACCEPT_UNVERIFIED = false;
+    const BUG_ALIAS_VAR_ZERO = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_var_zero_alias,
+        State::accepted_is_verified,
+    ];
+    deadlock = false;
+    expect = ok;
+}

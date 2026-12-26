@@ -1,8 +1,7 @@
-* @samuraisatoshi
+**/deny.toml @samuraisatoshi
+/Cargo.toml @samuraisatoshi
 /Cargo.lock @samuraisatoshi
-/deny.toml @samuraisatoshi
-/jit/ @samuraisatoshi
-/jit/deny.toml @samuraisatoshi
-/jit/Cargo.lock @samuraisatoshi
 /AGENTS.md @samuraisatoshi
 /.github/workflows/ @samuraisatoshi
+/scripts/governance-check.py @samuraisatoshi
+/.githooks/ @samuraisatoshi

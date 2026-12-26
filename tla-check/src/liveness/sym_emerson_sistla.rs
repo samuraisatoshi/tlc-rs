@@ -120,6 +120,8 @@ struct LiftedGraphs {
     mc_graph: Option<CompactBehaviorGraph>,
     wp_graph: Option<CompactBehaviorGraph>,
     concrete_by_fp: HashMap<u64, Arc<StateMut>>,
+    concrete_inits: Vec<u64>,
+    concrete_edges: Vec<(u64, Vec<u64>)>,
 }
 
 impl SymEmersonSistlaTrack {
@@ -132,6 +134,14 @@ impl SymEmersonSistlaTrack {
             orbit_reps: Vec::new(),
             raw_steps: Vec::new(),
         }
+    }
+
+    pub(crate) fn reset_scratch(&mut self) {
+        self.init_states.clear();
+        self.seen_init_raw.clear();
+        self.orbit_by_fp.clear();
+        self.orbit_reps.clear();
+        self.raw_steps.clear();
     }
 
     fn ensure_orbit(&mut self, sym_fp: u64, rep: &Arc<StateMut>) -> usize {
@@ -242,6 +252,8 @@ impl SymEmersonSistlaTrack {
         let (mut main_mult, mut mc_mult, mut wp_mult) = (1usize, 1usize, 1usize);
 
         let mut concrete_by_fp: HashMap<u64, Arc<StateMut>> = HashMap::new();
+        let mut concrete_inits: Vec<u64> = Vec::new();
+        let mut concrete_edges: Vec<(u64, Vec<u64>)> = Vec::new();
         let mut queue: VecDeque<(usize, usize, u64, Arc<StateMut>)> = VecDeque::new();
         let mut visited: HashSet<u64> = HashSet::new();
 
@@ -262,6 +274,7 @@ impl SymEmersonSistlaTrack {
                     let bits = p.eval_init_bits(tool, &st_ref)?;
                     g.add_init(raw_fp, &bits);
                 }
+                concrete_inits.push(raw_fp);
                 concrete_by_fp.insert(raw_fp, Arc::clone(&state));
                 queue.push_back((orbit_idx, g_idx, raw_fp, state));
             }
@@ -291,6 +304,7 @@ impl SymEmersonSistlaTrack {
             if seen_succ.insert(cur_fp) {
                 succs.push((Arc::clone(&cur_state), cur_fp));
             }
+            concrete_edges.push((cur_fp, succs.iter().map(|(_, fp)| *fp).collect()));
             let cur_ref = State::Mut(cur_state);
             if !solutions.is_empty() {
                 let step = main_plan.prepare_step(
@@ -331,6 +345,8 @@ impl SymEmersonSistlaTrack {
             mc_graph,
             wp_graph,
             concrete_by_fp,
+            concrete_inits,
+            concrete_edges,
         })
     }
 
@@ -342,13 +358,25 @@ impl SymEmersonSistlaTrack {
         plan: &EvalPlan,
         mc_bundle: Option<(&[OrderOfSolution], &EvalPlan)>,
         wp_bundle: Option<(&OrderOfSolution, &EvalPlan, &[WhilePlusObligation])>,
+        te_track: Option<&crate::checker::liveness::TemporalExistsTrack>,
     ) -> VResult<Option<Counterexample>> {
         let wp_lift = wp_bundle.map(|(sol, p, _)| (sol, p));
         let lifted = self.lift_graphs(tool, solutions, plan, mc_bundle, wp_lift)?;
+        let fair_fps = mc_bundle
+            .zip(lifted.mc_graph.as_ref())
+            .map(|((mc_sols, _), mc_g)| fair_reachable_fps(mc_sols, mc_g));
+        if let Some(te) = te_track {
+            if let Some(cex) = te.check_lifted(
+                tool,
+                &lifted.concrete_inits,
+                &lifted.concrete_edges,
+                &lifted.concrete_by_fp,
+                fair_fps.as_ref(),
+            )? {
+                return Ok(Some(cex));
+            }
+        }
         if let (Some((_, _, obligations)), Some(wp_graph)) = (wp_bundle, &lifted.wp_graph) {
-            let fair_fps = mc_bundle
-                .zip(lifted.mc_graph.as_ref())
-                .map(|((mc_sols, _), mc_g)| fair_reachable_fps(mc_sols, mc_g));
             let fair_mask = fair_fps.as_ref().map(|fps| {
                 (0..wp_graph.node_count())
                     .map(|idx| fps.contains(&wp_graph.node_fp(idx)))

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod compact_domain;
 mod decode;
 mod encode;

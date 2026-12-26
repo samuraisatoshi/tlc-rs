@@ -22,6 +22,7 @@ pub(crate) struct PreparedLiveStep {
     pub(crate) mc_step: Option<Box<PreparedLiveStep>>,
     pub(crate) wp_step: Option<Box<PreparedLiveStep>>,
     pub(crate) sym_step: Option<Box<crate::liveness::sym_emerson_sistla::SymPreparedStep>>,
+    pub(crate) te_step: Option<Box<crate::liveness::sym_emerson_sistla::SymPreparedStep>>,
 }
 
 pub(crate) struct EvalScratch {
@@ -68,6 +69,7 @@ impl EvalPlan {
             .as_ref()
             .map(|plan| Box::new(plan.unshared_copy()));
         copy.track_sym_es = self.track_sym_es;
+        copy.track_te = self.track_te;
         copy
     }
 
@@ -92,6 +94,7 @@ impl EvalPlan {
             mc_plan: None,
             wp_plan: None,
             track_sym_es: false,
+            track_te: false,
         }
     }
 
@@ -126,6 +129,7 @@ impl EvalPlan {
                 mc_step: None,
                 wp_step: None,
                 sym_step,
+                te_step: None,
             });
         }
         let any_tableau = self.solutions.iter().any(|s| s.tableau.is_some());
@@ -258,6 +262,20 @@ impl EvalPlan {
         } else {
             None
         };
+        let te_step = if self.track_te {
+            match current {
+                State::Mut(cur) => Some(Box::new(
+                    crate::liveness::sym_emerson_sistla::SymPreparedStep {
+                        current: Arc::clone(cur),
+                        current_fp,
+                        successors: successors.to_vec(),
+                    },
+                )),
+                _ => None,
+            }
+        } else {
+            None
+        };
         Ok(PreparedLiveStep {
             current_fp,
             state_bits,
@@ -269,6 +287,7 @@ impl EvalPlan {
             mc_step,
             wp_step,
             sym_step: None,
+            te_step,
         })
     }
 }

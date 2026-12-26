@@ -74,69 +74,10 @@ if blockers:
 PY
 fi
 
-echo "=== Gate 2/6: Thread-Local RefCell Re-entrancy Audit ==="
-python3 - <<'PY'
-import pathlib
-import re
-import sys
+echo "=== Gate 2/6: Deterministic Governance and RefCell Re-entrancy Audit ==="
+python3 scripts/governance-check.py
 
-roots = [pathlib.Path("tla-value/src"), pathlib.Path("tla-eval/src")]
-tl_refcell_re = re.compile(r"static\s+([A-Z0-9_]+)\s*:\s*[^;]*RefCell<")
-block_comment_re = re.compile(r"/\*.*?\*/", re.DOTALL)
-risky_call_re = re.compile(
-    r"(?:unshared_copy|deep_copy|\.fingerprint\s*\(|\.compare_to\s*\(|\.equals\s*\(|\.normalize\s*\(|\.permute\s*\(|\.eval\s*\()"
-)
-let_borrow_re = re.compile(
-    r"\blet\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[^;]*\.borrow(?:_mut)?\s*\("
-)
-single_borrow_re = re.compile(r"\.borrow(?:_mut)?\s*\([^;]*;")
-found = []
-violations = []
-
-for root in roots:
-    for path in sorted(root.rglob("*.rs")):
-        text = path.read_text(encoding="utf-8")
-        if "thread_local!" not in text or "RefCell" not in text:
-            continue
-        names = tl_refcell_re.findall(text)
-        for name in names:
-            found.append(f"{path}:{name}")
-        no_block = block_comment_re.sub("", text)
-        code = "\n".join(line.split("//", 1)[0] for line in no_block.splitlines())
-        for m in single_borrow_re.finditer(code):
-            stmt = m.group(0)
-            if risky_call_re.search(stmt):
-                violations.append(f"{path}: single-statement borrow calls risky fn")
-        for m in let_borrow_re.finditer(code):
-            var = m.group(1)
-            start = m.end()
-            depth = 0
-            end = len(code)
-            for idx in range(start, len(code)):
-                ch = code[idx]
-                if ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    if depth == 0:
-                        end = idx
-                        break
-                    depth -= 1
-            scope = code[start:end]
-            drop_m = re.search(rf"\bdrop\s*\(\s*{re.escape(var)}\s*\)", scope)
-            if drop_m:
-                scope = scope[: drop_m.start()]
-            if risky_call_re.search(scope):
-                violations.append(f"{path}: guard '{var}' held across risky call")
-
-print(f"Thread-local RefCell inventory: {len(found)}")
-for item in found:
-    print(f"  {item}")
-if violations:
-    print(f"FAIL: potential RefCell re-entrancy in {violations}", file=sys.stderr)
-    sys.exit(1)
-PY
-
-echo "=== Gate 3/6: Tier 1 Core + JIT Gates ==="
+echo "=== Gate 3/6: Tier 1 Core + JIT + Ext + Ontology Gates ==="
 if command -v rustup >/dev/null 2>&1 && rustup toolchain list | grep -q '^1\.97\.1'; then
   CARGO_CI=(cargo +1.97.1)
 else
@@ -146,15 +87,19 @@ echo "Using toolchain: $("${CARGO_CI[@]}" --version)"
 "${CARGO_CI[@]}" fmt --all -- --check
 "${CARGO_CI[@]}" clippy --workspace --all-targets -- -D warnings
 "${CARGO_CI[@]}" test --workspace --locked
-(
-  cd jit
-  "${CARGO_CI[@]}" fmt --all -- --check
-  "${CARGO_CI[@]}" clippy --workspace --all-targets -- -D warnings
-  "${CARGO_CI[@]}" test --workspace --locked
-)
+for ws in jit ext ontology; do
+  (
+    cd "$ws"
+    "${CARGO_CI[@]}" fmt --all -- --check
+    "${CARGO_CI[@]}" clippy --workspace --all-targets -- -D warnings
+    "${CARGO_CI[@]}" test --workspace --locked
+  )
+done
 if command -v cargo-deny >/dev/null 2>&1; then
   cargo deny check
-  cargo deny --manifest-path jit/Cargo.toml --config jit/deny.toml check
+  cargo deny --manifest-path jit/Cargo.toml --all-features --locked --config jit/deny.toml check
+  cargo deny --manifest-path ext/Cargo.toml --all-features --locked --config ext/deny.toml check
+  cargo deny --manifest-path ontology/Cargo.toml --all-features --locked --config ontology/deny.toml check
 else
   echo "NOTE: cargo-deny not installed; skipping local cargo-deny check"
 fi

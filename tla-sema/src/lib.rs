@@ -2,6 +2,8 @@
 //! `modanalyzer` e `configuration`) do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do
 //! original: veja NOTICE.
 
+#![forbid(unsafe_code)]
+
 pub mod accessors;
 pub mod analysis;
 pub mod ast;
@@ -22,6 +24,10 @@ pub mod module;
 pub mod nodes;
 pub mod nodes_literal;
 pub mod nodes_proof;
+pub mod ontology_core;
+pub mod ontology_extract;
+pub mod ontology_lean;
+pub mod ontology_port;
 pub mod op_appl_util;
 pub mod proof_access;
 pub mod sema;

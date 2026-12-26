@@ -65,6 +65,14 @@ impl Value {
                     std::cmp::Ordering::Equal => 0,
                     std::cmp::Ordering::Greater => 1,
                 }),
+                Value::Ext(ext) if ext.kind() == crate::kind::REALVALUE => {
+                    let cmp = ext.compare_to(other, self)?;
+                    Ok(match cmp.cmp(&0) {
+                        std::cmp::Ordering::Less => 1,
+                        std::cmp::Ordering::Equal => 0,
+                        std::cmp::Ordering::Greater => -1,
+                    })
+                }
                 Value::Model(_) => Ok(1),
                 _ => fail(format!(
                     "Attempted to compare integer {} with non-integer:\n{}",
@@ -278,6 +286,7 @@ impl Value {
             },
             Value::Int(x) => match other {
                 Value::Int(y) => Ok(x == y),
+                Value::Ext(ext) if ext.kind() == crate::kind::REALVALUE => ext.equals(other, self),
                 Value::Model(model) => model_equals(model, self, other),
                 _ => fail(format!(
                     "Attempted to check equality of integer {} with non-integer:\n{}",

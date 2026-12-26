@@ -7,6 +7,19 @@ if [ ! -x "$BIN" ]; then
   BIN="$(command -v tlc-rs)"
 fi
 
+sanitize() {
+  local file="$1"
+  python3 - "$file" "$ROOT" "$HOME" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+root, home = sys.argv[2], sys.argv[3]
+text = p.read_text(encoding="utf-8")
+new_text = text.replace(root, "<repo>").replace(home, "$HOME")
+if new_text != text:
+    p.write_text(new_text, encoding="utf-8")
+PY
+}
+
 run_case() {
   local dir="$1"
   local spec="$2"
@@ -17,6 +30,7 @@ run_case() {
     "$BIN" --tlcrs-llm=report.tsv --tlcrs-explain=explain.txt --tlcrs-report-html report.html --tlcrs-trace-json=trace.json -fp 0 -seed 1 "$@" -config "${spec}.cfg" "${spec}.tla" > stdout.txt
     local rc=$?
     set -e
+    sanitize stdout.txt
     rm -rf states
     echo "[$dir] exit=$rc"
   )
@@ -42,6 +56,9 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   "$BIN" --tlcrs-llm=report-buggy-fci.tsv --tlcrs-explain=explain-buggy-fci.txt --tlcrs-trace-json=trace-buggy-fci.json -fp 0 -seed 1 -config SapPricingBr2027_BuggyFciSimples.cfg SapPricingBr2027.tla > stdout-buggy-fci.txt
   rc_fci=$?
   set -e
+  for f in stdout.txt stdout-liveness.txt stdout-buggy.txt stdout-buggy-credit.txt stdout-buggy-fci.txt; do
+    sanitize "$f"
+  done
   rm -rf states
   echo "[07-sap-pricing-br-2027 compliant] exit=$rc_ok"
   echo "[07-sap-pricing-br-2027 liveness] exit=$rc_live"
@@ -66,6 +83,9 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   "$BIN" --tlcrs-translate --tlcrs-llm=report-addon-buggy.tsv --tlcrs-explain=explain-addon-buggy.txt --tlcrs-report-html report-addon-buggy.html --tlcrs-trace-json=trace-addon-buggy.json -fp 0 -seed 1 -config TlcrsAddonSecurityPolicy_Buggy.cfg TlcrsAddonSecurityPolicy.tla > stdout-addon-buggy.txt
   rc_a_bug=$?
   set -e
+  for f in stdout-pause.txt stdout-pause-buggy.txt stdout-verdict.txt stdout-verdict-buggy.txt stdout-addon.txt stdout-addon-buggy.txt; do
+    sanitize "$f"
+  done
   rm -rf states
   echo "[08-tlcrs-self-verification pause-ok] exit=$rc_p_ok"
   echo "[08-tlcrs-self-verification pause-buggy] exit=$rc_p_bug"
@@ -83,6 +103,9 @@ run_case "05-temporal-liveness-lasso" "UnfairChannel" -deadlock -lncheck final
   "$BIN" --tlcrs-translate --tlcrs-llm=report-buggy.tsv --tlcrs-explain=explain-buggy.txt --tlcrs-report-html report-buggy.html --tlcrs-trace-json=trace-buggy.json -fp 0 -seed 1 -config TokenBucket_Buggy.cfg TokenBucket.tla > stdout-buggy.txt
   rc_tb_bug=$?
   set -e
+  for f in stdout.txt stdout-buggy.txt; do
+    sanitize "$f"
+  done
   rm -rf states
   echo "[09-pluscal-agentic-workflow valid] exit=$rc_tb_ok"
   echo "[09-pluscal-agentic-workflow buggy] exit=$rc_tb_bug"
@@ -112,6 +135,7 @@ trap 'rm -rf "$TMP_HOME"' EXIT
   wait "$PID"
   rc=$?
   set -e
+  sanitize stdout.txt
   rm -rf states
   echo "[06-live-query-and-limit] exit=$rc"
 )

@@ -72,6 +72,9 @@ impl ToolInner {
             None => self.sema.kind(op_node) == USER_DEFINED_OP_KIND,
         };
         if !is_user_op {
+            if let Some(value) = s.lookup_node(op_node) {
+                return Obj::Value(value);
+            }
             if let Some(slot) = self.info(op_node).and_then(|info| info.var_slot) {
                 if let Some(found) = s.value_at(slot as usize) {
                     return match found {

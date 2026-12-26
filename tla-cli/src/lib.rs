@@ -13,6 +13,7 @@ mod limits;
 pub mod live;
 pub mod llm;
 pub mod mcp;
+pub mod ontology_cmd;
 mod options;
 pub mod pcal_cmd;
 pub mod perfcores;
@@ -39,6 +40,7 @@ use request::{engine_choice, request_of, spec_folder};
 pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TRACE};
 
 pub use audit_cmd::EXIT_AUDIT_WEAK;
+pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
 
 /// O nome e a versão do programa: a linha do selo da ajuda e o hash do trabalho os citam.
@@ -85,6 +87,9 @@ fn dispatch(args: &[String]) -> i32 {
         Parsed::Run(options) => {
             if options.ext.audit_enabled() {
                 return audit_cmd::run_preflight(&options);
+            }
+            if options.ext.ontology_enabled() {
+                return ontology_cmd::run_ontology(&options);
             }
             let measure: &dyn Fn(&Path) -> Result<u64, String> = &diskspace::free_bytes;
             let environment = |name: &str| std::env::var(name).ok();

@@ -110,6 +110,8 @@ fn option_takes_separate_value(opt: &str) -> bool {
             | "--tlcrs-history-max-size"
             | "--tlcrs-mcp-root"
             | "--tlcrs-mcp-mode"
+            | "--tlcrs-ontology-turtle"
+            | "--tlcrs-ontology-lean"
     )
 }
 

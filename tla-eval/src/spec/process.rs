@@ -204,7 +204,7 @@ impl ToolInner {
     fn apply_java_modules(&self, modules_in_order: &[Nid]) -> VResult<()> {
         for module in modules_in_order {
             let name = self.sema.name(*module).to_string();
-            let Some(java) = modules::load_class(&name) else {
+            let Some(java) = modules::load_class_for_mode(&name, self.ext_mode()) else {
                 continue;
             };
             let mut java_defs: HashMap<Tok, Value> = HashMap::new();

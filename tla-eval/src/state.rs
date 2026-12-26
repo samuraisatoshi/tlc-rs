@@ -266,6 +266,7 @@ fn var_slot(name: Tok) -> usize {
 struct FunLink {
     node: Nid,
     name: Tok,
+    node_only: bool,
     value: Value,
     next: StateFun,
 }
@@ -285,6 +286,17 @@ impl StateFun {
         StateFun(Some(Arc::new(FunLink {
             node,
             name,
+            node_only: false,
+            value,
+            next: self.clone(),
+        })))
+    }
+
+    pub fn bind_param(&self, node: Nid, value: Value) -> StateFun {
+        StateFun(Some(Arc::new(FunLink {
+            node,
+            name: Tok::from_raw(0),
+            node_only: true,
             value,
             next: self.clone(),
         })))
@@ -294,7 +306,21 @@ impl StateFun {
     pub fn lookup(&self, name: Tok) -> Option<Value> {
         let mut cur = self;
         while let Some(link) = &cur.0 {
-            if link.name == name {
+            if !link.node_only && link.name == name {
+                return Some(link.value.clone());
+            }
+            cur = &link.next;
+        }
+        None
+    }
+
+    pub fn lookup_node(&self, node: Nid) -> Option<Value> {
+        if node.is_null() {
+            return None;
+        }
+        let mut cur = self;
+        while let Some(link) = &cur.0 {
+            if link.node_only && link.node == node {
                 return Some(link.value.clone());
             }
             cur = &link.next;
@@ -307,7 +333,9 @@ impl StateFun {
         let mut result = context.clone();
         let mut cur = self;
         while let Some(link) = &cur.0 {
-            result.push(link.node, Obj::Value(link.value.clone()));
+            if !link.node_only && !link.node.is_null() {
+                result.push(link.node, Obj::Value(link.value.clone()));
+            }
             cur = &link.next;
         }
         result
@@ -329,7 +357,19 @@ impl StateFun {
     pub fn for_each_binding(&self, mut f: impl FnMut(Nid, Tok, &Value)) {
         let mut cur = self;
         while let Some(link) = &cur.0 {
-            f(link.node, link.name, &link.value);
+            if !link.node_only {
+                f(link.node, link.name, &link.value);
+            }
+            cur = &link.next;
+        }
+    }
+
+    pub fn for_each_param(&self, mut f: impl FnMut(Nid, &Value)) {
+        let mut cur = self;
+        while let Some(link) = &cur.0 {
+            if link.node_only && !link.node.is_null() {
+                f(link.node, &link.value);
+            }
             cur = &link.next;
         }
     }
@@ -349,6 +389,13 @@ impl State {
         match self {
             State::Mut(state) => state.lookup_owned(name),
             State::Fun(state) => state.lookup(name),
+        }
+    }
+
+    pub fn lookup_node(&self, node: Nid) -> Option<Value> {
+        match self {
+            State::Mut(_) => None,
+            State::Fun(state) => state.lookup_node(node),
         }
     }
 

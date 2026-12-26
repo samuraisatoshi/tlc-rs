@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+python3 scripts/governance-check.py
+if command -v rustup >/dev/null 2>&1 && rustup toolchain list | grep -q '^1\.97\.1'; then
+  cargo +1.97.1 fmt --all -- --check
+else
+  cargo fmt --all -- --check
+fi
+if command -v spock >/dev/null 2>&1; then
+  spock check --no-cache formal/spock/
+fi

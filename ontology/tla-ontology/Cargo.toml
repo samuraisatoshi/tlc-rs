@@ -1,0 +1,11 @@
+[package]
+name = "tla-ontology"
+version = "0.8.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+tla-sema = { path = "../../tla-sema" }
+oxrdf = "=0.3.6"
+oxttl = "=0.2.6"

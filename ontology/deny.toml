@@ -1,0 +1,61 @@
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+allow = [
+    "tla-check", "tla-cli", "tla-eval", "tla-flat", "tla-intern", "tla-layout",
+    "tla-msg", "tla-ontology", "tla-pcal", "tla-seal", "tla-sema", "tla-syntax",
+    "tla-value", "tlc-rs-ontology",
+    "cfg-if@1.0.5",
+    "chacha20@0.10.2",
+    "cpufeatures@0.3.2",
+    "getrandom@0.4.4",
+    "libc@0.2.192",
+    "memchr@2.8.4",
+    "oxilangtag@0.1.6",
+    "oxiri@0.2.11",
+    "oxrdf@0.3.6",
+    "oxttl@0.2.6",
+    "proc-macro2@1.0.107",
+    "quote@1.0.47",
+    "r-efi@7.2.0",
+    "rand@0.10.5",
+    "rand_core@0.10.1",
+    "serde@1.0.230",
+    "serde_core@1.0.230",
+    "serde_derive@1.0.230",
+    "syn@3.0.10",
+    "thiserror-impl@2.0.24",
+    "thiserror@2.0.24",
+    "unicode-ident@1.0.27",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

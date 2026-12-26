@@ -6,12 +6,19 @@ pub const OPTION_MACHINE_CLOSURE: &str = "--tlcrs-check-machine-closure";
 pub const VARIABLE_MACHINE_CLOSURE: &str = "TLCRS_CHECK_MACHINE_CLOSURE";
 pub const OPTION_AUDIT: &str = "--tlcrs-audit";
 pub const VARIABLE_AUDIT: &str = "TLCRS_AUDIT";
+pub const OPTION_ONTOLOGY: &str = "--tlcrs-ontology";
+pub const VARIABLE_ONTOLOGY: &str = "TLCRS_ONTOLOGY";
+pub const OPTION_ONTOLOGY_TURTLE: &str = "--tlcrs-ontology-turtle";
+pub const OPTION_ONTOLOGY_LEAN: &str = "--tlcrs-ontology-lean";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Requested {
     pub ext: Option<bool>,
     pub check_machine_closure: Option<bool>,
     pub audit: Option<bool>,
+    pub ontology: Option<bool>,
+    pub ontology_turtle: Option<String>,
+    pub ontology_lean: Option<String>,
 }
 
 impl Requested {
@@ -39,8 +46,38 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_ontology(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.ontology = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_ontology_turtle(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        let path = value
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("Error: expect a file path for {name} option."))?;
+        self.ontology_turtle = Some(path.to_string());
+        Ok(())
+    }
+
+    pub fn apply_ontology_lean(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        let path = value
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("Error: expect a file path for {name} option."))?;
+        self.ontology_lean = Some(path.to_string());
+        Ok(())
+    }
+
     pub fn audit_enabled(&self) -> bool {
         self.audit == Some(true)
+    }
+
+    pub fn ontology_enabled(&self) -> bool {
+        self.ontology == Some(true)
     }
 
     pub fn fill_env(
@@ -63,6 +100,26 @@ impl Requested {
                 self.audit = Some(parse_bool(&text, VARIABLE_AUDIT)?);
             }
         }
+        if self.ontology.is_none() {
+            if let Some(text) = lookup(VARIABLE_ONTOLOGY).filter(|t| !t.trim().is_empty()) {
+                self.ontology = Some(parse_bool(&text, VARIABLE_ONTOLOGY)?);
+            }
+        }
+        let has_ontology_out = self.ontology_turtle.is_some() || self.ontology_lean.is_some();
+        if self.ontology.is_none() && has_ontology_out {
+            self.ontology = Some(true);
+        }
+        if self.ontology == Some(false) && has_ontology_out {
+            return Err(
+                "Error: --tlcrs-ontology=off cannot be combined with ontology output flags."
+                    .to_string(),
+            );
+        }
+        if self.audit_enabled() && (self.ontology_enabled() || has_ontology_out) {
+            return Err(
+                "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined.".to_string(),
+            );
+        }
         if self.ext == Some(true) {
             hashed.push((OPTION_EXT.to_string(), "1".to_string()));
         }
@@ -72,10 +129,13 @@ impl Requested {
         if self.audit == Some(true) {
             hashed.push((OPTION_AUDIT.to_string(), "1".to_string()));
         }
+        if self.ontology == Some(true) {
+            hashed.push((OPTION_ONTOLOGY.to_string(), "1".to_string()));
+        }
         Ok(())
     }
 
-    pub fn resolve(self) -> ExtOptions {
+    pub fn resolve(&self) -> ExtOptions {
         ExtOptions {
             ext: self.ext.unwrap_or(false),
             check_machine_closure: self.check_machine_closure.unwrap_or(false),

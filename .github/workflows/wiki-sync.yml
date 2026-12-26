@@ -70,7 +70,8 @@ jobs:
             Sample-08-Engine-Self-Verification.md Sample-08-Engine-Self-Verification-LLM.md \
             Sample-09-PlusCal-Token-Bucket.md Sample-09-PlusCal-Token-Bucket-LLM.md \
             09-Domain-Map-And-Blast-Radius.md 09-Domain-Map-And-Blast-Radius-LLM.md \
-            09-Domain-Map-And-Blast-Radius.html; do
+            09-Domain-Map-And-Blast-Radius.html \
+            10-Beyond-TLC-Practical-Guide.md 10-Beyond-TLC-Practical-Guide-LLM.md; do
             test -f "wiki/${required}"
           done
 

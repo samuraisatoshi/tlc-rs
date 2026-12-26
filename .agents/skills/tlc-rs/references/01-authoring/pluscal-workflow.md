@@ -7,7 +7,11 @@
 3. Run `tlc-rs --tlcrs-pcal <Spec>.tla` to generate the `BEGIN/END TRANSLATION` block without Java.
 4. Run `tlc-rs --tlcrs-pcal --check <Spec>.tla` in CI to detect checksum drift (`exit=1`).
 5. Pass `--tlcrs-translate` during model checking to translate PlusCal before BFS starts.
-6. Do not edit text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION`.
+6. Use `--fair algorithm` when checking `<>` liveness properties on PlusCal workflows.
+7. Use `SPECIFICATION Spec` in `.cfg` for PlusCal models instead of raw `INIT`/`NEXT`.
+8. Set `CHECK_DEADLOCK FALSE` in `.cfg` when a PlusCal algorithm terminates cleanly at `"Done"`.
+9. Combine `--tlcrs-translate` with `--tlcrs-audit`, `--tlcrs-check-machine-closure`, or `--tlcrs-ext` to harden PlusCal specs.
+10. Do not edit text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION`.
 
 ## Commands
 
@@ -18,6 +22,8 @@
 | Preview translated TLA+ | `tlc-rs --tlcrs-pcal --stdout <Spec>.tla` |
 | Report auto-added labels | `tlc-rs --tlcrs-pcal --report-labels <Spec>.tla` |
 | Translate and prove | `tlc-rs --tlcrs-translate --tlcrs-max-time 60s --tlcrs-llm -coverage 1 <Spec>.tla` |
+| Translate and audit quality | `tlc-rs --tlcrs-translate --tlcrs-audit --tlcrs-llm <Spec>.tla` |
+| Translate and check fairness closure | `tlc-rs --tlcrs-translate --tlcrs-check-machine-closure --tlcrs-llm <Spec>.tla` |
 
 ## Exit Codes
 

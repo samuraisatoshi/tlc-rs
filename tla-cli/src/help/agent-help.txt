@@ -26,7 +26,7 @@ HELP
   A help request is answered before anything else on the line is read, so it never fails because of the rest of the line.
 
 TOPICS
-  subjects:   verdict, exit-codes, output, trust, limits, eval-notice, engine, history, refused-options, refused-models
+  subjects:   verdict, exit-codes, output, trust, limits, eval-notice, engine, history, refused-options, refused-models, cfg-guide, pluscal-guide, beyond-tlc
   help by words:   --help-llm (it also takes loose words such as timeout or threads)
   executed:   -config, -deadlock, -fp, -seed, -workers, -maxSetSize, -nowarning, -continue, -terse, -view, -metadir, -cleanup, -depth
   executed, with their own line below:   -aril, -checkpoint, -coverage, -debug, -dfid, -difftrace, -dump, -generateSpecTE, -noGenerateSpecTE, -noTE, -lncheck, -recover, -simulate, -tool, -userFile
@@ -509,6 +509,61 @@ Writes deterministic Lean 4 skeleton obligations for the extracted specification
 Turns on --tlcrs-ontology automatically when --tlcrs-ontology is not set.
 Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
 
+@topic cfg-guide
+WHO=llm-agent
+WHAT=CFG_DIRECTIVE_MATRIX
+MODE=plain-ascii,token-dense
+DIRECTIVE|USE|RULE_OR_LIMIT
+SPECIFICATION Spec|PlusCal, WF_/SF_, <> liveness|REQ for temporal PROPERTY
+INIT Init; NEXT Next|safety-only TLA+|no fairness/liveness
+CONSTANT K = v|small finite model bounds|2..3 procs, 2..4 items
+SYMMETRY Sym|model-value perms or OrdinalSymmetry(D)|add --tlcrs-ext for sound liveness (0 warn 2279)
+CONSTRAINT P|bound infinite counters/queues|required for finite exhaustive BFS
+ACTION_CONSTRAINT A|filter transitions|disables flat-engine auto path
+POSTCONDITION Q|check TLCGet("stats") post-BFS|exit 10 on fail
+VIEW V|state projection for fingerprinting|refused with \EE (3A)
+INVARIANT TypeOK|domain+safety assertion|pair with -coverage 1
+PROPERTY P|temporal/action/while-plus/\EE|use -lncheck final for liveness
+CHECK_DEADLOCK FALSE|clean halt or PlusCal Done|keep TRUE for concurrent protocols
+REALS / fractions|beyond i32/i128|use --tlcrs-ext or tlc-rs-ext (3B)
+
+@topic pluscal-guide
+WHO=llm-agent
+WHAT=PLUSCAL_AUTHORING_PROTOCOL
+MODE=plain-ascii,token-dense
+RULES:
+1. Wrap code in (* --algorithm Name { ... } *). Use --fair algorithm for <> liveness.
+2. Label while loops, call/return pairs, and multi-process branches.
+3. Put SPECIFICATION Spec in .cfg. Add CHECK_DEADLOCK FALSE only if halting at "Done".
+4. Do not edit text between \* BEGIN TRANSLATION and \* END TRANSLATION.
+5. Check CRC-32 drift in CI with --tlcrs-pcal --check (exit 1 on drift).
+PIPELINES:
+translate=tlc-rs --tlcrs-pcal <Spec>.tla
+check_sync=tlc-rs --tlcrs-pcal --check --tlcrs-llm <Spec>.tla
+prove=tlc-rs --tlcrs-translate --tlcrs-max-time 60s --tlcrs-llm -coverage 1 <Spec>.tla
+audit=tlc-rs --tlcrs-translate --tlcrs-audit --tlcrs-llm <Spec>.tla
+closure=tlc-rs --tlcrs-translate --tlcrs-check-machine-closure --tlcrs-llm <Spec>.tla
+ext=tlc-rs --tlcrs-translate --tlcrs-ext --tlcrs-llm <Spec>.tla
+
+@topic beyond-tlc
+WHO=llm-agent
+WHAT=BEYOND_TLC_ROUTER
+SCORE=10/10
+DEFAULT=TLC_1_8_0_PARITY
+ID|PROBLEM|FLAG_OR_MCP|EXIT|BOUND
+1A|primed conjunct order (exit 75)|--tlcrs-ext / ext:true|0|top-level; cycles keep order
+1B|unclosed fairness (false-green)|--tlcrs-check-machine-closure / check_machine_closure:true|13|finite graphs only
+1C|<><<A>>_v or P=>[][A]_v (exit 255)|--tlcrs-ext / ext:true|0|P level <= 1
+2A|while-plus -+-> (exit 255)|--tlcrs-ext / ext:true|0/13|finite-state only
+2B|\cdot or ENABLED Next^+ (exit 75)|--tlcrs-ext / ext:true|0|100000 mid states; interp
+2C|SYMMETRY liveness warn 2279|--tlcrs-ext / ext:true|13|2000000 concrete states
+2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
+2E|Inv==TRUE / orphan vars|--tlcrs-audit / tlcrs_spec_audit|0/5|heuristic; proof=no
+3A|temporal \EE refinement (exit 255)|--tlcrs-ext / ext:true|0/13|<=512 tuples; no VIEW/-dfid
+3B|Reals / (exit 75) or >i128|tlc-rs-ext --tlcrs-ext|0|exact Q + Infinity to 10^96
+3C|term drift / Lean 4 skeleton|--tlcrs-ontology / tlcrs_ontology_check|0/6|skeletons; proof=no
+GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
+
 @alias TLCRS_EXT --tlcrs-ext
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_AUDIT --tlcrs-audit
@@ -683,3 +738,10 @@ Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
 @synonym quality --tlcrs-audit
 @synonym weak --tlcrs-audit
 @synonym linter --tlcrs-audit
+@synonym directives cfg-guide
+@synonym cfg-directives cfg-guide
+@synonym authoring pluscal-guide
+@synonym fair-algorithm pluscal-guide
+@synonym extensions beyond-tlc
+@synonym tracks beyond-tlc
+@synonym scorecard beyond-tlc

@@ -13,6 +13,8 @@
 9. Set `TLCRS_EVAL_NOTICE=off` to hide notices. The default delay is `30` seconds.
 10. Set `TLCRS_ENGINE=interp` to force the tree interpreter. Read the `engine=` field of the `WHO` line to see the engine used.
 11. Read `Stopped inside: <place>.` after an `exit=4` stop. Reduce the constants or the set at that place.
+12. Run `--tlcrs-audit` (`exit=5`) and `--tlcrs-ontology` (`exit=6`) before BFS to catch weak specs early.
+13. Pass `--tlcrs-ext` or `--tlcrs-check-machine-closure` only when opting into Beyond-TLC verification modes.
 
 ## Recommended Command Pattern
 
@@ -32,6 +34,8 @@ tlc-rs --tlcrs-history \
 | :--- | :--- | :--- |
 | `0` | `VALID_EXHAUSTIVE` (`queue=0`) | Yes (`proof=yes`), verify `dead_count=0`. |
 | `4` | `LIMIT_STOPPED` or `pause`/`stop` | No (`proof=no`), state space incomplete. |
+| `5` | `QUALITY_WEAK` (`--tlcrs-audit`) | No (`proof=no`), fix static audit findings. |
+| `6` | `ONTOLOGY_GAPS` (`--tlcrs-ontology`) | No (`proof=no`), resolve ontology or refinement gaps. |
 | `11` | `DEADLOCK_REACHED` | No, terminal state has no enabled action. |
 | `12` | `INVARIANT_VIOLATED` | No, safety invariant evaluated to `FALSE`. |
 | `13` | `TEMPORAL_VIOLATED` | No, liveness cycle (`LASSO_START_STEP`) found. |

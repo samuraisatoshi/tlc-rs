@@ -138,19 +138,27 @@ impl LiveExpr {
         }
     }
 
-    /// Empurra a negação até as folhas usando De Morgan e as dualidades temporais.
+    pub fn to_nnf(&self) -> LiveExpr {
+        match self {
+            LiveExpr::Conj(items) => LiveExpr::Conj(items.iter().map(LiveExpr::to_nnf).collect()),
+            LiveExpr::Disj(items) => LiveExpr::Disj(items.iter().map(LiveExpr::to_nnf).collect()),
+            LiveExpr::Neg(body) => body.push_neg(),
+            LiveExpr::All(body) => LiveExpr::All(Box::new(body.to_nnf())),
+            LiveExpr::Even(body) => LiveExpr::Even(Box::new(body.to_nnf())),
+            LiveExpr::NextExpr(body) => LiveExpr::NextExpr(Box::new(body.to_nnf())),
+            leaf => leaf.clone(),
+        }
+    }
+
     pub fn push_neg(&self) -> LiveExpr {
         match self {
             LiveExpr::Bool(value) => LiveExpr::Bool(!value),
             LiveExpr::Conj(items) => LiveExpr::Disj(push_neg_all(items)),
             LiveExpr::Disj(items) => LiveExpr::Conj(push_neg_all(items)),
-            LiveExpr::Neg(body) => match body.as_ref() {
-                LiveExpr::Neg(inner) => inner.as_ref().clone(),
-                _ => body.as_ref().clone(),
-            },
+            LiveExpr::Neg(body) => body.to_nnf(),
             LiveExpr::All(body) => LiveExpr::Even(Box::new(body.push_neg())),
             LiveExpr::Even(body) => LiveExpr::All(Box::new(body.push_neg())),
-            LiveExpr::NextExpr(_) => LiveExpr::Neg(Box::new(self.clone())),
+            LiveExpr::NextExpr(_) => LiveExpr::Neg(Box::new(self.to_nnf())),
             leaf => LiveExpr::Neg(Box::new(leaf.clone())),
         }
     }
@@ -410,8 +418,11 @@ mod tests {
 
     #[test]
     fn push_neg_removes_double_negation() {
-        let expr = LiveExpr::Neg(Box::new(LiveExpr::Neg(Box::new(state(1)))));
-        assert_eq!(expr.push_neg(), state(1));
+        let single = LiveExpr::Neg(Box::new(state(1)));
+        let double = LiveExpr::Neg(Box::new(single.clone()));
+        assert_eq!(single.push_neg(), state(1));
+        assert_eq!(double.to_nnf(), state(1));
+        assert_eq!(double.push_neg(), single);
         assert_eq!(LiveExpr::Bool(true).push_neg(), LiveExpr::Bool(false));
     }
 

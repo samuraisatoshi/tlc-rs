@@ -117,6 +117,8 @@ fi
 echo "=== Gate 5/6: Oracle (Tier 2) 7 Differential Rulers ==="
 cargo build --release --locked -p xtask -p tla-cli
 (cd jit && cargo build --release --locked -p tlc-rs-jit)
+(cd ext && cargo build --release --locked -p tlc-rs-ext)
+(cd ontology && cargo build --release --locked -p tlc-rs-ontology)
 ./target/release/xtask eval-check
 ./target/release/xtask check-check
 ./target/release/xtask cli-check --binary ./target/release/tlc-rs --work "$WORK_DIR/cli-check" --timeout-secs 300
@@ -125,6 +127,8 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask help-check --binary ./target/release/tlc-rs --work "$WORK_DIR/help-check"
 ./target/release/xtask stress-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/stress-check" --skip-fetch 1
 ./target/release/xtask soundness-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/soundness-check"
+./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --ext-binary ./ext/target/release/tlc-rs-ext --work "$WORK_DIR/critical-check"
+python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs ./target/release/tlc-rs --tlc-rs-ext ./ext/target/release/tlc-rs-ext --tlc-rs-ontology ./ontology/target/release/tlc-rs-ontology
 
 echo "=== Gate 6/6: Official tlaplus/Examples Parity vs TLC 1.8.0 ==="
 if [[ "$SKIP_EXAMPLES" -eq 1 ]]; then

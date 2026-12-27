@@ -19,6 +19,7 @@ mod pcal;
 mod pcal_crc;
 mod pcal_gen;
 mod robust_check;
+mod soundness_check;
 mod stress_check;
 mod syntax;
 mod tlc18;
@@ -128,6 +129,7 @@ Comandos:
                  piso golden/robust-baseline.tsv recusa regressão dos casos iguais; roda também as
                  primeiras specs com -workers 4, comparando veredito e totais
   stress-check   runs differential stress matrix against frozen TLC 1.8.0 jar
+  soundness-check runs adversarial Beyond-TLC soundness and differential harness
   doctor         diz o que falta para as réguas rodarem (java, jar TLC 1.8.0 pinado com SHA-256,
                  os dois corpus e o binário), com o comando exato que resolve cada falta; só
                  diagnostica, não baixa nada
@@ -386,6 +388,10 @@ pub fn run(args: Vec<String>) -> Result<()> {
         Some("stress-check") => {
             stress_check::stress_check(&Options::parse(args, stress_check::STRESS_CHECK_FLAGS)?)
         }
+        Some("soundness-check") => soundness_check::soundness_check(&Options::parse(
+            args,
+            soundness_check::SOUNDNESS_CHECK_FLAGS,
+        )?),
         Some("limits-check") => {
             limits_check::limits_check(&Options::parse(args, limits_check::LIMITS_CHECK_FLAGS)?)
         }

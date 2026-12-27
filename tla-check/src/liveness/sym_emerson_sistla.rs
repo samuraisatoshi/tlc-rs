@@ -20,6 +20,7 @@ pub(crate) struct SymGroup {
     pub(crate) perms: Vec<MVPerm>,
     pub(crate) mul: Vec<Vec<usize>>,
     pub(crate) inv: Vec<usize>,
+    pub(crate) closed: bool,
 }
 
 impl SymGroup {
@@ -33,18 +34,31 @@ impl SymGroup {
         }
         let n = perms.len();
         let mut mul = vec![vec![0usize; n]; n];
-        let mut inv = vec![0usize; n];
+        let mut inv = vec![usize::MAX; n];
+        let mut closed = true;
         for a in 0..n {
             for b in 0..n {
                 let composed = perms[a].compose(&perms[b]);
-                let idx = perms.iter().position(|p| p == &composed).unwrap_or(0);
-                mul[a][b] = idx;
-                if idx == 0 {
-                    inv[a] = b;
+                if let Some(idx) = perms.iter().position(|p| p == &composed) {
+                    mul[a][b] = idx;
+                    if idx == 0 {
+                        inv[a] = b;
+                    }
+                } else {
+                    closed = false;
                 }
             }
+            if inv[a] == usize::MAX {
+                closed = false;
+                inv[a] = 0;
+            }
         }
-        SymGroup { perms, mul, inv }
+        SymGroup {
+            perms,
+            mul,
+            inv,
+            closed,
+        }
     }
 
     pub(crate) fn find_mapping(&self, src: &StateMut, dst: &StateMut) -> VResult<Option<usize>> {
@@ -184,6 +198,11 @@ impl SymEmersonSistlaTrack {
     }
 
     fn build_aqg(&self) -> VResult<Aqg> {
+        if !self.group.closed {
+            return fail(
+                "Symmetry liveness requires SYMMETRY to be a permutation group closed under composition.",
+            );
+        }
         let orbit_count = self.orbit_reps.len();
         let mut edge_sets: Vec<BTreeSet<(usize, usize)>> = vec![BTreeSet::new(); orbit_count];
         for (src_orbit, src_state, succs) in &self.raw_steps {

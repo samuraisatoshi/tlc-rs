@@ -35,7 +35,7 @@ TOPICS
   limits (off by default):   --tlcrs-max-time, --tlcrs-max-output, --tlcrs-max-memory, --tlcrs-max-disk and the variables TLCRS_MAX_TIME, TLCRS_MAX_OUTPUT, TLCRS_MAX_MEMORY, TLCRS_MAX_DISK
   history of runs (off by default):   --tlcrs-history, --tlcrs-home, --tlcrs-history-keep, --tlcrs-history-max-size, the variables TLCRS_HISTORY, TLCRS_HOME, TLCRS_HISTORY_KEEP, TLCRS_HISTORY_MAX_SIZE, and the command --tlcrs-runs with list, show, clean, query, summary, stop, pause and watch
   llm and engineer reports (off by default):   --tlcrs-llm, --tlcrs-explain, --tlcrs-report-html, --tlcrs-trace-json, --tlcrs-mermaid, --tlcrs-dump-mermaid, --tlcrs-dump-mermaid-max, --tlcrs-action-params, --tlcrs-progress-json and the variables TLCRS_LLM, TLCRS_EXPLAIN, TLCRS_REPORT_HTML, TLCRS_TRACE_JSON, TLCRS_MERMAID, TLCRS_DUMP_MERMAID, TLCRS_DUMP_MERMAID_MAX, TLCRS_ACTION_PARAMS, TLCRS_PROGRESS_JSON
-  static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-audit, --tlcrs-translate and the variables TLCRS_AUDIT, TLCRS_TRANSLATE
+  static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-audit, --tlcrs-audit-strict, --tlcrs-translate and the variables TLCRS_AUDIT, TLCRS_AUDIT_STRICT, TLCRS_TRANSLATE
   native MCP server (off by default):   --tlcrs-mcp, --tlcrs-mcp-config
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
   beyond-TLC extensions (off by default):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
@@ -446,6 +446,13 @@ Detects four finding codes: TRIVIAL_INVARIANT, UNDER_SAMPLED_CONCURRENCY, MISSIN
 Returns exit code 0 (AUDIT_PASS), 5 (QUALITY_WEAK), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
 Combine with --tlcrs-llm for ASD-STE100 5W2H output or --tlcrs-trace-json for RFC 8259 tlcrs.trace.v1 JSON.
 
+@topic --tlcrs-audit-strict
+--tlcrs-audit-strict[=on|off]   (or TLCRS_AUDIT_STRICT=1 or 0)
+Off by default. Runs the static pre-proof audit before BFS and liveness checking.
+Refuses to run weak specs with exit code 5 (QUALITY_WEAK, proof=no) and no Finished verdict.
+Passes silently to model checking when the audit returns AUDIT_PASS (exit 0).
+Combine with --tlcrs-check-machine-closure to block non-machine-closed liveness specs.
+
 @topic --tlcrs-translate
 --tlcrs-translate[=on|off]   (or TLCRS_TRANSLATE=1 or 0)
 Off by default. Translates any PlusCal algorithm in <Spec>.tla atomically before SANY and TLC model checking run.
@@ -567,6 +574,7 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @alias TLCRS_EXT --tlcrs-ext
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_AUDIT --tlcrs-audit
+@alias TLCRS_AUDIT_STRICT --tlcrs-audit-strict
 @alias TLCRS_CHECK_MACHINE_CLOSURE --tlcrs-check-machine-closure
 @alias TLCRS_MAX_TIME --tlcrs-max-time
 @alias TLCRS_MAX_OUTPUT --tlcrs-max-output

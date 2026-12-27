@@ -131,7 +131,7 @@ pub fn process_liveness_with_ext(
     let mut tagged = temporal.clone();
     let mut next_tag = 1;
     tagged.tag_expr(&mut next_tag);
-    let dnf = tagged.simplify().to_dnf();
+    let dnf = tagged.to_nnf().simplify().to_dnf();
     if matches!(dnf, LiveExpr::Bool(false)) {
         return Ok(Vec::new());
     }

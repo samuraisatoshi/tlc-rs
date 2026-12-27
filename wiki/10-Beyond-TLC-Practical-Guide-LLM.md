@@ -18,16 +18,16 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 
 | Track | Spec Problem | Binary & Flag | Expected Exit / Output | Declared Bound |
 | :--- | :--- | :--- | :--- | :--- |
-| `1A` | Primed conjunct order rejected (`exit 75`) | `tlc-rs --tlcrs-ext` | `0` (`3` distinct states in `Reorder`) | Top-level conjuncts; cycles keep source order |
+| `1A` | Primed conjunct order rejected (`exit 75`) | `tlc-rs --tlcrs-ext` | `0` (reordered conjuncts) | Top-level conjuncts; cycles keep source order |
 | `1B` | Unclosed fairness passes vacuously | `tlc-rs --tlcrs-check-machine-closure` | `13` (unclosed spec detected) | Finite explored state graphs only |
 | `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | `tlc-rs --tlcrs-ext` | `0` (`VALID`) | Precondition `P` requires level `<= 1` |
 | `2A` | While-plus `-+->` rejected (`exit 255`) | `tlc-rs --tlcrs-ext` | `0` valid / `13` violated | Finite-state checking only |
-| `2B` | `\cdot` or `ENABLED Next^+` rejected | `tlc-rs --tlcrs-ext` | `0` (`3` distinct states in `CdotStep`) | `100,000` intermediate states; `interp` |
-| `2C` | `SYMMETRY` liveness warns `2279` | `tlc-rs --tlcrs-ext` | `13` (`0` warning `2279` in `SymL3`) | `2,000,000` lifted concrete states |
+| `2B` | `\cdot` or `ENABLED Next^+` rejected | `tlc-rs --tlcrs-ext` | `0` (composed macro-steps) | `100,000` intermediate states; `interp` |
+| `2C` | `SYMMETRY` liveness warns `2279` | `tlc-rs --tlcrs-ext` | `13` (`0` warning `2279`) | `2,000,000` lifted concrete states |
 | `2D` | High RAM or runtime on discrete domains | Automatic (no flag) | Identical verdict and fingerprint | Exact compaction (`1.99x–2.73x`) |
-| `2E` | Trivial invariants or orphan variables | `tlc-rs --tlcrs-audit --tlcrs-llm=stdout` | `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
+| `2E` | Trivial invariants or orphan variables | `tlc-rs --tlcrs-audit --tlcrs-llm=stdout` (or `--tlcrs-audit-strict` gate) | `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
 | `3A` | Temporal `\EE` refinement rejected | `tlc-rs --tlcrs-ext` | `0` (`56` states) / `13` broken | `<= 512` tuples; refuses `VIEW` and `-dfid` |
-| `3B` | `Reals` `/` rejected or `i128` overflow | `tlc-rs-ext --tlcrs-ext` | `0` (`6` states in `BigReals`) | Exact `Q` and `Infinity` to `10^96` |
+| `3B` | `Reals` `/` rejected or `i128` overflow | `tlc-rs-ext --tlcrs-ext` | `0` (exact `Q` to `10^96`) | Exact `Q` and `Infinity` to `10^96` |
 | `3C` | Term drift or Lean 4 skeleton export | `tlc-rs-ontology --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Lean 4 skeletons only (`proof=no`) |
 
 ## 3. Mandatory Agent Boundaries
@@ -39,9 +39,10 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 5. Route Turtle (`--tlcrs-ontology-turtle`) and Lean 4 (`--tlcrs-ontology-lean`) exports to `tlc-rs-ontology`.
 6. Treat `100,000` (`2B`), `2,000,000` (`2C`), and `512` tuples (`3A`) as hard declared limits.
 
-## 4. Scorecard Reproduction
+## 4. Verification Reproduction
 
 ```sh
+python3 examples/10-beyond-tlc/verify-beyond-tlc.py
 python3 scripts/beyond-tlc-scorecard.py \
   --jar .refs/tla2tools-1.8.0.jar \
   --tlc-rs target/release/tlc-rs \

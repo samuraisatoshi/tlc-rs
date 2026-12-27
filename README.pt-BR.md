@@ -58,7 +58,7 @@ O modo clássico `TLC 1.8.0` permanece intacto sem flags opt-in (`2D` roda de fo
 | `3B` | Racionais exatos `Reals` até `10^96` | `exit 75` (rejeita `/` em `Reals`) | `tlc-rs-ext --tlcrs-ext` (`exit 0`) | Ledgers financeiros e impostos sem erro de arredondamento. |
 | `3C` | Alinhamento de ontologia e export Lean 4 | `exit 0` (sem ontologia/export) | `tlc-rs-ontology --tlcrs-ontology` (`exit 0` / `6`, `proof=no`) | Detecta desvio de termos de domínio e gera esqueletos Lean 4. |
 
-Leia [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) para analogias e exemplos.  
+Leia [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) para exemplos de engenharia e modos de falha.  
 Leia [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) para limites declarados e reprodução local.
 
 ---

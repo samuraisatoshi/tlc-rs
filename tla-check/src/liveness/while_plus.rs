@@ -12,20 +12,30 @@ pub const MAX_SAFETY_NODES: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SafetyProp {
     True,
+    False,
     Init(usize),
+    InitNot(usize),
     AlwaysState(usize),
+    AlwaysStateNot(usize),
     AlwaysAction(usize),
+    AlwaysActionNot(usize),
     Conj(Vec<SafetyProp>),
+    Disj(Vec<SafetyProp>),
     WhilePlus(Box<SafetyProp>, Box<SafetyProp>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NodeOp {
     True,
+    False,
     Init(usize),
+    InitNot(usize),
     AlwaysState(usize),
+    AlwaysStateNot(usize),
     AlwaysAction(usize),
+    AlwaysActionNot(usize),
     Conj { start: u8, len: u8 },
+    Disj { start: u8, len: u8 },
     WhilePlus { env: u8, sys: u8 },
 }
 
@@ -39,7 +49,8 @@ pub struct CompiledSafetyProp {
 pub struct WhilePlusObligation {
     pub branch: usize,
     pub prop: CompiledSafetyProp,
-    pub init_guard: Option<usize>,
+    pub init_guards: Vec<usize>,
+    pub suffix_guards: Vec<usize>,
     pub always_suffix: bool,
 }
 
@@ -59,14 +70,23 @@ impl CompiledSafetyProp {
         let mut mask = 0u64;
         for (idx, op) in self.nodes.iter().enumerate() {
             let ok = match *op {
-                NodeOp::True | NodeOp::AlwaysAction(_) => true,
+                NodeOp::True | NodeOp::AlwaysAction(_) | NodeOp::AlwaysActionNot(_) => true,
+                NodeOp::False => false,
                 NodeOp::Init(atom) | NodeOp::AlwaysState(atom) => state_bits(atom),
+                NodeOp::InitNot(atom) | NodeOp::AlwaysStateNot(atom) => !state_bits(atom),
                 NodeOp::Conj { start, len } => {
                     let s = start as usize;
                     let e = s + len as usize;
                     self.conj_args[s..e]
                         .iter()
                         .all(|&child| ((mask >> child) & 1) != 0)
+                }
+                NodeOp::Disj { start, len } => {
+                    let s = start as usize;
+                    let e = s + len as usize;
+                    self.conj_args[s..e]
+                        .iter()
+                        .any(|&child| ((mask >> child) & 1) != 0)
                 }
                 NodeOp::WhilePlus { sys, .. } => ((mask >> sys) & 1) != 0,
             };
@@ -88,15 +108,25 @@ impl CompiledSafetyProp {
             let prev = ((prev_mask >> idx) & 1) != 0;
             let ok = match *op {
                 NodeOp::True => true,
-                NodeOp::Init(_) => prev,
+                NodeOp::False => false,
+                NodeOp::Init(_) | NodeOp::InitNot(_) => prev,
                 NodeOp::AlwaysState(atom) => prev && state_bits(atom),
+                NodeOp::AlwaysStateNot(atom) => prev && !state_bits(atom),
                 NodeOp::AlwaysAction(atom) => prev && edge_bits(atom),
+                NodeOp::AlwaysActionNot(atom) => prev && !edge_bits(atom),
                 NodeOp::Conj { start, len } => {
                     let s = start as usize;
                     let e = s + len as usize;
                     self.conj_args[s..e]
                         .iter()
                         .all(|&child| ((mask >> child) & 1) != 0)
+                }
+                NodeOp::Disj { start, len } => {
+                    let s = start as usize;
+                    let e = s + len as usize;
+                    self.conj_args[s..e]
+                        .iter()
+                        .any(|&child| ((mask >> child) & 1) != 0)
                 }
                 NodeOp::WhilePlus { env, sys } => {
                     let prev_env = ((prev_mask >> env) & 1) != 0;
@@ -117,24 +147,45 @@ impl CompiledSafetyProp {
     }
 }
 
+fn compile_children(
+    items: &[SafetyProp],
+    nodes: &mut Vec<NodeOp>,
+    conj_args: &mut Vec<u8>,
+) -> Option<(u8, u8)> {
+    let mut children = Vec::with_capacity(items.len());
+    for item in items {
+        children.push(compile_node(item, nodes, conj_args)?);
+    }
+    let start = u8::try_from(conj_args.len()).ok()?;
+    let len = u8::try_from(children.len()).ok()?;
+    conj_args.extend(children);
+    Some((start, len))
+}
+
 fn compile_node(prop: &SafetyProp, nodes: &mut Vec<NodeOp>, conj_args: &mut Vec<u8>) -> Option<u8> {
     let op = match prop {
         SafetyProp::True => NodeOp::True,
+        SafetyProp::False => NodeOp::False,
         SafetyProp::Init(atom) => NodeOp::Init(*atom),
+        SafetyProp::InitNot(atom) => NodeOp::InitNot(*atom),
         SafetyProp::AlwaysState(atom) => NodeOp::AlwaysState(*atom),
+        SafetyProp::AlwaysStateNot(atom) => NodeOp::AlwaysStateNot(*atom),
         SafetyProp::AlwaysAction(atom) => NodeOp::AlwaysAction(*atom),
+        SafetyProp::AlwaysActionNot(atom) => NodeOp::AlwaysActionNot(*atom),
         SafetyProp::Conj(items) => {
             if items.is_empty() {
                 NodeOp::True
             } else {
-                let mut children = Vec::with_capacity(items.len());
-                for item in items {
-                    children.push(compile_node(item, nodes, conj_args)?);
-                }
-                let start = u8::try_from(conj_args.len()).ok()?;
-                let len = u8::try_from(children.len()).ok()?;
-                conj_args.extend(children);
+                let (start, len) = compile_children(items, nodes, conj_args)?;
                 NodeOp::Conj { start, len }
+            }
+        }
+        SafetyProp::Disj(items) => {
+            if items.is_empty() {
+                NodeOp::False
+            } else {
+                let (start, len) = compile_children(items, nodes, conj_args)?;
+                NodeOp::Disj { start, len }
             }
         }
         SafetyProp::WhilePlus(env, sys) => {
@@ -208,11 +259,15 @@ pub fn check_while_plus_graph(
 }
 
 fn compute_reach_parents(graph: &CompactBehaviorGraph) -> Vec<Option<u32>> {
+    compute_reach_parents_from(graph, graph.init_nodes())
+}
+
+fn compute_reach_parents_from(graph: &CompactBehaviorGraph, starts: &[u32]) -> Vec<Option<u32>> {
     let count = graph.node_count();
     let mut parent = vec![None; count];
     let mut visited = vec![false; count];
     let mut queue = VecDeque::new();
-    for &init in graph.init_nodes() {
+    for &init in starts {
         let idx = init as usize;
         if !visited[idx] {
             visited[idx] = true;
@@ -258,23 +313,39 @@ fn check_single_obligation(
 ) -> Option<Counterexample> {
     let state_bits = graph.state_checks(ob.branch);
     let action_bits = graph.action_checks(ob.branch);
+    let guarded_inits: Vec<u32> = graph
+        .init_nodes()
+        .iter()
+        .copied()
+        .filter(|&init| {
+            let state = init as usize;
+            ob.init_guards
+                .iter()
+                .all(|&guard| state_bits.bit(state, guard))
+        })
+        .collect();
+    let local_parents = if ob.always_suffix && !ob.init_guards.is_empty() {
+        Some(compute_reach_parents_from(graph, &guarded_inits))
+    } else {
+        None
+    };
+    let parents_ref = local_parents.as_deref().unwrap_or(reach_parents);
     let mut seeds = Vec::new();
     if ob.always_suffix {
-        let reach_visited = compute_visited(graph);
+        let reach_visited = compute_visited_from(graph, &guarded_inits);
         for (state, &is_reach) in reach_visited.iter().enumerate() {
-            if is_reach {
+            if is_reach
+                && ob
+                    .suffix_guards
+                    .iter()
+                    .all(|&guard| state_bits.bit(state, guard))
+            {
                 seeds.push(state);
             }
         }
     } else {
-        for &init in graph.init_nodes() {
-            let state = init as usize;
-            if let Some(guard) = ob.init_guard {
-                if !state_bits.bit(state, guard) {
-                    continue;
-                }
-            }
-            seeds.push(state);
+        for init in guarded_inits {
+            seeds.push(init as usize);
         }
     }
     let mut visited: HashSet<(usize, u64)> = HashSet::new();
@@ -290,7 +361,7 @@ fn check_single_obligation(
                 &[(seed, None)],
                 0,
                 ob.always_suffix,
-                reach_parents,
+                parents_ref,
                 graph,
             ));
         }
@@ -320,7 +391,7 @@ fn check_single_obligation(
                     &entries,
                     next_id,
                     ob.always_suffix,
-                    reach_parents,
+                    parents_ref,
                     graph,
                 ));
             }
@@ -333,10 +404,10 @@ fn check_single_obligation(
     None
 }
 
-fn compute_visited(graph: &CompactBehaviorGraph) -> Vec<bool> {
+fn compute_visited_from(graph: &CompactBehaviorGraph, starts: &[u32]) -> Vec<bool> {
     let mut visited = vec![false; graph.node_count()];
     let mut queue = VecDeque::new();
-    for &init in graph.init_nodes() {
+    for &init in starts {
         let idx = init as usize;
         if !visited[idx] {
             visited[idx] = true;

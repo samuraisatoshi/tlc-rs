@@ -1,226 +1,268 @@
-# Chapter 10 — Beyond-TLC Practical Guide (Why These Superpowers Matter)
+# Chapter 10 — Beyond-TLC Technical Guide
 
 > **LLM Edition**: Read [`10-Beyond-TLC-Practical-Guide-LLM`](./10-Beyond-TLC-Practical-Guide-LLM) for the compact symptom-to-flag routing table.
 
-Think of `tlc-rs` as a flight simulator for your system design.  
-You fly dangerous edge cases in milliseconds before any customer ever hits them.  
-Classic `TLC 1.8.0` behavior stays `100%` unchanged when you pass no extra flags.  
-Versions `v0.6.0` to `v0.8.0` add `10` opt-in superpowers plus `1` automatic memory turbo mode.
+This chapter responds directly to Hillel Wayne's December 2026 article, *"My challenge to everyone making TLA+ model checkers"*.
+Wayne notes that faster TLC clones validate against TLC and inherit all TLC limits.
+`tlc-rs` preserves `100%` classic **Java TLC `1.8.0`** behavior when you pass no extra flags.
+With opt-in flags, `v0.8.1` delivers `10` Beyond-TLC extensions plus transparent exact domain compaction (`2D`).
 
-This chapter explains what real-world engineering problems each superpower solves.  
-Every section uses a short everyday analogy, a tiny example, and honest scope limits.  
-See [`BEYOND-TLC-SCORECARD.md`](https://github.com/samuraisatoshi/tlc-rs/blob/main/obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for the full `10 / 10` head-to-head results against Java TLC `1.8.0`.
+Every excerpt below comes from a runnable `.tla` and `.cfg` pair in [`examples/10-beyond-tlc/`](../examples/10-beyond-tlc/README.md).
+The mission scenarios model an orbital booster launch, droneship landing, GPU cluster scheduling, instant-payment escrow, and multi-bank settlement.
+Run `python3 examples/10-beyond-tlc/verify-beyond-tlc.py` to reproduce `BEYOND_TLC_EXAMPLES_OK 10/10` locally.
+See [`BEYOND-TLC-SCORECARD.md`](https://github.com/samuraisatoshi/tlc-rs/blob/main/obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for the CI scorecard.
 
 ---
 
-## 1. Visual Problem-to-Tool Map
+## 1. Failure-Mode-to-Extension Map
 
-Pick the headache that slows down your team today, and follow the arrow to the exact flag:
+Match the specification failure mode or modeling requirement to its binary and opt-in flag:
 
 ```mermaid
 flowchart LR
-    P1["Natural math order, multi-hop, or exact fractions"] --> T1["Tracks 1A / 2B / 3B"] --> F1["--tlcrs-ext / tlc-rs-ext"]
-    P2["False-green liveness, SLAs, or twin-server blind spots"] --> T2["Tracks 1B / 1C / 2A / 2C"] --> F2["--tlcrs-check-machine-closure / --tlcrs-ext"]
-    P3["Does implementation match the clean business design?"] --> T3["Track 3A"] --> F3["--tlcrs-ext (CDCL witnesses)"]
-    P4["Weak specs, dead vars, or domain-term drift"] --> T4["Tracks 2E / 3C"] --> F4["--tlcrs-audit / tlc-rs-ontology"]
-    P5["Laptop or CI hits RAM ceiling on big graphs"] --> T5["Track 2D"] --> F5["Automatic tla-layout compaction"]
+    P1["Conjunct order, action composition, or exact rationals"] --> T1["Tracks 1A / 2B / 3B"] --> F1["--tlcrs-ext / tlc-rs-ext"]
+    P2["Non-closed fairness, action liveness, assume-guarantee, or SYMMETRY cycles"] --> T2["Tracks 1B / 1C / 2A / 2C"] --> F2["--tlcrs-check-machine-closure / --tlcrs-ext"]
+    P3["Refinement under hidden protocol variables"] --> T3["Track 3A"] --> F3["--tlcrs-ext (CDCL witnesses)"]
+    P4["Vacuous invariants, dead state, or vocabulary drift"] --> T4["Tracks 2E / 3C"] --> F4["--tlcrs-audit / tlc-rs-ontology"]
+    P5["Sparse finite domains inflate state memory"] --> T5["Track 2D"] --> F5["Automatic tla-layout compaction"]
 ```
 
 ---
 
-## 2. Theme A — Write Natural Math Without Fighting the Engine
+## 2. Theme A — Expressive Action Relations and Exact Arithmetic
 
-### `1A` — Def-Use Conjunct Reordering (`--tlcrs-ext`): *The Recipe Order Trap*
+### `1A` — Def-Use Conjunct Reordering (`--tlcrs-ext`)
 
-Imagine a cookbook that fails because you wrote "salt the soup" above "pour the water."  
-Classic TLC `1.8.0` evaluates conjuncts strictly top-to-bottom and rejects `x' > x` before `x' = x + 1` with exit `75`.  
-Engineers waste time reshuffling lines just to satisfy the evaluator instead of modeling intent.
-
-```tla
-Next == x < 2 /\ x' > x /\ x' = x + 1
-```
-
-With `--tlcrs-ext`, `tlc-rs` sorts top-level conjuncts by dependency before checking.  
-It finds `3` distinct states in `10 ms` and returns exit `0`.  
-**Real problem solved**: Clean, readable specs without brittle line-order rewrites.
-
-### `2B` — Action Composition `\cdot` and Reachability `ENABLED Next^+` (`--tlcrs-ext`): *The Domino Chain*
-
-Sometimes one business action is really two smaller steps glued back-to-back.  
-Classic TLC `1.8.0` rejects `\cdot` with exit `75`.  
-Developers end up duplicating transition formulas by hand, which invites copy-paste bugs.
+Verified scenario: [`examples/10-beyond-tlc/1a-booster-propellant/`](../examples/10-beyond-tlc/1a-booster-propellant/).
+Classic TLC `1.8.0` evaluates conjuncts strictly top-to-bottom and exits `75` when `lox'` is checked before assignment.
 
 ```tla
-Inc == x' = x + 1
-Next == (x < 4 /\ (Inc \cdot Inc)) \/ (x = 4 /\ UNCHANGED x)
+Ascent ==
+    /\ phase = "pad"
+    /\ phase' = "ascent"
+    /\ lox' >= ReserveLox
+    /\ ch4' >= ReserveCh4
+    /\ lox' = lox - 40
+    /\ ch4' = ch4 - 30
+    /\ altitude' = 70
 ```
 
-With `--tlcrs-ext`, `tlc-rs` composes `Inc \cdot Inc` into one atomic macro-step (`0 -> 2 -> 4`).  
-It reaches `3` distinct states in `8 ms` and also supports multi-hop `ENABLED Next^+` reachability.  
-**Real problem solved**: Sagas, batch pipelines, and chained debit-then-credit transitions stay concise and exact.
+With `--tlcrs-ext`, `tlc-rs` topologically sorts top-level conjuncts by def-use dependencies before evaluation.
+`BoosterPropellantOk.cfg` passes with exit `0` (`6` distinct states, `11 ms`).
+`BoosterPropellantBug.cfg` catches the reserve breach with exit `12` (`8 ms`).
+**Scope limit**: Reordering applies only to top-level conjuncts; cycles and side-effect calls keep source order.
 
-### `3B` — Exact `Reals` Rationals to `10^96` (`tlc-rs-ext --tlcrs-ext`): *The Vanishing Cent*
+### `2B` — Action Composition `\cdot` and `ENABLED Next^+` (`--tlcrs-ext`)
 
-Imagine splitting a `$1` bill three ways and watching rounding errors create or erase pennies.  
-Classic TLC `1.8.0` rejects `Reals` division `/` with exit `75`, and floating-point math lies silently.  
-Core `tlc-rs` also caps plain integers at `i128` to keep zero external crates.
+Verified scenario: [`examples/10-beyond-tlc/2b-atomic-burn-sequence/`](../examples/10-beyond-tlc/2b-atomic-burn-sequence/).
+Classic TLC `1.8.0` rejects relational action composition `\cdot` with exit `75`.
+
+```tla
+NextOk  == (PreChill \cdot MainIgnite) \/ Cutoff \/ Hold
+NextBug == (PreChill \cdot MainIgnite) \/ HotIgniteBug \/ Cutoff \/ Hold
+
+ThermalSafety == (thrust > 0) => (chamberTemp <= -150)
+```
+
+With `--tlcrs-ext`, `PreChill \cdot MainIgnite` runs as one atomic macro-step with no unchilled firing state.
+`AtomicBurnOk.cfg` passes with exit `0` (`3` distinct states, `4 ms`).
+`AtomicBurnBug.cfg` catches `HotIgniteBug` violating `ThermalSafety` with exit `12` (`4 ms`).
+**Scope limit**: Intermediate closure stops at `100,000` states and runs on `interp`.
+
+### `3B` — Exact `Reals` Rationals to `10^96` (`tlc-rs-ext --tlcrs-ext`)
+
+Verified scenario: [`examples/10-beyond-tlc/3b-exact-orbital-fuel-split/`](../examples/10-beyond-tlc/3b-exact-orbital-fuel-split/).
+Classic TLC `1.8.0` rejects `Reals` division `/` with exit `75`.
+IEEE 754 floating-point math drifts on thirds and sixths, breaking stage mass conservation invariants.
 
 ```tla
 EXTENDS Reals
-InvCancel == (1 / 3) + (1 / 6) = 1 / 2
+
+ScaleUp ==
+    /\ step < 4
+    /\ step' = step + 1
+    /\ totalMass' = totalMass * totalMass
+    /\ stage1' = (totalMass * totalMass) * (1 / 2)
+    /\ stage2' = (totalMass * totalMass) * (1 / 3)
+    /\ reserve' = (totalMass * totalMass) * (1 / 6)
+
+ConservationInv == stage1 + stage2 + reserve = totalMass
 ```
 
-Run the companion binary `tlc-rs-ext --tlcrs-ext` to compute exact rationals and `Infinity` up to `10^96`.  
-It proves `InvHalf`, `InvPos`, and `InvCancel` across `6` states in `21 ms` with zero rounding drift.  
-**Real problem solved**: Financial ledgers, tax-split engines, fee calculators, and exact quorum fractions.
+`tlc-rs-ext --tlcrs-ext` uses exact `BigRational` arithmetic up to `10^96`.
+`ExactOrbitalFuelSplitOk.cfg` passes with exit `0` (`5` distinct states, `5 ms`).
+`ExactOrbitalFuelSplitBug.cfg` detects the conservation leak (`LeakBugInv`) with exit `12` (`4 ms`).
+**Scope limit**: Covers exact rationals (`Q`) and `Infinity`; does not cover irrationals or dense continuous real-time clocks.
 
 ---
 
-## 3. Theme B — Catch Subtle Temporal and Fairness Bugs
+## 3. Theme B — Temporal Soundness and Compositional Contracts
 
-### `1B` — Fairness Machine-Closure Linter (`--tlcrs-check-machine-closure`): *The Impossible Promise*
+### `1B` — Fairness Machine-Closure Linter (`--tlcrs-check-machine-closure`)
 
-Imagine a ticket system whose spec promises "every ticket closes" even when no closing action can run.  
-An unclosed fairness rule silently cancels impossible paths, so classic TLC `1.8.0` can return green exit `0`.  
-That creates a false-green proof where the spec secretly cheated by hiding broken states.
-
-```tla
-Spec == Init /\ [][Next]_x /\ <>(x = 99)
-```
-
-With `--tlcrs-check-machine-closure`, `tlc-rs` checks whether fairness assumptions can actually be satisfied from reachable states.  
-It rejects the unclosed `NonMc` spec with exit `13` in `8 ms`.  
-**Real problem solved**: Catch false-green liveness specs before they give your team fake confidence.
-
-### `1C` — Temporal Action Equations `<><<A>>_v` and `P => [][A]_v` (`--tlcrs-ext`): *The Milestone and Freeze Seal*
-
-Sometimes checking the final state is not enough.  
-You want to prove a specific action really fired, or that a sealed audit log stays read-only.  
-Classic TLC `1.8.0` rejects `<><<Inc>>_x` with exit `255`.
+Verified scenario: [`examples/10-beyond-tlc/1b-booster-abort-closure/`](../examples/10-beyond-tlc/1b-booster-abort-closure/).
+During ascent, the Flight Termination System (`FtsAbort`) can terminate the booster into `"fts_abort"` with no landing path.
 
 ```tla
-Prop == <><<Inc>>_x
+UnclosedSpec == Init /\ [][Next]_vars /\ <>(phase = "landed")
+ClosedSpec   == Init /\ [][Next]_vars /\ WF_vars(Liftoff) /\ WF_vars(NominalMeco) /\ WF_vars(Land)
+MissionEnds  == <>(phase \in {"landed", "fts_abort"})
 ```
 
-With `--tlcrs-ext`, `tlc-rs` verifies action milestones (`<><<A>>_v`) and phase-locked invariants (`P => [][A]_v`).  
-It confirms `EvenActOk` with exit `0` in `9 ms`.  
-**Real problem solved**: SLA milestone checks, immutable ledger seals, and workflow phase locks.
+Classic TLC `1.8.0` exits `0` on `BoosterAbortUnclosed.cfg` without reporting non-machine-closed fairness.
+With `--tlcrs-check-machine-closure`, `tlc-rs` rejects `BoosterAbortUnclosed.cfg` with exit `13` (`4 ms`).
+`BoosterAbortClosed.cfg` passes with exit `0` (`5` distinct states, `4 ms`).
+**Scope limit**: Applies to finite explored state graphs only.
 
-### `2A` — While-Plus `-+->` Assume-Guarantee (`--tlcrs-ext`): *The Relay-Race Contract*
+### `1C` — Temporal Action Equations `<><<A>>_v` and `P => [][A]_v` (`--tlcrs-ext`)
 
-In a relay race, your runner guarantees speed only while the teammate keeps the baton in bounds.  
-System components work the same way: "hold guarantee `G` for as long as assumption `A` holds."  
+Verified scenario: [`examples/10-beyond-tlc/1c-stage-separation-lock/`](../examples/10-beyond-tlc/1c-stage-separation-lock/).
+Classic TLC `1.8.0` rejects `<><<StageSep>>_vars` and `P => [][AllowedStep]_vars` with exit `255`.
+
+```tla
+AllowedStep == StageSep \/ EntryBurn \/ LandingTouchdown \/ TelemetryOnly
+SepMilestone == <><<StageSep>>_vars
+SafeLock == (phase = "ascent") => [][AllowedStep]_vars
+```
+
+In TLA+, `P => [][A]_v` evaluates precondition `P` at the initial state.
+With `--tlcrs-ext`, `StageSeparationOk.cfg` passes with exit `0` (`4` distinct states, `4 ms`).
+`StageSeparationBug.cfg` adds `UncommandedValveVent` after touchdown and fails with exit `13` (`4 ms`).
+**Scope limit**: Precondition `P` in `P => [][A]_v` requires temporal level `<= 1`.
+
+### `2A` — While-Plus `-+->` Assume-Guarantee (`--tlcrs-ext`)
+
+Verified scenario: [`examples/10-beyond-tlc/2a-droneship-telemetry-contract/`](../examples/10-beyond-tlc/2a-droneship-telemetry-contract/).
 Classic TLC `1.8.0` rejects `-+->` with exit `255`.
+While-plus requires guarantee `G` to hold across every prefix while assumption `A` remains true, including the transition where `A` breaks.
 
 ```tla
-PropOk  == [](x < 2) -+-> [](x < 3)
-PropBad == [](x < 2) -+-> [](x < 2)
+ContractOk  == [](imuDrift <= MaxDrift) -+-> [](lateralErr <= PadRadius)
+ContractBug == [](imuDrift <= MaxDrift) -+-> [](lateralErr < PadRadius - 1)
 ```
 
-With `--tlcrs-ext`, `tlc-rs` passes `PropOk` (exit `0`) and rejects `PropBad` (exit `13`) in `8 ms`.  
-It pinpoints the exact step where your guarantee breaks before the environment assumption fails.  
-**Real problem solved**: Microservice contracts, circuit breakers, and compositional assume-guarantee checks.
+In `DroneshipContract.tla`, `SensorDegrade` violates `imuDrift <= MaxDrift` before `LateralExcursion` breaches `PadRadius`.
+With `--tlcrs-ext`, `DroneshipContractOk.cfg` passes with exit `0` (`5` distinct states, `4 ms`).
+`DroneshipContractBug.cfg` detects the premature lateral breach with exit `13` (`4 ms`).
+**Scope limit**: Applies to finite-state checking only.
 
-### `2C` — Sound `SYMMETRY` Liveness (`--tlcrs-ext`): *The Twin-Server Blind Spot*
+### `2C` — Sound `SYMMETRY` Liveness (`--tlcrs-ext`)
 
-Suppose two identical servers (`a` and `b`) bounce work between each other.  
-With `SYMMETRY`, classic TLC `1.8.0` merges symmetric states and warns (`2279`) that liveness can be unsound.  
-That blind spot lets infinite ping-pong starvation hide behind a green exit `0`.
+Verified scenario: [`examples/10-beyond-tlc/2c-gpu-cluster-symmetry/`](../examples/10-beyond-tlc/2c-gpu-cluster-symmetry/).
+Under `SYMMETRY`, classic TLC `1.8.0` emits warning `2279` because quotient graphs lose per-node identity along cycles.
 
 ```tla
-Sym == Permutations({a, b})
-Prop1 == <>[][x' = x]_<<x, y>>
+CONSTANTS g1, g2
+Nodes == {g1, g2}
+Sym == Permutations(Nodes)
+EventualStability == <>[][owner' = owner]_vars
 ```
 
-With `--tlcrs-ext`, `tlc-rs` applies Emerson-Sistla orbit lifting and `OrdinalSymmetry` safely.  
-It catches the real violation in `SymL3` (exit `13`, `11 ms`) with `0` warning `2279`.  
-**Real problem solved**: Starvation and livelock detection in replicated clusters without disabling symmetry everywhere.
+With `--tlcrs-ext`, `tlc-rs` runs Emerson-Sistla orbit lifting with `0` warning `2279`.
+`GpuClusterBug.cfg` catches lease ping-pong starvation with exit `13` (`5 ms`).
+`GpuClusterOk.cfg` passes with exit `0` (`1` orbit state, `5 ms`).
+**Scope limit**: Lifted concrete graph stops at `2,000,000` states.
 
 ---
 
-## 4. Theme C — Prove Architectural Fit and Catch Weak Specs Early
+## 4. Theme C — Refinement Proofs, Static Quality Gates, and Ontology Handoff
 
-### `3A` — Temporal Existential `\EE` Refinement Witnesses (`--tlcrs-ext`): *The Under-the-Hood Matchmaker*
+### `3A` — Temporal Existential `\EE` Refinement Witnesses (`--tlcrs-ext`)
 
-Your architecture diagram shows one clean box called `TCommit` ("all agree or all abort").  
-Your real protocol `TwoPhase` has messages, prepare sets, coordinators, and retry noise.  
-To prove `TwoPhase` truly obeys `TCommit`, you hide internal details using `\EE`.
-
-Classic TLC `1.8.0` rejects temporal `\EE` with exit `255`.  
-With `--tlcrs-ext`, `tlc-rs` runs a native zero-dependency CDCL witness engine right inside the core binary.  
-On `TwoPhaseOk` (`56` states), it proves refinement (exit `0`, `12 ms`).  
-When a bug drops the `tmPrepared = RM` commit guard, it fails fast (exit `13`).  
-**Real problem solved**: Prove complex distributed protocols implement clean business specs without manual mapping glue.
-
-### `2E` — Static Pre-Proof Spec Auditor (`--tlcrs-audit`): *The Preflight Checklist*
-
-A spec with `Inv == TRUE` and an unused variable passes classic TLC `1.8.0` with exit `0`!  
-Pilots use a preflight checklist before takeoff, and spec authors deserve one before BFS.
+Verified scenario: [`examples/10-beyond-tlc/3a-distributed-settlement-refinement/`](../examples/10-beyond-tlc/3a-distributed-settlement-refinement/).
+Classic TLC `1.8.0` rejects temporal existential quantification `\EE` with exit `255`.
 
 ```tla
-Inv == TRUE
-VARIABLES x, orphan
+RefinesAtomicSettlement ==
+    \EE ledgerStatus :
+        (ledgerStatus = "pending")
+        /\ [](ledgerStatus \in {"pending", "prepared", "settled", "reversed"})
+        /\ [][(ledgerStatus' = ledgerStatus)
+              \/ (ledgerStatus = "pending" /\ ledgerStatus' \in {"prepared", "settled", "reversed"})
+              \/ (ledgerStatus = "prepared" /\ ledgerStatus' \in {"settled", "reversed"})]_ledgerStatus
+        /\ [](tmState = "settled" => ledgerStatus = "settled")
+        /\ [](ledgerStatus = "settled" => \A b \in Banks : bankState[b] \in {"prepared", "settled"})
+        /\ [](ledgerStatus = "settled" => ~(\E b \in Banks : bankState[b] = "reversed"))
 ```
 
-Run `tlc-rs --tlcrs-audit --tlcrs-llm=stdout` to catch weak specs before spending compute.  
-It emits `QUALITY_WEAK` (exit `5`, `7 ms`) and flags `TRIVIAL_INVARIANT` and `DISCONNECTED_STATE`.  
-**Real problem solved**: Stop vacuous green CI badges and spot blind spots in AI-generated specs fast.
+With `--tlcrs-ext`, the native CDCL witness engine checks `TwoPhaseSettlementOk.cfg` in `5 ms` (`56` distinct states, exit `0`).
+`TwoPhaseSettlementBug.cfg` drops `tmPrepared = Banks` from `TMCommit` and fails with exit `13` (`6 ms`).
+**Scope limit**: Certified finite-domain safety witnesses (`<= 512` tuples, `<= 500k` SAT vars); refuses liveness inside `\EE`, `VIEW`, and `-dfid`.
 
-### `3C` — Ontology Alignment and Lean 4 Export (`tlc-rs-ontology --tlcrs-ontology`): *The Glossary Police and Proof Bridge*
+### `2E` — Static Pre-Proof Spec Auditor (`--tlcrs-audit`, `--tlcrs-audit-strict`)
 
-Teams drift on names: billing calls a state `"settled"`, while fulfillment calls it `"closed"`.  
-Classic TLC `1.8.0` checks transitions, not ubiquitous language or downstream theorem-prover handoffs.
-
-Run `tlc-rs-ontology --tlcrs-ontology` to validate domain terms, export Turtle graphs, and emit Lean 4 skeletons.  
-It passes clean specs (exit `0`), flags orphan terms with `ONTOLOGY_GAPS` (exit `6`), and compiles with `lean` (exit `0`).  
-**Real problem solved**: Catch domain-term drift early and jump-start formal proofs in Lean 4.
-
----
-
-## 5. Theme D — Automatic Memory Packing
-
-### `2D` — Exact Discrete Domain Compaction (`tla-layout` + `jit/`): *Vacuum-Sealed State Packing*
-
-Packing winter coats in a vacuum bag gives you more closet space without losing a single button.  
-`tlc-rs` applies exact discrete compaction transparently across `tla-layout` and `jit/`.  
-You pass zero new flags and get identical verdicts and state fingerprints.  
-Measured A/B benchmarks show `1.99x–2.73x` speed and memory gains on discrete-domain models.  
-**Real problem solved**: Fit larger state spaces on developer laptops and small CI runners.
-
----
-
-## 6. Quick Decision Table and Honest Scope Boundaries
-
-Every superpower in `tlc-rs` declares its exact limits openly.  
-Do not assume a heuristic flag (`2E` or `3C`) replaces an exhaustive model-checking proof.
-
-| Track | Real-World Problem | Classic TLC `1.8.0` | `tlc-rs` Command / Flag | Declared Scope Boundary |
-| :---: | :--- | :--- | :--- | :--- |
-| `1A` | Fragile conjunct line ordering | exit `75` | `tlc-rs --tlcrs-ext` | Top-level conjuncts; cycles and side effects keep source order |
-| `1B` | False-green unclosed fairness | exit `0` (silent) | `tlc-rs --tlcrs-check-machine-closure` | Finite explored state graphs only |
-| `1C` | Missing action milestones / freeze locks | exit `255` | `tlc-rs --tlcrs-ext` | Precondition `P` requires level `<= 1` |
-| `2A` | Broken assume-guarantee contracts | exit `255` | `tlc-rs --tlcrs-ext` | Finite-state checking only |
-| `2B` | Duplicated multi-step saga logic | exit `75` | `tlc-rs --tlcrs-ext` | Closure capped at `100,000` intermediate states; runs on `interp` |
-| `2C` | Starvation hidden by `SYMMETRY` | exit `0` (warns `2279`) | `tlc-rs --tlcrs-ext` | Lifted concrete graph capped at `2,000,000` states |
-| `2D` | Large-graph RAM and speed ceilings | Baseline | Automatic (no flag) | Transparent exact compaction; identical fingerprints (`1.99x–2.73x`) |
-| `2E` | Vacuous `Inv == TRUE` and orphan vars | exit `0` (no audit) | `tlc-rs --tlcrs-audit` | Syntactic heuristics (`proof=no`), not semantic proof |
-| `3A` | Protocol-to-business refinement (`\EE`) | exit `255` | `tlc-rs --tlcrs-ext` | Finite safety witnesses (`<= 512` tuples); refuses `VIEW` and `-dfid` |
-| `3B` | Rounding bugs and `i128` overflow | exit `75` | `tlc-rs-ext --tlcrs-ext` | Exact rationals (`Q`) and `Infinity` to `10^96`; core caps at `i128` |
-| `3C` | Term drift and Lean 4 handoff | exit `0` (no export) | `tlc-rs-ontology --tlcrs-ontology` | Structural Lean 4 skeleton obligations (`proof=no`), not full proof |
-
----
-
-## 7. Try It in Three Steps
-
-1. Run your spec without extra flags to keep full Java TLC `1.8.0` parity.
-2. Add the single opt-in flag (`--tlcrs-ext`, `--tlcrs-check-machine-closure`, or `--tlcrs-audit`) that matches your headache.
-3. Run the head-to-head scorecard script to verify all `10` tracks against your local binaries.
+Verified scenario: [`examples/10-beyond-tlc/2e-payment-escrow-audit/`](../examples/10-beyond-tlc/2e-payment-escrow-audit/).
+Classic TLC `1.8.0` accepts `PaymentEscrowWeak.tla` (`Safety == TRUE` and unused `auditNonce`) with exit `0`.
 
 ```sh
-tlc-rs --tlcrs-audit --tlcrs-llm=stdout -config WeakSpec.cfg WeakSpec.tla
-tlc-rs --tlcrs-ext -workers 1 -config TwoPhaseOk.cfg TwoPhaseOk.tla
-tlc-rs-ext --tlcrs-ext -workers 1 -config BigReals.cfg BigReals.tla
-tlc-rs-ontology --tlcrs-ontology --tlcrs-ontology-turtle out.ttl --tlcrs-ontology-lean Impl.lean -config Impl.cfg Impl.tla
+tlc-rs --tlcrs-audit --tlcrs-llm=stdout -config PaymentEscrowWeak.cfg PaymentEscrowWeak.tla
+tlc-rs --tlcrs-audit --tlcrs-llm=stdout -config PaymentEscrowStrong.cfg PaymentEscrowStrong.tla
+tlc-rs --tlcrs-audit-strict -config PaymentEscrowWeak.cfg PaymentEscrowWeak.tla
+```
+
+`PaymentEscrowWeak.cfg` exits `5` (`QUALITY_WEAK`, `proof=no`, `3 ms`) with `TRIVIAL_INVARIANT` and `DISCONNECTED_STATE`.
+`PaymentEscrowStrong.cfg` exits `0` (`AUDIT_PASS`, `proof=no`, `3 ms`).
+Add `--tlcrs-audit-strict` (or `TLCRS_AUDIT_STRICT=1`) in CI to refuse weak specs before BFS starts.
+**Scope limit**: Syntactic pre-proof heuristics (`proof=no`), not semantic correctness proof.
+
+### `3C` — Ontology Alignment and Lean 4 Export (`tlc-rs-ontology --tlcrs-ontology`)
+
+Verified scenario: [`examples/10-beyond-tlc/3c-flight-ontology-lean/`](../examples/10-beyond-tlc/3c-flight-ontology-lean/).
+Classic TLC `1.8.0` checks transitions without exporting semantic graphs or Lean 4 skeletons.
+
+```sh
+tlc-rs-ontology --tlcrs-ontology --tlcrs-llm=stdout \
+  --tlcrs-ontology-turtle flight.ttl \
+  --tlcrs-ontology-lean FlightControl.lean \
+  -config FlightControlImpl.cfg FlightControlImpl.tla
+```
+
+`FlightControlImpl.cfg` exits `0` (`ONTOLOGY_OK`, `12 ms`) and `lean FlightControl.lean` exits `0`.
+`FlightControlGap.cfg` flags unmapped `rawSensorDrift` with exit `6` (`ONTOLOGY_GAPS`, `3 ms`).
+**Scope limit**: Structural Lean 4 skeletons (`proof=no`), not full semantic TLA+-to-Lean translation.
+
+---
+
+## 5. Theme D — Transparent State-Space Compaction
+
+### `2D` — Exact Discrete Domain Compaction (`tla-layout` + `jit/`)
+
+Sparse discrete sets such as ports or epochs pack into dense indices via `Conv::SparseInt` in `tla-layout` and `jit/`.
+The optimization requires zero flags and preserves identical verdicts and state fingerprints.
+A/B benchmarks record `1.99x–2.73x` speedup with zero fallbacks.
+
+---
+
+## 6. Assurance Tiers, Verified Results, and Declared Bounds
+
+Do not treat heuristic outputs (`2E` or `3C`) as exhaustive model-checking proofs.
+Each track runs a valid specification (`exit 0`) and a specification with an injected defect (non-zero detection).
+Non-zero exits in the injected-defect column confirm detection (`12` safety, `13` temporal, `5` weak audit, `6` ontology gap).
+
+| Track | Assurance Tier | Classic TLC `1.8.0` | Valid Spec (Pass) | Injected Defect (Caught) | Declared Scope Boundary |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| `1A` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`6` st) | `Caught: exit 12` | Top-level conjuncts; cycles keep source order |
+| `1B` | Exact Finite-State MC | `exit 0` (silent) | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite explored state graphs only |
+| `1C` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`4` st) | `Caught: exit 13` | Precondition `P` requires level `<= 1` |
+| `2A` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite-state checking only |
+| `2B` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`3` st) | `Caught: exit 12` | Closure capped at `100,000` states; `interp` |
+| `2C` | Exact Finite-State MC | `exit 0` (`warn 2279`) | `Pass: exit 0` (`1` st) | `Caught: exit 13` | Lifted concrete graph capped at `2,000,000` states |
+| `2D` | Exact Finite-State MC | Baseline | Automatic (`0` flags) | `n/a` (transparent) | Identical fingerprints (`1.99x–2.73x`) |
+| `2E` | Syntactic Heuristic (`proof=no`) | `exit 0` (no audit) | `Pass: exit 0` | `Caught: exit 5` (`QUALITY_WEAK`) | Heuristics only; not semantic proof |
+| `3A` | Bounded Safety Witness | `exit 255` | `Pass: exit 0` (`56` st) | `Caught: exit 13` | `<= 512` tuples; no liveness `\EE`, `VIEW`, `-dfid` |
+| `3B` | Exact Finite-State MC (`Q`) | `exit 75` | `Pass: exit 0` (`5` st) | `Caught: exit 12` | Exact `Q` to `10^96`; no irrationals or dense time |
+| `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Structural Lean 4 skeletons only (`proof=no`) |
+
+---
+
+## 7. Verification Commands
+
+1. Run your specification without extra flags to preserve Java TLC `1.8.0` parity.
+2. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
+3. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
+
+```sh
+python3 examples/10-beyond-tlc/verify-beyond-tlc.py
 python3 scripts/beyond-tlc-scorecard.py \
   --jar .refs/tla2tools-1.8.0.jar \
   --tlc-rs target/release/tlc-rs \

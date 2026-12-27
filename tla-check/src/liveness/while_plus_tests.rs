@@ -82,14 +82,23 @@ fn oracle_prefix_holds(
     }
     match prop {
         SafetyProp::True => true,
+        SafetyProp::False => false,
         SafetyProp::Init(atom) => ((state_preds[states[0]] >> atom) & 1) != 0,
+        SafetyProp::InitNot(atom) => ((state_preds[states[0]] >> atom) & 1) == 0,
         SafetyProp::AlwaysState(atom) => {
             states.iter().all(|&s| ((state_preds[s] >> atom) & 1) != 0)
         }
+        SafetyProp::AlwaysStateNot(atom) => {
+            states.iter().all(|&s| ((state_preds[s] >> atom) & 1) == 0)
+        }
         SafetyProp::AlwaysAction(atom) => edges.iter().all(|&a| ((a >> atom) & 1) != 0),
+        SafetyProp::AlwaysActionNot(atom) => edges.iter().all(|&a| ((a >> atom) & 1) == 0),
         SafetyProp::Conj(items) => items
             .iter()
             .all(|item| oracle_prefix_holds(item, states, edges, state_preds)),
+        SafetyProp::Disj(items) => items
+            .iter()
+            .any(|item| oracle_prefix_holds(item, states, edges, state_preds)),
         SafetyProp::WhilePlus(env, sys) => (0..states.len()).all(|n| {
             let e_states = &states[..n];
             let e_edges = if n <= 1 { &[] } else { &edges[..n - 1] };
@@ -104,7 +113,8 @@ fn oracle_prefix_holds(
 #[allow(clippy::too_many_arguments)]
 fn oracle_has_violation(
     prop: &SafetyProp,
-    init_guard: Option<usize>,
+    init_guards: &[usize],
+    suffix_guards: &[usize],
     always_suffix: bool,
     state_preds: &[u8],
     adj: &[Vec<(usize, u8)>],
@@ -112,8 +122,17 @@ fn oracle_has_violation(
     fair_reachable: Option<&[bool]>,
     max_len: usize,
 ) -> bool {
+    let guarded_inits: Vec<usize> = inits
+        .iter()
+        .copied()
+        .filter(|&s| {
+            init_guards
+                .iter()
+                .all(|&g| ((state_preds[s] >> g) & 1) != 0)
+        })
+        .collect();
     let mut reachable = vec![false; state_preds.len()];
-    let mut stack: Vec<usize> = inits.to_vec();
+    let mut stack: Vec<usize> = guarded_inits.clone();
     while let Some(s) = stack.pop() {
         if !reachable[s] {
             reachable[s] = true;
@@ -123,13 +142,16 @@ fn oracle_has_violation(
         }
     }
     let seeds: Vec<usize> = if always_suffix {
-        (0..state_preds.len()).filter(|&s| reachable[s]).collect()
-    } else {
-        inits
-            .iter()
-            .copied()
-            .filter(|&s| init_guard.is_none_or(|g| ((state_preds[s] >> g) & 1) != 0))
+        (0..state_preds.len())
+            .filter(|&s| {
+                reachable[s]
+                    && suffix_guards
+                        .iter()
+                        .all(|&g| ((state_preds[s] >> g) & 1) != 0)
+            })
             .collect()
+    } else {
+        guarded_inits
     };
     let mut dfs: Vec<(Vec<usize>, Vec<u8>)> =
         seeds.into_iter().map(|s| (vec![s], vec![])).collect();
@@ -163,10 +185,11 @@ fn next_u64(seed: &mut u64) -> u64 {
 
 #[test]
 fn while_plus_matches_brute_force_prefix_oracle() {
-    let formulas: Vec<(SafetyProp, Option<usize>, bool)> = vec![
+    let formulas: Vec<(SafetyProp, Vec<usize>, Vec<usize>, bool)> = vec![
         (
             SafetyProp::WhilePlus(Box::new(SafetyProp::Init(0)), Box::new(SafetyProp::Init(1))),
-            None,
+            vec![],
+            vec![],
             false,
         ),
         (
@@ -174,7 +197,59 @@ fn while_plus_matches_brute_force_prefix_oracle() {
                 Box::new(SafetyProp::AlwaysState(0)),
                 Box::new(SafetyProp::AlwaysState(1)),
             ),
-            None,
+            vec![],
+            vec![],
+            false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::AlwaysStateNot(1)),
+            ),
+            vec![],
+            vec![],
+            false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::Disj(vec![
+                    SafetyProp::AlwaysState(1),
+                    SafetyProp::AlwaysState(2),
+                ])),
+            ),
+            vec![],
+            vec![],
+            false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::Disj(vec![
+                    SafetyProp::InitNot(0),
+                    SafetyProp::AlwaysState(1),
+                ])),
+            ),
+            vec![],
+            vec![],
+            false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::False),
+            ),
+            vec![],
+            vec![],
+            false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::AlwaysActionNot(0)),
+            ),
+            vec![],
+            vec![],
             false,
         ),
         (
@@ -188,7 +263,8 @@ fn while_plus_matches_brute_force_prefix_oracle() {
                     SafetyProp::AlwaysAction(1),
                 ])),
             ),
-            None,
+            vec![],
+            vec![],
             false,
         ),
         (
@@ -199,18 +275,8 @@ fn while_plus_matches_brute_force_prefix_oracle() {
                     Box::new(SafetyProp::AlwaysState(2)),
                 )),
             ),
-            None,
-            false,
-        ),
-        (
-            SafetyProp::WhilePlus(
-                Box::new(SafetyProp::WhilePlus(
-                    Box::new(SafetyProp::AlwaysState(0)),
-                    Box::new(SafetyProp::AlwaysState(1)),
-                )),
-                Box::new(SafetyProp::AlwaysState(2)),
-            ),
-            None,
+            vec![],
+            vec![],
             false,
         ),
         (
@@ -218,7 +284,8 @@ fn while_plus_matches_brute_force_prefix_oracle() {
                 Box::new(SafetyProp::AlwaysState(0)),
                 Box::new(SafetyProp::AlwaysState(1)),
             ),
-            None,
+            vec![],
+            vec![],
             true,
         ),
         (
@@ -226,8 +293,27 @@ fn while_plus_matches_brute_force_prefix_oracle() {
                 Box::new(SafetyProp::AlwaysState(0)),
                 Box::new(SafetyProp::AlwaysState(1)),
             ),
-            Some(2),
+            vec![2],
+            vec![],
             false,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::AlwaysState(1)),
+            ),
+            vec![],
+            vec![2],
+            true,
+        ),
+        (
+            SafetyProp::WhilePlus(
+                Box::new(SafetyProp::AlwaysState(0)),
+                Box::new(SafetyProp::AlwaysState(1)),
+            ),
+            vec![0],
+            vec![2],
+            true,
         ),
     ];
 
@@ -267,19 +353,21 @@ fn while_plus_matches_brute_force_prefix_oracle() {
         } else {
             None
         };
-        for (prop, guard, suffix) in &formulas {
+        for (prop, init_guards, suffix_guards, suffix) in &formulas {
             let compiled = CompiledSafetyProp::compile(prop).expect("compile");
             let ob = WhilePlusObligation {
                 branch: 0,
                 prop: compiled,
-                init_guard: *guard,
+                init_guards: init_guards.clone(),
+                suffix_guards: suffix_guards.clone(),
                 always_suffix: *suffix,
             };
             let cex = check_while_plus_graph(&[ob], &graph, fair_graph_opt);
             let actual = cex.is_some();
             let expected = oracle_has_violation(
                 prop,
-                *guard,
+                init_guards,
+                suffix_guards,
                 *suffix,
                 &state_preds,
                 &adj,
@@ -289,7 +377,7 @@ fn while_plus_matches_brute_force_prefix_oracle() {
             );
             assert_eq!(
                 actual, expected,
-                "case={case} guard={guard:?} suffix={suffix} fair={fair_opt:?} preds={state_preds:?} adj={adj:?} inits={inits:?} cex={cex:?} prop={prop:?}"
+                "case={case} ig={init_guards:?} sg={suffix_guards:?} suffix={suffix} fair={fair_opt:?} preds={state_preds:?} adj={adj:?} inits={inits:?} cex={cex:?} prop={prop:?}"
             );
         }
     }
@@ -305,7 +393,8 @@ fn one_step_longer_passes_when_m_breaks_after_e_and_fails_on_same_step() {
     let ob = WhilePlusObligation {
         branch: 0,
         prop: compiled,
-        init_guard: None,
+        init_guards: vec![],
+        suffix_guards: vec![],
         always_suffix: false,
     };
 

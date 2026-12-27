@@ -1,0 +1,295 @@
+const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND: Bool;
+const BUG_FALLBACK_TRUE_ON_DISJ: Bool;
+const BUG_UNSUPPORTED_SILENT_TRUE: Bool;
+const BUG_BOX_DROPS_OUTER_ALWAYS: Bool;
+const BUG_DIAMOND_FALSE_PURE_LIVENESS: Bool;
+
+struct State {
+    phase: Int,
+    kind: Int,
+    rejected: Bool,
+    steps: Int,
+    env_ok: Bool,
+    p_all: Bool,
+    not_p_all: Bool,
+    q_all: Bool,
+    p0: Bool,
+    impl_wp: Bool,
+    oracle_wp: Bool,
+    prev_impl_wp: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            kind: 0,
+            rejected: false,
+            steps: 0,
+            env_ok: true,
+            p_all: true,
+            not_p_all: true,
+            q_all: true,
+            p0: true,
+            impl_wp: true,
+            oracle_wp: true,
+            prev_impl_wp: true,
+        }
+    }
+
+    action select_kind(self, kind: Int) -> State {
+        require self.phase == 0 && kind >= 0 && kind <= 6;
+        let rej_unsup = kind == 4 && !BUG_UNSUPPORTED_SILENT_TRUE;
+        let rej_box = kind == 5 && !BUG_BOX_DROPS_OUTER_ALWAYS;
+        let rejected = rej_unsup || rej_box;
+        let next_phase = if rejected { 3 } else { 1 };
+        State {
+            phase: next_phase,
+            kind,
+            rejected,
+            steps: 0,
+            env_ok: true,
+            p_all: true,
+            not_p_all: true,
+            q_all: true,
+            p0: true,
+            impl_wp: true,
+            oracle_wp: true,
+            prev_impl_wp: true,
+        }
+    }
+
+    action eval_init(self, e0: Bool, p0: Bool, q0: Bool) -> State {
+        require self.phase == 1;
+        let oracle_m = if self.kind == 0 {
+            p0
+        } else if self.kind == 1 {
+            !p0
+        } else if self.kind == 2 {
+            p0 || q0
+        } else if self.kind == 3 {
+            !p0 || q0
+        } else if self.kind == 6 {
+            false
+        } else {
+            !p0 || q0
+        };
+        let impl_m = if self.kind == 0 {
+            p0
+        } else if self.kind == 1 {
+            if BUG_FALLBACK_TRUE_ON_NOT_DIAMOND { true } else { !p0 }
+        } else if self.kind == 2 {
+            if BUG_FALLBACK_TRUE_ON_DISJ { true } else { p0 || q0 }
+        } else if self.kind == 3 {
+            !p0 || q0
+        } else if self.kind == 4 {
+            true
+        } else if self.kind == 5 {
+            !p0 || q0
+        } else {
+            if BUG_DIAMOND_FALSE_PURE_LIVENESS { true } else { false }
+        };
+        State {
+            phase: 2,
+            kind: self.kind,
+            rejected: self.rejected,
+            steps: 1,
+            env_ok: e0,
+            p_all: p0,
+            not_p_all: !p0,
+            q_all: q0,
+            p0,
+            impl_wp: impl_m,
+            oracle_wp: oracle_m,
+            prev_impl_wp: true,
+        }
+    }
+
+    action step(self, ek: Bool, pk: Bool, qk: Bool) -> State {
+        require self.phase == 2 && self.steps < 3;
+        let n_env = self.env_ok && ek;
+        let n_p = self.p_all && pk;
+        let n_np = self.not_p_all && !pk;
+        let n_q = self.q_all && qk;
+        let oracle_m = if self.kind == 0 {
+            n_p
+        } else if self.kind == 1 {
+            n_np
+        } else if self.kind == 2 {
+            n_p || n_q
+        } else if self.kind == 3 {
+            !self.p0 || n_q
+        } else if self.kind == 6 {
+            false
+        } else {
+            !self.p0 || n_q
+        };
+        let impl_m = if self.kind == 0 {
+            n_p
+        } else if self.kind == 1 {
+            if BUG_FALLBACK_TRUE_ON_NOT_DIAMOND { true } else { n_np }
+        } else if self.kind == 2 {
+            if BUG_FALLBACK_TRUE_ON_DISJ { true } else { n_p || n_q }
+        } else if self.kind == 3 {
+            !self.p0 || n_q
+        } else if self.kind == 4 {
+            true
+        } else if self.kind == 5 {
+            !self.p0 || n_q
+        } else {
+            if BUG_DIAMOND_FALSE_PURE_LIVENESS { true } else { false }
+        };
+        let next_oracle = self.oracle_wp && (!self.env_ok || oracle_m);
+        let next_impl = self.impl_wp && (!self.env_ok || impl_m);
+        State {
+            phase: 2,
+            kind: self.kind,
+            rejected: self.rejected,
+            steps: self.steps + 1,
+            env_ok: n_env,
+            p_all: n_p,
+            not_p_all: n_np,
+            q_all: n_q,
+            p0: self.p0,
+            impl_wp: next_impl,
+            oracle_wp: next_oracle,
+            prev_impl_wp: self.impl_wp,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any k in 0..7 {
+                self.select_kind(k)
+            },
+            any e0: Bool {
+                any p0: Bool {
+                    any q0: Bool {
+                        self.eval_init(e0, p0, q0)
+                    }
+                }
+            },
+            any ek: Bool {
+                any pk: Bool {
+                    any qk: Bool {
+                        self.step(ek, pk, qk)
+                    }
+                }
+            },
+        }
+    }
+
+    fn unsupported_must_reject(self) -> Bool {
+        (self.phase != 1 && self.phase != 2) || (self.kind != 4 && self.kind != 5)
+    }
+
+    fn latch_monotone(self) -> Bool {
+        self.phase != 2 || (self.prev_impl_wp || !self.impl_wp)
+    }
+
+    fn matches_oracle(self) -> Bool {
+        self.phase != 2 || self.impl_wp == self.oracle_wp
+    }
+}
+
+model bug_fallback_true_on_not_diamond {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = true;
+    const BUG_FALLBACK_TRUE_ON_DISJ = false;
+    const BUG_UNSUPPORTED_SILENT_TRUE = false;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = false;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = invariant(State::matches_oracle);
+}
+
+model bug_fallback_true_on_disj {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = false;
+    const BUG_FALLBACK_TRUE_ON_DISJ = true;
+    const BUG_UNSUPPORTED_SILENT_TRUE = false;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = false;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = invariant(State::matches_oracle);
+}
+
+model bug_unsupported_silent_true {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = false;
+    const BUG_FALLBACK_TRUE_ON_DISJ = false;
+    const BUG_UNSUPPORTED_SILENT_TRUE = true;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = false;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = invariant(State::unsupported_must_reject);
+}
+
+model bug_box_drops_outer_always {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = false;
+    const BUG_FALLBACK_TRUE_ON_DISJ = false;
+    const BUG_UNSUPPORTED_SILENT_TRUE = false;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = true;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = invariant(State::unsupported_must_reject);
+}
+
+model bug_diamond_false_pure_liveness {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = false;
+    const BUG_FALLBACK_TRUE_ON_DISJ = false;
+    const BUG_UNSUPPORTED_SILENT_TRUE = false;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = false;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = invariant(State::matches_oracle);
+}
+
+model fixed_ext_while_plus_closure {
+    const BUG_FALLBACK_TRUE_ON_NOT_DIAMOND = false;
+    const BUG_FALLBACK_TRUE_ON_DISJ = false;
+    const BUG_UNSUPPORTED_SILENT_TRUE = false;
+    const BUG_BOX_DROPS_OUTER_ALWAYS = false;
+    const BUG_DIAMOND_FALSE_PURE_LIVENESS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::unsupported_must_reject,
+        State::latch_monotone,
+        State::matches_oracle,
+    ];
+    deadlock = false;
+    expect = ok;
+}

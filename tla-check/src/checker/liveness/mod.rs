@@ -12,6 +12,7 @@ mod te_ast;
 mod te_domain;
 mod te_extract;
 mod te_track;
+mod while_plus_closure;
 mod while_plus_track;
 
 use std::sync::atomic::{AtomicUsize, Ordering};

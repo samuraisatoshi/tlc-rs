@@ -232,6 +232,9 @@ fn run_check(
     if args.get("check_machine_closure").and_then(JVal::as_bool) == Some(true) {
         cmd_args.push("--tlcrs-check-machine-closure".to_string());
     }
+    if args.get("audit_strict").and_then(JVal::as_bool) == Some(true) {
+        cmd_args.push("--tlcrs-audit-strict".to_string());
+    }
     let tmp_prog = if stream.is_some_and(StreamCtx::has_progress_token) {
         Some(make_tmp_guard("prog")?)
     } else {

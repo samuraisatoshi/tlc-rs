@@ -91,6 +91,11 @@ fn dispatch(args: &[String]) -> i32 {
             if options.ext.ontology_enabled() {
                 return ontology_cmd::run_ontology(&options);
             }
+            if options.ext.audit_strict_enabled() {
+                if let Some(code) = audit_cmd::run_strict_gate(&options) {
+                    return code;
+                }
+            }
             let measure: &dyn Fn(&Path) -> Result<u64, String> = &diskspace::free_bytes;
             let environment = |name: &str| std::env::var(name).ok();
             let resolved =

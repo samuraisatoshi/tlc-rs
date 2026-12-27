@@ -189,7 +189,7 @@ With `--tlcrs-ext`, the native CDCL witness engine checks `TwoPhaseSettlementOk.
 `TwoPhaseSettlementBug.cfg` drops `tmPrepared = Banks` from `TMCommit` and fails with exit `13` (`6 ms`).
 **Scope limit**: Certified finite-domain safety witnesses (`<= 512` tuples, `<= 500k` SAT vars); refuses liveness inside `\EE`, `VIEW`, and `-dfid`.
 
-### `2E` — Static Pre-Proof Spec Auditor (`--tlcrs-audit`)
+### `2E` — Static Pre-Proof Spec Auditor (`--tlcrs-audit`, `--tlcrs-audit-strict`)
 
 Verified scenario: [`examples/10-beyond-tlc/2e-payment-escrow-audit/`](../examples/10-beyond-tlc/2e-payment-escrow-audit/).
 Classic TLC `1.8.0` accepts `PaymentEscrowWeak.tla` (`Safety == TRUE` and unused `auditNonce`) with exit `0`.
@@ -197,10 +197,12 @@ Classic TLC `1.8.0` accepts `PaymentEscrowWeak.tla` (`Safety == TRUE` and unused
 ```sh
 tlc-rs --tlcrs-audit --tlcrs-llm=stdout -config PaymentEscrowWeak.cfg PaymentEscrowWeak.tla
 tlc-rs --tlcrs-audit --tlcrs-llm=stdout -config PaymentEscrowStrong.cfg PaymentEscrowStrong.tla
+tlc-rs --tlcrs-audit-strict -config PaymentEscrowWeak.cfg PaymentEscrowWeak.tla
 ```
 
 `PaymentEscrowWeak.cfg` exits `5` (`QUALITY_WEAK`, `proof=no`, `3 ms`) with `TRIVIAL_INVARIANT` and `DISCONNECTED_STATE`.
 `PaymentEscrowStrong.cfg` exits `0` (`AUDIT_PASS`, `proof=no`, `3 ms`).
+Add `--tlcrs-audit-strict` (or `TLCRS_AUDIT_STRICT=1`) in CI to refuse weak specs before BFS starts.
 **Scope limit**: Syntactic pre-proof heuristics (`proof=no`), not semantic correctness proof.
 
 ### `3C` — Ontology Alignment and Lean 4 Export (`tlc-rs-ontology --tlcrs-ontology`)

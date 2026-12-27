@@ -37,6 +37,24 @@ struct AuditPayload {
 }
 
 pub fn run_preflight(options: &RunOptions) -> i32 {
+    let (payload, tla_path, started) = evaluate_audit(options);
+    finish_audit(options, &tla_path, payload, started.elapsed().as_millis())
+}
+
+pub fn run_strict_gate(options: &RunOptions) -> Option<i32> {
+    let (payload, tla_path, started) = evaluate_audit(options);
+    if payload.exit == 0 {
+        return None;
+    }
+    Some(finish_audit(
+        options,
+        &tla_path,
+        payload,
+        started.elapsed().as_millis(),
+    ))
+}
+
+fn evaluate_audit(options: &RunOptions) -> (AuditPayload, std::path::PathBuf, Instant) {
     let started = Instant::now();
     let tla_path = resolve_tla_path(&options.main_file);
     let spec_display = tla_path.file_name().map_or_else(
@@ -60,7 +78,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
                 String::new(),
                 err,
             );
-            return finish_audit(options, &tla_path, payload, started.elapsed().as_millis());
+            return (payload, tla_path, started);
         }
     }
 
@@ -75,7 +93,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
             String::new(),
             format!("Error: {msg}"),
         );
-        return finish_audit(options, &tla_path, payload, started.elapsed().as_millis());
+        return (payload, tla_path, started);
     }
 
     let resolved_cfg = resolve_cfg(&tla_path, &root_name, options.config_file.as_deref());
@@ -93,7 +111,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
                 format!("Error: {msg}"),
                 String::new(),
             );
-            return finish_audit(options, &tla_path, payload, started.elapsed().as_millis());
+            return (payload, tla_path, started);
         }
         CfgResolution::Present { path, display } => {
             let text = match fs::read_to_string(&path) {
@@ -109,12 +127,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
                         format!("Error: {msg}"),
                         String::new(),
                     );
-                    return finish_audit(
-                        options,
-                        &tla_path,
-                        payload,
-                        started.elapsed().as_millis(),
-                    );
+                    return (payload, tla_path, started);
                 }
             };
             match parse_config(&text) {
@@ -129,12 +142,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
                         format!("Error: {}", failure.message),
                         String::new(),
                     );
-                    return finish_audit(
-                        options,
-                        &tla_path,
-                        payload,
-                        started.elapsed().as_millis(),
-                    );
+                    return (payload, tla_path, started);
                 }
             }
         }
@@ -171,7 +179,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
             spec.err,
         );
         drop(alone);
-        return finish_audit(options, &tla_path, payload, started.elapsed().as_millis());
+        return (payload, tla_path, started);
     }
 
     let Some(root_mod) = spec.sema.modules.root else {
@@ -185,7 +193,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
             spec.err,
         );
         drop(alone);
-        return finish_audit(options, &tla_path, payload, started.elapsed().as_millis());
+        return (payload, tla_path, started);
     };
     let has_pcal = fs::read_to_string(&tla_path)
         .ok()
@@ -194,7 +202,7 @@ pub fn run_preflight(options: &RunOptions) -> i32 {
     drop(alone);
 
     let payload = from_report(spec_display, cfg_display, report);
-    finish_audit(options, &tla_path, payload, started.elapsed().as_millis())
+    (payload, tla_path, started)
 }
 
 fn error_payload(

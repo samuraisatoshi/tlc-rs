@@ -371,6 +371,10 @@ fn render_audit_tsv(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> Stri
         payload.properties.len()
     );
     let _ = writeln!(tsv, "HOW\t{}", clean_field(how));
+    let _ = writeln!(
+        tsv,
+        "ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-audit\tbounds=proof=no"
+    );
     for finding in &payload.findings {
         let _ = writeln!(
             tsv,
@@ -423,7 +427,7 @@ fn render_audit_json(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> Str
         ));
     }
     format!(
-        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"audit\",\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"finding_count\":{},\"findings\":[{}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
+        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"audit\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"--tlcrs-audit\"],\"bounds\":[\"proof=no\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"finding_count\":{},\"findings\":[{}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
         json_escape(payload.verdict),
         payload.exit,
         json_escape(&payload.spec_display),

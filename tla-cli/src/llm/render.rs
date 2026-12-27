@@ -68,6 +68,15 @@ pub fn render_5w2h(digest: &Digest) -> String {
         digest.steps.len()
     );
     let _ = writeln!(out, "HOW\t{}", clean_field(&digest.how_text));
+    if let Some(seal) = &digest.assurance {
+        let _ = writeln!(
+            out,
+            "ASSURANCE\ttier={}\tflags={}\tbounds={}",
+            seal.tier,
+            seal.flags.join(","),
+            seal.bounds.join(",")
+        );
+    }
 
     if let Some(lasso) = digest.lasso_step {
         let _ = writeln!(out, "LASSO_START_STEP\t{lasso}");

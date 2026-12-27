@@ -102,6 +102,10 @@ pub(super) fn render_ontology_tsv(
         payload.lean_obligation_count
     );
     let _ = writeln!(tsv, "HOW\t{}", clean_field(how));
+    let _ = writeln!(
+        tsv,
+        "ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-ontology\tbounds=proof=no,lean_skeletons_only"
+    );
     for gap in &payload.gaps {
         let _ = writeln!(
             tsv,
@@ -212,7 +216,7 @@ pub(super) fn render_ontology_json(
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"ontology\",\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"triple_count\":{},\"gap_count\":{},\"gaps\":[{gaps_json}],\"lean_module\":\"{}\",\"lean_obligation_count\":{},\"refinements\":[{refs_json}],\"blast_radius\":[{blast_json}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{},\"actions\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
+        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"ontology\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"--tlcrs-ontology\"],\"bounds\":[\"proof=no\",\"lean_skeletons_only\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"triple_count\":{},\"gap_count\":{},\"gaps\":[{gaps_json}],\"lean_module\":\"{}\",\"lean_obligation_count\":{},\"refinements\":[{refs_json}],\"blast_radius\":[{blast_json}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{},\"actions\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
         json_escape(payload.verdict),
         payload.exit,
         json_escape(&clean_field(&payload.spec_display)),

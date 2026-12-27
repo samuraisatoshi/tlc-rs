@@ -124,6 +124,7 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask tlc18-check --binary ./target/release/tlc-rs --work "$WORK_DIR/tlc18-check"
 ./target/release/xtask help-check --binary ./target/release/tlc-rs --work "$WORK_DIR/help-check"
 ./target/release/xtask stress-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/stress-check" --skip-fetch 1
+./target/release/xtask soundness-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/soundness-check"
 
 echo "=== Gate 6/6: Official tlaplus/Examples Parity vs TLC 1.8.0 ==="
 if [[ "$SKIP_EXAMPLES" -eq 1 ]]; then

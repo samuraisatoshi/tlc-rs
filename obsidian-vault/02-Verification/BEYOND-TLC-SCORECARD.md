@@ -56,3 +56,14 @@ python3 scripts/beyond-tlc-scorecard.py \
   --tlc-rs-ontology ontology/target/release/tlc-rs-ontology \
   --md obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md
 ```
+
+## 5. Adversarial Soundness Gate (`#198`)
+
+`xtask soundness-check` verifies `14 / 14` adversarial cases covering `1A` differential parity vs Java TLC `1.8.0`, cycle and side-effect preservation, `1B` machine-closure, `1C` action milestones/locks, `2A` `-+->` identities, `2B` `\cdot`, `2C` `SYMMETRY` liveness, `3A` `\EE` refinement and refusals, and `3B` exact rational invariants.
+
+```sh
+./target/release/xtask soundness-check \
+  --jar .refs/tla2tools-1.8.0.jar \
+  --binary target/release/tlc-rs \
+  --work .oracle-out/soundness-run
+```

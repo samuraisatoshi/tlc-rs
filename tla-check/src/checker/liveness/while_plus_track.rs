@@ -1,12 +1,10 @@
 use tla_eval::context::Context;
 use tla_eval::lock::lock;
-use tla_eval::obj::Obj;
 use tla_eval::opcode::*;
 use tla_eval::state::State;
 use tla_eval::tool::ToolInner;
-use tla_msg::ec;
 use tla_sema::graph::{Data, Nid};
-use tla_value::error::{fail_params, VResult};
+use tla_value::error::VResult;
 
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
 use crate::liveness::while_plus::{
@@ -16,6 +14,9 @@ use crate::liveness::{Counterexample, LiveExpr, OrderOfSolution};
 
 use super::plan::EvalPlan;
 use super::scratch::{EvalScratch, PreparedLiveStep};
+use super::te_ast::{resolve_op_with_args, subst_context};
+
+pub(super) const MAX_QUANT_EXPAND: usize = 128;
 
 pub(super) struct WhilePlusTrack {
     graph: CompactBehaviorGraph,
@@ -26,8 +27,8 @@ pub(super) struct WhilePlusTrack {
     multiplier: usize,
 }
 
-struct Extractor<'a> {
-    tool: &'a ToolInner,
+pub(super) struct Extractor<'a> {
+    pub(super) tool: &'a ToolInner,
     state_atoms: Vec<LiveExpr>,
     action_atoms: Vec<LiveExpr>,
 }
@@ -41,7 +42,7 @@ impl<'a> Extractor<'a> {
         }
     }
 
-    fn intern_state(&mut self, node: Nid, con: &Context) -> usize {
+    pub(super) fn intern_state(&mut self, node: Nid, con: &Context) -> usize {
         let tag = (self.state_atoms.len() + 1) as u32;
         if let Some(pos) = self.state_atoms.iter().position(
             |e| matches!(e, LiveExpr::State(n, c, _, None) if *n == node && c.same_chain(con)),
@@ -54,49 +55,38 @@ impl<'a> Extractor<'a> {
         idx
     }
 
-    fn intern_action(&mut self, node: Nid, con: &Context) -> usize {
+    pub(super) fn intern_action(&mut self, node: Nid, con: &Context) -> usize {
+        let (target, sub) = match &self.tool.sema.node(node).data {
+            Data::OpAppl(appl) if op_code(&self.tool.sema.name(appl.operator)) == OPCODE_AA => {
+                (appl.operands[0], Some(appl.operands[1]))
+            }
+            _ => (node, None),
+        };
         let tag = (self.action_atoms.len() + 1) as u32;
-        if let Some(pos) = self.action_atoms.iter().position(
-            |e| matches!(e, LiveExpr::Action(n, c, _, None) if *n == node && c.same_chain(con)),
-        ) {
+        if let Some(pos) = self.action_atoms.iter().position(|e| {
+            matches!(e, LiveExpr::Action(n, c, _, s) if *n == target && *s == sub && c.same_chain(con))
+        }) {
             return pos;
         }
         let idx = self.action_atoms.len();
         self.action_atoms
-            .push(LiveExpr::Action(node, con.clone(), tag, None));
+            .push(LiveExpr::Action(target, con.clone(), tag, sub));
         idx
-    }
-
-    fn resolve_op(&self, node: Nid, con: &Context) -> (i32, Option<(Nid, Context)>) {
-        let appl = self.tool.sema.op_appl(node);
-        let opcode = op_code(&self.tool.sema.name(appl.operator));
-        if opcode != 0 {
-            return (opcode, None);
-        }
-        if appl.operands.is_empty() {
-            if let Obj::Node(def) = self.tool.lookup(appl.operator, con, false) {
-                if self.tool.sema.is_op_def(def) {
-                    let def_code = op_code(&self.tool.sema.name(def));
-                    if def_code != 0 {
-                        return (def_code, None);
-                    }
-                    let formals = self.tool.sema.op_def(def).params.as_deref().unwrap_or(&[]);
-                    if formals.is_empty() {
-                        return (0, Some((self.tool.sema.op_def(def).body, con.clone())));
-                    }
-                }
-            }
-        }
-        (0, None)
     }
 
     fn contains_arrow(&self, node: Nid, con: &Context, depth: usize) -> bool {
         if depth > 64 {
-            return false;
+            return true;
         }
         match &self.tool.sema.node(node).data {
+            Data::Label(lb) => self.contains_arrow(lb.body, con, depth + 1),
+            Data::LetIn(let_in) => self.contains_arrow(let_in.body, con, depth + 1),
+            Data::SubstIn(_) | Data::ApSubstIn(_) => {
+                let (body, con1) = subst_context(self.tool, node, con);
+                self.contains_arrow(body, &con1, depth + 1)
+            }
             Data::OpAppl(appl) => {
-                let (opcode, expanded) = self.resolve_op(node, con);
+                let (opcode, expanded) = resolve_op_with_args(self.tool, node, con);
                 if opcode == OPCODE_ARROW {
                     return true;
                 }
@@ -104,46 +94,72 @@ impl<'a> Extractor<'a> {
                     return self.contains_arrow(body, &con1, depth + 1);
                 }
                 match opcode {
-                    OPCODE_CL | OPCODE_LAND | OPCODE_BOX | OPCODE_NOP => appl
+                    OPCODE_CL | OPCODE_LAND | OPCODE_DL | OPCODE_LOR | OPCODE_BOX
+                    | OPCODE_DIAMOND | OPCODE_LNOT | OPCODE_IMPLIES | OPCODE_EQUIV | OPCODE_ITE
+                    | OPCODE_NOP | OPCODE_BF | OPCODE_BE | OPCODE_LEADTO => appl
                         .operands
                         .iter()
                         .any(|&arg| self.contains_arrow(arg, con, depth + 1)),
-                    OPCODE_IMPLIES => self.contains_arrow(appl.operands[1], con, depth + 1),
                     _ => false,
                 }
-            }
-            Data::LetIn(let_in) => self.contains_arrow(let_in.body, con, depth + 1),
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                let mut con1 = con.clone();
-                for sub in &subst.substs {
-                    con1.push(sub.op, self.tool.get_val(sub.expr, &con1, false));
-                }
-                self.contains_arrow(subst.body, &con1, depth + 1)
             }
             _ => false,
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn collect_obligations(
         &mut self,
         node: Nid,
         con: &Context,
-        init_guard: Option<usize>,
+        init_guards: &[usize],
+        suffix_guards: &[usize],
         always_suffix: bool,
         out: &mut Vec<WhilePlusObligation>,
         depth: usize,
     ) -> VResult<()> {
         if depth > 64 {
-            return Ok(());
+            return self.reject_formula(node);
         }
         match &self.tool.sema.node(node).data {
+            Data::Label(lb) => self.collect_obligations(
+                lb.body,
+                con,
+                init_guards,
+                suffix_guards,
+                always_suffix,
+                out,
+                depth + 1,
+            ),
+            Data::LetIn(let_in) => self.collect_obligations(
+                let_in.body,
+                con,
+                init_guards,
+                suffix_guards,
+                always_suffix,
+                out,
+                depth + 1,
+            ),
+            Data::SubstIn(_) | Data::ApSubstIn(_) => {
+                let (body, con1) = subst_context(self.tool, node, con);
+                self.collect_obligations(
+                    body,
+                    &con1,
+                    init_guards,
+                    suffix_guards,
+                    always_suffix,
+                    out,
+                    depth + 1,
+                )
+            }
             Data::OpAppl(appl) => {
-                let (opcode, expanded) = self.resolve_op(node, con);
+                let (opcode, expanded) = resolve_op_with_args(self.tool, node, con);
                 if let Some((body, con1)) = expanded {
                     return self.collect_obligations(
                         body,
                         &con1,
-                        init_guard,
+                        init_guards,
+                        suffix_guards,
                         always_suffix,
                         out,
                         depth + 1,
@@ -151,30 +167,31 @@ impl<'a> Extractor<'a> {
                 }
                 match opcode {
                     OPCODE_ARROW => {
-                        let env = self.extract_closure(appl.operands[0], con, depth + 1)?;
-                        let sys = self.extract_closure(appl.operands[1], con, depth + 1)?;
+                        let env =
+                            self.extract_closure(appl.operands[0], con, false, false, depth + 1)?;
+                        let sys =
+                            self.extract_closure(appl.operands[1], con, false, true, depth + 1)?;
                         let prop = SafetyProp::WhilePlus(Box::new(env), Box::new(sys));
                         let Some(compiled) = CompiledSafetyProp::compile(&prop) else {
-                            return fail_params(
-                                ec::TLC_LIVE_CANNOT_HANDLE_FORMULA,
-                                &[self.tool.node_text(node)],
-                            );
+                            return self.reject_formula(node);
                         };
                         out.push(WhilePlusObligation {
                             branch: 0,
                             prop: compiled,
-                            init_guard,
+                            init_guards: init_guards.to_vec(),
+                            suffix_guards: suffix_guards.to_vec(),
                             always_suffix,
                         });
                         Ok(())
                     }
-                    OPCODE_CL | OPCODE_LAND => {
+                    OPCODE_CL | OPCODE_LAND | OPCODE_NOP => {
                         let args = appl.operands.clone();
                         for arg in args {
                             self.collect_obligations(
                                 arg,
                                 con,
-                                init_guard,
+                                init_guards,
+                                suffix_guards,
                                 always_suffix,
                                 out,
                                 depth + 1,
@@ -183,133 +200,105 @@ impl<'a> Extractor<'a> {
                         Ok(())
                     }
                     OPCODE_BOX => {
-                        self.collect_obligations(appl.operands[0], con, None, true, out, depth + 1)
+                        let inner = appl.operands[0];
+                        if !self.contains_arrow(inner, con, depth + 1) {
+                            return Ok(());
+                        }
+                        if always_suffix && !suffix_guards.is_empty() {
+                            return self.reject_formula(node);
+                        }
+                        self.collect_obligations(
+                            inner,
+                            con,
+                            init_guards,
+                            suffix_guards,
+                            true,
+                            out,
+                            depth + 1,
+                        )
                     }
-                    OPCODE_NOP => self.collect_obligations(
-                        appl.operands[0],
-                        con,
-                        init_guard,
-                        always_suffix,
-                        out,
-                        depth + 1,
-                    ),
                     OPCODE_IMPLIES => {
                         let lhs = appl.operands[0];
                         let rhs = appl.operands[1];
-                        let lhs_level = self.tool.get_level_bound(lhs, con);
-                        if lhs_level <= 1 && init_guard.is_none() && !always_suffix {
-                            let guard = self.intern_state(lhs, con);
-                            self.collect_obligations(rhs, con, Some(guard), false, out, depth + 1)
-                        } else {
+                        if self.contains_arrow(lhs, con, depth + 1) {
+                            return self.reject_formula(node);
+                        }
+                        if !self.contains_arrow(rhs, con, depth + 1) {
+                            return Ok(());
+                        }
+                        if self.tool.get_level_bound(lhs, con) > 1 {
+                            return self.reject_formula(node);
+                        }
+                        let guard = self.intern_state(lhs, con);
+                        if always_suffix {
+                            let mut next_suffix = suffix_guards.to_vec();
+                            next_suffix.push(guard);
                             self.collect_obligations(
                                 rhs,
                                 con,
-                                init_guard,
-                                always_suffix,
+                                init_guards,
+                                &next_suffix,
+                                true,
+                                out,
+                                depth + 1,
+                            )
+                        } else {
+                            let mut next_init = init_guards.to_vec();
+                            next_init.push(guard);
+                            self.collect_obligations(
+                                rhs,
+                                con,
+                                &next_init,
+                                suffix_guards,
+                                false,
                                 out,
                                 depth + 1,
                             )
                         }
                     }
-                    _ => Ok(()),
+                    OPCODE_BF => {
+                        let body = appl.operands[0];
+                        if !self.contains_arrow(body, con, depth + 1) {
+                            return Ok(());
+                        }
+                        let empty = self.tool.empty_state();
+                        let Ok(mut contexts) = self.tool.contexts(
+                            node,
+                            con,
+                            &empty,
+                            Some(&empty),
+                            eval_control::CLEAR,
+                        ) else {
+                            return self.reject_formula(node);
+                        };
+                        let mut count = 0usize;
+                        while let Some(con1) = contexts.next_context()? {
+                            if count >= MAX_QUANT_EXPAND {
+                                return self.reject_formula(node);
+                            }
+                            count += 1;
+                            self.collect_obligations(
+                                body,
+                                &con1,
+                                init_guards,
+                                suffix_guards,
+                                always_suffix,
+                                out,
+                                depth + 1,
+                            )?;
+                        }
+                        Ok(())
+                    }
+                    _ => {
+                        if self.contains_arrow(node, con, depth + 1) {
+                            self.reject_formula(node)
+                        } else {
+                            Ok(())
+                        }
+                    }
                 }
-            }
-            Data::LetIn(let_in) => self.collect_obligations(
-                let_in.body,
-                con,
-                init_guard,
-                always_suffix,
-                out,
-                depth + 1,
-            ),
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                let mut con1 = con.clone();
-                for sub in &subst.substs {
-                    con1.push(sub.op, self.tool.get_val(sub.expr, &con1, false));
-                }
-                self.collect_obligations(
-                    subst.body,
-                    &con1,
-                    init_guard,
-                    always_suffix,
-                    out,
-                    depth + 1,
-                )
             }
             _ => Ok(()),
-        }
-    }
-
-    fn extract_closure(&mut self, node: Nid, con: &Context, depth: usize) -> VResult<SafetyProp> {
-        if depth > 64 {
-            return Ok(SafetyProp::True);
-        }
-        match &self.tool.sema.node(node).data {
-            Data::OpAppl(appl) => {
-                let (opcode, expanded) = self.resolve_op(node, con);
-                if let Some((body, con1)) = expanded {
-                    return self.extract_closure(body, &con1, depth + 1);
-                }
-                match opcode {
-                    OPCODE_ARROW => {
-                        let env = self.extract_closure(appl.operands[0], con, depth + 1)?;
-                        let sys = self.extract_closure(appl.operands[1], con, depth + 1)?;
-                        Ok(SafetyProp::WhilePlus(Box::new(env), Box::new(sys)))
-                    }
-                    OPCODE_CL | OPCODE_LAND => {
-                        let args = appl.operands.clone();
-                        let mut parts = Vec::with_capacity(args.len());
-                        for arg in args {
-                            let part = self.extract_closure(arg, con, depth + 1)?;
-                            if part != SafetyProp::True {
-                                parts.push(part);
-                            }
-                        }
-                        Ok(match parts.len() {
-                            0 => SafetyProp::True,
-                            1 => parts.pop().unwrap(),
-                            _ => SafetyProp::Conj(parts),
-                        })
-                    }
-                    OPCODE_BOX => {
-                        let inner = appl.operands[0];
-                        let level = self.tool.get_level_bound(inner, con);
-                        if level <= 1 {
-                            Ok(SafetyProp::AlwaysState(self.intern_state(inner, con)))
-                        } else if level == 2 {
-                            Ok(SafetyProp::AlwaysAction(self.intern_action(inner, con)))
-                        } else {
-                            self.extract_closure(inner, con, depth + 1)
-                        }
-                    }
-                    OPCODE_NOP => self.extract_closure(appl.operands[0], con, depth + 1),
-                    OPCODE_DIAMOND | OPCODE_LEADTO | OPCODE_WF | OPCODE_SF => Ok(SafetyProp::True),
-                    _ => {
-                        let level = self.tool.get_level_bound(node, con);
-                        if level <= 1 {
-                            Ok(SafetyProp::Init(self.intern_state(node, con)))
-                        } else {
-                            Ok(SafetyProp::True)
-                        }
-                    }
-                }
-            }
-            Data::LetIn(let_in) => self.extract_closure(let_in.body, con, depth + 1),
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                let mut con1 = con.clone();
-                for sub in &subst.substs {
-                    con1.push(sub.op, self.tool.get_val(sub.expr, &con1, false));
-                }
-                self.extract_closure(subst.body, &con1, depth + 1)
-            }
-            _ => {
-                let level = self.tool.get_level_bound(node, con);
-                if level <= 1 {
-                    Ok(SafetyProp::Init(self.intern_state(node, con)))
-                } else {
-                    Ok(SafetyProp::True)
-                }
-            }
         }
     }
 }
@@ -338,7 +327,15 @@ impl WhilePlusTrack {
         let mut obligations = Vec::new();
         for (action, _) in &checks {
             let con = tool.action_context(action, false);
-            extractor.collect_obligations(action.pred, &con, None, false, &mut obligations, 0)?;
+            extractor.collect_obligations(
+                action.pred,
+                &con,
+                &[],
+                &[],
+                false,
+                &mut obligations,
+                0,
+            )?;
         }
         if obligations.is_empty() {
             return Ok(None);

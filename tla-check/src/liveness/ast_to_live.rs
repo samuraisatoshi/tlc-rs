@@ -130,7 +130,7 @@ fn ast_to_live_appl(
             if !ext_mode || !allow_arrow {
                 return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(node)]);
             }
-            let left = ast_to_live(tool, args[0], con, true, true, false)?;
+            let left = ast_to_live(tool, args[0], con, true, false, false)?;
             let right = ast_to_live(tool, args[1], con, true, true, false)?;
             Ok(LiveExpr::Disj(vec![LiveExpr::Neg(Box::new(left)), right]))
         }

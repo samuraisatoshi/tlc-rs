@@ -125,6 +125,13 @@ jobs:
           ./target/release/xtask stress-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/stress-check" --skip-fetch 1 | tee "$log"
           echo "::notice title=ruler stress-check::$(grep -m1 'STRESS_CHECK_OK' "$log")"
 
+      - name: soundness-check
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/soundness-check.log"
+          ./target/release/xtask soundness-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/soundness-check" | tee "$log"
+          echo "::notice title=ruler soundness-check::$(grep -m1 'SOUNDNESS_CHECK_OK' "$log")"
+
   bench:
     name: bench-check shard ${{ matrix.shard }}/8
     if: ${{ (github.event_name == 'schedule' && github.event.schedule == '17 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.bench) }}

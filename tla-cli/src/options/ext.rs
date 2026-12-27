@@ -6,6 +6,8 @@ pub const OPTION_MACHINE_CLOSURE: &str = "--tlcrs-check-machine-closure";
 pub const VARIABLE_MACHINE_CLOSURE: &str = "TLCRS_CHECK_MACHINE_CLOSURE";
 pub const OPTION_AUDIT: &str = "--tlcrs-audit";
 pub const VARIABLE_AUDIT: &str = "TLCRS_AUDIT";
+pub const OPTION_AUDIT_STRICT: &str = "--tlcrs-audit-strict";
+pub const VARIABLE_AUDIT_STRICT: &str = "TLCRS_AUDIT_STRICT";
 pub const OPTION_ONTOLOGY: &str = "--tlcrs-ontology";
 pub const VARIABLE_ONTOLOGY: &str = "TLCRS_ONTOLOGY";
 pub const OPTION_ONTOLOGY_TURTLE: &str = "--tlcrs-ontology-turtle";
@@ -16,6 +18,7 @@ pub struct Requested {
     pub ext: Option<bool>,
     pub check_machine_closure: Option<bool>,
     pub audit: Option<bool>,
+    pub audit_strict: Option<bool>,
     pub ontology: Option<bool>,
     pub ontology_turtle: Option<String>,
     pub ontology_lean: Option<String>,
@@ -40,6 +43,14 @@ impl Requested {
 
     pub fn apply_audit(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
         self.audit = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_audit_strict(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.audit_strict = Some(match value {
             Some(text) => parse_bool(text, name)?,
             None => true,
         });
@@ -76,6 +87,10 @@ impl Requested {
         self.audit == Some(true)
     }
 
+    pub fn audit_strict_enabled(&self) -> bool {
+        self.audit_strict == Some(true)
+    }
+
     pub fn ontology_enabled(&self) -> bool {
         self.ontology == Some(true)
     }
@@ -100,6 +115,11 @@ impl Requested {
                 self.audit = Some(parse_bool(&text, VARIABLE_AUDIT)?);
             }
         }
+        if self.audit_strict.is_none() {
+            if let Some(text) = lookup(VARIABLE_AUDIT_STRICT).filter(|t| !t.trim().is_empty()) {
+                self.audit_strict = Some(parse_bool(&text, VARIABLE_AUDIT_STRICT)?);
+            }
+        }
         if self.ontology.is_none() {
             if let Some(text) = lookup(VARIABLE_ONTOLOGY).filter(|t| !t.trim().is_empty()) {
                 self.ontology = Some(parse_bool(&text, VARIABLE_ONTOLOGY)?);
@@ -115,7 +135,9 @@ impl Requested {
                     .to_string(),
             );
         }
-        if self.audit_enabled() && (self.ontology_enabled() || has_ontology_out) {
+        if (self.audit_enabled() || self.audit_strict_enabled())
+            && (self.ontology_enabled() || has_ontology_out)
+        {
             return Err(
                 "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined.".to_string(),
             );
@@ -128,6 +150,9 @@ impl Requested {
         }
         if self.audit == Some(true) {
             hashed.push((OPTION_AUDIT.to_string(), "1".to_string()));
+        }
+        if self.audit_strict == Some(true) {
+            hashed.push((OPTION_AUDIT_STRICT.to_string(), "1".to_string()));
         }
         if self.ontology == Some(true) {
             hashed.push((OPTION_ONTOLOGY.to_string(), "1".to_string()));

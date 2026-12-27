@@ -113,6 +113,13 @@ impl Reader<'_> {
                 .apply_audit(val.as_deref(), super::ext::OPTION_AUDIT)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_AUDIT_STRICT {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_audit_strict(val.as_deref(), super::ext::OPTION_AUDIT_STRICT)
+                .map_err(Stop::Usage);
+        }
         if name == super::ext::OPTION_ONTOLOGY {
             let val = inline.or_else(|| self.optional_bool_value());
             return self

@@ -36,6 +36,7 @@ pub fn tools_list_json() -> &'static str {
         "\"action_params\":{\"type\":\"boolean\",\"description\":\"Show action parameter values in trace headers (Step(p1))\"},",
         "\"ext\":{\"type\":\"boolean\",\"description\":\"Enable opt-in --tlcrs-ext (1A conjunct reordering, 1C <><<A>>_v / P => [][A]_v, 2A -+->, 2B \\\\cdot / ENABLED Next^+, 2C sound SYMMETRY liveness, 3A finite-domain \\\\EE refinement witnesses, 3B exact Reals rationals)\"},",
         "\"check_machine_closure\":{\"type\":\"boolean\",\"description\":\"Enable opt-in --tlcrs-check-machine-closure (1B) to detect non-machine-closed fairness assumptions (exit 13)\"},",
+        "\"audit_strict\":{\"type\":\"boolean\",\"description\":\"Enable opt-in --tlcrs-audit-strict to refuse weak specs before BFS/liveness (exit 5 QUALITY_WEAK)\"},",
         "\"workers\":{\"type\":\"integer\",\"description\":\"Worker count (1..64; omit for automatic multi-core CPU parallelism)\"},",
         "\"max_time\":{\"type\":\"string\",\"description\":\"Wall-clock limit (default 60s, max 300s sync / 24h async)\"},",
         "\"max_memory\":{\"type\":\"string\",\"description\":\"Memory limit (e.g. 2GiB)\"},",

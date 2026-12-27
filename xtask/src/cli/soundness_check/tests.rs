@@ -12,7 +12,7 @@ fn parses_generated_and_distinct_totals() {
 #[test]
 fn registers_all_soundness_cases() {
     let cases = all_cases();
-    assert_eq!(cases.len(), 14);
+    assert_eq!(cases.len(), 15);
     assert!(cases.iter().any(|(id, _)| *id == "1a_diff_booster_margin"));
     assert!(cases.iter().any(|(id, _)| *id == "1a_diff_multi_var_chain"));
     assert!(cases
@@ -21,6 +21,9 @@ fn registers_all_soundness_cases() {
     assert!(cases
         .iter()
         .any(|(id, _)| *id == "2a_false_while_plus_identity"));
+    assert!(cases
+        .iter()
+        .any(|(id, _)| *id == "2a_closure_wf_not_diamond_and_disj"));
     assert!(cases.iter().any(|(id, _)| *id == "3a_twophase_ok_and_bad"));
     assert!(cases.iter().any(|(id, _)| *id == "3b_reals_exact_and_bug"));
 }

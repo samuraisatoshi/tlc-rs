@@ -59,7 +59,7 @@ python3 scripts/beyond-tlc-scorecard.py \
 
 ## 5. Adversarial Soundness Gate (`#198`)
 
-`xtask soundness-check` verifies `14 / 14` adversarial cases covering `1A` differential parity vs Java TLC `1.8.0`, cycle and side-effect preservation, `1B` machine-closure, `1C` action milestones/locks, `2A` `-+->` identities, `2B` `\cdot`, `2C` `SYMMETRY` liveness, `3A` `\EE` refinement and refusals, and `3B` exact rational invariants.
+`xtask soundness-check` verifies `15 / 15` adversarial cases covering `1A` differential parity vs Java TLC `1.8.0`, cycle and side-effect preservation, `1B` machine-closure, `1C` action milestones/locks, `2A` `-+->` identities and `WF_vars` closure regressions (`~<>`, `\/`, `\A`, unsupported refusal), `2B` `\cdot`, `2C` `SYMMETRY` liveness, `3A` `\EE` refinement and refusals, and `3B` exact rational invariants.
 
 ```sh
 ./target/release/xtask soundness-check \

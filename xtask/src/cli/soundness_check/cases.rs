@@ -256,6 +256,44 @@ fn case_2a_simultaneous(ctx: &Ctx) -> CaseOut {
     }
 }
 
+fn case_2a_closure_adversarial(ctx: &Ctx) -> CaseOut {
+    let tla = "---- MODULE WpAdv ----\nEXTENDS Naturals\nVARIABLES a, g, h\nvars == <<a, g, h>>\nInit == a = 0 /\\ g = 0 /\\ h = 0\nStep1 == a = 0 /\\ g = 0 /\\ h = 0 /\\ a' = 0 /\\ g' = 2 /\\ h' = 2\nStep2 == a = 0 /\\ g = 2 /\\ h = 2 /\\ a' = 2 /\\ g' = 2 /\\ h' = 2\nNext == Step1 \\/ Step2 \\/ (a = 2 /\\ UNCHANGED vars)\nSpec == Init /\\ [][Next]_vars /\\ WF_vars(Step1) /\\ WF_vars(Next)\nNotDiam == [](a < 2) -+-> ~<>(g >= 2)\nDisjBox == [](a < 2) -+-> ([](g < 2) \\/ [](h < 2))\nForallBox == [](a < 2) -+-> (\\A k \\in {2, 3} : [](g < k))\nUnsupBoxImp == [](a < 2) -+-> []((g = 0) => [](g < 2))\n====\n";
+    let dir = ctx.write_case(
+        "2a_closure_wf_not_diamond_and_disj",
+        &[
+            ("WpAdv.tla", tla),
+            (
+                "NotDiam.cfg",
+                "SPECIFICATION Spec\nPROPERTY NotDiam\nCHECK_DEADLOCK FALSE\n",
+            ),
+            (
+                "DisjBox.cfg",
+                "SPECIFICATION Spec\nPROPERTY DisjBox\nCHECK_DEADLOCK FALSE\n",
+            ),
+            (
+                "ForallBox.cfg",
+                "SPECIFICATION Spec\nPROPERTY ForallBox\nCHECK_DEADLOCK FALSE\n",
+            ),
+            (
+                "Unsup.cfg",
+                "SPECIFICATION Spec\nPROPERTY UnsupBoxImp\nCHECK_DEADLOCK FALSE\n",
+            ),
+        ],
+    )?;
+    let nd = ctx.run_rs(&dir, "NotDiam.cfg", "WpAdv.tla", &["--tlcrs-ext"])?;
+    let dj = ctx.run_rs(&dir, "DisjBox.cfg", "WpAdv.tla", &["--tlcrs-ext"])?;
+    let bf = ctx.run_rs(&dir, "ForallBox.cfg", "WpAdv.tla", &["--tlcrs-ext"])?;
+    let un = ctx.run_rs(&dir, "Unsup.cfg", "WpAdv.tla", &["--tlcrs-ext"])?;
+    if nd.code == 13 && dj.code == 13 && bf.code == 13 && un.code == 255 {
+        Ok(Ok("not_diam=13 disj=13 forall=13 unsup=255".to_string()))
+    } else {
+        Ok(Err(format!(
+            "not_diam={} disj={} forall={} unsup={}",
+            nd.code, dj.code, bf.code, un.code
+        )))
+    }
+}
+
 fn case_2b_cdot(ctx: &Ctx) -> CaseOut {
     let tla = "---- MODULE Burn ----\nEXTENDS Integers\nVARIABLES st, temp, th\nInit == st = \"idle\" /\\ temp = 20 /\\ th = 0\nChill == st = \"idle\" /\\ st' = \"chilled\" /\\ temp' = -180 /\\ th' = 0\nIgnite == st = \"chilled\" /\\ st' = \"fire\" /\\ th' = 100 /\\ UNCHANGED temp\nHot == st = \"idle\" /\\ st' = \"fire\" /\\ th' = 100 /\\ UNCHANGED temp\nHold == st = \"fire\" /\\ UNCHANGED <<st, temp, th>>\nNextOk == (Chill \\cdot Ignite) \\/ Hold\nNextBug == (Chill \\cdot Ignite) \\/ Hot \\/ Hold\nSafe == (th > 0) => (temp <= -150)\n====\n";
     let dir = ctx.write_case(
@@ -409,6 +447,10 @@ pub(super) fn all_cases() -> Vec<CaseFn> {
         ("1c_action_milestone_and_lock", case_1c_actions),
         ("2a_false_while_plus_identity", case_2a_false_id),
         ("2a_prefix_simultaneous_breach", case_2a_simultaneous),
+        (
+            "2a_closure_wf_not_diamond_and_disj",
+            case_2a_closure_adversarial,
+        ),
         ("2b_cdot_atomic_and_bug", case_2b_cdot),
         ("2c_symmetry_starvation_sound", case_2c_symmetry),
         ("3a_twophase_ok_and_bad", case_3a_twophase),

@@ -62,6 +62,7 @@ pub struct Digest {
     pub steps: Vec<StepDelta>,
     pub spec_data: Vec<String>,
     pub engine: Option<EngineFacts>,
+    pub assurance: Option<crate::llm::assurance::AssuranceSeal>,
 }
 
 pub fn build(
@@ -231,6 +232,7 @@ pub fn build(
         steps,
         spec_data,
         engine: EngineFacts::from_stderr(&captured.stderr),
+        assurance: None,
     }
 }
 

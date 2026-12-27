@@ -1,3 +1,4 @@
+pub mod assurance;
 pub mod coach;
 pub mod collector;
 pub mod engine;
@@ -356,7 +357,9 @@ pub fn emit(
         checkpoint_dir: tel.saved_checkpoint(),
         stage,
     };
-    let digest = parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
+    let mut digest = parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
+    let ext_opts = options.ext.resolve();
+    digest.assurance = assurance::from_run_options(ext_opts.ext, ext_opts.check_machine_closure);
     let mut stdout_written = false;
 
     if let Some(target) = &options.llm_ux.llm {

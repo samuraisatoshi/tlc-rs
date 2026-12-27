@@ -635,13 +635,26 @@ def render_markdown(rows):
         "",
         "## 1. Head-to-Head Results",
         "",
-        "| ID | Capability | Opt-In Flag | TLC `1.8.0` | `tlc-rs` Classic | `tlc-rs` Opt-In | Status |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :---: |",
+        "| ID | Capability | Assurance Tier | Opt-In Flag | TLC `1.8.0` | `tlc-rs` Classic | `tlc-rs` Opt-In | Status |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |",
     ]
+    tiers = {
+        "1A": "Exact Finite-State MC",
+        "1B": "Exact Finite-State MC",
+        "1C": "Exact Finite-State MC",
+        "2A": "Exact Finite-State MC",
+        "2B": "Exact Finite-State MC",
+        "2C": "Exact Finite-State MC",
+        "2E": "Syntactic Heuristic (`proof=no`)",
+        "3A": "Bounded Safety Witness",
+        "3B": "Exact Finite-State MC (`Q`)",
+        "3C": "Syntactic Heuristic (`proof=no`)",
+    }
     for r in rows:
         status = "Pass" if r["ok"] else "Fail"
+        tier = tiers.get(r["id"], "Exact Finite-State MC")
         lines.append(
-            f"| `{r['id']}` | {r['capability']} | {r['flag']} | {r['tlc18']} | {r['classic']} | {r['ext']} | **{status}** |"
+            f"| `{r['id']}` | {r['capability']} | {tier} | {r['flag']} | {r['tlc18']} | {r['classic']} | {r['ext']} | **{status}** |"
         )
     lines.extend(
         [

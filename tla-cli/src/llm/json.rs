@@ -62,6 +62,25 @@ pub fn render_trace_json(digest: &Digest) -> String {
                 .join(", ")
         );
     }
+    if let Some(seal) = &digest.assurance {
+        let flags_json = seal
+            .flags
+            .iter()
+            .map(|f| format!("\"{}\"", json_escape(f)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let bounds_json = seal
+            .bounds
+            .iter()
+            .map(|b| format!("\"{}\"", json_escape(b)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = writeln!(
+            out,
+            "  \"assurance\": {{\"tier\": \"{}\", \"flags\": [{flags_json}], \"bounds\": [{bounds_json}]}},",
+            json_escape(seal.tier)
+        );
+    }
     if digest.run_id == "-" || digest.run_id.is_empty() {
         out.push_str("  \"run_id\": null,\n");
     } else {
@@ -285,6 +304,7 @@ mod tests {
             ],
             spec_data: vec!["debug \"injected\"".to_string()],
             engine: None,
+            assurance: None,
         };
         let js = render_trace_json(&digest);
         assert!(js.contains("\"schema\": \"tlcrs.trace.v1\""));

@@ -132,6 +132,7 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | Parameter | Env Variable | Arguments / Syntax | Behavior |
 | :--- | :--- | :--- | :--- |
 | `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Validate TLA+ syntax, `.cfg`, and `ACTION_READS` / `ACTION_WRITES` / `INDEPENDENT_PAIRS` (`proof=no`). |
+| `--tlcrs-audit-strict` | `TLCRS_AUDIT_STRICT` | `on`, `off`, `1`, `0` | Run static pre-proof audit before BFS and refuse weak specs (`exit 5`, `QUALITY_WEAK`). |
 | `--tlcrs-dump-mermaid-max` | `TLCRS_DUMP_MERMAID_MAX` | `<1..100000>` (`200` default) | Cap distinct node count in `--tlcrs-dump-mermaid` while full BFS completes. |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Translate PlusCal in-place, print to stdout, or verify CRC-32 sync (`--check`). |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translate PlusCal automatically before SANY and TLC model checking start. |
@@ -178,7 +179,7 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 | `tlcrs_spec_audit` | `spec*`, `config` | `tool`, `exit`, `ok`, `status`, `report_5w2h`, `trace_json`, `stderr` | Allowed |
 | `tlcrs_ontology_check` | `spec*`, `config`, `turtle_out`, `lean_out` | `tool`, `exit`, `ok`, `proof`, `status`, `report_5w2h`, `trace_json`, `stderr` | Allowed without file exports |
 | `tlcrs_pcal_translate` | `spec*`, `check_only` (`bool`) | `tool`, `exit`, `ok`, `report_5w2h`, `stderr` | Requires `check_only: true` |
-| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `action_params` (`bool`), `ext` (`bool`), `check_machine_closure` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
+| `tlcrs_check_run` | `spec*`, `config`, `translate_pcal` (`bool`), `action_params` (`bool`), `ext` (`bool`), `check_machine_closure` (`bool`), `audit_strict` (`bool`), `workers` (`1..64`, `auto` default), `max_time` (`60s` default), `max_memory`, `coverage` (`true` default), `recover_from`, `async_run` (`bool`), `home` | Sync: `tool`, `exit`, `ok`, `proof`, `report_5w2h`, `trace` (`tlcrs.trace.v1`), `mermaid`, `stderr`<br/>Async: `tool`, `async`, `run_id`, `home` | Sync only (`translate_pcal=false`) |
 | `tlcrs_runs_query` | `run_id`, `home` | `tool`, `exit`, `ok`, `report_5w2h` (includes `DECISION=KEEP\|PAUSE\|STOP\|STOP_OR_PAUSE`) | Disabled (`full` only) |
 | `tlcrs_runs_control` | `action*` (`pause\|stop\|list`), `run_id`, `home` | `tool`, `action`, `exit`, `ok`, `stdout`, `stderr` | Disabled (`full` only) |
 

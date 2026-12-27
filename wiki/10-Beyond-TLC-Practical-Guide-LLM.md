@@ -25,7 +25,7 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 | `2B` | `\cdot` or `ENABLED Next^+` rejected | `tlc-rs --tlcrs-ext` | `0` (composed macro-steps) | `100,000` intermediate states; `interp` |
 | `2C` | `SYMMETRY` liveness warns `2279` | `tlc-rs --tlcrs-ext` | `13` (`0` warning `2279`) | `2,000,000` lifted concrete states |
 | `2D` | High RAM or runtime on discrete domains | Automatic (no flag) | Identical verdict and fingerprint | Exact compaction (`1.99x–2.73x`) |
-| `2E` | Trivial invariants or orphan variables | `tlc-rs --tlcrs-audit --tlcrs-llm=stdout` | `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
+| `2E` | Trivial invariants or orphan variables | `tlc-rs --tlcrs-audit --tlcrs-llm=stdout` (or `--tlcrs-audit-strict` gate) | `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
 | `3A` | Temporal `\EE` refinement rejected | `tlc-rs --tlcrs-ext` | `0` (`56` states) / `13` broken | `<= 512` tuples; refuses `VIEW` and `-dfid` |
 | `3B` | `Reals` `/` rejected or `i128` overflow | `tlc-rs-ext --tlcrs-ext` | `0` (exact `Q` to `10^96`) | Exact `Q` and `Infinity` to `10^96` |
 | `3C` | Term drift or Lean 4 skeleton export | `tlc-rs-ontology --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Lean 4 skeletons only (`proof=no`) |

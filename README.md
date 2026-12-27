@@ -4,7 +4,7 @@ Languages: **EN-US** | [PT-BR](README.pt-BR.md) | [ES](README.es.md) | [FR](READ
 
 `tlc-rs` is a standalone, zero-JVM Rust model checker for **TLA+** and **PlusCal** (`0` external crates in core `tlc-rs`).  
 By default, it preserves `100%` classic **Java TLC `1.8.0`** (`rev 8650790`) parity while cutting median Peak RSS up to `25.6x` across official `tlaplus/Examples` models (`0` semantic mismatches).  
-With opt-in flags, `v0.8.1` unlocks **`10 / 10` Beyond-TLC capabilities** that did not exist in Java TLC `1.8.0`, plus a native `7`-tool STDIO MCP server.
+With opt-in flags, `v0.8.2` unlocks **`10 / 10` Beyond-TLC capabilities** that did not exist in Java TLC `1.8.0`, plus a native `7`-tool STDIO MCP server.
 
 ---
 
@@ -44,7 +44,7 @@ See [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) for manual archive 
 
 Classic `TLC 1.8.0` behavior stays unchanged unless you pass an opt-in flag (`2D` runs transparently with identical fingerprints).
 
-| Track | Capability | Java TLC `1.8.0` (Before) | `tlc-rs v0.8.1` Opt-In | Problem Solved |
+| Track | Capability | Java TLC `1.8.0` (Before) | `tlc-rs v0.8.2` Opt-In | Problem Solved |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Def-use conjunct reordering | `exit 75` (rejects unassigned `x'`) | `tlc-rs --tlcrs-ext` (`exit 0`) | Write natural math order without brittle line rewrites. |
 | `1B` | Fairness machine-closure linter | `exit 0` (no closure check) | `tlc-rs --tlcrs-check-machine-closure` (`exit 13`) | Catch false-green unclosed liveness specs. |
@@ -112,7 +112,7 @@ See [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harness.m
 | Beyond-TLC practical guide and scope limits | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, scaling, and Java TLC parity | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Architecture, CLI reference, and security posture | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| `v0.8.1` release notes and declared limits | [`RELEASE-NOTES-v0.8.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.8.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| `v0.8.2` release notes and declared limits | [`RELEASE-NOTES-v0.8.2.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.8.2.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Contributor workflow and parity rulers | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

@@ -58,7 +58,7 @@ Classic `TLC 1.8.0` behavior stays unchanged unless you pass an opt-in flag (`2D
 | `3B` | Exact `Reals` rationals to `10^96` | `exit 75` (rejects `Reals` `/`) | `tlc-rs-ext --tlcrs-ext` (`exit 0`) | Financial ledgers and tax ratios with zero rounding drift. |
 | `3C` | Ontology alignment & Lean 4 export | `exit 0` (no ontology/export) | `tlc-rs-ontology --tlcrs-ontology` (`exit 0` / `6`, `proof=no`) | Detect domain-term drift and emit Lean 4 skeletons. |
 
-Read [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) for analogies and examples.  
+Read [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) for engineering examples and failure modes.  
 Read [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for declared bounds and reproduction commands.
 
 ---

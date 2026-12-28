@@ -1,0 +1,189 @@
+const BUG_AUDIT_CORRUPTS_STDOUT_JSON: Bool;
+const BUG_AUDIT_DOUBLE_ERRORS_SYNTAX: Bool;
+const BUG_ONTOLOGY_OUT_SKIPS_BFS: Bool;
+
+struct State {
+    phase: Int,
+    audit_mode: Int,
+    warnings_enabled: Bool,
+    protocol: Int,
+    ontology_standalone: Bool,
+    has_ontology_out: Bool,
+    parse_error: Bool,
+    parse_count: Int,
+    error_count: Int,
+    warn_on_stdout: Bool,
+    warn_emitted: Bool,
+    bfs_ran: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            audit_mode: 0,
+            warnings_enabled: true,
+            protocol: 0,
+            ontology_standalone: false,
+            has_ontology_out: false,
+            parse_error: false,
+            parse_count: 0,
+            error_count: 0,
+            warn_on_stdout: false,
+            warn_emitted: false,
+            bfs_ran: false,
+        }
+    }
+
+    action run_cli(
+        self,
+        audit_mode: Int,
+        warnings_enabled: Bool,
+        protocol: Int,
+        ontology_standalone: Bool,
+        has_ontology_out: Bool,
+        parse_error: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let is_preflight = audit_mode == 2 || ontology_standalone;
+        let parse_count = if parse_error && audit_mode == 1 && BUG_AUDIT_DOUBLE_ERRORS_SYNTAX {
+            2
+        } else {
+            1
+        };
+        let error_count = if !parse_error {
+            0
+        } else if audit_mode == 1 && BUG_AUDIT_DOUBLE_ERRORS_SYNTAX {
+            2
+        } else {
+            1
+        };
+        let default_warn = audit_mode == 1 && !parse_error && warnings_enabled && protocol != 1;
+        let warn_on_stdout = audit_mode == 1 && !parse_error && warnings_enabled && protocol != 0 && BUG_AUDIT_CORRUPTS_STDOUT_JSON;
+        let bfs_ran = if is_preflight || parse_error {
+            false
+        } else if has_ontology_out && BUG_ONTOLOGY_OUT_SKIPS_BFS {
+            false
+        } else {
+            true
+        };
+        State {
+            phase: 1,
+            audit_mode,
+            warnings_enabled,
+            protocol,
+            ontology_standalone,
+            has_ontology_out,
+            parse_error,
+            parse_count,
+            error_count,
+            warn_on_stdout,
+            warn_emitted: default_warn || warn_on_stdout,
+            bfs_ran,
+        }
+    }
+
+    action next(self) -> State {
+        any audit_mode in 0..=3 {
+            any warnings_enabled: Bool {
+                any protocol in 0..=3 {
+                    any ontology_standalone: Bool {
+                        any has_ontology_out: Bool {
+                            any parse_error: Bool {
+                                self.run_cli(
+                                    audit_mode,
+                                    warnings_enabled,
+                                    protocol,
+                                    ontology_standalone,
+                                    has_ontology_out,
+                                    parse_error,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_stdout_protocol_never_corrupted(self) -> Bool {
+        !(self.phase == 1 && self.protocol != 0) || !self.warn_on_stdout
+    }
+
+    fn inv_single_parse_and_single_syntax_error(self) -> Bool {
+        !(self.phase == 1)
+            || (self.parse_count <= 1 && (!self.parse_error || self.error_count == 1))
+    }
+
+    fn inv_composable_ontology_runs_bfs(self) -> Bool {
+        !(self.phase == 1
+            && self.has_ontology_out
+            && !self.ontology_standalone
+            && self.audit_mode != 2
+            && !self.parse_error)
+            || self.bfs_ran
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1)
+            && (self.audit_mode == 0 || self.audit_mode == 1 || self.audit_mode == 2 || self.audit_mode == 3)
+            && (self.protocol == 0 || self.protocol == 1 || self.protocol == 2 || self.protocol == 3)
+            && (self.phase != 0 || (self.parse_count == 0 && self.error_count == 0 && !self.warn_on_stdout && !self.bfs_ran))
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_stdout_protocol_never_corrupted()
+            && self.inv_single_parse_and_single_syntax_error()
+            && self.inv_composable_ontology_runs_bfs()
+    }
+}
+
+model bug_audit_corrupts_stdout_json {
+    const BUG_AUDIT_CORRUPTS_STDOUT_JSON = true;
+    const BUG_AUDIT_DOUBLE_ERRORS_SYNTAX = false;
+    const BUG_ONTOLOGY_OUT_SKIPS_BFS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_stdout_protocol_never_corrupted];
+    deadlock = false;
+    expect = invariant(State::inv_stdout_protocol_never_corrupted);
+}
+
+model bug_audit_double_errors_syntax {
+    const BUG_AUDIT_CORRUPTS_STDOUT_JSON = false;
+    const BUG_AUDIT_DOUBLE_ERRORS_SYNTAX = true;
+    const BUG_ONTOLOGY_OUT_SKIPS_BFS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_single_parse_and_single_syntax_error];
+    deadlock = false;
+    expect = invariant(State::inv_single_parse_and_single_syntax_error);
+}
+
+model bug_ontology_out_skips_bfs {
+    const BUG_AUDIT_CORRUPTS_STDOUT_JSON = false;
+    const BUG_AUDIT_DOUBLE_ERRORS_SYNTAX = false;
+    const BUG_ONTOLOGY_OUT_SKIPS_BFS = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_composable_ontology_runs_bfs];
+    deadlock = false;
+    expect = invariant(State::inv_composable_ontology_runs_bfs);
+}
+
+model fixed_unified_default_audit_protocol {
+    const BUG_AUDIT_CORRUPTS_STDOUT_JSON = false;
+    const BUG_AUDIT_DOUBLE_ERRORS_SYNTAX = false;
+    const BUG_ONTOLOGY_OUT_SKIPS_BFS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_stdout_protocol_never_corrupted,
+        State::inv_single_parse_and_single_syntax_error,
+        State::inv_composable_ontology_runs_bfs,
+    ];
+    deadlock = false;
+    expect = ok;
+}

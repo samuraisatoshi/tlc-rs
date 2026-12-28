@@ -1,0 +1,129 @@
+const BUG_LET_PREFIX_SKIPS_REORDER: Bool;
+const BUG_ACTION_IR_STALE_PRIMED_REG: Bool;
+
+struct State {
+    phase: Int,
+    ext_mode: Bool,
+    let_prefix_gt0: Bool,
+    out_of_order_prime: Bool,
+    action_ir_has_unassigned_prime: Bool,
+    let_fast_path_ran: Bool,
+    reorder_ran: Bool,
+    action_ir_ran: Bool,
+    used_stale_primed_reg: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            ext_mode: false,
+            let_prefix_gt0: false,
+            out_of_order_prime: false,
+            action_ir_has_unassigned_prime: false,
+            let_fast_path_ran: false,
+            reorder_ran: false,
+            action_ir_ran: false,
+            used_stale_primed_reg: false,
+        }
+    }
+
+    action evaluate(
+        self,
+        ext_mode: Bool,
+        let_prefix_gt0: Bool,
+        out_of_order_prime: Bool,
+        action_ir_has_unassigned_prime: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let run_action_ir = !action_ir_has_unassigned_prime || BUG_ACTION_IR_STALE_PRIMED_REG;
+        let stale_reg = action_ir_has_unassigned_prime && BUG_ACTION_IR_STALE_PRIMED_REG;
+        let run_let_fast = !run_action_ir
+            && let_prefix_gt0
+            && (!(ext_mode && out_of_order_prime) || BUG_LET_PREFIX_SKIPS_REORDER);
+        let run_reorder = !run_action_ir && ext_mode && out_of_order_prime && !run_let_fast;
+        State {
+            phase: 1,
+            ext_mode,
+            let_prefix_gt0,
+            out_of_order_prime,
+            action_ir_has_unassigned_prime,
+            let_fast_path_ran: run_let_fast,
+            reorder_ran: run_reorder,
+            action_ir_ran: run_action_ir,
+            used_stale_primed_reg: stale_reg,
+        }
+    }
+
+    action next(self) -> State {
+        any ext_mode: Bool {
+            any let_prefix_gt0: Bool {
+                any out_of_order_prime: Bool {
+                    any action_ir_has_unassigned_prime: Bool {
+                        self.evaluate(
+                            ext_mode,
+                            let_prefix_gt0,
+                            out_of_order_prime,
+                            action_ir_has_unassigned_prime,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_let_prefix_does_not_bypass_reorder(self) -> Bool {
+        !(self.phase == 1 && self.ext_mode && self.out_of_order_prime)
+            || !self.let_fast_path_ran
+    }
+
+    fn inv_action_ir_never_reads_unassigned_prime(self) -> Bool {
+        !(self.phase == 1 && self.action_ir_has_unassigned_prime)
+            || (!self.action_ir_ran && !self.used_stale_primed_reg)
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1)
+            && (self.phase != 0 || (!self.let_fast_path_ran && !self.reorder_ran && !self.action_ir_ran && !self.used_stale_primed_reg))
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_let_prefix_does_not_bypass_reorder()
+            && self.inv_action_ir_never_reads_unassigned_prime()
+    }
+}
+
+model bug_let_prefix_skips_reorder {
+    const BUG_LET_PREFIX_SKIPS_REORDER = true;
+    const BUG_ACTION_IR_STALE_PRIMED_REG = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_let_prefix_does_not_bypass_reorder];
+    deadlock = false;
+    expect = invariant(State::inv_let_prefix_does_not_bypass_reorder);
+}
+
+model bug_action_ir_stale_primed_reg {
+    const BUG_LET_PREFIX_SKIPS_REORDER = false;
+    const BUG_ACTION_IR_STALE_PRIMED_REG = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_action_ir_never_reads_unassigned_prime];
+    deadlock = false;
+    expect = invariant(State::inv_action_ir_never_reads_unassigned_prime);
+}
+
+model fixed_unified_let_action_ir_reorder {
+    const BUG_LET_PREFIX_SKIPS_REORDER = false;
+    const BUG_ACTION_IR_STALE_PRIMED_REG = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_let_prefix_does_not_bypass_reorder,
+        State::inv_action_ir_never_reads_unassigned_prime,
+    ];
+    deadlock = false;
+    expect = ok;
+}

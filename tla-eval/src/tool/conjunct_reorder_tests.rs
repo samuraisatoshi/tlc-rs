@@ -16,6 +16,7 @@ fn deps_may(defs: &[u32], may_defs: &[u32], uses: &[u32]) -> ConjunctDeps {
         uses: uses.iter().copied().map(Nid).collect(),
         has_partial: false,
         has_guard: false,
+        safe_guard_drain: false,
     }
 }
 
@@ -123,4 +124,64 @@ fn schedule_does_not_hoist_partial_past_may_bound_guard() {
         partial,
     ];
     assert_eq!(schedule_def_use(&items, &HashSet::new()), None);
+}
+
+fn deps_safe(
+    defs: &[u32],
+    uses: &[u32],
+    has_partial: bool,
+    safe_guard_drain: bool,
+) -> ConjunctDeps {
+    ConjunctDeps {
+        defs: defs.iter().copied().map(Nid).collect(),
+        may_defs: defs.iter().copied().map(Nid).collect(),
+        uses: uses.iter().copied().map(Nid).collect(),
+        has_partial,
+        has_guard: false,
+        safe_guard_drain,
+    }
+}
+
+#[test]
+fn multi_hop_ledger_ooo_drains_safe_ready_guards() {
+    let items = vec![
+        deps_safe(&[], &[], false, true),
+        deps_safe(&[], &[], false, true),
+        deps_safe(&[], &[3], false, true),
+        deps_safe(&[], &[2], false, true),
+        deps_safe(&[], &[1], false, true),
+        deps_safe(&[3], &[1, 2], true, false),
+        deps_safe(&[2], &[], false, false),
+        deps_safe(&[1], &[], true, false),
+        deps_safe(&[4], &[], true, false),
+        deps_safe(&[5], &[4], true, false),
+    ];
+    assert_eq!(
+        schedule_def_use(&items, &HashSet::new()),
+        Some(vec![0, 1, 6, 3, 7, 4, 5, 2, 8, 9])
+    );
+}
+
+#[test]
+fn unsafe_or_already_bound_guard_is_not_drained_ahead_of_first() {
+    let unsafe_guard = vec![
+        deps_safe(&[], &[3], false, true),
+        deps_safe(&[], &[2], false, false),
+        deps_safe(&[3], &[1, 2], true, false),
+        deps_safe(&[2], &[], false, false),
+        deps_safe(&[1], &[], true, false),
+    ];
+    assert_eq!(
+        schedule_def_use(&unsafe_guard, &HashSet::new()),
+        Some(vec![3, 0, 1, 2, 4])
+    );
+
+    let bound: HashSet<Nid> = [Nid(2)].into_iter().collect();
+    let already_bound_guard = vec![
+        deps_safe(&[], &[3], false, true),
+        deps_safe(&[], &[2], false, true),
+        deps_safe(&[3], &[1, 2], true, false),
+        deps_safe(&[1], &[], true, false),
+    ];
+    assert_eq!(schedule_def_use(&already_bound_guard, &bound), None);
 }

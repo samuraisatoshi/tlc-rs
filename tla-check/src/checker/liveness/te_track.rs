@@ -53,6 +53,7 @@ impl TemporalExistsTrack {
                 );
             }
         }
+        crate::engine::mark_temporal_exists_used();
         Ok(Some(Self {
             obligations,
             init_states: Vec::new(),

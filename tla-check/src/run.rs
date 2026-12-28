@@ -119,6 +119,7 @@ fn run(request: &CheckRequest) -> CheckRun {
 /// resultado é `Stopped`.
 pub fn process(request: &ProcessRequest) -> Outcome {
     crate::engine::clear_report();
+    crate::engine::reset_temporal_exists_used();
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {
         tla_intern::reset();

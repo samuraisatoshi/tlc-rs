@@ -26,7 +26,7 @@ use tla_msg::{ec, sink};
 use tla_value::error::VResult;
 
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
-use crate::liveness::machine_closure::MachineClosureResult;
+
 use crate::liveness::solution::process_liveness_with_ext;
 use crate::liveness::sym_emerson_sistla::SymEmersonSistlaTrack;
 use crate::liveness::{Counterexample, LiveWorker};
@@ -160,15 +160,6 @@ impl Liveness {
 
     pub(crate) fn has_machine_closure(&self) -> bool {
         self.report_machine_closure && self.machine_closure.is_some()
-    }
-
-    pub(crate) fn check_machine_closure(&self) -> Option<MachineClosureResult> {
-        if !self.report_machine_closure {
-            return None;
-        }
-        self.machine_closure
-            .as_ref()
-            .map(MachineClosureTrack::check)
     }
 
     pub(crate) fn node_count(&self) -> usize {

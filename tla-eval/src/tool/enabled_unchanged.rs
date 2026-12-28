@@ -30,7 +30,6 @@ impl ToolInner {
         if fully_assigned(s0)
             && !crate::callstack::recording_threads()
             && !crate::coverage::enabled()
-            && !self.ext_mode()
         {
             if let Some(info) = self.info(pred) {
                 let strict =
@@ -39,7 +38,7 @@ impl ToolInner {
                     if plan.all_zero_arg_pure {
                         let s1_state = State::Fun(s1.clone());
                         let mut c1 = c.clone();
-                        if plan.prefix_len > 0 {
+                        if plan.prefix_len > 0 && !self.ext_mode() {
                             if strict != 0 {
                                 self.bind_let_mask(
                                     &let_in.op_defs,

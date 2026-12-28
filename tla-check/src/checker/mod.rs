@@ -162,7 +162,6 @@ pub struct Checker {
     pub(crate) flat_refused: Option<String>,
     pub(crate) exit_now: Option<i32>,
     pub(crate) metal_trace_path: Option<std::path::PathBuf>,
-    pub(crate) check_machine_closure: bool,
 }
 
 impl Checker {
@@ -242,7 +241,6 @@ impl Checker {
             flat_refused: None,
             exit_now: None,
             metal_trace_path: options.metal_trace,
-            check_machine_closure: options.ext.check_machine_closure,
         };
         checker.publish();
         Ok(checker)

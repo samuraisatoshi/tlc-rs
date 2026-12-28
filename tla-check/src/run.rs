@@ -187,6 +187,38 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             tool.set_ext_mode(request.options.ext.ext);
             let deadlock = request.options.check_deadlock && lock(&tool.spec).config.check_deadlock;
 
+            let mut options = request.options.clone();
+            if options.ext.check_machine_closure
+                && (options.recover.is_some()
+                    || options.dfid.is_some()
+                    || matches!(options.mode, Mode::Simulate { .. }))
+            {
+                if options.ext.check_machine_closure_explicit {
+                    return Outcome::Refused(
+                        "Error: --tlcrs-check-machine-closure requires breadth-first model checking (do not combine with -recover, -simulate, or -dfid)."
+                            .to_string(),
+                    );
+                }
+                options.ext.check_machine_closure = false;
+            }
+            if options.engine.kind == crate::engine::EngineKind::Metal
+                && options.ext.check_machine_closure
+                && !options.ext.check_machine_closure_explicit
+            {
+                let safety_only = {
+                    let spec = lock(&tool.spec);
+                    spec.implied_temporals.is_empty() && !spec.temporals.is_empty()
+                };
+                if safety_only {
+                    options.ext.check_machine_closure = false;
+                    if options.warnings && !options.tool {
+                        sink::eprintln(
+                            "Warning: skipping default machine-closure check on Metal GPU for safety-only spec.",
+                        );
+                    }
+                }
+            }
+
             // `DFIDModelChecker` recusa na construção, depois da linha de início e antes de
             // qualquer estado inicial (`DFIDModelChecker.java:60-70`), com o código geral.
             if request.options.dfid.is_some() {
@@ -223,17 +255,6 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             {
                 return Outcome::Refused(
                     "Error: --tlcrs-dump-mermaid requires breadth-first model checking (do not combine with -simulate or -dfid)."
-                        .to_string(),
-                );
-            }
-
-            if request.options.ext.check_machine_closure
-                && (request.options.recover.is_some()
-                    || request.options.dfid.is_some()
-                    || matches!(request.options.mode, Mode::Simulate { .. }))
-            {
-                return Outcome::Refused(
-                    "Error: --tlcrs-check-machine-closure requires breadth-first model checking (do not combine with -recover, -simulate, or -dfid)."
                         .to_string(),
                 );
             }
@@ -276,7 +297,7 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                 );
                 return Outcome::Finished(code);
             }
-            let outcome = match Checker::new(&tool, deadlock, request.options.clone()) {
+            let outcome = match Checker::new(&tool, deadlock, options) {
                 Ok(mut checker) => {
                     match request
                         .options

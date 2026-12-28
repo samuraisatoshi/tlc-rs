@@ -24,10 +24,25 @@ impl Checker {
             self.error_code = ec::GENERAL;
             return Ok(());
         }
-        let Some(result) = self
+        if self.initial_states > 0
+            && self
+                .liveness
+                .as_ref()
+                .is_some_and(Liveness::machine_closure_graph_empty)
+        {
+            sink::print_error(
+                ec::GENERAL,
+                &["Machine closure check graph was not populated.".to_string()],
+            );
+            self.error_code = ec::GENERAL;
+            return Ok(());
+        }
+        let Some((result, concrete)) = self
             .liveness
             .as_ref()
-            .and_then(Liveness::check_machine_closure)
+            .map(|live| live.check_machine_closure(&self.tool))
+            .transpose()?
+            .flatten()
         else {
             return Ok(());
         };
@@ -51,7 +66,19 @@ impl Checker {
                 sink::print_error(ec::GENERAL, &[msg]);
                 sink::print_error(ec::TLC_TEMPORAL_PROPERTY_VIOLATED, &[]);
                 sink::print_error(ec::TLC_COUNTER_EXAMPLE, &[]);
-                self.print_machine_closure_witness(&violation.witness_path)?;
+                if let Some(states) = concrete {
+                    for (index, state) in states.iter().enumerate() {
+                        let text = self.tool.state_text_using(state, self.use_view)?;
+                        let fp = if state.all_assigned() {
+                            self.tool.state_fingerprint(state)?
+                        } else {
+                            u64::MAX
+                        };
+                        report::state(index as u64 + 1, "<State>", &text, fp);
+                    }
+                } else {
+                    self.print_machine_closure_witness(&violation.witness_path)?;
+                }
                 self.error_code = ec::TLC_TEMPORAL_PROPERTY_VIOLATED;
                 Ok(())
             }

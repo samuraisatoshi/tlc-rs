@@ -361,6 +361,12 @@ impl UserObj for RealSet {
     }
 }
 
+pub(crate) fn is_real_ext(val: &Value) -> bool {
+    RealValue::of(val).is_some()
+        || RealInfinity::of(val).is_some()
+        || UserValue::obj_of::<RealSet>(val).is_some()
+}
+
 pub(super) fn map_exact_err<T>(res: Result<T, ExactError>) -> VResult<T> {
     match res {
         Ok(v) => Ok(v),

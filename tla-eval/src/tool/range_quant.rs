@@ -9,8 +9,12 @@ use crate::values::MethodValue;
 
 use super::ToolInner;
 
-const NATURALS_DOT_DOT: &str = "public static tlc2.value.impl.IntervalValue tlc2.module.Naturals.DotDot(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)";
-const INTEGERS_DOT_DOT: &str = "public static tlc2.value.impl.IntervalValue tlc2.module.Integers.DotDot(tlc2.value.impl.IntValue,tlc2.value.impl.IntValue)";
+fn is_dot_dot_sig(sig: &str) -> bool {
+    matches!(
+        MethodValue::std_module_method(sig),
+        Some(("Naturals" | "Integers", "DotDot"))
+    )
+}
 
 impl ToolInner {
     pub(crate) fn standard_range(&self, expr: Nid) -> Option<(Nid, Nid)> {
@@ -48,7 +52,7 @@ impl ToolInner {
         match obj {
             Some(Obj::Value(method_value)) => {
                 let method = MethodValue::of(method_value)?;
-                if method.signature != NATURALS_DOT_DOT && method.signature != INTEGERS_DOT_DOT {
+                if !is_dot_dot_sig(method.signature) {
                     return None;
                 }
                 Some((left, right))
@@ -58,7 +62,7 @@ impl ToolInner {
                     return None;
                 };
                 let method = MethodValue::of(&method_value)?;
-                if method.signature != NATURALS_DOT_DOT && method.signature != INTEGERS_DOT_DOT {
+                if !is_dot_dot_sig(method.signature) {
                     return None;
                 }
                 Some((left, right))

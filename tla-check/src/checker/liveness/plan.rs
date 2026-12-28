@@ -30,7 +30,7 @@ pub(crate) struct EvalPlan {
 }
 
 impl EvalPlan {
-    pub(super) fn new(solutions: &[OrderOfSolution]) -> EvalPlan {
+    pub(crate) fn new(solutions: &[OrderOfSolution]) -> EvalPlan {
         let mut plan = EvalPlan {
             state_atoms: Vec::new(),
             subscripts: Vec::new(),

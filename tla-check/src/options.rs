@@ -34,6 +34,7 @@ pub enum Mode {
 pub struct ExtOptions {
     pub ext: bool,
     pub check_machine_closure: bool,
+    pub check_machine_closure_explicit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

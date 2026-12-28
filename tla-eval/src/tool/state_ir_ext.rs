@@ -427,9 +427,7 @@ impl<'a> Compiler<'a> {
         };
         let method = MethodValue::of(&val)?;
         self.sym_mask |= sym_bit(op);
-        let rest = &method.signature[method.signature.find("tlc2.module.")? + 12..];
-        let (module, name_part) = rest.split_once('.')?;
-        let mname = name_part.split('(').next()?;
+        let (module, mname) = MethodValue::std_module_method(method.signature)?;
         match (module, mname, args.len()) {
             ("Naturals" | "Integers", "LT", 2) => Some(BoolIr::Lt(
                 Box::new(self.compile_val(args[0], primed, depth)?),
@@ -466,9 +464,7 @@ impl<'a> Compiler<'a> {
         };
         let method = MethodValue::of(&val)?;
         self.sym_mask |= sym_bit(op);
-        let rest = &method.signature[method.signature.find("tlc2.module.")? + 12..];
-        let (module, name_part) = rest.split_once('.')?;
-        let mname = name_part.split('(').next()?;
+        let (module, mname) = MethodValue::std_module_method(method.signature)?;
         match (module, mname, args.len()) {
             ("Naturals" | "Integers", "Plus", 2) => Some(ValIr::Add(
                 Box::new(self.compile_val(args[0], primed, depth)?),

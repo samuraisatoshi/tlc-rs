@@ -164,6 +164,7 @@ impl Requested {
         ExtOptions {
             ext: self.ext.unwrap_or(false),
             check_machine_closure: self.check_machine_closure.unwrap_or(false),
+            check_machine_closure_explicit: self.check_machine_closure == Some(true),
         }
     }
 }

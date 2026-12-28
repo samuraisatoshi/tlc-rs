@@ -80,6 +80,7 @@ fn ext_mode_symmetry_liveness_is_fp_independent_and_sound() {
                         ext: true,
                         check_machine_closure: false,
                         check_machine_closure_explicit: false,
+                        ..tla_check::ExtOptions::default()
                     },
                     ..ProcessOptions::default()
                 },

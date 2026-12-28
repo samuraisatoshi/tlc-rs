@@ -13,11 +13,18 @@ pub const VARIABLE_ONTOLOGY: &str = "TLCRS_ONTOLOGY";
 pub const OPTION_ONTOLOGY_TURTLE: &str = "--tlcrs-ontology-turtle";
 pub const OPTION_ONTOLOGY_LEAN: &str = "--tlcrs-ontology-lean";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuditMode {
+    Off,
+    Warn,
+    Preflight,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Requested {
     pub ext: Option<bool>,
     pub check_machine_closure: Option<bool>,
-    pub audit: Option<bool>,
+    pub audit: Option<AuditMode>,
     pub audit_strict: Option<bool>,
     pub ontology: Option<bool>,
     pub ontology_turtle: Option<String>,
@@ -43,8 +50,8 @@ impl Requested {
 
     pub fn apply_audit(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
         self.audit = Some(match value {
-            Some(text) => parse_bool(text, name)?,
-            None => true,
+            Some(text) => parse_audit_mode(text, name)?,
+            None => AuditMode::Preflight,
         });
         Ok(())
     }
@@ -84,7 +91,11 @@ impl Requested {
     }
 
     pub fn audit_enabled(&self) -> bool {
-        self.audit == Some(true)
+        self.audit == Some(AuditMode::Preflight)
+    }
+
+    pub fn audit_warn_enabled(&self) -> bool {
+        self.audit == Some(AuditMode::Warn) && !self.audit_strict_enabled()
     }
 
     pub fn audit_strict_enabled(&self) -> bool {
@@ -93,6 +104,10 @@ impl Requested {
 
     pub fn ontology_enabled(&self) -> bool {
         self.ontology == Some(true)
+    }
+
+    pub fn has_ontology_outputs(&self) -> bool {
+        self.ontology_turtle.is_some() || self.ontology_lean.is_some()
     }
 
     pub fn fill_env(
@@ -112,7 +127,7 @@ impl Requested {
         }
         if self.audit.is_none() {
             if let Some(text) = lookup(VARIABLE_AUDIT).filter(|t| !t.trim().is_empty()) {
-                self.audit = Some(parse_bool(&text, VARIABLE_AUDIT)?);
+                self.audit = Some(parse_audit_mode(&text, VARIABLE_AUDIT)?);
             }
         }
         if self.audit_strict.is_none() {
@@ -125,19 +140,19 @@ impl Requested {
                 self.ontology = Some(parse_bool(&text, VARIABLE_ONTOLOGY)?);
             }
         }
-        let has_ontology_out = self.ontology_turtle.is_some() || self.ontology_lean.is_some();
-        if self.ontology.is_none() && has_ontology_out {
-            self.ontology = Some(true);
-        }
+        let has_ontology_out = self.has_ontology_outputs();
         if self.ontology == Some(false) && has_ontology_out {
             return Err(
                 "Error: --tlcrs-ontology=off cannot be combined with ontology output flags."
                     .to_string(),
             );
         }
-        if (self.audit_enabled() || self.audit_strict_enabled())
-            && (self.ontology_enabled() || has_ontology_out)
-        {
+        if self.audit_enabled() && (self.ontology_enabled() || has_ontology_out) {
+            return Err(
+                "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined.".to_string(),
+            );
+        }
+        if self.audit_strict_enabled() && self.ontology_enabled() {
             return Err(
                 "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined.".to_string(),
             );
@@ -148,8 +163,10 @@ impl Requested {
         if self.check_machine_closure == Some(true) {
             hashed.push((OPTION_MACHINE_CLOSURE.to_string(), "1".to_string()));
         }
-        if self.audit == Some(true) {
-            hashed.push((OPTION_AUDIT.to_string(), "1".to_string()));
+        match self.audit {
+            Some(AuditMode::Preflight) => hashed.push((OPTION_AUDIT.to_string(), "1".to_string())),
+            Some(AuditMode::Warn) => hashed.push((OPTION_AUDIT.to_string(), "warn".to_string())),
+            Some(AuditMode::Off) | None => {}
         }
         if self.audit_strict == Some(true) {
             hashed.push((OPTION_AUDIT_STRICT.to_string(), "1".to_string()));
@@ -165,7 +182,24 @@ impl Requested {
             ext: self.ext.unwrap_or(false),
             check_machine_closure: self.check_machine_closure.unwrap_or(false),
             check_machine_closure_explicit: self.check_machine_closure == Some(true),
+            audit_warn: self.audit_warn_enabled(),
+            ontology_turtle: self
+                .ontology_turtle
+                .as_deref()
+                .map(std::path::PathBuf::from),
+            ontology_lean: self.ontology_lean.as_deref().map(std::path::PathBuf::from),
         }
+    }
+}
+
+pub fn parse_audit_mode(text: &str, name: &str) -> Result<AuditMode, String> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "warn" => Ok(AuditMode::Warn),
+        "1" | "on" | "true" => Ok(AuditMode::Preflight),
+        "0" | "off" | "false" => Ok(AuditMode::Off),
+        other => Err(format!(
+            "Error: invalid value '{other}' for {name} (expected warn, on, off, 1, 0, true, or false)."
+        )),
     }
 }
 

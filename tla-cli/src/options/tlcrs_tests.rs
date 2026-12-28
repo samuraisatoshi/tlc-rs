@@ -340,8 +340,21 @@ fn ontology_flags_env_outputs_and_mutual_exclusion() {
         .contains(&("--tlcrs-ontology".to_string(), "1".to_string())));
 
     let auto = run("--tlcrs-ontology-lean=Impl.lean Ok.tla");
-    assert!(auto.ext.ontology_enabled());
+    assert!(!auto.ext.ontology_enabled());
+    assert!(auto.ext.has_ontology_outputs());
     assert_eq!(auto.ext.ontology_lean.as_deref(), Some("Impl.lean"));
+
+    let warn = run("--tlcrs-audit=warn --tlcrs-ontology-turtle=out.ttl Ok.tla");
+    assert!(warn.ext.audit_warn_enabled());
+    assert!(!warn.ext.audit_enabled());
+    assert!(warn.ext.has_ontology_outputs());
+    assert!(warn
+        .hashed
+        .contains(&("--tlcrs-audit".to_string(), "warn".to_string())));
+
+    let strict_ont = run("--tlcrs-audit-strict --tlcrs-ontology-lean Impl.lean Ok.tla");
+    assert!(strict_ont.ext.audit_strict_enabled());
+    assert!(strict_ont.ext.has_ontology_outputs());
 
     let Parsed::Run(env_on) = with_environment("Ok.tla", &[("TLCRS_ONTOLOGY", "1")]) else {
         panic!("expected Run");
@@ -350,6 +363,11 @@ fn ontology_flags_env_outputs_and_mutual_exclusion() {
 
     assert!(matches!(
         parse_line("--tlcrs-audit --tlcrs-ontology Ok.tla"),
+        Parsed::Usage { message, .. }
+            if message == "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined."
+    ));
+    assert!(matches!(
+        parse_line("--tlcrs-audit-strict --tlcrs-ontology Ok.tla"),
         Parsed::Usage { message, .. }
             if message == "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined."
     ));

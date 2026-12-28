@@ -180,8 +180,22 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
     });
     // `RandomEnumerableValues.setSeed(seed)`.
     tla_eval::modules::set_random_seed(request.options.seed);
+    let mut post_parse_err: Option<String> = None;
     match catch_unwind(AssertUnwindSafe(|| {
-        tla_eval::spec::construct_with_ext(&source, fp64, request.options.ext.ext)
+        tla_eval::spec::construct_with_ext_and_hook(
+            &source,
+            fp64,
+            request.options.ext.ext,
+            |sema, root_mod, config, has_pcal| {
+                if let Err(err) =
+                    crate::post_parse::run(sema, root_mod, config, has_pcal, &request.options)
+                {
+                    post_parse_err = Some(err.clone());
+                    return Err(err);
+                }
+                Ok(())
+            },
+        )
     })) {
         Ok(Ok(tool)) => {
             tool.set_ext_mode(request.options.ext.ext);
@@ -342,6 +356,12 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
         }
         Ok(Err(ConstructError::Value(error))) if error.class == ErrorClass::LimitReached => {
             stopped_while_constructing()
+        }
+        Ok(Err(_)) if post_parse_err.is_some() => {
+            if let Some(err) = post_parse_err {
+                sink::eprintln(&format!("Error: {err}"));
+            }
+            Outcome::Exited(1)
         }
         Ok(Err(error)) => Outcome::Finished(report_construction_failure(error)),
         Err(payload) => Outcome::Finished(report_java_panic(payload)),

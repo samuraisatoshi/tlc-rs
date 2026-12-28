@@ -52,6 +52,7 @@ fn default_on_mc_auto_skips_dfid() {
             ext: false,
             check_machine_closure: true,
             check_machine_closure_explicit: false,
+            ..ExtOptions::default()
         },
         ..Default::default()
     };
@@ -67,6 +68,7 @@ fn explicit_mc_refuses_dfid() {
             ext: false,
             check_machine_closure: true,
             check_machine_closure_explicit: true,
+            ..ExtOptions::default()
         },
         ..Default::default()
     };
@@ -85,6 +87,7 @@ fn default_on_mc_auto_skips_simulate() {
             ext: false,
             check_machine_closure: true,
             check_machine_closure_explicit: false,
+            ..ExtOptions::default()
         },
         ..Default::default()
     };
@@ -103,6 +106,7 @@ fn explicit_mc_refuses_simulate() {
             ext: false,
             check_machine_closure: true,
             check_machine_closure_explicit: true,
+            ..ExtOptions::default()
         },
         ..Default::default()
     };

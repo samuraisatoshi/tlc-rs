@@ -4,7 +4,7 @@ Idiomas: [EN-US](README.md) | **PT-BR** | [ES](README.es.md) | [FR](README.fr.md
 
 `tlc-rs` é um verificador de modelos em Rust independente e sem JVM para **TLA+** e **PlusCal** (`0` crates externos no core `tlc-rs`).  
 Por padrão, preserva `100%` da paridade com o **Java TLC `1.8.0`** (`rev 8650790`) e reduz a memória mediana (Peak RSS) em até `25.6x` no corpus oficial `tlaplus/Examples` (`0` divergências semânticas).  
-Com flags opt-in, a versão `v0.8.2` entrega **`10 / 10` capacidades Beyond-TLC** inexistentes no Java TLC `1.8.0`, além de um servidor MCP STDIO nativo com `7` ferramentas.
+Com flags opt-in, a versão `v0.8.3` entrega **`10 / 10` capacidades Beyond-TLC** inexistentes no Java TLC `1.8.0`, além de um servidor MCP STDIO nativo com `7` ferramentas.
 
 ---
 
@@ -44,7 +44,7 @@ Veja [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) para verificação
 
 O modo clássico `TLC 1.8.0` permanece intacto sem flags opt-in (`2D` roda de forma transparente com fingerprints idênticos).
 
-| Trilha | Capacidade | Java TLC `1.8.0` (Antes) | `tlc-rs v0.8.2` Opt-In | Problema Resolvido |
+| Trilha | Capacidade | Java TLC `1.8.0` (Antes) | `tlc-rs v0.8.3` Opt-In | Problema Resolvido |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Reordenação def-use de conjunções | `exit 75` (rejeita `x'` não atribuído) | `tlc-rs --tlcrs-ext` (`exit 0`) | Escreva matemática natural sem reordenar linhas manualmente. |
 | `1B` | Linter de machine-closure de fairness | `exit 0` (sem verificação) | `tlc-rs --tlcrs-check-machine-closure` (`exit 13`) | Detecta provas de liveness falso-positivas. |
@@ -112,7 +112,7 @@ Veja [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harness.
 | Guia prático Beyond-TLC e limites declarados | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, escalabilidade e paridade Java TLC | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Arquitetura, referência CLI e postura de segurança | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| Notas da release `v0.8.2` e limites declarados | [`RELEASE-NOTES-v0.8.2.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.8.2.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| Notas da release `v0.8.3` e limites declarados | [`RELEASE-NOTES-v0.8.3.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.8.3.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Fluxo de contribuição e réguas de paridade | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

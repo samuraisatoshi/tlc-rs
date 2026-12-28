@@ -16,6 +16,7 @@ pub(super) struct ConjunctDeps {
     pub(super) uses: HashSet<Nid>,
     pub(super) has_partial: bool,
     pub(super) has_guard: bool,
+    pub(super) safe_guard_drain: bool,
 }
 
 impl ConjunctDeps {
@@ -87,6 +88,7 @@ impl ToolInner {
             let mut item = self.collect_conjunct_deps(node, c, cutoff)?;
             item.has_partial = self.has_partial_conjunct(node, c, initial_bound);
             item.has_guard = self.has_short_circuit_guard(node, c, 0);
+            item.safe_guard_drain = self.is_safe_guard_conjunct(node, c);
             deps.push(item);
         }
         if cutoff && self.has_enabled_tok_collision(initial_bound, &deps) {
@@ -227,7 +229,11 @@ pub(super) fn schedule_def_use(
                         .any(|v| deps[i].may_defs.contains(v))
             })
         });
-        match next {
+        match next.or_else(|| {
+            first.and_then(|f| {
+                pick_unblocking_guard(deps, &scheduled, &bound, &may_bound, initial_bound, f)
+            })
+        }) {
             Some(i) => {
                 scheduled[i] = true;
                 order.push(i);
@@ -249,6 +255,60 @@ pub(super) fn schedule_def_use(
         .enumerate()
         .any(|(pos, &idx)| pos != idx)
         .then_some(order)
+}
+
+fn pick_unblocking_guard(
+    deps: &[ConjunctDeps],
+    scheduled: &[bool],
+    bound: &HashSet<Nid>,
+    may_bound: &HashSet<Nid>,
+    initial_bound: &HashSet<Nid>,
+    first: usize,
+) -> Option<usize> {
+    let mut ready_guards = Vec::new();
+    for (g, dep) in deps.iter().enumerate().skip(first + 1) {
+        if scheduled[g] {
+            continue;
+        }
+        if dep.defs.is_empty()
+            && dep.may_defs.is_empty()
+            && dep.uses.is_subset(bound)
+            && !dep.uses.is_subset(initial_bound)
+            && !dep.has_guard
+            && dep.safe_guard_drain
+            && !(0..g).any(|k| !scheduled[k] && deps[k].has_guard)
+        {
+            ready_guards.push(g);
+        }
+    }
+    if ready_guards.is_empty() {
+        return None;
+    }
+    let mut sim_scheduled = scheduled.to_vec();
+    for &g in &ready_guards {
+        sim_scheduled[g] = true;
+    }
+    let need = needed_vars(deps, &sim_scheduled, bound, may_bound, first);
+    let candidate = ready_guards[0];
+    let unblocks = (candidate + 1..deps.len()).any(|j| {
+        !sim_scheduled[j]
+            && !deps[j].defs.is_empty()
+            && deps[j].uses.is_subset(bound)
+            && deps[j].defs.iter().any(|v| need.contains(v))
+            && !deps[j].defs.iter().any(|v| may_bound.contains(v))
+            && !deps[j].may_defs.iter().any(|v| may_bound.contains(v))
+            && !(0..j).any(|i| {
+                !sim_scheduled[i] && (deps[i].has_guard || deps[i].uses.is_subset(may_bound))
+            })
+            && !(0..j).any(|i| {
+                !sim_scheduled[i]
+                    && deps[j]
+                        .may_defs
+                        .iter()
+                        .any(|v| deps[i].may_defs.contains(v))
+            })
+    });
+    unblocks.then_some(candidate)
 }
 
 fn needed_vars(

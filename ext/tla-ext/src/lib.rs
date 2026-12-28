@@ -75,6 +75,10 @@ impl ExactNumberPort for BigRationalAdapter {
         let r = &a - &q * &b;
         Ok((Self::format(q)?, Self::format(r)?))
     }
+
+    fn backend_tag(&self) -> &'static str {
+        "3b_big_rational"
+    }
 }
 
 #[cfg(test)]

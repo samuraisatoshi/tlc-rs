@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -14,11 +15,16 @@ WARN_2279 = "Declaring symmetry during liveness checking is dangerous"
 ROOT = pathlib.Path(__file__).resolve().parent
 
 
+def clean_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("TLCRS_")}
+
+
 def run_cmd(cmd, cwd, timeout=60):
     start = time.monotonic()
     proc = subprocess.run(
         cmd,
         cwd=cwd,
+        env=clean_env(),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -77,10 +83,10 @@ def case_1a(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "BoosterPropellantBug.cfg", "BoosterPropellantBug.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "BoosterPropellantBug.cfg", "BoosterPropellantBug.tla"), d
     )
     states = distinct_states(o_out)
     ok = (
@@ -111,10 +117,10 @@ def case_1b(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla", ["--tlcrs-check-machine-closure"]), d
+        rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla"), d
     )
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "BoosterAbortClosed.cfg", "BoosterAbortClosure.tla", ["--tlcrs-check-machine-closure"]), d
+        rs_cmd(tlc_rs, "BoosterAbortClosed.cfg", "BoosterAbortClosure.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc == 0 and c_rc == 0 and b_rc == 13 and o_rc == 0
@@ -139,10 +145,10 @@ def case_1c(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "StageSeparationOk.cfg", "StageSeparationLock.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "StageSeparationBug.cfg", "StageSeparationBug.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "StageSeparationBug.cfg", "StageSeparationBug.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc != 0 and c_rc != 0 and o_rc == 0 and b_rc == 13
@@ -167,10 +173,10 @@ def case_2a(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "DroneshipContractOk.cfg", "DroneshipContract.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "DroneshipContractBug.cfg", "DroneshipContract.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "DroneshipContractBug.cfg", "DroneshipContract.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc != 0 and c_rc != 0 and o_rc == 0 and b_rc == 13
@@ -195,10 +201,10 @@ def case_2b(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "AtomicBurnBug.cfg", "AtomicBurnSequence.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "AtomicBurnBug.cfg", "AtomicBurnSequence.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc != 0 and c_rc != 0 and o_rc == 0 and b_rc == 12
@@ -223,10 +229,10 @@ def case_2c(jar, tlc_rs):
     j_rc, j_out, _, _ = run_cmd(tlc_cmd(jar, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0"]), d)
     c_rc, c_out, _, _ = run_cmd(rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0", "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["--tlcrs-ext", "-fp", "0"]), d
+        rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0"]), d
     )
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "GpuClusterOk.cfg", "GpuClusterLease.tla", ["--tlcrs-ext", "-fp", "0"]), d
+        rs_cmd(tlc_rs, "GpuClusterOk.cfg", "GpuClusterLease.tla", ["-fp", "0"]), d
     )
     states = distinct_states(o_out)
     ok = (
@@ -266,6 +272,9 @@ def case_2e(jar, tlc_rs):
     o_rc, o_out, o_err, o_ms = run_cmd(
         [str(tlc_rs), "--tlcrs-audit", "--tlcrs-llm=stdout", "-config", "PaymentEscrowStrong.cfg", "PaymentEscrowStrong.tla"], d
     )
+    w_rc, w_out, w_err, _ = run_cmd(
+        rs_cmd(tlc_rs, "PaymentEscrowWeak.cfg", "PaymentEscrowWeak.tla"), d
+    )
     ok = (
         j_rc == 0
         and c_rc == 0
@@ -275,6 +284,9 @@ def case_2e(jar, tlc_rs):
         and "DISCONNECTED_STATE" in b_out
         and o_rc == 0
         and "AUDIT_PASS" in o_out
+        and w_rc == 0
+        and "Warning: static audit" in w_err
+        and "Warning: static audit" not in w_out
     )
     return {
         "id": "2E",
@@ -288,7 +300,7 @@ def case_2e(jar, tlc_rs):
         "ok_ms": o_ms,
         "bug_ms": b_ms,
         "ok": ok,
-        "detail": f"j={j_rc} c={c_rc} ok={o_rc} ({o_ms}ms) bug={b_rc} ({b_ms}ms) ok_out={o_out.splitlines()[0] if o_out else ''} bug_out={b_out.splitlines()[0] if b_out else ''}",
+        "detail": f"j={j_rc} c={c_rc} ok={o_rc} ({o_ms}ms) bug={b_rc} ({b_ms}ms) def_warn={w_rc}({'Warning: static audit' in w_err}) ok_out={o_out.splitlines()[0] if o_out else ''} bug_out={b_out.splitlines()[0] if b_out else ''}",
     }
 
 
@@ -297,10 +309,10 @@ def case_3a(jar, tlc_rs):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs, "TwoPhaseSettlementBug.cfg", "TwoPhaseSettlementBug.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs, "TwoPhaseSettlementBug.cfg", "TwoPhaseSettlementBug.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc != 0 and c_rc != 0 and o_rc == 0 and (states or 0) > 30 and b_rc == 13
@@ -325,10 +337,10 @@ def case_3b(jar, tlc_rs, tlc_rs_ext):
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla"), d)
     c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
-        rs_cmd(tlc_rs_ext, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs_ext, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla"), d
     )
     b_rc, b_out, b_err, b_ms = run_cmd(
-        rs_cmd(tlc_rs_ext, "ExactOrbitalFuelSplitBug.cfg", "ExactOrbitalFuelSplit.tla", ["--tlcrs-ext"]), d
+        rs_cmd(tlc_rs_ext, "ExactOrbitalFuelSplitBug.cfg", "ExactOrbitalFuelSplit.tla"), d
     )
     states = distinct_states(o_out)
     ok = j_rc != 0 and c_rc != 0 and o_rc == 0 and b_rc == 12

@@ -111,6 +111,7 @@ fn run_tlcrs_bin(
         .args(["-workers", workers, "-cleanup", "-config", cfg, tla]);
     cmd.env_remove("TLCRS_EXT");
     cmd.env_remove("TLCRS_CHECK_MACHINE_CLOSURE");
+    cmd.env_remove("TLCRS_AUDIT");
     cmd.env_remove("TLCRS_AUDIT_STRICT");
     cmd.env_remove("TLCRS_ENGINE");
     if let Some(eng) = engine {

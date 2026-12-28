@@ -166,22 +166,8 @@ pub(super) fn all_cases() -> Vec<CaseEntry> {
 fn run_baseline_sym(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_baseline_sym_w1_w4", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let w1 = ctx.run_rs(
-        &dir,
-        spec.baseline_cfg,
-        spec.main_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
-    let w4 = ctx.run_rs(
-        &dir,
-        spec.baseline_cfg,
-        spec.main_tla,
-        "4",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let w1 = ctx.run_rs(&dir, spec.baseline_cfg, spec.main_tla, "1", None, &[])?;
+    let w4 = ctx.run_rs(&dir, spec.baseline_cfg, spec.main_tla, "4", None, &[])?;
     let t1 = parse_totals(&w1.stdout);
     let t4 = parse_totals(&w4.stdout);
     if w1.code != 0 || w4.code != 0 || has_warn_2279(&w1) || has_warn_2279(&w4) {
@@ -247,14 +233,7 @@ fn run_baseline_nosym(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_m1_while_plus(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_m1_2a_while_plus", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let out = ctx.run_rs(
-        &dir,
-        spec.m1_cfg,
-        spec.main_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let out = ctx.run_rs(&dir, spec.m1_cfg, spec.main_tla, "1", None, &[])?;
     if out.code != 13 || has_warn_2279(&out) {
         return Ok(Err(format!(
             "rc={} warn2279={}",
@@ -268,14 +247,7 @@ fn run_m1_while_plus(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_m2_sym_oracle(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_m2_2c_sym_oracle", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let rs = ctx.run_rs(
-        &dir,
-        spec.m2_cfg,
-        spec.main_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let rs = ctx.run_rs(&dir, spec.m2_cfg, spec.main_tla, "1", None, &[])?;
     if rs.code != 13 || has_warn_2279(&rs) {
         return Ok(Err(format!(
             "rs={} warn2279={}",
@@ -296,14 +268,7 @@ fn run_m2_sym_oracle(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_m3_closure(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_m3_1b_closure", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let out = ctx.run_rs(
-        &dir,
-        spec.m3_cfg,
-        spec.main_tla,
-        "1",
-        None,
-        &["--tlcrs-check-machine-closure"],
-    )?;
+    let out = ctx.run_rs(&dir, spec.m3_cfg, spec.main_tla, "1", None, &[])?;
     if out.code != 13 {
         return Ok(Err(format!("rc={} expected=13", out.code)));
     }
@@ -313,14 +278,7 @@ fn run_m3_closure(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_m4_lock(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_m4_1c_lock", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let out = ctx.run_rs(
-        &dir,
-        spec.m4_cfg,
-        spec.main_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let out = ctx.run_rs(&dir, spec.m4_cfg, spec.main_tla, "1", None, &[])?;
     if out.code != 13 {
         return Ok(Err(format!("rc={} expected=13", out.code)));
     }
@@ -342,14 +300,7 @@ fn run_1a_reordered(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
             "--tlcrs-audit=off",
         ],
     )?;
-    let ext = ctx.run_rs(
-        &dir,
-        spec.reorder_ok_cfg,
-        spec.extra_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let ext = ctx.run_rs(&dir, spec.reorder_ok_cfg, spec.extra_tla, "1", None, &[])?;
     if classic.code != 75 || ext.code != 0 {
         return Ok(Err(format!("classic={} ext={}", classic.code, ext.code)));
     }
@@ -359,22 +310,8 @@ fn run_1a_reordered(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_2b_atomic(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_2b_atomic_compose", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let ok = ctx.run_rs(
-        &dir,
-        spec.atomic_ok_cfg,
-        spec.extra_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
-    let mut_out = ctx.run_rs(
-        &dir,
-        spec.atomic_mut_cfg,
-        spec.extra_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let ok = ctx.run_rs(&dir, spec.atomic_ok_cfg, spec.extra_tla, "1", None, &[])?;
+    let mut_out = ctx.run_rs(&dir, spec.atomic_mut_cfg, spec.extra_tla, "1", None, &[])?;
     if ok.code != 0 || mut_out.code != 12 {
         return Ok(Err(format!("ok={} mut={}", ok.code, mut_out.code)));
     }
@@ -384,22 +321,8 @@ fn run_2b_atomic(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_3a_refinement(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_3a_ee_refinement", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let ok = ctx.run_rs(
-        &dir,
-        spec.ref_ok_cfg,
-        spec.extra_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
-    let mut_out = ctx.run_rs(
-        &dir,
-        spec.ref_mut_cfg,
-        spec.extra_tla,
-        "1",
-        None,
-        &["--tlcrs-ext"],
-    )?;
+    let ok = ctx.run_rs(&dir, spec.ref_ok_cfg, spec.extra_tla, "1", None, &[])?;
+    let mut_out = ctx.run_rs(&dir, spec.ref_mut_cfg, spec.extra_tla, "1", None, &[])?;
     if ok.code != 0 || mut_out.code != 13 {
         return Ok(Err(format!("ok={} mut={}", ok.code, mut_out.code)));
     }
@@ -425,20 +348,8 @@ fn run_3b_reals_q(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
         return Ok(Err(format!("classic={} expected=75", classic.code)));
     }
     if let Some(ext_bin) = &ctx.ext_bin {
-        let ok = ctx.run_ext(
-            ext_bin,
-            &dir,
-            spec.reals_ok_cfg,
-            spec.reals_tla,
-            &["--tlcrs-ext"],
-        )?;
-        let mut_out = ctx.run_ext(
-            ext_bin,
-            &dir,
-            spec.reals_mut_cfg,
-            spec.reals_tla,
-            &["--tlcrs-ext"],
-        )?;
+        let ok = ctx.run_ext(ext_bin, &dir, spec.reals_ok_cfg, spec.reals_tla, &[])?;
+        let mut_out = ctx.run_ext(ext_bin, &dir, spec.reals_mut_cfg, spec.reals_tla, &[])?;
         if ok.code != 0 || mut_out.code != 12 {
             return Ok(Err(format!("ext_ok={} ext_mut={}", ok.code, mut_out.code)));
         }
@@ -461,5 +372,14 @@ fn run_2e_audit(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     if out.code != 5 {
         return Ok(Err(format!("rc={} expected=5", out.code)));
     }
-    Ok(Ok("rc=5".to_string()))
+    let warn = ctx.run_rs(&dir, spec.audit_cfg, spec.audit_tla, "1", None, &[])?;
+    let has_warn = warn.stderr.contains("Warning: static audit");
+    let leaked_stdout = warn.stdout.contains("Warning: static audit");
+    if warn.code != 0 || !has_warn || leaked_stdout {
+        return Ok(Err(format!(
+            "warn_rc={} stderr_warn={has_warn} stdout_warn={leaked_stdout}",
+            warn.code
+        )));
+    }
+    Ok(Ok("strict=5 default_warn=0".to_string()))
 }

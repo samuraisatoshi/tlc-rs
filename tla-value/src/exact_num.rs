@@ -83,6 +83,9 @@ pub trait ExactNumberPort: Send + Sync {
         left: &ExactRatio,
         right: &ExactRatio,
     ) -> Result<(ExactRatio, ExactRatio), ExactError>;
+    fn backend_tag(&self) -> &'static str {
+        "3b_core_i128"
+    }
 }
 
 static INSTALLED_PORT: OnceLock<Arc<dyn ExactNumberPort>> = OnceLock::new();
@@ -97,6 +100,10 @@ pub fn active_exact_port() -> &'static dyn ExactNumberPort {
         Some(port) => port.as_ref(),
         None => &CORE_I128,
     }
+}
+
+pub fn active_exact_backend_tag() -> &'static str {
+    active_exact_port().backend_tag()
 }
 
 fn is_valid_int_text(value: &str) -> bool {

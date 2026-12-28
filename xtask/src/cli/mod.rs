@@ -4,6 +4,7 @@ mod bench_check;
 mod binary_check;
 mod check;
 mod command_line;
+mod critical_check;
 mod doctor;
 mod fetch_oracle;
 mod flat_check;
@@ -130,6 +131,7 @@ Comandos:
                  primeiras specs com -workers 4, comparando veredito e totais
   stress-check   runs differential stress matrix against frozen TLC 1.8.0 jar
   soundness-check runs adversarial Beyond-TLC soundness and differential harness
+  critical-check runs safety-critical corpus and cross-engine mutation gate
   doctor         diz o que falta para as réguas rodarem (java, jar TLC 1.8.0 pinado com SHA-256,
                  os dois corpus e o binário), com o comando exato que resolve cada falta; só
                  diagnostica, não baixa nada
@@ -391,6 +393,10 @@ pub fn run(args: Vec<String>) -> Result<()> {
         Some("soundness-check") => soundness_check::soundness_check(&Options::parse(
             args,
             soundness_check::SOUNDNESS_CHECK_FLAGS,
+        )?),
+        Some("critical-check") => critical_check::critical_check(&Options::parse(
+            args,
+            critical_check::CRITICAL_CHECK_FLAGS,
         )?),
         Some("limits-check") => {
             limits_check::limits_check(&Options::parse(args, limits_check::LIMITS_CHECK_FLAGS)?)

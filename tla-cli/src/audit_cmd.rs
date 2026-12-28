@@ -285,22 +285,27 @@ fn finish_audit(
     elapsed_ms: u128,
 ) -> i32 {
     let spec_arg = shell_arg(&tla_path.display().to_string());
+    let audit_flag = if options.ext.audit_strict_enabled() {
+        "--tlcrs-audit-strict"
+    } else {
+        "--tlcrs-audit"
+    };
     let how = match payload.exit {
         0 => format!("Run model checking: tlc-rs --tlcrs-llm -coverage 1 {spec_arg}."),
         EXIT_AUDIT_WEAK => {
-            format!("Fix listed audit findings and re-run tlc-rs --tlcrs-audit {spec_arg}.")
+            format!("Fix listed audit findings and re-run tlc-rs {audit_flag} {spec_arg}.")
         }
         151 => format!(
-            "Fix configuration file {} and re-run tlc-rs --tlcrs-audit {spec_arg}.",
+            "Fix configuration file {} and re-run tlc-rs {audit_flag} {spec_arg}.",
             payload.cfg_display
         ),
-        _ => format!(
-            "Fix TLA+ syntax or semantic errors and re-run tlc-rs --tlcrs-audit {spec_arg}."
-        ),
+        _ => {
+            format!("Fix TLA+ syntax or semantic errors and re-run tlc-rs {audit_flag} {spec_arg}.")
+        }
     };
-    let tsv = render_audit_tsv(&payload, &how, elapsed_ms);
+    let tsv = render_audit_tsv(&payload, &how, elapsed_ms, audit_flag);
     let coach = render_audit_coach(&payload, &how, elapsed_ms);
-    let json = render_audit_json(&payload, &how, elapsed_ms);
+    let json = render_audit_json(&payload, &how, elapsed_ms, audit_flag);
 
     let mut ux = options.llm_ux.clone();
     let json_stdout = matches!(ux.trace_json, Some(LlmTarget::Stdout));
@@ -346,7 +351,12 @@ fn join_or_dash(items: &[String]) -> String {
     }
 }
 
-fn render_audit_tsv(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> String {
+fn render_audit_tsv(
+    payload: &AuditPayload,
+    how: &str,
+    elapsed_ms: u128,
+    audit_flag: &str,
+) -> String {
     let mut tsv = String::new();
     let _ = writeln!(
         tsv,
@@ -360,10 +370,10 @@ fn render_audit_tsv(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> Stri
         clean_field(&payload.spec_display),
         clean_field(&payload.cfg_display)
     );
-    let _ = writeln!(tsv, "WHEN\trun=-\telapsed_ms={elapsed_ms}\tdepth=0");
+    let _ = writeln!(tsv, "WHEN\telapsed_ms={elapsed_ms}");
     let _ = writeln!(
         tsv,
-        "WHO\tvariables={}\tconstants={}\tinvariants={}\tproperties={}",
+        "WHO\tvars={}\tconsts={}\tinvariants={}\tproperties={}",
         clean_field(&join_or_dash(&payload.variables)),
         clean_field(&join_or_dash(&payload.constants)),
         clean_field(&join_or_dash(&payload.invariants)),
@@ -381,7 +391,7 @@ fn render_audit_tsv(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> Stri
     let _ = writeln!(tsv, "HOW\t{}", clean_field(how));
     let _ = writeln!(
         tsv,
-        "ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-audit\tbounds=proof=no"
+        "ASSURANCE\ttier=syntactic_heuristic\tflags={audit_flag}\tbounds=proof=no"
     );
     for finding in &payload.findings {
         let _ = writeln!(
@@ -423,7 +433,12 @@ fn render_audit_coach(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> St
     out
 }
 
-fn render_audit_json(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> String {
+fn render_audit_json(
+    payload: &AuditPayload,
+    how: &str,
+    elapsed_ms: u128,
+    audit_flag: &str,
+) -> String {
     let mut findings_json = Vec::with_capacity(payload.findings.len());
     for f in &payload.findings {
         findings_json.push(format!(
@@ -435,9 +450,10 @@ fn render_audit_json(payload: &AuditPayload, how: &str, elapsed_ms: u128) -> Str
         ));
     }
     format!(
-        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"audit\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"--tlcrs-audit\"],\"bounds\":[\"proof=no\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"finding_count\":{},\"findings\":[{}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
+        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"audit\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"{}\"],\"bounds\":[\"proof=no\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"finding_count\":{},\"findings\":[{}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
         json_escape(payload.verdict),
         payload.exit,
+        json_escape(audit_flag),
         json_escape(&payload.spec_display),
         json_escape(&payload.cfg_display),
         json_escape(&clean_field(&payload.why)),

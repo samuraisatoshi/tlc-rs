@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 
 use tla_flat::{Compiled, Engine};
@@ -65,6 +65,7 @@ pub struct EngineReport {
 
 thread_local! {
     static LAST: RefCell<Option<EngineReport>> = const { RefCell::new(None) };
+    static TEMPORAL_EXISTS_USED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn last_report() -> Option<EngineReport> {
@@ -77,4 +78,16 @@ pub(crate) fn store_report(report: EngineReport) {
 
 pub(crate) fn clear_report() {
     LAST.with(|slot| *slot.borrow_mut() = None);
+}
+
+pub fn temporal_exists_used() -> bool {
+    TEMPORAL_EXISTS_USED.with(Cell::get)
+}
+
+pub(crate) fn mark_temporal_exists_used() {
+    TEMPORAL_EXISTS_USED.with(|flag| flag.set(true));
+}
+
+pub(crate) fn reset_temporal_exists_used() {
+    TEMPORAL_EXISTS_USED.with(|flag| flag.set(false));
 }

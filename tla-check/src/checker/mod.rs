@@ -180,11 +180,16 @@ impl Checker {
                 Arc::new(spec.implied_actions.clone()),
             )
         };
-        let liveness = Liveness::new_with_machine_closure(tool, options.ext.check_machine_closure)?;
+        let liveness = Liveness::new_with_machine_closure(
+            tool,
+            options.ext.check_machine_closure,
+            options.ext.check_machine_closure && !options.ext.check_machine_closure_explicit,
+            options.warnings && !options.tool,
+        )?;
         telemetry_reg::register_spec_entities(
             tool,
             check_deadlock,
-            options.ext.check_machine_closure,
+            liveness.as_ref().is_some_and(Liveness::has_machine_closure),
             true,
         );
         let checker = Checker {

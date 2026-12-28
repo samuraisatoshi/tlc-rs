@@ -75,7 +75,7 @@ def rs_cmd(binary, cfg, tla, extra=None):
 def case_1a(jar, tlc_rs):
     d = ROOT / "1a-booster-propellant"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs, "BoosterPropellantOk.cfg", "BoosterPropellantOk.tla", ["--tlcrs-ext"]), d
     )
@@ -109,7 +109,7 @@ def case_1a(jar, tlc_rs):
 def case_1b(jar, tlc_rs):
     d = ROOT / "1b-booster-abort-closure"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     b_rc, b_out, b_err, b_ms = run_cmd(
         rs_cmd(tlc_rs, "BoosterAbortUnclosed.cfg", "BoosterAbortClosure.tla", ["--tlcrs-check-machine-closure"]), d
     )
@@ -137,7 +137,7 @@ def case_1b(jar, tlc_rs):
 def case_1c(jar, tlc_rs):
     d = ROOT / "1c-stage-separation-lock"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "StageSeparationOk.cfg", "StageSeparationLock.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs, "StageSeparationOk.cfg", "StageSeparationLock.tla", ["--tlcrs-ext"]), d
     )
@@ -165,7 +165,7 @@ def case_1c(jar, tlc_rs):
 def case_2a(jar, tlc_rs):
     d = ROOT / "2a-droneship-telemetry-contract"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "DroneshipContractOk.cfg", "DroneshipContract.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs, "DroneshipContractOk.cfg", "DroneshipContract.tla", ["--tlcrs-ext"]), d
     )
@@ -193,7 +193,7 @@ def case_2a(jar, tlc_rs):
 def case_2b(jar, tlc_rs):
     d = ROOT / "2b-atomic-burn-sequence"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs, "AtomicBurnOk.cfg", "AtomicBurnSequence.tla", ["--tlcrs-ext"]), d
     )
@@ -221,7 +221,7 @@ def case_2b(jar, tlc_rs):
 def case_2c(jar, tlc_rs):
     d = ROOT / "2c-gpu-cluster-symmetry"
     j_rc, j_out, _, _ = run_cmd(tlc_cmd(jar, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0"]), d)
-    c_rc, c_out, _, _ = run_cmd(rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0"]), d)
+    c_rc, c_out, _, _ = run_cmd(rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["-fp", "0", "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     b_rc, b_out, b_err, b_ms = run_cmd(
         rs_cmd(tlc_rs, "GpuClusterBug.cfg", "GpuClusterLease.tla", ["--tlcrs-ext", "-fp", "0"]), d
     )
@@ -259,7 +259,7 @@ def case_2c(jar, tlc_rs):
 def case_2e(jar, tlc_rs):
     d = ROOT / "2e-payment-escrow-audit"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "PaymentEscrowWeak.cfg", "PaymentEscrowWeak.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "PaymentEscrowWeak.cfg", "PaymentEscrowWeak.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "PaymentEscrowWeak.cfg", "PaymentEscrowWeak.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     b_rc, b_out, b_err, b_ms = run_cmd(
         [str(tlc_rs), "--tlcrs-audit", "--tlcrs-llm=stdout", "-config", "PaymentEscrowWeak.cfg", "PaymentEscrowWeak.tla"], d
     )
@@ -295,7 +295,7 @@ def case_2e(jar, tlc_rs):
 def case_3a(jar, tlc_rs):
     d = ROOT / "3a-distributed-settlement-refinement"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs, "TwoPhaseSettlementOk.cfg", "TwoPhaseSettlementOk.tla", ["--tlcrs-ext"]), d
     )
@@ -323,7 +323,7 @@ def case_3a(jar, tlc_rs):
 def case_3b(jar, tlc_rs, tlc_rs_ext):
     d = ROOT / "3b-exact-orbital-fuel-split"
     j_rc, _, _, _ = run_cmd(tlc_cmd(jar, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla"), d)
-    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla"), d)
+    c_rc, _, _, _ = run_cmd(rs_cmd(tlc_rs, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla", ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]), d)
     o_rc, o_out, o_err, o_ms = run_cmd(
         rs_cmd(tlc_rs_ext, "ExactOrbitalFuelSplitOk.cfg", "ExactOrbitalFuelSplit.tla", ["--tlcrs-ext"]), d
     )
@@ -417,15 +417,15 @@ def main():
     parser = argparse.ArgumentParser(description="Verify real-world Beyond-TLC examples head-to-head.")
     parser.add_argument("--jar", default=".refs/tla2tools-1.8.0.jar")
     parser.add_argument("--tlc-rs", default="target/release/tlc-rs")
-    parser.add_argument("--tlc-rs-ext", default="ext/target/release/tlc-rs-ext")
-    parser.add_argument("--tlc-rs-ontology", default="ontology/target/release/tlc-rs-ontology")
+    parser.add_argument("--tlc-rs-ext", default=None)
+    parser.add_argument("--tlc-rs-ontology", default=None)
     parser.add_argument("--json")
     args = parser.parse_args()
 
     jar = pathlib.Path(args.jar).resolve()
     tlc_rs = pathlib.Path(args.tlc_rs).resolve()
-    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve()
-    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve()
+    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve() if args.tlc_rs_ext else tlc_rs
+    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve() if args.tlc_rs_ontology else tlc_rs
 
     rows = [
         case_1a(jar, tlc_rs),

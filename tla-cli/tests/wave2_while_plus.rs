@@ -58,7 +58,17 @@ fn arrow_rejected_without_ext_and_evaluates_with_ext() {
     let dir = temp_dir("basic");
     write_case(&dir, "WpBasic", tla, cfg);
 
-    let off = run_tlc_rs(&dir, "WpBasic.tla", "WpBasic.cfg", "1", &[]);
+    let off = run_tlc_rs(
+        &dir,
+        "WpBasic.tla",
+        "WpBasic.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    );
     assert_ne!(off.code, 0, "stdout:\n{}", off.stdout);
     assert!(
         off.stdout.contains("cannot handle the temporal formula")

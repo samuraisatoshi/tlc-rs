@@ -125,7 +125,7 @@ def run_case_1a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
@@ -174,7 +174,7 @@ def run_case_1b(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
@@ -219,7 +219,7 @@ def run_case_1c(jar, tlc_rs):
             d,
         )
         c_rc, c_out, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
@@ -281,7 +281,7 @@ def run_case_2a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
@@ -328,7 +328,7 @@ def run_case_2b(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
@@ -379,7 +379,7 @@ def run_case_2c(jar, tlc_rs):
             d,
         )
         c_rc, c_out, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
@@ -421,7 +421,7 @@ def run_case_2e(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
@@ -467,7 +467,7 @@ def run_case_3a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
@@ -516,7 +516,7 @@ def run_case_3b(jar, tlc_rs, tlc_rs_ext):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
@@ -528,7 +528,7 @@ def run_case_3b(jar, tlc_rs, tlc_rs_ext):
         return {
             "id": "3B",
             "capability": "Exact `Reals` rationals to `10^96`",
-            "flag": "`tlc-rs-ext --tlcrs-ext`",
+            "flag": "`--tlcrs-ext` (default ON)",
             "tlc18": f"exit `{j_rc}` (rejects `Reals` `/`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` states ({e_ms} ms)",
@@ -606,7 +606,7 @@ def run_case_3c(jar, tlc_rs_ontology):
         return {
             "id": "3C",
             "capability": "Ontology alignment and Lean 4 export",
-            "flag": "`tlc-rs-ontology --tlcrs-ontology`",
+            "flag": "`--tlcrs-ontology`",
             "tlc18": f"exit `{j_rc}` (no ontology or Lean export)",
             "classic": "n/a (opt-in flag only)",
             "ext": f"ok exit `{e_rc}`, gap exit `{g_rc}`, {lean_note} ({e_ms} ms)",
@@ -695,16 +695,16 @@ def main():
     parser = argparse.ArgumentParser(description="Run head-to-head Beyond-TLC challenge scorecard.")
     parser.add_argument("--jar", required=True)
     parser.add_argument("--tlc-rs", required=True)
-    parser.add_argument("--tlc-rs-ext", required=True)
-    parser.add_argument("--tlc-rs-ontology", required=True)
+    parser.add_argument("--tlc-rs-ext", default=None)
+    parser.add_argument("--tlc-rs-ontology", default=None)
     parser.add_argument("--md")
     parser.add_argument("--json")
     args = parser.parse_args()
 
     jar = pathlib.Path(args.jar).resolve()
     tlc_rs = pathlib.Path(args.tlc_rs).resolve()
-    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve()
-    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve()
+    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve() if args.tlc_rs_ext else tlc_rs
+    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve() if args.tlc_rs_ontology else tlc_rs
 
     rows = [
         run_case_1a(jar, tlc_rs),

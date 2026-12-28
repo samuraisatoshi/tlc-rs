@@ -38,8 +38,79 @@ impl ConjunctDeps {
 }
 
 impl ToolInner {
+    pub(super) fn static_node_may_reorder(
+        &self,
+        node: Nid,
+        kind: i32,
+        appl_opcode: i32,
+        has_let_plan: bool,
+    ) -> bool {
+        if appl_opcode == OPCODE_CL || appl_opcode == OPCODE_LAND {
+            return self.static_conj_may_reorder(node);
+        }
+        if kind == tla_sema::ast::LET_IN_KIND && has_let_plan {
+            return self.static_let_may_reorder(node);
+        }
+        false
+    }
+
+    pub(super) fn static_conj_may_reorder(&self, pred: Nid) -> bool {
+        let empty = Context::empty();
+        let mut flat = Vec::new();
+        let root_code = self.conj_opcode(pred, &empty, false);
+        if root_code == OPCODE_CL {
+            flat.extend_from_slice(&self.sema.op_appl(pred).operands);
+        } else {
+            self.flatten_land_conjuncts(pred, &empty, false, &mut flat);
+        }
+        if flat.len() <= 1 {
+            return false;
+        }
+        let mut sim_bound = HashSet::new();
+        for &node in &flat {
+            let Some(dep) = self.collect_conjunct_deps(node, &empty, false) else {
+                return true;
+            };
+            if !dep.uses.is_subset(&sim_bound) {
+                return true;
+            }
+            sim_bound.extend(dep.defs.iter().copied());
+        }
+        false
+    }
+
+    pub(super) fn static_let_may_reorder(&self, let_node: Nid) -> bool {
+        let Data::LetIn(let_in) = &self.sema.node(let_node).data else {
+            return true;
+        };
+        if self.static_conj_may_reorder(let_in.body) {
+            return true;
+        }
+        let empty = Context::empty();
+        for &def in &let_in.op_defs {
+            if self.sema.kind(def) != tla_sema::ast::USER_DEFINED_OP_KIND {
+                continue;
+            }
+            let body = self.sema.op_def(def).body;
+            if body == Nid::NULL {
+                continue;
+            }
+            let mut uses = HashSet::new();
+            let mut visited = HashSet::new();
+            if !self.collect_primed_uses(body, &empty, false, false, 0, &mut visited, &mut uses)
+                || !uses.is_empty()
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(super) fn reorder_conjuncts(&self, pred: Nid, c: &Context, s1: &State) -> Option<Vec<Nid>> {
         if !self.ext_mode() {
+            return None;
+        }
+        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
             return None;
         }
         let initial_bound = self.bound_state_vars(s1);
@@ -53,6 +124,9 @@ impl ToolInner {
         s1: &StateFun,
     ) -> Option<Vec<Nid>> {
         if !self.ext_mode() {
+            return None;
+        }
+        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
             return None;
         }
         let mut initial_bound = HashSet::new();

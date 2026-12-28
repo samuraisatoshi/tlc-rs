@@ -8,7 +8,7 @@
 4. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
 5. Do not write weak invariants that only repeat action guards.
 6. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
-7. Use exact `Reals` (`--tlcrs-ext` or `tlc-rs-ext`) for fractions or integers exceeding `32`-bit classic bounds.
+7. Exact `Reals` (`BigRational`, `3B`) are enabled by default in `tlc-rs`; pass `--tlcrs-ext=off` for classic TLC `1.8.0` bounds.
 
 ## `.cfg` Configuration Guide
 

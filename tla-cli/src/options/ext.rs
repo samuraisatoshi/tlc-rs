@@ -95,7 +95,7 @@ impl Requested {
     }
 
     pub fn audit_warn_enabled(&self) -> bool {
-        self.audit == Some(AuditMode::Warn) && !self.audit_strict_enabled()
+        matches!(self.audit, None | Some(AuditMode::Warn)) && !self.audit_strict_enabled()
     }
 
     pub fn audit_strict_enabled(&self) -> bool {
@@ -157,16 +157,16 @@ impl Requested {
                 "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined.".to_string(),
             );
         }
-        if self.ext == Some(true) {
-            hashed.push((OPTION_EXT.to_string(), "1".to_string()));
+        if self.ext == Some(false) {
+            hashed.push((OPTION_EXT.to_string(), "0".to_string()));
         }
-        if self.check_machine_closure == Some(true) {
-            hashed.push((OPTION_MACHINE_CLOSURE.to_string(), "1".to_string()));
+        if self.check_machine_closure == Some(false) {
+            hashed.push((OPTION_MACHINE_CLOSURE.to_string(), "0".to_string()));
         }
         match self.audit {
             Some(AuditMode::Preflight) => hashed.push((OPTION_AUDIT.to_string(), "1".to_string())),
-            Some(AuditMode::Warn) => hashed.push((OPTION_AUDIT.to_string(), "warn".to_string())),
-            Some(AuditMode::Off) | None => {}
+            Some(AuditMode::Off) => hashed.push((OPTION_AUDIT.to_string(), "0".to_string())),
+            Some(AuditMode::Warn) | None => {}
         }
         if self.audit_strict == Some(true) {
             hashed.push((OPTION_AUDIT_STRICT.to_string(), "1".to_string()));
@@ -179,8 +179,8 @@ impl Requested {
 
     pub fn resolve(&self) -> ExtOptions {
         ExtOptions {
-            ext: self.ext.unwrap_or(false),
-            check_machine_closure: self.check_machine_closure.unwrap_or(false),
+            ext: self.ext.unwrap_or(true),
+            check_machine_closure: self.check_machine_closure.unwrap_or(true),
             check_machine_closure_explicit: self.check_machine_closure == Some(true),
             audit_warn: self.audit_warn_enabled(),
             ontology_turtle: self

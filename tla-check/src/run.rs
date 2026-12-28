@@ -214,7 +214,22 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                     );
                 }
                 options.ext.check_machine_closure = false;
+                if options.warnings && !options.tool && !lock(&tool.spec).temporals.is_empty() {
+                    sink::eprintln(
+                        "Warning: skipping default machine-closure check (not supported with -recover, -simulate, or -dfid).",
+                    );
+                }
             }
+            if options.ext.check_machine_closure && !options.ext.check_machine_closure_explicit {
+                let has_constraints = {
+                    let spec = lock(&tool.spec);
+                    !spec.model_constraints.is_empty() || !spec.action_constraints.is_empty()
+                };
+                if has_constraints {
+                    options.ext.check_machine_closure = false;
+                }
+            }
+
             if options.engine.kind == crate::engine::EngineKind::Metal
                 && options.ext.check_machine_closure
                 && !options.ext.check_machine_closure_explicit

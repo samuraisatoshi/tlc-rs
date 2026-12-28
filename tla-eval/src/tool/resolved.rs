@@ -18,7 +18,9 @@ use crate::tool::ToolInner;
 use crate::values::MethodValue;
 
 pub(crate) use super::node_info::NodeInfo;
-use super::node_info::{NODE_FLAG_HAS_AT, NODE_FLAG_IS_OP_DEF, NODE_FLAG_TAIL_METHOD};
+use super::node_info::{
+    NODE_FLAG_CONJ_MAY_REORDER, NODE_FLAG_HAS_AT, NODE_FLAG_IS_OP_DEF, NODE_FLAG_TAIL_METHOD,
+};
 
 /// O que o `SpecData` guarda e a busca lê a cada estado, copiado uma vez. Sem isto a expansão de
 /// cada estado tomaria a trava do `spec` e clonaria as ações: com N threads, a trava serializaria
@@ -202,7 +204,7 @@ impl Resolved {
                 }
                 _ => None,
             };
-            let has_at = may_use_at(&tool.sema, node);
+            let has_at = super::node_info::may_use_at(&tool.sema, node);
             let strict_params = if kind == USER_DEFINED_OP_KIND {
                 super::strict_analysis::detect_strict_params(tool, node, &substituted_ops, &purity)
             } else {
@@ -288,17 +290,21 @@ impl Resolved {
                     compiled.is_some() || state_pred.is_some(),
                 ));
             }
-            let mut flags = 0u8;
-            if tool.sema.is_op_def(node) {
-                flags |= NODE_FLAG_IS_OP_DEF;
-            }
+            let mut flags = if tool.sema.is_op_def(node) {
+                NODE_FLAG_IS_OP_DEF
+            } else {
+                0
+            };
             if has_at {
                 flags |= NODE_FLAG_HAS_AT;
             }
             if matches!(tool.sema.node(node).data, Data::OpDef(_) | Data::OpDecl(_))
-                && matches!(tail.as_ref(), Some(Obj::Value(value)) if MethodValue::of(value).is_some())
+                && matches!(tail.as_ref(), Some(Obj::Value(v)) if MethodValue::of(v).is_some())
             {
                 flags |= NODE_FLAG_TAIL_METHOD;
+            }
+            if tool.static_node_may_reorder(node, kind, appl_opcode, let_plan.is_some()) {
+                flags |= NODE_FLAG_CONJ_MAY_REORDER;
             }
             info.push(NodeInfo {
                 kind,
@@ -500,39 +506,5 @@ impl ToolInner {
                 _ => None,
             },
         }
-    }
-}
-
-fn may_use_at(sema: &tla_sema::sema::Sema, node: Nid) -> bool {
-    if node.is_null() {
-        return false;
-    }
-    match sema.kind(node) {
-        AT_NODE_KIND => true,
-        LABEL_KIND => may_use_at(sema, sema.label_body(node)),
-        OP_APPL_KIND => {
-            let appl = sema.op_appl(node);
-            appl.operands.iter().any(|&arg| may_use_at(sema, arg))
-                || appl.ranges.iter().any(|&r| may_use_at(sema, r))
-        }
-        LET_IN_KIND => match &sema.node(node).data {
-            Data::LetIn(let_in) => {
-                may_use_at(sema, let_in.body)
-                    || let_in.op_defs.iter().any(|&def| {
-                        sema.kind(def) != USER_DEFINED_OP_KIND
-                            || may_use_at(sema, sema.op_def(def).body)
-                    })
-            }
-            _ => true,
-        },
-        SUBST_IN_KIND | AP_SUBST_IN_KIND => match &sema.node(node).data {
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                may_use_at(sema, subst.body)
-                    || subst.substs.iter().any(|sub| may_use_at(sema, sub.expr))
-            }
-            _ => true,
-        },
-        NUMERAL_KIND | DECIMAL_KIND | STRING_KIND => false,
-        _ => true,
     }
 }

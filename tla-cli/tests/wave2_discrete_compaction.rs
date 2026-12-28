@@ -90,7 +90,7 @@ TypeOk == (\\A n \\in Nodes : ep[n] \\in Epochs) /\\ active \\subseteq Epochs
     assert_eq!(fc, 0, "{fout}\n{ferr}");
     assert_eq!(counts(&iout), counts(&fout));
     assert!(
-        ferr.contains("flat-interp") && ferr.contains("interpreted-states=0"),
+        ferr.contains("flat-jit") && ferr.contains("interpreted-states=0"),
         "expected flat engine report:\n{ferr}"
     );
     assert!(
@@ -128,7 +128,7 @@ NoDirectAdmin == ~(prev = 80 /\\ cur = 65000)
     assert!(fout.contains("NoDirectAdmin"), "{fout}");
     assert!(fout.contains("65000"), "{fout}");
     assert!(
-        ferr.contains("flat-interp") && ferr.contains("interpreted-states=0"),
+        ferr.contains("flat-jit") && ferr.contains("interpreted-states=0"),
         "expected flat engine report:\n{ferr}"
     );
     let _ = fs::remove_dir_all(&dir);

@@ -70,6 +70,11 @@ fn output_of(spec: &str, modules: &[&str], options: &[&str], case: &str) -> (Str
     let output = Command::new(env!("CARGO_BIN_EXE_tlc-rs"))
         .current_dir(&dir)
         .args(["-seed", "1"])
+        .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ])
         .args(options)
         .arg("-config")
         .arg(dir.join(format!("{spec}.cfg")))

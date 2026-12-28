@@ -305,7 +305,12 @@ impl ToolInner {
         }
         let mut c1 = c.clone();
         if let Some(plan) = plan {
-            if plan.prefix_len > 0 && !self.ext_mode() {
+            let let_may_reorder = self.ext_mode()
+                && (c1.has_symbolic()
+                    || self
+                        .info(pred)
+                        .is_none_or(super::node_info::NodeInfo::conj_may_reorder));
+            if plan.prefix_len > 0 && !let_may_reorder {
                 if strict_mask != 0 {
                     self.bind_let_mask(
                         &let_in.op_defs,
@@ -424,7 +429,7 @@ impl ToolInner {
         };
         let mut c1 = c.clone();
         for sub in substs {
-            c1.push(sub.op, self.get_val(sub.expr, c, false));
+            c1.push(sub.op, self.get_subst_val(sub.op, sub.expr, c, false));
         }
         self.get_next_states_node(action, body, acts, &c1, s0, s1, nss)
     }

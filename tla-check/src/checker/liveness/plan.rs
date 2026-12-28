@@ -25,6 +25,7 @@ pub(crate) struct EvalPlan {
     pub(super) solutions: Vec<SolutionPlan>,
     pub(super) mc_plan: Option<Box<EvalPlan>>,
     pub(super) wp_plan: Option<Box<EvalPlan>>,
+    pub(super) implicit_mc_only: bool,
     pub(super) track_sym_es: bool,
     pub(super) track_te: bool,
 }
@@ -38,6 +39,7 @@ impl EvalPlan {
             solutions: Vec::with_capacity(solutions.len()),
             mc_plan: None,
             wp_plan: None,
+            implicit_mc_only: false,
             track_sym_es: false,
             track_te: false,
         };

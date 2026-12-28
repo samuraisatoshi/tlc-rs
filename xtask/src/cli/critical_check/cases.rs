@@ -330,7 +330,18 @@ fn run_m4_lock(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_1a_reordered(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_1a_reordered", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let classic = ctx.run_rs(&dir, spec.reorder_ok_cfg, spec.extra_tla, "1", None, &[])?;
+    let classic = ctx.run_rs(
+        &dir,
+        spec.reorder_ok_cfg,
+        spec.extra_tla,
+        "1",
+        None,
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    )?;
     let ext = ctx.run_rs(
         &dir,
         spec.reorder_ok_cfg,
@@ -398,7 +409,18 @@ fn run_3a_refinement(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
 fn run_3b_reals_q(ctx: &Ctx, spec: &'static DomainSpec) -> CaseOut {
     let id = format!("{}_3b_reals_q", spec.key);
     let dir = ctx.stage_domain(&id, spec.dir)?;
-    let classic = ctx.run_rs(&dir, spec.reals_ok_cfg, spec.reals_tla, "1", None, &[])?;
+    let classic = ctx.run_rs(
+        &dir,
+        spec.reals_ok_cfg,
+        spec.reals_tla,
+        "1",
+        None,
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    )?;
     if classic.code != 75 {
         return Ok(Err(format!("classic={} expected=75", classic.code)));
     }

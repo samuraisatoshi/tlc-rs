@@ -58,7 +58,17 @@ fn cdot_rejected_without_ext_and_runs_chained_with_ext() {
     let dir = temp_dir("chain");
     write_case(&dir, "CdotChain", tla, cfg);
 
-    let off = run_tlc_rs(&dir, "CdotChain.tla", "CdotChain.cfg", "1", &[]);
+    let off = run_tlc_rs(
+        &dir,
+        "CdotChain.tla",
+        "CdotChain.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    );
     assert_ne!(off.code, 0, "stdout:\n{}", off.stdout);
     assert!(
         off.stdout

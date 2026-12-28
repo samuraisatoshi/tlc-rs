@@ -126,15 +126,13 @@ rustup target add --toolchain "${TOOLCHAIN}" "${TARGETS[@]}"
 for TARGET in "${TARGETS[@]}"; do
   echo "[macos-local] Building ${TARGET} with Rust ${TOOLCHAIN}..."
   cargo "+${TOOLCHAIN}" build --release --locked -p tla-cli --target "${TARGET}"
-  cargo "+${TOOLCHAIN}" build --manifest-path jit/Cargo.toml --release --locked -p tlc-rs-jit --target "${TARGET}"
 done
 
 echo "[macos-local] Running native smoke check on ${NATIVE_TARGET}..."
-"target/${NATIVE_TARGET}/release/tlc-rs" --help-llm general >/dev/null
-JIT_BIN="jit/target/${NATIVE_TARGET}/release/tlc-rs-jit"
-"${JIT_BIN}" --help-llm general >/dev/null
+BIN="target/${NATIVE_TARGET}/release/tlc-rs"
+"${BIN}" --help-llm general >/dev/null
 
-SMOKE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tlcrs-jit-smoke.XXXXXX")"
+SMOKE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tlcrs-unified-smoke.XXXXXX")"
 cat > "${SMOKE_DIR}/Smoke.tla" <<'EOF'
 ---- MODULE Smoke ----
 EXTENDS Integers
@@ -145,26 +143,33 @@ Inv == x \in {0, 1}
 ====
 EOF
 printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Smoke.cfg"
-TLCRS_ENGINE=flat "${JIT_BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" \
+TLCRS_ENGINE=flat "${BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" \
   > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
 grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
 grep -F "tlc-rs engine: flat-jit" "${SMOKE_DIR}/err.txt"
+cat > "${SMOKE_DIR}/RealsSmoke.tla" <<'EOF'
+---- MODULE RealsSmoke ----
+EXTENDS Reals
+VARIABLE x
+Init == x = 1 / 3
+Next == (x < 1 /\ x' = x + 1 / 6) \/ UNCHANGED x
+Inv == x \in Real
+====
+EOF
+printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/RealsSmoke.cfg"
+"${BIN}" -config "${SMOKE_DIR}/RealsSmoke.cfg" "${SMOKE_DIR}/RealsSmoke.tla" > "${SMOKE_DIR}/reals_out.txt"
+grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/reals_out.txt"
 rm -rf -- "${SMOKE_DIR}"
 
 for TARGET in "${TARGETS[@]}"; do
-  for PKG_NAME in tlc-rs tlc-rs-jit; do
-    PKG="${PKG_NAME}-${TAG}-${TARGET}"
-    if [ "${PKG_NAME}" = "tlc-rs" ]; then
-      SRC="target/${TARGET}/release/tlc-rs"
-    else
-      SRC="jit/target/${TARGET}/release/tlc-rs-jit"
-    fi
-    rm -rf -- "${STAGE_DIR}/${PKG}"
-    mkdir -p "${STAGE_DIR}/${PKG}"
-    cp "${SRC}" "${STAGE_DIR}/${PKG}/"
-    cp LICENSE NOTICE README.md "${STAGE_DIR}/${PKG}/"
-    tar -C "${STAGE_DIR}" -czf "${DIST_DIR}/${PKG}.tar.gz" "${PKG}"
-  done
+  PKG="tlc-rs-${TAG}-${TARGET}"
+  SRC="target/${TARGET}/release/tlc-rs"
+  rm -rf -- "${STAGE_DIR}/${PKG}"
+  mkdir -p "${STAGE_DIR}/${PKG}"
+  cp "${SRC}" "${STAGE_DIR}/${PKG}/"
+  cp LICENSE NOTICE README.md "${STAGE_DIR}/${PKG}/"
+  tar -C "${STAGE_DIR}" -czf "${DIST_DIR}/${PKG}.tar.gz" "${PKG}"
+done
 done
 
 echo "[macos-local] Packaged macOS archives:"

@@ -75,7 +75,16 @@ Inv == balance >= 0 /\ net >= 0 /\ txCount <= 3
 
     let (c_code, _, _) = run(
         &dir,
-        &["-workers", "1", "-config", "LedgerOOO.cfg", "LedgerOOO.tla"],
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+            "-workers",
+            "1",
+            "-config",
+            "LedgerOOO.cfg",
+            "LedgerOOO.tla",
+        ],
     );
     assert_eq!(c_code, 75);
 

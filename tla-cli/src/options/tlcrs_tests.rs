@@ -303,28 +303,46 @@ fn the_environment_asks_for_the_priority_and_the_option_is_worth_more() {
 
 #[test]
 fn ext_flags_enter_job_hash_and_respect_env_override() {
-    let on = run("--tlcrs-ext Ok.tla");
-    assert!(on.ext.resolve().ext);
-    assert!(on
+    let default_on = run("Ok.tla");
+    assert!(default_on.ext.resolve().ext);
+    assert!(default_on.ext.resolve().check_machine_closure);
+    assert!(!default_on.ext.resolve().check_machine_closure_explicit);
+    assert!(default_on.ext.resolve().audit_warn);
+    assert!(!default_on.hashed.iter().any(|(k, _)| k == "--tlcrs-ext"));
+    assert!(!default_on
         .hashed
-        .contains(&("--tlcrs-ext".to_string(), "1".to_string())));
-    let off = run("Ok.tla");
+        .iter()
+        .any(|(k, _)| k == "--tlcrs-check-machine-closure"));
+    assert!(!default_on.hashed.iter().any(|(k, _)| k == "--tlcrs-audit"));
+
+    let off = run("--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off Ok.tla");
     assert!(!off.ext.resolve().ext);
-    assert!(!off.hashed.iter().any(|(k, _)| k == "--tlcrs-ext"));
-    let Parsed::Run(env_on) = with_environment("Ok.tla", &[("TLCRS_EXT", "1")]) else {
+    assert!(!off.ext.resolve().check_machine_closure);
+    assert!(!off.ext.resolve().audit_warn);
+    assert!(off
+        .hashed
+        .contains(&("--tlcrs-ext".to_string(), "0".to_string())));
+    assert!(off
+        .hashed
+        .contains(&("--tlcrs-check-machine-closure".to_string(), "0".to_string())));
+    assert!(off
+        .hashed
+        .contains(&("--tlcrs-audit".to_string(), "0".to_string())));
+
+    let Parsed::Run(env_off) = with_environment("Ok.tla", &[("TLCRS_EXT", "0")]) else {
         panic!("expected Run");
     };
-    assert!(env_on.ext.resolve().ext);
-    assert!(env_on
+    assert!(!env_off.ext.resolve().ext);
+    assert!(env_off
         .hashed
-        .contains(&("--tlcrs-ext".to_string(), "1".to_string())));
-    let Parsed::Run(override_off) =
-        with_environment("--tlcrs-ext=off Ok.tla", &[("TLCRS_EXT", "1")])
+        .contains(&("--tlcrs-ext".to_string(), "0".to_string())));
+
+    let Parsed::Run(override_on) = with_environment("--tlcrs-ext=on Ok.tla", &[("TLCRS_EXT", "0")])
     else {
         panic!("expected Run");
     };
-    assert!(!override_off.ext.resolve().ext);
-    assert!(!override_off.hashed.iter().any(|(k, _)| k == "--tlcrs-ext"));
+    assert!(override_on.ext.resolve().ext);
+    assert!(!override_on.hashed.iter().any(|(k, _)| k == "--tlcrs-ext"));
 }
 
 #[test]
@@ -348,9 +366,7 @@ fn ontology_flags_env_outputs_and_mutual_exclusion() {
     assert!(warn.ext.audit_warn_enabled());
     assert!(!warn.ext.audit_enabled());
     assert!(warn.ext.has_ontology_outputs());
-    assert!(warn
-        .hashed
-        .contains(&("--tlcrs-audit".to_string(), "warn".to_string())));
+    assert!(!warn.hashed.iter().any(|(k, _)| k == "--tlcrs-audit"));
 
     let strict_ont = run("--tlcrs-audit-strict --tlcrs-ontology-lean Impl.lean Ok.tla");
     assert!(strict_ont.ext.audit_strict_enabled());

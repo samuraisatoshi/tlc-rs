@@ -133,6 +133,9 @@ PropOk == \EE h : (h = 0) /\ [](h \in {0, 1} /\ (x = 1 => h = 1)) /\ [][h' = 0 \
 
     let classic = Command::new(bin())
         .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "-config",
             ok_cfg.to_str().unwrap(),
             ok_spec.to_str().unwrap(),

@@ -132,4 +132,56 @@ impl super::Liveness {
                 .is_none_or(MachineClosureTrack::is_empty),
         }
     }
+
+    pub(super) fn disable_implicit_mc(&mut self, msg: &str) {
+        Self::warn_skip_implicit_mc(self.warn_mc, msg);
+        self.machine_closure = None;
+        self.report_machine_closure = false;
+        self.plan.mc_plan = None;
+        self.plan.implicit_mc_only = false;
+    }
+
+    pub(super) fn warn_skip_implicit_mc(warn_mc: bool, msg: &str) {
+        if warn_mc {
+            tla_msg::sink::eprintln(&format!(
+                "Warning: skipping default machine-closure check (failed to evaluate temporal assumption: {msg})."
+            ));
+        }
+    }
+
+    pub(crate) fn add_init_state(
+        &mut self,
+        tool: &ToolInner,
+        state: &State,
+        fingerprint: u64,
+    ) -> VResult<()> {
+        if let Some(sym) = self.sym_es.as_mut() {
+            if let State::Mut(cur) = state {
+                sym.add_init_state(tool, cur, fingerprint)?;
+            }
+            return Ok(());
+        }
+        if self.has_properties {
+            let bits = self.plan.eval_init_bits(tool, state)?;
+            self.graph.add_init(fingerprint, &bits);
+        }
+        let mut mc_err = None;
+        if let Some(mc) = self.machine_closure.as_mut() {
+            match mc.add_init_state(tool, state, fingerprint) {
+                Ok(()) => {}
+                Err(err) if self.implicit_mc_only => mc_err = Some(err.message.clone()),
+                Err(err) => return Err(err),
+            }
+        }
+        if let Some(msg) = mc_err {
+            self.disable_implicit_mc(&msg);
+        }
+        if let Some(wp) = self.while_plus.as_mut() {
+            wp.add_init_state(tool, state, fingerprint)?;
+        }
+        if let Some(te) = self.temporal_exists.as_mut() {
+            te.add_init_state(state, fingerprint);
+        }
+        Ok(())
+    }
 }

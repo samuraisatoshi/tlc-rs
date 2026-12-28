@@ -152,7 +152,7 @@ fn detect_java(explicit: Option<&str>) -> String {
     "java".to_string()
 }
 
-fn resolve_ext_bin(explicit: Option<&str>) -> Result<Option<PathBuf>> {
+fn resolve_ext_bin(explicit: Option<&str>, default_bin: &Path) -> Result<Option<PathBuf>> {
     if let Some(raw) = explicit {
         let path = PathBuf::from(raw);
         if !path.is_file() {
@@ -162,13 +162,7 @@ fn resolve_ext_bin(explicit: Option<&str>) -> Result<Option<PathBuf>> {
             .map(Some)
             .map_err(|e| XtaskError::io("canonicalize ext-binary", e));
     }
-    let default = PathBuf::from("ext/target/release/tlc-rs-ext");
-    if default.is_file() {
-        return fs::canonicalize(&default)
-            .map(Some)
-            .map_err(|e| XtaskError::io("canonicalize ext-binary", e));
-    }
-    Ok(None)
+    Ok(Some(default_bin.to_path_buf()))
 }
 
 pub(super) fn parse_totals(stdout: &str) -> Option<(u64, u64)> {
@@ -207,7 +201,7 @@ pub(super) fn critical_check(opts: &Options) -> Result<()> {
     } else {
         fs::canonicalize(&jar).map_err(|e| XtaskError::io("canonicalize jar", e))?
     };
-    let ext_bin = resolve_ext_bin(opts.get("ext-binary"))?;
+    let ext_bin = resolve_ext_bin(opts.get("ext-binary"), &bin)?;
     let cwd = std::env::current_dir().map_err(|e| XtaskError::io("current_dir", e))?;
     let work = if work.is_absolute() {
         work

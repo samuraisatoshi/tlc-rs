@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[test]
-fn tlc_rs_ext_reports_big_rational_backend_tag_in_trace_json() {
+fn tlc_rs_reports_big_rational_backend_tag_in_trace_json() {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("tlcrs-ext-seal-{}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -22,7 +22,7 @@ fn tlc_rs_ext_reports_big_rational_backend_tag_in_trace_json() {
     )
     .expect("write cfg");
 
-    let bin = PathBuf::from(env!("CARGO_BIN_EXE_tlc-rs-ext"));
+    let bin = PathBuf::from(env!("CARGO_BIN_EXE_tlc-rs"));
     let out = Command::new(bin)
         .current_dir(&dir)
         .args([
@@ -35,7 +35,7 @@ fn tlc_rs_ext_reports_big_rational_backend_tag_in_trace_json() {
             "ExactQ.tla",
         ])
         .output()
-        .expect("run tlc-rs-ext");
+        .expect("run tlc-rs");
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(

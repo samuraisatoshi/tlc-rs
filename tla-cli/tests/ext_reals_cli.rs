@@ -33,7 +33,7 @@ impl Drop for TempDir {
 }
 
 fn bin() -> &'static str {
-    env!("CARGO_BIN_EXE_tlc-rs-ext")
+    env!("CARGO_BIN_EXE_tlc-rs")
 }
 
 #[test]

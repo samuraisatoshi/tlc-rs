@@ -1,7 +1,25 @@
 [workspace]
 resolver = "2"
-exclude = ["jit"]
-members = ["tla-intern", "tla-msg", "tla-value", "tla-layout", "tla-flat", "tla-syntax", "tla-sema", "tla-eval", "tla-check", "tla-seal", "tla-pcal", "tla-cli", "xtask"]
+members = [
+    "tla-intern",
+    "tla-msg",
+    "tla-value",
+    "tla-layout",
+    "tla-flat",
+    "tla-syntax",
+    "tla-sema",
+    "tla-eval",
+    "tla-check",
+    "tla-seal",
+    "tla-pcal",
+    "tla-cli",
+    "xtask",
+    "jit/tla-jit",
+    "jit/tla-metal",
+    "jit/jit-check",
+    "ext/tla-ext",
+    "ontology/tla-ontology",
+]
 
 [profile.release]
 lto = "fat"

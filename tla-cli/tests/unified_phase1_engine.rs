@@ -75,7 +75,7 @@ fn b1_ext_integers_runs_flat_reference() {
     );
     assert_eq!(r.code, 0, "stdout:\n{}\nstderr:\n{}", r.stdout, r.stderr);
     assert!(
-        r.stderr.contains("tlc-rs engine: flat-interp"),
+        r.stderr.contains("tlc-rs engine: flat-jit"),
         "stderr:\n{}",
         r.stderr
     );

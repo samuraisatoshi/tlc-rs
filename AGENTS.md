@@ -26,12 +26,12 @@
 
 1. Do not modify files or branches outside the active workspace repository.
 2. Preserve `100%` classic CLI behavior (`tlc-rs [options] <Spec>`) when opt-in flags are absent.
-3. Keep the core workspace (`Cargo.lock`) and `tlc-rs` artifact at zero external crates (`0` dependencies).
-4. Allow mature external crates only in isolated workspaces (`jit/`, `ontology/`, `ext/`).
-5. Pin every external crate to an exact version (`=X.Y.Z`) in isolated manifests and `deny.toml`.
+3. Keep all domain crates (`tla-intern`..`tla-pcal`) and `xtask` at zero external crates (`0` dependencies).
+4. Allow mature external crates only in adapter crates (`jit/`, `ontology/`, `ext/`).
+5. Pin every external crate to an exact version (`=X.Y.Z`) in adapter manifests and root `deny.toml`.
 6. Prefer pure-Rust crates with permissive licenses (`MIT`/`Apache-2.0`) and zero `build.rs` C toolchains.
 7. Require owner approval in a Pull Request for each new crate or version change in `deny.toml`.
-8. Do not make any core crate depend on an isolated workspace crate.
+8. Do not make any domain crate or `xtask` depend on an adapter crate (`jit/`, `ext/`, `ontology/`).
 9. Do not commit AI attribution trailers, local user paths (`/Users/...`, `/home/...`), or BiDi Unicode characters.
 10. Do not add `unsafe` blocks outside allowlisted files or remove `#![forbid(unsafe_code)]` from pure-safe crates.
 
@@ -82,5 +82,5 @@
 10. Audit and update stale test scripts and fixtures across every modified subsystem before opening a Pull Request.
 11. Inspect call sites and impact maps (`DomainMap` and `Ontology` when available) before editing shared invariants.
 12. Run `scripts/pre-rc-gate.sh`, `scripts/beyond-tlc-scorecard.py`, and `gh issue list --state open` before proposing a Release Candidate.
-13. Verify all four release binaries (`tlc-rs`, `tlc-rs-jit`, `tlc-rs-ext`, `tlc-rs-ontology`) before cutting `rc/vX.Y.Z`.
+13. Verify the unified `tlc-rs` release binary (`flat-jit`, `BigRational`, ontology, default closure, audit) before cutting `rc/vX.Y.Z`.
 14. Do not propose a Release Candidate while any `P0` issue, parity regression, or Spock failure remains open.

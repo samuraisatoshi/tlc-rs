@@ -223,18 +223,7 @@ fn run_check(
     if translate_pcal {
         cmd_args.push("--tlcrs-translate".to_string());
     }
-    if args.get("action_params").and_then(JVal::as_bool) == Some(true) {
-        cmd_args.push("--tlcrs-action-params".to_string());
-    }
-    if args.get("ext").and_then(JVal::as_bool) == Some(true) {
-        cmd_args.push("--tlcrs-ext".to_string());
-    }
-    if args.get("check_machine_closure").and_then(JVal::as_bool) == Some(true) {
-        cmd_args.push("--tlcrs-check-machine-closure".to_string());
-    }
-    if args.get("audit_strict").and_then(JVal::as_bool) == Some(true) {
-        cmd_args.push("--tlcrs-audit-strict".to_string());
-    }
+    push_check_flags(&mut cmd_args, args);
     let tmp_prog = if stream.is_some_and(StreamCtx::has_progress_token) {
         Some(make_tmp_guard("prog")?)
     } else {
@@ -439,15 +428,9 @@ fn spawn_async_check(
     if translate_pcal {
         cmd.arg("--tlcrs-translate");
     }
-    if args.get("action_params").and_then(JVal::as_bool) == Some(true) {
-        cmd.arg("--tlcrs-action-params");
-    }
-    if args.get("ext").and_then(JVal::as_bool) == Some(true) {
-        cmd.arg("--tlcrs-ext");
-    }
-    if args.get("check_machine_closure").and_then(JVal::as_bool) == Some(true) {
-        cmd.arg("--tlcrs-check-machine-closure");
-    }
+    let mut extra = Vec::new();
+    push_check_flags(&mut extra, args);
+    cmd.args(extra);
     if coverage && rec_abs.is_none() {
         cmd.args(["-coverage", "1"]);
     }
@@ -537,4 +520,21 @@ fn run_control(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolEr
         json_escape(stderr.trim_end())
     );
     Ok((body, code != 0))
+}
+
+fn push_check_flags(out: &mut Vec<String>, args: &JVal) {
+    if args.get("action_params").and_then(JVal::as_bool) == Some(true) {
+        out.push("--tlcrs-action-params".to_string());
+    }
+    for (k, f) in [
+        ("ext", "--tlcrs-ext"),
+        ("check_machine_closure", "--tlcrs-check-machine-closure"),
+    ] {
+        if let Some(v) = args.get(k).and_then(JVal::as_bool) {
+            out.push(format!("{f}={}", if v { "on" } else { "off" }));
+        }
+    }
+    if args.get("audit_strict").and_then(JVal::as_bool) == Some(true) {
+        out.push("--tlcrs-audit-strict".to_string());
+    }
 }

@@ -130,6 +130,8 @@ pub struct SpecData {
     pub variables: Vec<Nid>,
     pub init_preds: Vec<Action>,
     pub next_pred: Option<Action>,
+    pub next_subscript: Option<Nid>,
+    pub next_subscript_vars: Vec<Nid>,
     pub temporals: Vec<(Action, String)>,
     pub implied_temporals: Vec<(Action, String)>,
     /// Os módulos que trazem um algoritmo PlusCal, cuja tradução o front-end não confere.

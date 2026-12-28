@@ -418,6 +418,40 @@ impl SymEmersonSistlaTrack {
         }
         Ok(None)
     }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.init_states.is_empty()
+    }
+
+    pub(crate) fn check_machine_closure(
+        &self,
+        tool: &ToolInner,
+        solutions: &[OrderOfSolution],
+        plan: &EvalPlan,
+    ) -> VResult<(
+        crate::liveness::machine_closure::MachineClosureResult,
+        Option<Vec<Arc<StateMut>>>,
+    )> {
+        if self.init_states.is_empty() {
+            return Ok((
+                crate::liveness::machine_closure::MachineClosureResult::Closed,
+                None,
+            ));
+        }
+        let empty_plan = EvalPlan::new(&[]);
+        let lifted = self.lift_graphs(tool, &[], &empty_plan, Some((solutions, plan)), None)?;
+        let mc_graph = lifted.mc_graph.as_ref().expect("mc_graph");
+        let res = crate::liveness::machine_closure::check_machine_closure(solutions, mc_graph);
+        let concrete = match &res {
+            crate::liveness::machine_closure::MachineClosureResult::Violated(v) => v
+                .witness_path
+                .iter()
+                .map(|fp| lifted.concrete_by_fp.get(fp).map(Arc::clone))
+                .collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        Ok((res, concrete))
+    }
 }
 
 fn record_into(

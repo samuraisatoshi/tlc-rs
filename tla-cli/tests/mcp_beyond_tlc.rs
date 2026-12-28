@@ -251,6 +251,9 @@ fn llm_5w2h_and_coach_emit_opt_in_hints_while_preserving_replay_command() {
     let cdot_out = Command::new(bin())
         .current_dir(&dir)
         .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "--tlcrs-llm",
             &format!("--tlcrs-trace-json={}", cdot_trace.display()),
             "-workers",
@@ -278,6 +281,9 @@ fn llm_5w2h_and_coach_emit_opt_in_hints_while_preserving_replay_command() {
     let coach_out = Command::new(bin())
         .current_dir(&dir)
         .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "--tlcrs-explain=human",
             "-workers",
             "1",
@@ -298,6 +304,9 @@ fn llm_5w2h_and_coach_emit_opt_in_hints_while_preserving_replay_command() {
     let act_out = Command::new(bin())
         .current_dir(&dir)
         .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "--tlcrs-llm",
             "-workers",
             "1",
@@ -318,6 +327,9 @@ fn llm_5w2h_and_coach_emit_opt_in_hints_while_preserving_replay_command() {
     let sym_out = Command::new(bin())
         .current_dir(&dir)
         .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "--tlcrs-llm",
             "-workers",
             "1",
@@ -355,13 +367,25 @@ fn llm_5w2h_and_coach_emit_opt_in_hints_while_preserving_replay_command() {
     );
 
     for (spec_path, expected) in [
-        (&wp, "Opt-in fix: if using -+-> or \\EE, re-run with --tlcrs-ext (2A/3A)."),
-        (&reorder, "Opt-in fix: reorder primed conjuncts or re-run with --tlcrs-ext (1A)."),
-        (&big_reals, "Opt-in fix: re-run with --tlcrs-ext (3B) or tlc-rs-ext --tlcrs-ext for exact Reals rationals."),
+        (
+            &wp,
+            "Opt-in fix: if using -+-> or \\EE, re-run with --tlcrs-ext (2A/3A).",
+        ),
+        (
+            &reorder,
+            "Opt-in fix: reorder primed conjuncts or re-run with --tlcrs-ext (1A).",
+        ),
+        (
+            &big_reals,
+            "Opt-in fix: re-run with --tlcrs-ext (3B) for exact Reals rationals.",
+        ),
     ] {
         let out = Command::new(bin())
             .current_dir(&dir)
             .args([
+                "--tlcrs-ext=off",
+                "--tlcrs-check-machine-closure=off",
+                "--tlcrs-audit=off",
                 "--tlcrs-llm",
                 "-workers",
                 "1",

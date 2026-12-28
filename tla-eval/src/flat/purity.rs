@@ -201,9 +201,7 @@ fn std_method_of(tool: &ToolInner, op: Nid) -> Option<(String, String)> {
         return None;
     };
     let method = MethodValue::of(&value)?;
-    let rest = &method.signature[method.signature.find("tlc2.module.")? + 12..];
-    let (module, tail) = rest.split_once('.')?;
-    let name = tail.split('(').next()?;
+    let (module, name) = MethodValue::std_module_method(method.signature)?;
     Some((module.to_string(), name.to_string()))
 }
 

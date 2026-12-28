@@ -33,7 +33,7 @@ impl Drop for TempDir {
 }
 
 fn bin() -> &'static str {
-    env!("CARGO_BIN_EXE_tlc-rs-ontology")
+    env!("CARGO_BIN_EXE_tlc-rs")
 }
 
 fn find_lean() -> Option<PathBuf> {

@@ -27,7 +27,17 @@ impl Folder {
         let config = self.dir.join(format!("{SPEC}.cfg"));
         let output = Command::new(env!("CARGO_BIN_EXE_tlc-rs"))
             .current_dir(&self.dir)
-            .args(["-seed", "1", "-workers", "1", "-fp", &fp.to_string()])
+            .args([
+                "--tlcrs-ext=off",
+                "--tlcrs-check-machine-closure=off",
+                "--tlcrs-audit=off",
+                "-seed",
+                "1",
+                "-workers",
+                "1",
+                "-fp",
+                &fp.to_string(),
+            ])
             .arg("-config")
             .arg(&config)
             .arg(format!("{SPEC}.tla"))

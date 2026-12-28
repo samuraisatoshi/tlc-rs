@@ -67,7 +67,7 @@ pub(super) fn cli_check(options: &Options) -> Result<()> {
         options.number("timeout-secs")?,
         DEFAULT_TIMEOUT_SECS,
     )?);
-    let runner = ProgramRunner::for_binary(&binary, timeout)?;
+    let runner = ProgramRunner::for_classic_binary(&binary, timeout)?;
     let work = options.path_or("work", &format!("{DEFAULT_OUT}/cli-check"));
     if work.exists() {
         return Err(usage(format!(

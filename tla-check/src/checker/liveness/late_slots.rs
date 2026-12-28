@@ -141,6 +141,7 @@ mod tests {
             wp_step: None,
             sym_step: None,
             te_step: None,
+            mc_error: None,
         }
     }
 

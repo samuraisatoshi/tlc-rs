@@ -117,6 +117,20 @@ impl<'a> Prechecker<'a> {
                         ));
                         return;
                     }
+                    if let Obj::Value(val) =
+                        self.tool.lookup(appl.operator, &Context::empty(), false)
+                    {
+                        let is_reals_method = crate::values::MethodValue::of(&val)
+                            .and_then(|m| {
+                                crate::values::MethodValue::std_module_method(m.signature)
+                            })
+                            .is_some_and(|(module, _)| module == "Reals");
+                        if is_reals_method || crate::modules::is_real_ext(&val) {
+                            self.refusals
+                                .push(format!("{owner}: Reals is not compiled yet"));
+                            return;
+                        }
+                    }
                     for &arg in &appl.operands {
                         self.walk(owner, arg, &key_params, depth + 1);
                     }

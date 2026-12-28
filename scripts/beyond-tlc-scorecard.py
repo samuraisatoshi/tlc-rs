@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -70,11 +71,16 @@ RefinesTCommit ==
 """
 
 
+def clean_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("TLCRS_")}
+
+
 def run_cmd(cmd, cwd, timeout=60):
     start = time.monotonic()
     proc = subprocess.run(
         cmd,
         cwd=cwd,
+        env=clean_env(),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -125,11 +131,11 @@ def run_case_1a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "Reorder.cfg", "Reorder.tla"],
             d,
         )
         states = distinct_states(e_out)
@@ -143,7 +149,7 @@ def run_case_1a(jar, tlc_rs):
         return {
             "id": "1A",
             "capability": "Def-use conjunct reordering",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects unassigned `x'`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` distinct states ({e_ms} ms)",
@@ -174,18 +180,18 @@ def run_case_1b(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-check-machine-closure", "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "NonMc.cfg", "NonMc.tla"],
             d,
         )
         ok = j_rc == 0 and c_rc == 0 and e_rc == 13
         return {
             "id": "1B",
             "capability": "Fairness machine-closure linter",
-            "flag": "`--tlcrs-check-machine-closure`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (no closure check)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}` (caught unclosed spec, {e_ms} ms)",
@@ -219,11 +225,11 @@ def run_case_1c(jar, tlc_rs):
             d,
         )
         c_rc, c_out, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "EvenActOk.cfg", "EvenActOk.tla"],
             d,
         )
         ok = (
@@ -237,7 +243,7 @@ def run_case_1c(jar, tlc_rs):
         return {
             "id": "1C",
             "capability": "Temporal action equations (`<><<A>>_v`)",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects form)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}` (`VALID`, {e_ms} ms)",
@@ -281,22 +287,22 @@ def run_case_2a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WpOk.cfg", "WpOk.tla"],
             d,
         )
         b_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "WpBad.cfg", "WpBad.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WpBad.cfg", "WpBad.tla"],
             d,
         )
         ok = j_rc != 0 and c_rc != 0 and e_rc == 0 and b_rc == 13
         return {
             "id": "2A",
             "capability": "While-plus (`-+->`)",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects `-+->`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"ok exit `{e_rc}`, bad exit `{b_rc}` ({e_ms} ms)",
@@ -328,11 +334,11 @@ def run_case_2b(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "CdotStep.cfg", "CdotStep.tla"],
             d,
         )
         states = distinct_states(e_out)
@@ -340,7 +346,7 @@ def run_case_2b(jar, tlc_rs):
         return {
             "id": "2B",
             "capability": "Action composition (`\\cdot`)",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects `\\cdot`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` distinct states ({e_ms} ms)",
@@ -379,18 +385,18 @@ def run_case_2c(jar, tlc_rs):
             d,
         )
         c_rc, c_out, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-fp", "0", "-config", "SymL3.cfg", "SymL3.tla"],
             d,
         )
         ok = warn in j_out and warn in c_out and warn not in e_out and e_rc == 13
         return {
             "id": "2C",
             "capability": "Sound `SYMMETRY` liveness (Emerson-Sistla)",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (warns unsound `2279`)",
             "classic": f"exit `{c_rc}` (warns `2279`)",
             "ext": f"exit `{e_rc}` (`0` warning `2279`, {e_ms} ms)",
@@ -421,11 +427,15 @@ def run_case_2e(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
             [str(tlc_rs), "--tlcrs-audit", "--tlcrs-llm=stdout", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
+            d,
+        )
+        w_rc, w_out, w_err, _ = run_cmd(
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "WeakSpec.cfg", "WeakSpec.tla"],
             d,
         )
         ok = (
@@ -435,17 +445,20 @@ def run_case_2e(jar, tlc_rs):
             and "QUALITY_WEAK" in e_out
             and "TRIVIAL_INVARIANT" in e_out
             and "DISCONNECTED_STATE" in e_out
+            and w_rc == 0
+            and "Warning: static audit" in w_err
+            and "Warning: static audit" not in w_out
         )
         return {
             "id": "2E",
             "capability": "Static pre-proof spec auditor",
-            "flag": "`--tlcrs-audit`",
+            "flag": "`default warn` / `--tlcrs-audit`",
             "tlc18": f"exit `{j_rc}` (no quality audit)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
-            "ext": f"exit `{e_rc}` (`QUALITY_WEAK`, {e_ms} ms)",
+            "ext": f"exit `{e_rc}` (`QUALITY_WEAK`, def_warn `{w_rc}`, {e_ms} ms)",
             "scope": "Syntactic heuristics (`proof=no`), not semantic proof",
             "ok": ok,
-            "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} out={e_out.strip()[:220]}",
+            "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} def_warn={w_rc}({'Warning: static audit' in w_err}) out={e_out.strip()[:220]}",
         }
 
 
@@ -467,15 +480,15 @@ def run_case_3a(jar, tlc_rs):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
             d,
         )
         e_rc, e_out, _, e_ms = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "TwoPhaseOk.cfg", "TwoPhaseOk.tla"],
             d,
         )
         b_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "TwoPhaseBad.cfg", "TwoPhaseBad.tla"],
+            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "TwoPhaseBad.cfg", "TwoPhaseBad.tla"],
             d,
         )
         states = distinct_states(e_out)
@@ -483,7 +496,7 @@ def run_case_3a(jar, tlc_rs):
         return {
             "id": "3A",
             "capability": "Temporal `\\EE` refinement witnesses (`TwoPhase`)",
-            "flag": "`--tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects `\\EE`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"ok exit `{e_rc}` (`{states}` states), bad exit `{b_rc}` ({e_ms} ms)",
@@ -516,11 +529,11 @@ def run_case_3b(jar, tlc_rs, tlc_rs_ext):
             d,
         )
         c_rc, _, _, _ = run_cmd(
-            [str(tlc_rs), "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
+            [str(tlc_rs), "--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off", "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
             d,
         )
         e_rc, e_out, e_err, e_ms = run_cmd(
-            [str(tlc_rs_ext), "--tlcrs-ext", "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
+            [str(tlc_rs_ext), "-workers", "1", "-cleanup", "-config", "BigReals.cfg", "BigReals.tla"],
             d,
         )
         states = distinct_states(e_out)
@@ -528,7 +541,7 @@ def run_case_3b(jar, tlc_rs, tlc_rs_ext):
         return {
             "id": "3B",
             "capability": "Exact `Reals` rationals to `10^96`",
-            "flag": "`tlc-rs-ext --tlcrs-ext`",
+            "flag": "`default ON`",
             "tlc18": f"exit `{j_rc}` (rejects `Reals` `/`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` states ({e_ms} ms)",
@@ -606,7 +619,7 @@ def run_case_3c(jar, tlc_rs_ontology):
         return {
             "id": "3C",
             "capability": "Ontology alignment and Lean 4 export",
-            "flag": "`tlc-rs-ontology --tlcrs-ontology`",
+            "flag": "`--tlcrs-ontology`",
             "tlc18": f"exit `{j_rc}` (no ontology or Lean export)",
             "classic": "n/a (opt-in flag only)",
             "ext": f"ok exit `{e_rc}`, gap exit `{g_rc}`, {lean_note} ({e_ms} ms)",
@@ -623,19 +636,20 @@ def render_markdown(rows):
         "---",
         "title: Beyond-TLC Challenge Head-to-Head Scorecard",
         "project: tlc-rs",
-        "version: v0.8.0",
-        "updated: 2026-12-26",
+        "version: v0.9.0",
+        "updated: 2026-12-28",
         "---",
         "",
-        "# Beyond-TLC Challenge Head-to-Head Scorecard (`v0.8.0`)",
+        "# Beyond-TLC Challenge Head-to-Head Scorecard (`v0.9.0`)",
         "",
         f"Score: **`{passed} / {total}`** tracks verified head-to-head against frozen **Java TLC `1.8.0`** (`oracle-tlc18-8650790`).",
-        "Default runs without opt-in flags preserve classic `TLC 1.8.0` behavior.",
+        "Default unified `tlc-rs` runs enable Beyond-TLC features with zero flags.",
+        "Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` for classic `TLC 1.8.0` parity.",
         "This report contains zero local user paths and zero JVM dependencies for `tlc-rs`.",
         "",
         "## 1. Head-to-Head Results",
         "",
-        "| ID | Capability | Assurance Tier | Opt-In Flag | TLC `1.8.0` | `tlc-rs` Classic | `tlc-rs` Opt-In | Status |",
+        "| ID | Capability | Assurance Tier | Mode / Flag | TLC `1.8.0` | `tlc-rs` Classic | `tlc-rs` Unified | Status |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |",
     ]
     tiers = {
@@ -681,8 +695,6 @@ def render_markdown(rows):
             "python3 scripts/beyond-tlc-scorecard.py \\",
             "  --jar .refs/tla2tools-1.8.0.jar \\",
             "  --tlc-rs target/release/tlc-rs \\",
-            "  --tlc-rs-ext ext/target/release/tlc-rs-ext \\",
-            "  --tlc-rs-ontology ontology/target/release/tlc-rs-ontology \\",
             "  --md obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md",
             "```",
             "",
@@ -695,16 +707,16 @@ def main():
     parser = argparse.ArgumentParser(description="Run head-to-head Beyond-TLC challenge scorecard.")
     parser.add_argument("--jar", required=True)
     parser.add_argument("--tlc-rs", required=True)
-    parser.add_argument("--tlc-rs-ext", required=True)
-    parser.add_argument("--tlc-rs-ontology", required=True)
+    parser.add_argument("--tlc-rs-ext", default=None)
+    parser.add_argument("--tlc-rs-ontology", default=None)
     parser.add_argument("--md")
     parser.add_argument("--json")
     args = parser.parse_args()
 
     jar = pathlib.Path(args.jar).resolve()
     tlc_rs = pathlib.Path(args.tlc_rs).resolve()
-    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve()
-    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve()
+    tlc_rs_ext = pathlib.Path(args.tlc_rs_ext).resolve() if args.tlc_rs_ext else tlc_rs
+    tlc_rs_ontology = pathlib.Path(args.tlc_rs_ontology).resolve() if args.tlc_rs_ontology else tlc_rs
 
     rows = [
         run_case_1a(jar, tlc_rs),

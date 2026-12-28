@@ -35,6 +35,7 @@ pub struct LazyValue {
     pub con: Context,
     tool: Tool,
     uncachable: bool,
+    may_have_prime: bool,
     first: OnceLock<LazyCache>,
     overwritten: AtomicBool,
     latest: OnceLock<Box<Mutex<LazyCache>>>,
@@ -42,15 +43,49 @@ pub struct LazyValue {
 
 impl LazyValue {
     pub fn new(tool: &Tool, expr: Nid, con: Context, cachable: bool) -> Value {
+        let may_have_prime = con.has_symbolic()
+            || (!expr.is_null() && tool.sema.node(expr).lvl.level >= tla_sema::ast::ACTION_LEVEL);
         Value::ext(LazyValue {
             expr,
             con,
             tool: tool.clone(),
             uncachable: !cachable,
+            may_have_prime,
             first: OnceLock::new(),
             overwritten: AtomicBool::new(false),
             latest: OnceLock::new(),
         })
+    }
+
+    pub fn new_subst(tool: &Tool, sub_op: Nid, expr: Nid, con: Context, cachable: bool) -> Value {
+        let is_plain_var = !expr.is_null()
+            && (tool.info(expr).is_some_and(|i| i.appl_var.is_some())
+                || matches!(
+                    &tool.sema.node(expr).data,
+                    tla_sema::graph::Data::OpAppl(appl)
+                        if appl.operands.is_empty()
+                            && tool.sema.kind(appl.operator) == tla_sema::ast::VARIABLE_DECL_KIND
+                ));
+        let non_var_subst =
+            tool.sema.kind(sub_op) == tla_sema::ast::VARIABLE_DECL_KIND && !is_plain_var;
+        let may_have_prime = con.has_symbolic()
+            || non_var_subst
+            || (!expr.is_null() && tool.sema.node(expr).lvl.level >= tla_sema::ast::ACTION_LEVEL);
+        Value::ext(LazyValue {
+            expr,
+            con,
+            tool: tool.clone(),
+            uncachable: !cachable,
+            may_have_prime,
+            first: OnceLock::new(),
+            overwritten: AtomicBool::new(false),
+            latest: OnceLock::new(),
+        })
+    }
+
+    #[inline]
+    pub fn may_have_prime(&self) -> bool {
+        self.may_have_prime
     }
 
     pub fn of(value: &Value) -> Option<&LazyValue> {

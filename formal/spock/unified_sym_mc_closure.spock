@@ -1,0 +1,218 @@
+const BUG_SYM_ES_SKIPS_MC_GRAPH: Bool;
+const BUG_MC_EMPTY_GRAPH_FALSE_GREEN: Bool;
+const BUG_MC_IGNORES_EXT_MODE: Bool;
+
+struct State {
+    phase: Int,
+    ext_mode: Bool,
+    has_symmetry: Bool,
+    has_properties: Bool,
+    has_temporals: Bool,
+    has_ext_temporal_ops: Bool,
+    sym_es_active: Bool,
+    mc_graph_populated: Bool,
+    mc_ran_on_lifted: Bool,
+    mc_ext_error: Bool,
+    mc_verdict: Int,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            ext_mode: false,
+            has_symmetry: false,
+            has_properties: false,
+            has_temporals: false,
+            has_ext_temporal_ops: false,
+            sym_es_active: false,
+            mc_graph_populated: false,
+            mc_ran_on_lifted: false,
+            mc_ext_error: false,
+            mc_verdict: 0,
+        }
+    }
+
+    action construct(
+        self,
+        ext_mode: Bool,
+        has_symmetry: Bool,
+        has_properties: Bool,
+        has_temporals: Bool,
+        has_ext_temporal_ops: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let sym_es_active = ext_mode && has_symmetry && (has_properties || has_temporals);
+        let mc_ext_error = has_temporals && ext_mode && has_ext_temporal_ops && BUG_MC_IGNORES_EXT_MODE;
+        State {
+            phase: 1,
+            ext_mode,
+            has_symmetry,
+            has_properties,
+            has_temporals,
+            has_ext_temporal_ops,
+            sym_es_active,
+            mc_graph_populated: false,
+            mc_ran_on_lifted: false,
+            mc_ext_error,
+            mc_verdict: if mc_ext_error { 3 } else { 0 },
+        }
+    }
+
+    action run_mc(self) -> State {
+        require self.phase == 1 && !self.mc_ext_error;
+        let ran_lifted = self.sym_es_active && self.has_temporals && !BUG_SYM_ES_SKIPS_MC_GRAPH;
+        let populated = if self.has_temporals {
+            if self.sym_es_active {
+                !BUG_SYM_ES_SKIPS_MC_GRAPH
+            } else {
+                true
+            }
+        } else {
+            false
+        };
+        State {
+            phase: 2,
+            ext_mode: self.ext_mode,
+            has_symmetry: self.has_symmetry,
+            has_properties: self.has_properties,
+            has_temporals: self.has_temporals,
+            has_ext_temporal_ops: self.has_ext_temporal_ops,
+            sym_es_active: self.sym_es_active,
+            mc_graph_populated: populated,
+            mc_ran_on_lifted: ran_lifted,
+            mc_ext_error: false,
+            mc_verdict: 0,
+        }
+    }
+
+    action decide_verdict(self, closed: Bool) -> State {
+        require self.phase == 2;
+        let verdict = if !self.has_temporals {
+            0
+        } else if !self.mc_graph_populated {
+            if BUG_MC_EMPTY_GRAPH_FALSE_GREEN { 1 } else { 3 }
+        } else if closed {
+            1
+        } else {
+            2
+        };
+        State {
+            phase: 3,
+            ext_mode: self.ext_mode,
+            has_symmetry: self.has_symmetry,
+            has_properties: self.has_properties,
+            has_temporals: self.has_temporals,
+            has_ext_temporal_ops: self.has_ext_temporal_ops,
+            sym_es_active: self.sym_es_active,
+            mc_graph_populated: self.mc_graph_populated,
+            mc_ran_on_lifted: self.mc_ran_on_lifted,
+            mc_ext_error: self.mc_ext_error,
+            mc_verdict: verdict,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any ext_mode: Bool {
+                any has_symmetry: Bool {
+                    any has_properties: Bool {
+                        any has_temporals: Bool {
+                            any has_ext_temporal_ops: Bool {
+                                self.construct(
+                                    ext_mode,
+                                    has_symmetry,
+                                    has_properties,
+                                    has_temporals,
+                                    has_ext_temporal_ops,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            self.run_mc(),
+            any closed: Bool {
+                self.decide_verdict(closed)
+            },
+        }
+    }
+
+    fn inv_no_empty_graph_false_green(self) -> Bool {
+        !(self.has_temporals && !self.mc_graph_populated) || self.mc_verdict != 1
+    }
+
+    fn inv_sym_es_checks_lifted_mc(self) -> Bool {
+        !(self.phase >= 2 && self.sym_es_active && self.has_temporals)
+            || (self.mc_ran_on_lifted && self.mc_graph_populated)
+    }
+
+    fn inv_mc_respects_ext_mode(self) -> Bool {
+        !(self.ext_mode && self.has_ext_temporal_ops) || !self.mc_ext_error
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1 || self.phase == 2 || self.phase == 3)
+            && (self.mc_verdict == 0 || self.mc_verdict == 1 || self.mc_verdict == 2 || self.mc_verdict == 3)
+            && (self.phase != 0 || (!self.has_temporals && !self.mc_ext_error && self.mc_verdict == 0))
+            && (self.phase != 1 || (!self.mc_graph_populated && !self.mc_ran_on_lifted && self.mc_verdict != 1))
+            && (self.phase != 2 || (self.mc_verdict == 0 && !self.mc_ext_error))
+            && (self.phase < 2 || !self.has_temporals || self.mc_graph_populated)
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_no_empty_graph_false_green()
+            && self.inv_sym_es_checks_lifted_mc()
+            && self.inv_mc_respects_ext_mode()
+    }
+}
+
+model bug_sym_es_skips_mc_graph {
+    const BUG_SYM_ES_SKIPS_MC_GRAPH = true;
+    const BUG_MC_EMPTY_GRAPH_FALSE_GREEN = false;
+    const BUG_MC_IGNORES_EXT_MODE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sym_es_checks_lifted_mc];
+    deadlock = false;
+    expect = invariant(State::inv_sym_es_checks_lifted_mc);
+}
+
+model bug_mc_empty_graph_false_green {
+    const BUG_SYM_ES_SKIPS_MC_GRAPH = true;
+    const BUG_MC_EMPTY_GRAPH_FALSE_GREEN = true;
+    const BUG_MC_IGNORES_EXT_MODE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_empty_graph_false_green];
+    deadlock = false;
+    expect = invariant(State::inv_no_empty_graph_false_green);
+}
+
+model bug_mc_ignores_ext_mode {
+    const BUG_SYM_ES_SKIPS_MC_GRAPH = false;
+    const BUG_MC_EMPTY_GRAPH_FALSE_GREEN = false;
+    const BUG_MC_IGNORES_EXT_MODE = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_mc_respects_ext_mode];
+    deadlock = false;
+    expect = invariant(State::inv_mc_respects_ext_mode);
+}
+
+model fixed_unified_sym_mc_closure {
+    const BUG_SYM_ES_SKIPS_MC_GRAPH = false;
+    const BUG_MC_EMPTY_GRAPH_FALSE_GREEN = false;
+    const BUG_MC_IGNORES_EXT_MODE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_no_empty_graph_false_green,
+        State::inv_sym_es_checks_lifted_mc,
+        State::inv_mc_respects_ext_mode,
+    ];
+    deadlock = false;
+    expect = ok;
+}

@@ -67,6 +67,23 @@ pub fn construct_with_ext(
     fp64: Fp64,
     ext_mode: bool,
 ) -> Result<Tool, ConstructError> {
+    construct_with_ext_and_hook(source, fp64, ext_mode, |_, _, _, _| Ok(()))
+}
+
+pub fn construct_with_ext_and_hook<F>(
+    source: &SpecSource,
+    fp64: Fp64,
+    ext_mode: bool,
+    mut on_sema: F,
+) -> Result<Tool, ConstructError>
+where
+    F: FnMut(
+        &mut tla_sema::sema::Sema,
+        tla_sema::graph::Nid,
+        &tla_syntax::config::ModelConfig,
+        bool,
+    ) -> Result<(), String>,
+{
     tla_value::model::init();
     let config = match parse_config(&source.config_text) {
         Ok(config) => config,
@@ -78,7 +95,11 @@ pub fn construct_with_ext(
     values::create_in_reading_order(&config.created);
     let constants = values::ConfigConstants::convert(&config);
     tla_value::model::set_values();
-    let (sema, pluscal_units) = front_end::run(source)?;
+    let (mut sema, pluscal_units) = front_end::run(source)?;
+    if let Some(root_mod) = sema.modules.root {
+        on_sema(&mut sema, root_mod, &config, !pluscal_units.is_empty())
+            .map_err(|msg| ConstructError::Value(ValueError::fail(msg)))?;
+    }
     let fp64 = std::sync::Arc::new(fp64);
     crate::modules::set_fp64(std::sync::Arc::clone(&fp64));
     let tool = ToolInner::new(sema, fp64);

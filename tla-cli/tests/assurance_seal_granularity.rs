@@ -88,7 +88,7 @@ Prop == \EE y : /\ y \in {0, 1} /\ y = x /\ [][y' = x']_<<y, x>> /\ [](y \in {0,
         j_out.contains("\"tier\": \"bounded_safety_witness\""),
         "{j_out}"
     );
-    assert!(j_out.contains("\"3b_core_i128\""), "{j_out}");
+    assert!(j_out.contains("\"3b_big_rational\""), "{j_out}");
 
     let _ = fs::remove_dir_all(&dir);
 }

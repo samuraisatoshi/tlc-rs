@@ -162,7 +162,6 @@ pub struct Checker {
     pub(crate) flat_refused: Option<String>,
     pub(crate) exit_now: Option<i32>,
     pub(crate) metal_trace_path: Option<std::path::PathBuf>,
-    pub(crate) check_machine_closure: bool,
 }
 
 impl Checker {
@@ -181,11 +180,16 @@ impl Checker {
                 Arc::new(spec.implied_actions.clone()),
             )
         };
-        let liveness = Liveness::new_with_machine_closure(tool, options.ext.check_machine_closure)?;
+        let liveness = Liveness::new_with_machine_closure(
+            tool,
+            options.ext.check_machine_closure,
+            options.ext.check_machine_closure && !options.ext.check_machine_closure_explicit,
+            options.warnings && !options.tool,
+        )?;
         telemetry_reg::register_spec_entities(
             tool,
             check_deadlock,
-            options.ext.check_machine_closure,
+            liveness.as_ref().is_some_and(Liveness::has_machine_closure),
             true,
         );
         let checker = Checker {
@@ -242,7 +246,6 @@ impl Checker {
             flat_refused: None,
             exit_now: None,
             metal_trace_path: options.metal_trace,
-            check_machine_closure: options.ext.check_machine_closure,
         };
         checker.publish();
         Ok(checker)
@@ -320,7 +323,8 @@ impl Checker {
         if self.flat_choice.kind == crate::engine::EngineKind::Metal
             && self.flat_choice.factory.is_none()
         {
-            self.flat_refused = Some("Error: Metal needs tlc-rs-jit on macOS aarch64.".into());
+            self.flat_refused =
+                Some("Error: Metal requires macOS aarch64 with Metal GPU support.".into());
             return ec::NO_ERROR;
         }
         // `TLC.isBFS()`: com `-dfid` o jar constrói o `DFIDModelChecker`, e o caminho é outro.

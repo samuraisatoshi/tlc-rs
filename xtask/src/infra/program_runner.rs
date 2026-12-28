@@ -14,18 +14,16 @@ use crate::domain::run::RawRun;
 
 pub struct ProgramRunner {
     program: String,
-    /// Os argumentos que vêm antes dos do caso (a classe do jar, por exemplo).
     leading: Vec<OsString>,
+    env: Vec<(String, String)>,
     timeout: Duration,
 }
 
 impl ProgramRunner {
-    /// `java -XX:+UseParallelGC -cp <jar> tlc2.TLC <args>`, como o `scripts/tlc.sh` do ASB.
     pub fn for_jar(java: &str, jar: &Path, timeout: Duration) -> Result<ProgramRunner> {
         ProgramRunner::for_jar_main(java, jar, "tlc2.TLC", timeout)
     }
 
-    /// Como `for_jar`, com outra classe principal do jar (`pcal.trans` para a régua do PlusCal).
     pub fn for_jar_main(
         java: &str,
         jar: &Path,
@@ -46,13 +44,13 @@ impl ProgramRunner {
                 jar.as_os_str().to_os_string(),
                 main.into(),
             ],
+            env: Vec::new(),
             timeout,
         })
     }
 }
 
 impl ProgramRunner {
-    /// Um binário que recebe os argumentos do caso direto, como o `tlc-rs`.
     pub fn for_binary(binary: &Path, timeout: Duration) -> Result<ProgramRunner> {
         if !binary.is_absolute() {
             return Err(XtaskError::Usage(format!(
@@ -63,8 +61,20 @@ impl ProgramRunner {
         Ok(ProgramRunner {
             program: binary.display().to_string(),
             leading: Vec::new(),
+            env: Vec::new(),
             timeout,
         })
+    }
+
+    pub fn for_classic_binary(binary: &Path, timeout: Duration) -> Result<ProgramRunner> {
+        let mut runner = Self::for_binary(binary, timeout)?;
+        runner.env = vec![
+            ("TLCRS_ENGINE".to_string(), "interp".to_string()),
+            ("TLCRS_EXT".to_string(), "off".to_string()),
+            ("TLCRS_CHECK_MACHINE_CLOSURE".to_string(), "off".to_string()),
+            ("TLCRS_AUDIT".to_string(), "off".to_string()),
+        ];
+        Ok(runner)
     }
 }
 
@@ -80,12 +90,13 @@ impl CommandRunner for ProgramRunner {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        // As variáveis `TLCRS_*` de quem roda a régua (limites, histórico) não chegam ao binário
-        // medido: a régua mede o programa como ele é, e não grava no histórico do desenvolvedor.
         for (name, _) in std::env::vars() {
             if name.starts_with("TLCRS_") {
                 command.env_remove(name);
             }
+        }
+        for (name, value) in &self.env {
+            command.env(name, value);
         }
         let mut child = command.spawn().map_err(|source| XtaskError::Spawn {
             context: id.clone(),

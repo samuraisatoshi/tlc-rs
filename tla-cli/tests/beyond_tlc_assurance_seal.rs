@@ -51,6 +51,9 @@ fn classic_run_omits_assurance_seal_and_ext_emits_tier_and_bounds() {
     let (c_code, c_out, _) = run(
         &dir,
         &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
             "--tlcrs-llm=stdout",
             "-workers",
             "1",

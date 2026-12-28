@@ -152,6 +152,14 @@ impl ToolInner {
     /// contexto, se o operador do argumento já é um valor preguiçoso); um argumento que é um
     /// operador vale o que o operador vale.
     pub fn get_val(&self, expr: Nid, c: &Context, cachable: bool) -> Obj {
+        self.get_val_inner(expr, c, cachable, None)
+    }
+
+    pub(crate) fn get_subst_val(&self, sub_op: Nid, expr: Nid, c: &Context, cachable: bool) -> Obj {
+        self.get_val_inner(expr, c, cachable, Some(sub_op))
+    }
+
+    fn get_val_inner(&self, expr: Nid, c: &Context, cachable: bool, subst_op: Option<Nid>) -> Obj {
         if let Some(info) = self.info(expr) {
             if let Some(lit) = info.literal.as_ref() {
                 if info.kind != OP_APPL_KIND
@@ -180,10 +188,20 @@ impl ToolInner {
                     return Obj::Value(value.clone());
                 }
             }
-            return Obj::Value(LazyValue::new(&self.handle(), expr, c.clone(), cachable));
+            return Obj::Value(match subst_op {
+                Some(sub_op) => {
+                    LazyValue::new_subst(&self.handle(), sub_op, expr, c.clone(), cachable)
+                }
+                None => LazyValue::new(&self.handle(), expr, c.clone(), cachable),
+            });
         }
         if self.sema.is_expr_node(expr) {
-            return Obj::Value(LazyValue::new(&self.handle(), expr, c.clone(), cachable));
+            return Obj::Value(match subst_op {
+                Some(sub_op) => {
+                    LazyValue::new_subst(&self.handle(), sub_op, expr, c.clone(), cachable)
+                }
+                None => LazyValue::new(&self.handle(), expr, c.clone(), cachable),
+            });
         }
         let op_node = self.sema.op_arg_target(expr);
         self.lookup(op_node, c, false)
@@ -242,7 +260,10 @@ impl ToolInner {
         for sn in &action.substs {
             let outer = c.clone();
             for sub in self.sema.subst_in_substs(*sn) {
-                c.push(sub.op, self.get_val(sub.expr, &outer, cachable));
+                c.push(
+                    sub.op,
+                    self.get_subst_val(sub.op, sub.expr, &outer, cachable),
+                );
             }
         }
         c

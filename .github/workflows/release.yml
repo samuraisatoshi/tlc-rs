@@ -54,9 +54,6 @@ jobs:
           expected = sys.argv[1]
           for cargo_path in (
               "tla-cli/Cargo.toml",
-              "jit/tlc-rs-jit/Cargo.toml",
-              "ext/tlc-rs-ext/Cargo.toml",
-              "ontology/tlc-rs-ontology/Cargo.toml",
           ):
               cargo = pathlib.Path(cargo_path).read_text(encoding="utf-8")
               m = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.MULTILINE)
@@ -161,12 +158,9 @@ jobs:
           cargo --version
           for BUILD_TARGET in ${TARGET} ${EXTRA_TARGET}; do
             cargo build --release --locked -p tla-cli --target "${BUILD_TARGET}"
-            cargo build --manifest-path jit/Cargo.toml --release --locked -p tlc-rs-jit --target "${BUILD_TARGET}"
-            cargo build --manifest-path ext/Cargo.toml --release --locked -p tlc-rs-ext --target "${BUILD_TARGET}"
-            cargo build --manifest-path ontology/Cargo.toml --release --locked -p tlc-rs-ontology --target "${BUILD_TARGET}"
           done
 
-      - name: Smoke-check native binary seals and flat-jit engine
+      - name: Smoke-check unified native tlc-rs binary (flat-jit, Reals, closure, audit, ontology)
         if: matrix.native
         shell: bash
         env:
@@ -174,10 +168,9 @@ jobs:
           EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
-          "target/${TARGET}/release/tlc-rs${EXT}" --help-llm general >/dev/null
-          JIT_BIN="jit/target/${TARGET}/release/tlc-rs-jit${EXT}"
-          "${JIT_BIN}" --help-llm general >/dev/null
-          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-jit-smoke.XXXXXX")"
+          BIN="target/${TARGET}/release/tlc-rs${EXT}"
+          "${BIN}" --help-llm general >/dev/null
+          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-unified-smoke.XXXXXX")"
           trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
           cat > "${SMOKE_DIR}/Smoke.tla" <<'EOF'
           ---- MODULE Smoke ----
@@ -189,11 +182,9 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Smoke.cfg"
-          TLCRS_ENGINE=flat "${JIT_BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
+          TLCRS_ENGINE=flat "${BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
           grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
           grep -F "tlc-rs engine: flat-jit" "${SMOKE_DIR}/err.txt"
-          EXT_BIN="ext/target/${TARGET}/release/tlc-rs-ext${EXT}"
-          "${EXT_BIN}" --help-llm general >/dev/null
           cat > "${SMOKE_DIR}/RealsSmoke.tla" <<'EOF'
           ---- MODULE RealsSmoke ----
           EXTENDS Reals
@@ -204,10 +195,8 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/RealsSmoke.cfg"
-          "${EXT_BIN}" --tlcrs-ext -config "${SMOKE_DIR}/RealsSmoke.cfg" "${SMOKE_DIR}/RealsSmoke.tla" > "${SMOKE_DIR}/ext_out.txt"
+          "${BIN}" -config "${SMOKE_DIR}/RealsSmoke.cfg" "${SMOKE_DIR}/RealsSmoke.tla" > "${SMOKE_DIR}/ext_out.txt" 2> "${SMOKE_DIR}/ext_err.txt"
           grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/ext_out.txt"
-          ONT_BIN="ontology/target/${TARGET}/release/tlc-rs-ontology${EXT}"
-          "${ONT_BIN}" --help-llm general >/dev/null
           cat > "${SMOKE_DIR}/Abstract.tla" <<'EOF'
           ---- MODULE Abstract ----
           VARIABLE a
@@ -225,7 +214,7 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT TypeOK\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Impl.cfg"
-          "${ONT_BIN}" --tlcrs-ontology --tlcrs-ontology-turtle "${SMOKE_DIR}/out.ttl" --tlcrs-ontology-lean "${SMOKE_DIR}/Impl.lean" -config "${SMOKE_DIR}/Impl.cfg" "${SMOKE_DIR}/Impl.tla" > "${SMOKE_DIR}/ont_out.txt"
+          "${BIN}" --tlcrs-ontology --tlcrs-ontology-turtle "${SMOKE_DIR}/out.ttl" --tlcrs-ontology-lean "${SMOKE_DIR}/Impl.lean" -config "${SMOKE_DIR}/Impl.cfg" "${SMOKE_DIR}/Impl.tla" > "${SMOKE_DIR}/ont_out.txt"
           grep -F "Ontology export completed:" "${SMOKE_DIR}/ont_out.txt"
 
       - name: Package release archives
@@ -244,23 +233,16 @@ jobs:
           fi
           mkdir -p dist
           for BUILD_TARGET in ${TARGET} ${EXTRA_TARGET}; do
-            for PKG_NAME in tlc-rs tlc-rs-jit tlc-rs-ext tlc-rs-ontology; do
-              PKG="${PKG_NAME}-${TAG}-${BUILD_TARGET}"
-              case "${PKG_NAME}" in
-                tlc-rs) SRC="target/${BUILD_TARGET}/release/tlc-rs${EXT}" ;;
-                tlc-rs-jit) SRC="jit/target/${BUILD_TARGET}/release/tlc-rs-jit${EXT}" ;;
-                tlc-rs-ext) SRC="ext/target/${BUILD_TARGET}/release/tlc-rs-ext${EXT}" ;;
-                tlc-rs-ontology) SRC="ontology/target/${BUILD_TARGET}/release/tlc-rs-ontology${EXT}" ;;
-              esac
-              mkdir -p "stage/${PKG}"
-              cp "${SRC}" "stage/${PKG}/"
-              cp LICENSE NOTICE README.md "stage/${PKG}/"
-              if [ "${ARCHIVE}" = "tar.gz" ]; then
-                tar -C stage -czf "dist/${PKG}.tar.gz" "${PKG}"
-              else
-                (cd stage && 7z a -tzip "../dist/${PKG}.zip" "${PKG}")
-              fi
-            done
+            PKG="tlc-rs-${TAG}-${BUILD_TARGET}"
+            SRC="target/${BUILD_TARGET}/release/tlc-rs${EXT}"
+            mkdir -p "stage/${PKG}"
+            cp "${SRC}" "stage/${PKG}/"
+            cp LICENSE NOTICE README.md "stage/${PKG}/"
+            if [ "${ARCHIVE}" = "tar.gz" ]; then
+              tar -C stage -czf "dist/${PKG}.tar.gz" "${PKG}"
+            else
+              (cd stage && 7z a -tzip "../dist/${PKG}.zip" "${PKG}")
+            fi
           done
           ls -lh dist/
 

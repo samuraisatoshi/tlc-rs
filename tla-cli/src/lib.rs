@@ -3,6 +3,7 @@
 //! Derivado de `tlc2/TLC.java` (`main`, `handleParameters`, `process`) do TLA+ Tools, tag v1.7.4 (commit 5a47802b). Licença MIT do original: veja
 //! NOTICE.
 
+mod adapters;
 pub mod allocator;
 pub mod audit_cmd;
 mod banner;
@@ -37,6 +38,7 @@ use tla_msg::sink;
 use options::{Parsed, RunOptions};
 use request::{engine_choice, request_of, spec_folder};
 
+pub use adapters::install_default_adapters;
 pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TRACE};
 
 pub use audit_cmd::EXIT_AUDIT_WEAK;
@@ -53,6 +55,7 @@ const STACK_BYTES: usize = 512 * 1024 * 1024;
 /// Roda o programa com os argumentos (sem o nome dele) e devolve o código de saída. A saída vai
 /// ao terminal à medida que é escrita.
 pub fn run(args: Vec<String>) -> i32 {
+    adapters::install_default_adapters();
     let worker = std::thread::Builder::new()
         .name("tlc-rs".to_string())
         .stack_size(STACK_BYTES)

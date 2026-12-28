@@ -47,6 +47,8 @@ fn ext_opts() -> ProcessOptions {
         ext: ExtOptions {
             ext: true,
             check_machine_closure: false,
+            check_machine_closure_explicit: false,
+            ..ExtOptions::default()
         },
         ..Default::default()
     }

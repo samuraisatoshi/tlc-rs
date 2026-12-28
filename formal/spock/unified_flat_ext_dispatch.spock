@@ -1,0 +1,157 @@
+const BUG_EXT_SIG_MISSES_FLAT_ARITH: Bool;
+const BUG_REAL_DIV_LOWERED_AS_I32: Bool;
+const BUG_REALS_CONST_FOLDED_LOSSY: Bool;
+
+struct State {
+    phase: Int,
+    sig_kind: Int,
+    is_const_real_val: Bool,
+    i32_overflow: Bool,
+    engine_selected: Int,
+    reals_precheck_rejected: Bool,
+    lowered_as_i32: Bool,
+    const_folded_lossy: Bool,
+    trapped_to_big_rat: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            sig_kind: 0,
+            is_const_real_val: false,
+            i32_overflow: false,
+            engine_selected: 0,
+            reals_precheck_rejected: false,
+            lowered_as_i32: false,
+            const_folded_lossy: false,
+            trapped_to_big_rat: false,
+        }
+    }
+
+    action dispatch(self, sig_kind: Int, is_const_real_val: Bool, i32_overflow: Bool) -> State {
+        require self.phase == 0;
+        let is_nat_int = sig_kind == 0 || sig_kind == 1;
+        let reals_rejected = sig_kind == 2 && !BUG_REAL_DIV_LOWERED_AS_I32;
+        let lowered_i32 = if sig_kind == 2 {
+            BUG_REAL_DIV_LOWERED_AS_I32
+        } else {
+            !i32_overflow && !(sig_kind == 1 && BUG_EXT_SIG_MISSES_FLAT_ARITH)
+        };
+        let trapped = is_nat_int && i32_overflow && !(sig_kind == 1 && BUG_EXT_SIG_MISSES_FLAT_ARITH);
+        let engine = if sig_kind == 2 {
+            if BUG_REAL_DIV_LOWERED_AS_I32 { 1 } else { 2 }
+        } else if sig_kind == 1 && BUG_EXT_SIG_MISSES_FLAT_ARITH {
+            3
+        } else if i32_overflow {
+            2
+        } else {
+            1
+        };
+        let folded_lossy = is_const_real_val && BUG_REALS_CONST_FOLDED_LOSSY;
+        State {
+            phase: 1,
+            sig_kind,
+            is_const_real_val,
+            i32_overflow,
+            engine_selected: engine,
+            reals_precheck_rejected: reals_rejected,
+            lowered_as_i32: lowered_i32,
+            const_folded_lossy: folded_lossy,
+            trapped_to_big_rat: trapped,
+        }
+    }
+
+    action next(self) -> State {
+        any sig_kind in 0..=2 {
+            any is_const_real_val: Bool {
+                any i32_overflow: Bool {
+                    self.dispatch(sig_kind, is_const_real_val, i32_overflow)
+                }
+            }
+        }
+    }
+
+    fn inv_ext_nat_int_uses_flat_jit(self) -> Bool {
+        !(self.phase == 1 && self.sig_kind == 1 && !self.i32_overflow) || self.engine_selected == 1
+    }
+
+    fn inv_reals_never_lowered_as_i32(self) -> Bool {
+        !(self.phase == 1 && self.sig_kind == 2)
+            || (self.reals_precheck_rejected && !self.lowered_as_i32)
+    }
+
+    fn inv_reals_const_never_folded_lossy(self) -> Bool {
+        !self.is_const_real_val || !self.const_folded_lossy
+    }
+
+    fn inv_i32_overflow_traps_to_big_rational(self) -> Bool {
+        !(self.phase == 1 && (self.sig_kind == 0 || self.sig_kind == 1) && self.i32_overflow)
+            || (self.trapped_to_big_rat && self.engine_selected == 2)
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1)
+            && (self.sig_kind == 0 || self.sig_kind == 1 || self.sig_kind == 2)
+            && (self.engine_selected == 0 || self.engine_selected == 1 || self.engine_selected == 2 || self.engine_selected == 3)
+            && (self.phase != 0 || (!self.const_folded_lossy && !self.lowered_as_i32 && !self.reals_precheck_rejected && !self.trapped_to_big_rat && self.engine_selected == 0))
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_ext_nat_int_uses_flat_jit()
+            && self.inv_reals_never_lowered_as_i32()
+            && self.inv_reals_const_never_folded_lossy()
+            && self.inv_i32_overflow_traps_to_big_rational()
+    }
+}
+
+model bug_ext_sig_misses_flat_arith {
+    const BUG_EXT_SIG_MISSES_FLAT_ARITH = true;
+    const BUG_REAL_DIV_LOWERED_AS_I32 = false;
+    const BUG_REALS_CONST_FOLDED_LOSSY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_ext_nat_int_uses_flat_jit];
+    deadlock = false;
+    expect = invariant(State::inv_ext_nat_int_uses_flat_jit);
+}
+
+model bug_real_div_lowered_as_i32 {
+    const BUG_EXT_SIG_MISSES_FLAT_ARITH = false;
+    const BUG_REAL_DIV_LOWERED_AS_I32 = true;
+    const BUG_REALS_CONST_FOLDED_LOSSY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_reals_never_lowered_as_i32];
+    deadlock = false;
+    expect = invariant(State::inv_reals_never_lowered_as_i32);
+}
+
+model bug_reals_const_folded_lossy {
+    const BUG_EXT_SIG_MISSES_FLAT_ARITH = false;
+    const BUG_REAL_DIV_LOWERED_AS_I32 = false;
+    const BUG_REALS_CONST_FOLDED_LOSSY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_reals_const_never_folded_lossy];
+    deadlock = false;
+    expect = invariant(State::inv_reals_const_never_folded_lossy);
+}
+
+model fixed_unified_flat_ext_dispatch {
+    const BUG_EXT_SIG_MISSES_FLAT_ARITH = false;
+    const BUG_REAL_DIV_LOWERED_AS_I32 = false;
+    const BUG_REALS_CONST_FOLDED_LOSSY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_ext_nat_int_uses_flat_jit,
+        State::inv_reals_never_lowered_as_i32,
+        State::inv_reals_const_never_folded_lossy,
+        State::inv_i32_overflow_traps_to_big_rational,
+    ];
+    deadlock = false;
+    expect = ok;
+}

@@ -12,6 +12,7 @@ pub mod exit_status;
 pub mod liveness;
 pub mod mermaid_dump;
 mod options;
+mod post_parse;
 pub mod probability;
 mod replay;
 mod report;

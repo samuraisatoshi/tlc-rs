@@ -38,9 +38,9 @@ TOPICS
   static preflight and PlusCal (off by default):   --tlcrs-pcal, --tlcrs-sany, --tlcrs-audit, --tlcrs-audit-strict, --tlcrs-translate and the variables TLCRS_AUDIT, TLCRS_AUDIT_STRICT, TLCRS_TRANSLATE
   native MCP server (off by default):   --tlcrs-mcp, --tlcrs-mcp-config
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
-  beyond-TLC extensions (off by default):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
-  ontology alignment and Lean 4 export (off by default):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
-  evaluation engine (interp by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
+  beyond-TLC extensions (on by default; =off for classic TLC 1.8.0):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
+  ontology alignment and Lean 4 export (built-in oxrdf/oxttl):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
+  evaluation engine (auto/flat-jit by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
 
 OPTIONS TLC 1.8.0 HAS AND THIS PROGRAM ALSO RUNS
   -aril <num>                 seed adjustment of the random simulation; only -simulate reads it
@@ -133,9 +133,9 @@ TLCRS_EVAL_NOTICE=<seconds> sets the time before the first progress notice. TLCR
 To stop such a run, use --tlcrs-max-time. The run then ends with exit code 4 and the line "Stopped inside: <place>.". With --tlcrs-llm, WHAT is LIMIT_STOPPED, WHY says "Limit reached inside a <place>." and HOW tells you to reduce the constants or the set.
 
 @topic engine
-Evaluation engine for the state search. The variable TLCRS_ENGINE picks it: interp, auto, flat or metal. An empty variable counts as unset. Any other value is a usage error (exit code 1, no search).
-interp is the tree interpreter. It is the default in the tlc-rs binary. auto uses the flat engine when the model allows it and falls back to interp when it does not. flat requires the flat engine and stops with exit code 1 when the model does not allow it. The tlc-rs-jit binary defaults to auto and compiles the next-state relation to machine code.
-The flat engine runs on one worker or on several (-workers N). VIEW, action constraints, action properties, coverage, dump, checkpoint, recover and dfid make auto use interp. TLCRS_ENGINE=metal is opt-in in tlc-rs-jit on macOS aarch64. It runs the flat search on the GPU and refuses symmetry and liveness. It refuses before start when Metal is missing or the model is outside the subset. The engine never changes the verdict, the counts, the exit code or the trace. A state that the flat engine cannot handle runs on interp.
+Evaluation engine for the state search. The variable TLCRS_ENGINE picks it: auto, interp, flat or metal. An empty variable counts as unset. Any other value is a usage error (exit code 1, no search).
+auto is the default in tlc-rs and compiles the next-state relation to machine code via the built-in Cranelift flat-jit engine when the model allows it, falling back to interp when it does not. interp is the tree interpreter. flat requires the flat engine and stops with exit code 1 when the model does not allow it.
+The flat engine runs on one worker or on several (-workers N). VIEW, action constraints, action properties, coverage, dump, checkpoint, recover and dfid make auto use interp. TLCRS_ENGINE=metal is opt-in on macOS aarch64 with Metal GPU support. It runs the flat search on the GPU and refuses symmetry and liveness. It refuses before start when Metal is missing or the model is outside the subset. The engine never changes the verdict, the counts, the exit code or the trace. A state that the flat engine cannot handle runs on interp.
 A run that uses the flat engine writes one line on standard error that starts with "tlc-rs engine:". It names the engine, the number of flat and interpreted states and the refusals. With --tlcrs-llm, the WHO line adds engine, flat_states, interpreted_states and engine_refused. With --tlcrs-trace-json, the key engine holds the same facts.
 
 @topic history
@@ -440,8 +440,8 @@ Returns exit code 0 (WHAT=SANY_VALID, proof=no), 150 on TLA+ syntax or semantic 
 Combine with --tlcrs-llm or --tlcrs-explain to inspect declared variables, constants, actions, invariants, properties, and static action dependency rows (ACTION_READS, ACTION_WRITES, INDEPENDENT_PAIRS).
 
 @topic --tlcrs-audit
---tlcrs-audit[=on|off]   (or TLCRS_AUDIT=1 or 0)
-Off by default. Runs static pre-proof quality audit before BFS without exploring states (proof=no).
+--tlcrs-audit[=warn|on|off]   (or TLCRS_AUDIT=warn, 1, or 0)
+Defaults to warn (non-blocking warnings on stderr during BFS; suppressed by --tlcrs-audit=off, -nowarning, or -tool). Explicit --tlcrs-audit runs static pre-proof audit only without exploring states (proof=no).
 Detects four finding codes: TRIVIAL_INVARIANT, UNDER_SAMPLED_CONCURRENCY, MISSING_FAILURE_MODES, and DISCONNECTED_STATE.
 Returns exit code 0 (AUDIT_PASS), 5 (QUALITY_WEAK), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
 Combine with --tlcrs-llm for ASD-STE100 5W2H output or --tlcrs-trace-json for RFC 8259 tlcrs.trace.v1 JSON.
@@ -450,7 +450,6 @@ Combine with --tlcrs-llm for ASD-STE100 5W2H output or --tlcrs-trace-json for RF
 --tlcrs-audit-strict[=on|off]   (or TLCRS_AUDIT_STRICT=1 or 0)
 Off by default. Runs the static pre-proof audit before BFS and liveness checking.
 Refuses to run weak specs with exit code 5 (QUALITY_WEAK, proof=no) and no Finished verdict.
-Passes silently to model checking when the audit returns AUDIT_PASS (exit 0).
 Combine with --tlcrs-check-machine-closure to block non-machine-closed liveness specs.
 
 @topic --tlcrs-translate
@@ -464,7 +463,7 @@ Runs a standalone Model Context Protocol (MCP) JSON-RPC 2.0 server over standard
 Requires zero external runtimes or orchestrators. Optional --tlcrs-mcp-root and --tlcrs-mcp-mode confine Security Proxy gateways.
 Exposes seven tools: tlcrs_sany_check, tlcrs_spec_audit, tlcrs_ontology_check, tlcrs_pcal_translate, tlcrs_check_run, tlcrs_runs_query and tlcrs_runs_control.
 tlcrs_ontology_check runs --tlcrs-ontology (and optional confined turtle_out/lean_out in full/stateless modes; proof=no).
-tlcrs_check_run streams live notifications/progress events when _meta.progressToken is set, supports notifications/cancelled, and accepts ext and check_machine_closure flags.
+tlcrs_check_run streams live notifications/progress events when _meta.progressToken is set, supports notifications/cancelled, and accepts ext, check_machine_closure, and audit_strict flags.
 
 @topic --tlcrs-progress-json
 --tlcrs-progress-json[=stderr|off|<file>|snapshot:<file>]   (or TLCRS_PROGRESS_JSON=stderr|0|<file>|snapshot:<file>)
@@ -482,39 +481,39 @@ Defaults to all when no host argument is given. Exit code 0.
 
 @topic --tlcrs-ext
 --tlcrs-ext[=on|off]   (or TLCRS_EXT=1 or 0)
-Off by default. Enables opt-in beyond-TLC extensions while preserving classic TLC behavior when omitted.
+On by default in unified tlc-rs. Pass --tlcrs-ext=off (together with --tlcrs-check-machine-closure=off, --tlcrs-audit=off, and TLCRS_ENGINE=interp) for classic TLC 1.8.0 parity.
 Enables static def-use conjunct reordering in next-state actions (for example, x' > x /\ x' = x + 1).
 Enables extended temporal action equations (<><<A>>_v and P => [][A]_v) and while-plus (F -+-> G) in PROPERTY checks.
 Enables action composition (\cdot) and bounded ENABLED Next^+ /\ P closure.
 Enables sound SYMMETRY liveness (Emerson-Sistla) and OrdinalSymmetry(D) canonicalization.
 Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
-Enables exact Reals rational arithmetic (128-bit exact rationals in tlc-rs; arbitrary-precision BigRational in tlc-rs-ext) with zero IEEE 754 rounding drift.
-With the option off, output, errors, and exit codes match TLC 1.8.0.
+Enables exact Reals rational arithmetic via the built-in arbitrary-precision BigRational adapter with zero IEEE 754 rounding drift.
+With --tlcrs-ext=off, output, errors, and exit codes match TLC 1.8.0.
 
 @topic --tlcrs-check-machine-closure
 --tlcrs-check-machine-closure[=on|off]   (or TLCRS_CHECK_MACHINE_CLOSURE=1 or 0)
-Off by default. Checks that every reachable state has a fair continuation under fairness and temporal assumptions.
+On by default in unified tlc-rs whenever WF_/SF_ fairness is declared. Auto-skips default-on checks on -dfid, -simulate, -recover, and safety-only Metal runs (refuses only when explicitly requested).
+Checks that every reachable state has a fair continuation under fairness and temporal assumptions. Pass --tlcrs-check-machine-closure=off for classic TLC 1.8.0 parity.
 
 @topic --tlcrs-ontology
 --tlcrs-ontology[=on|off]   (or TLCRS_ONTOLOGY=1 or 0)
-Off by default. Runs static ontology extraction, refinement gap analysis, blast-radius reporting, and Lean 4 obligation export (proof=no).
-Does not run state-space exploration. Cannot be combined with --tlcrs-audit.
+Off by default as standalone preflight. Runs static ontology extraction, refinement gap analysis, blast-radius reporting, and Lean 4 obligation export (proof=no).
+Does not run state-space exploration. Cannot be combined with explicit --tlcrs-audit.
 Returns exit code 0 (ONTOLOGY_OK), 6 (ONTOLOGY_GAPS), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
 Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write Lean 4 skeleton obligations.
 Combine with --tlcrs-llm for ASD-STE100 5W2H output, --tlcrs-explain for Developer Coach output, or --tlcrs-trace-json for RFC 8259 JSON.
-tlc-rs uses the built-in zero-crate exporter; tlc-rs-ontology uses the isolated oxrdf/oxttl adapter.
+Uses the built-in oxrdf/oxttl adapter.
 
 @topic --tlcrs-ontology-turtle
 --tlcrs-ontology-turtle <file>
 Writes the extracted specification ontology graph as RDF Turtle triples to <file>.
-Turns on --tlcrs-ontology automatically when --tlcrs-ontology is not set.
-Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
+Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is also set.
+Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 
 @topic --tlcrs-ontology-lean
---tlcrs-ontology-lean <file>
 Writes deterministic Lean 4 skeleton obligations for the extracted specification ontology to <file>.
-Turns on --tlcrs-ontology automatically when --tlcrs-ontology is not set.
-Refused when combined with --tlcrs-ontology=off or --tlcrs-audit.
+Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is also set.
+Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 
 @topic cfg-guide
 WHO=llm-agent
@@ -532,7 +531,7 @@ VIEW V|state projection for fingerprinting|refused with \EE (3A)
 INVARIANT TypeOK|domain+safety assertion|pair with -coverage 1
 PROPERTY P|temporal/action/while-plus/\EE|use -lncheck final for liveness
 CHECK_DEADLOCK FALSE|clean halt or PlusCal Done|keep TRUE for concurrent protocols
-REALS / fractions|beyond i32/i128|use --tlcrs-ext or tlc-rs-ext (3B)
+REALS / fractions|beyond i32/i128|on by default in unified tlc-rs (3B)
 
 @topic pluscal-guide
 WHO=llm-agent
@@ -549,26 +548,25 @@ translate=tlc-rs --tlcrs-pcal <Spec>.tla
 check_sync=tlc-rs --tlcrs-pcal --check --tlcrs-llm <Spec>.tla
 prove=tlc-rs --tlcrs-translate --tlcrs-max-time 60s --tlcrs-llm -coverage 1 <Spec>.tla
 audit=tlc-rs --tlcrs-translate --tlcrs-audit --tlcrs-llm <Spec>.tla
-closure=tlc-rs --tlcrs-translate --tlcrs-check-machine-closure --tlcrs-llm <Spec>.tla
-ext=tlc-rs --tlcrs-translate --tlcrs-ext --tlcrs-llm <Spec>.tla
+classic=tlc-rs --tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off <Spec>.tla
 
 @topic beyond-tlc
 WHO=llm-agent
 WHAT=BEYOND_TLC_ROUTER
 SCORE=10/10
-DEFAULT=TLC_1_8_0_PARITY
-ID|PROBLEM|FLAG_OR_MCP|EXIT|BOUND
-1A|primed conjunct order (exit 75)|--tlcrs-ext / ext:true|0|top-level; cycles keep order
-1B|unclosed fairness (false-green)|--tlcrs-check-machine-closure / check_machine_closure:true|13|finite graphs only
-1C|<><<A>>_v or P=>[][A]_v (exit 255)|--tlcrs-ext / ext:true|0|P level <= 1
-2A|while-plus -+-> (exit 255)|--tlcrs-ext / ext:true|0/13|finite-state only
-2B|\cdot or ENABLED Next^+ (exit 75)|--tlcrs-ext / ext:true|0|100000 mid states; interp
-2C|SYMMETRY liveness warn 2279|--tlcrs-ext / ext:true|13|2000000 concrete states
+DEFAULT=UNIFIED_ALL_ON
+ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
+1A|primed conjunct order (exit 75)|default ON (--tlcrs-ext=off)|0|top-level; cycles keep order
+1B|unclosed fairness (false-green)|default ON (auto-skips -dfid/-sim)|13|finite graphs only
+1C|<><<A>>_v or P=>[][A]_v (exit 255)|default ON (--tlcrs-ext=off)|0|P level <= 1
+2A|while-plus -+-> (exit 255)|default ON (--tlcrs-ext=off)|0/13|finite-state only
+2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|100000 mid states; interp
+2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|2000000 concrete states
 2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
-2E|Inv==TRUE / orphan vars|--tlcrs-audit / tlcrs_spec_audit|0/5|heuristic; proof=no
-3A|temporal \EE refinement (exit 255)|--tlcrs-ext / ext:true|0/13|<=512 tuples; no VIEW/-dfid
-3B|Reals / (exit 75) or >i128|tlc-rs-ext --tlcrs-ext|0|exact Q + Infinity to 10^96
-3C|term drift / Lean 4 skeleton|--tlcrs-ontology / tlcrs_ontology_check|0/6|skeletons; proof=no
+2E|Inv==TRUE / orphan vars|default warn stderr; --tlcrs-audit|0/5|heuristic; proof=no
+3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; no VIEW/-dfid
+3B|Reals / (exit 75) or >i128|default ON (BigRational built in)|0|exact Q + Infinity to 10^96
+3C|term drift / Lean 4 skeleton|--tlcrs-ontology / --tlcrs-ontology-*|0/6|skeletons; proof=no
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext

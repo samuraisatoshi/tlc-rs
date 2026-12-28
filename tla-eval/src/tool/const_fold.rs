@@ -496,18 +496,16 @@ fn is_small_concrete(val: &Value, depth: usize) -> bool {
 }
 
 fn is_dot_dot_method(sig: &str) -> bool {
-    sig.contains("tlc2.module.Naturals.DotDot(") || sig.contains("tlc2.module.Integers.DotDot(")
+    matches!(
+        crate::values::MethodValue::std_module_method(sig),
+        Some(("Naturals" | "Integers", "DotDot"))
+    )
 }
 
 fn is_pure_fold_method(sig: &str) -> bool {
-    let Some(pos) = sig.find("tlc2.module.") else {
+    let Some((module, name)) = crate::values::MethodValue::std_module_method(sig) else {
         return false;
     };
-    let rest = &sig[pos + 12..];
-    let Some((module, method)) = rest.split_once('.') else {
-        return false;
-    };
-    let name = method.split('(').next().unwrap_or_default();
     match module {
         "Naturals" | "Integers" => matches!(
             name,

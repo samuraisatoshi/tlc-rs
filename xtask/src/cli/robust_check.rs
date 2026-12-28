@@ -134,7 +134,7 @@ pub(super) fn robust_check(options: &Options) -> Result<()> {
     );
     let sandboxer = FsSandboxer::new(work);
     let jar_runner = ProgramRunner::for_jar(java, &jar, deadline)?;
-    let binary_runner = ProgramRunner::for_binary(&binary, deadline)?;
+    let binary_runner = ProgramRunner::for_classic_binary(&binary, deadline)?;
     let checker = RobustChecker {
         sandboxer: &sandboxer,
         jar: &jar_runner,

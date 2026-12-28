@@ -76,7 +76,19 @@ Init == x = (-2147483647) - 1
 Next == UNCHANGED x
 Inv == (x \div (-1)) = 0"#;
     let folder = Folder::new("overflow", body);
-    let output = folder.run();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_tlc-rs"));
+    cmd.current_dir(&folder.dir).args([
+        "--tlcrs-ext=off",
+        "--tlcrs-check-machine-closure=off",
+        "--tlcrs-audit=off",
+        "-workers",
+        "1",
+        "-noGenerateSpecTE",
+        "-config",
+        "Spec.cfg",
+        "Spec.tla",
+    ]);
+    let output = cmd.output().expect("run tlc-rs");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert_ne!(output.status.code(), Some(0), "{stdout}");
     assert!(

@@ -360,7 +360,7 @@ fn metal_needs_the_jit_binary_or_is_not_ready() {
     match flat.outcome {
         Outcome::Refused(message) => {
             assert!(
-                message.contains("Metal needs tlc-rs-jit") || message.contains("not ready"),
+                message.contains("Metal requires macOS aarch64") || message.contains("not ready"),
                 "{message}"
             );
         }
@@ -397,7 +397,7 @@ fn metal_needs_the_jit_binary_or_is_not_ready() {
     );
     assert!(matches!(
         empty.outcome,
-        Outcome::Refused(ref msg) if msg.contains("Metal needs tlc-rs-jit")
+        Outcome::Refused(ref msg) if msg.contains("Metal requires macOS aarch64")
     ));
 }
 

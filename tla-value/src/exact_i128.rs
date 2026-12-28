@@ -2,7 +2,8 @@ use std::cmp::Ordering;
 
 use crate::exact_num::{ExactError, ExactNumberPort, ExactRatio};
 
-const OVERFLOW_MSG: &str = "exact i128 overflow; run with tlc-rs-ext for arbitrary precision";
+const OVERFLOW_MSG: &str =
+    "exact i128 overflow; arbitrary-precision BigRational adapter is not installed";
 
 pub struct CoreI128Exact;
 

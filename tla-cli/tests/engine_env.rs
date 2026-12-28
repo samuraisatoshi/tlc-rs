@@ -28,9 +28,9 @@ fn text(output: &Output) -> (String, String) {
 }
 
 #[test]
-fn the_default_engine_is_the_interpreter_and_writes_no_engine_line() {
+fn the_default_engine_is_auto_and_interp_writes_no_engine_line() {
     let (_, err) = text(&run(None, &[]));
-    assert!(!err.contains("tlc-rs engine:"), "{err}");
+    assert!(err.contains("tlc-rs engine: flat-jit"), "{err}");
     let (_, err) = text(&run(Some("interp"), &[]));
     assert!(!err.contains("tlc-rs engine:"), "{err}");
 }
@@ -41,7 +41,7 @@ fn the_flat_engine_reports_itself_and_keeps_the_verdict() {
     let flat = run(Some("flat"), &[]);
     assert_eq!(reference.status.code(), flat.status.code());
     let (_, err) = text(&flat);
-    assert!(err.contains("tlc-rs engine: flat"), "{err}");
+    assert!(err.contains("tlc-rs engine: flat-jit"), "{err}");
     assert!(err.contains("interpreted-states=0"), "{err}");
 }
 
@@ -49,7 +49,7 @@ fn the_flat_engine_reports_itself_and_keeps_the_verdict() {
 fn the_engine_facts_reach_the_llm_report() {
     let output = run(Some("flat"), &["--tlcrs-llm=-"]);
     let (out, _) = text(&output);
-    assert!(out.contains("\tengine=flat-interp\t"), "{out}");
+    assert!(out.contains("\tengine=flat-jit\t"), "{out}");
     assert!(out.contains("\tengine_refused=-"), "{out}");
 }
 

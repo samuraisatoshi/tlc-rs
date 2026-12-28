@@ -13,17 +13,22 @@ path = "src/lib.rs"
 name = "tlc-rs"
 path = "src/main.rs"
 
-# Só os núcleos do próprio projeto; sem dependências externas (decisão D9).
 [dependencies]
 tla-check = { path = "../tla-check" }
 tla-eval = { path = "../tla-eval" }
+tla-ext = { path = "../ext/tla-ext" }
+tla-flat = { path = "../tla-flat" }
 tla-intern = { path = "../tla-intern" }
+tla-jit = { path = "../jit/tla-jit" }
 tla-msg = { path = "../tla-msg" }
+tla-ontology = { path = "../ontology/tla-ontology" }
 tla-pcal = { path = "../tla-pcal" }
 tla-seal = { path = "../tla-seal" }
 tla-sema = { path = "../tla-sema" }
 tla-value = { path = "../tla-value" }
 
-# `cargo build --release -p tla-cli --features ir-stats` liga os contadores do IR.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+tla-metal = { path = "../jit/tla-metal" }
+
 [features]
 ir-stats = ["tla-check/ir-stats"]

@@ -8,9 +8,6 @@ on:
     branches:
       - "rc/v*"
       - main
-  schedule:
-    - cron: "17 3 * * *"
-    - cron: "17 4 * * 0"
   workflow_dispatch:
     inputs:
       bench:
@@ -67,14 +64,8 @@ jobs:
         with:
           shared-key: tier-2
 
-      - name: cargo build --release --workspace
-        run: cargo build --release --workspace
-
-      - name: Build isolated ext and ontology binaries
-        run: |
-          set -euo pipefail
-          (cd ext && cargo build --release --locked -p tlc-rs-ext)
-          (cd ontology && cargo build --release --locked -p tlc-rs-ontology)
+      - name: cargo build --release --locked -p xtask -p tla-cli
+        run: cargo build --release --locked -p xtask -p tla-cli
 
       - name: cargo xtask fetch-oracle
         run: cargo xtask fetch-oracle
@@ -142,19 +133,19 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/critical-check.log"
-          ./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --ext-binary ext/target/release/tlc-rs-ext --work "$RUNNER_TEMP/critical-check" | tee "$log"
+          ./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary target/release/tlc-rs --work "$RUNNER_TEMP/critical-check" | tee "$log"
           echo "::notice title=ruler critical-check::$(grep -m1 'CRITICAL_CHECK_OK' "$log")"
 
       - name: beyond-tlc-examples
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/beyond-tlc-examples.log"
-          python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs target/release/tlc-rs --tlc-rs-ext ext/target/release/tlc-rs-ext --tlc-rs-ontology ontology/target/release/tlc-rs-ontology | tee "$log"
+          python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs target/release/tlc-rs | tee "$log"
           echo "::notice title=beyond-tlc-examples::$(grep -m1 'BEYOND_TLC_EXAMPLES_OK' "$log")"
 
   bench:
     name: bench-check shard ${{ matrix.shard }}/8
-    if: ${{ (github.event_name == 'schedule' && github.event.schedule == '17 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.bench) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

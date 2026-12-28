@@ -8,30 +8,13 @@ mod periodic;
 mod plan;
 mod representatives;
 mod scratch;
+mod static_closure;
 mod te_ast;
 mod te_domain;
 mod te_extract;
 mod te_track;
 mod while_plus_closure;
 mod while_plus_track;
-
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-use tla_eval::lock::lock;
-use tla_eval::state::{State, StateMut};
-use tla_eval::tool::ToolInner;
-use tla_msg::{ec, sink};
-use tla_value::error::VResult;
-
-use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
-use crate::liveness::machine_closure::MachineClosureResult;
-use crate::liveness::solution::process_liveness_with_ext;
-use crate::liveness::sym_emerson_sistla::SymEmersonSistlaTrack;
-use crate::liveness::{Counterexample, LiveWorker};
-use crate::report;
-
 use self::late::ConcreteLateStates;
 use self::machine_closure::MachineClosureTrack;
 use self::parse::parse_liveness;
@@ -39,6 +22,19 @@ pub(crate) use self::plan::EvalPlan;
 pub(crate) use self::scratch::{EvalScratch, PreparedLiveStep};
 pub(crate) use self::te_track::TemporalExistsTrack;
 use self::while_plus_track::WhilePlusTrack;
+use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
+use crate::liveness::solution::process_liveness_with_ext;
+use crate::liveness::sym_emerson_sistla::SymEmersonSistlaTrack;
+use crate::liveness::{Counterexample, LiveWorker};
+use crate::report;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tla_eval::lock::lock;
+use tla_eval::state::{State, StateMut};
+use tla_eval::tool::ToolInner;
+use tla_msg::{ec, sink};
+use tla_value::error::VResult;
 
 pub(crate) struct Liveness {
     graph: CompactBehaviorGraph,
@@ -48,6 +44,8 @@ pub(crate) struct Liveness {
     has_properties: bool,
     machine_closure: Option<MachineClosureTrack>,
     report_machine_closure: bool,
+    implicit_mc_only: bool,
+    warn_mc: bool,
     while_plus: Option<WhilePlusTrack>,
     temporal_exists: Option<TemporalExistsTrack>,
     sym_es: Option<SymEmersonSistlaTrack>,
@@ -59,12 +57,14 @@ pub(crate) struct Liveness {
 
 impl Liveness {
     pub(crate) fn new(tool: &ToolInner) -> VResult<Option<Liveness>> {
-        Self::new_with_machine_closure(tool, false)
+        Self::new_with_machine_closure(tool, false, false, false)
     }
 
     pub(crate) fn new_with_machine_closure(
         tool: &ToolInner,
         check_machine_closure: bool,
+        implicit_mc: bool,
+        warn_mc: bool,
     ) -> VResult<Option<Liveness>> {
         let temporal = parse_liveness(tool)?;
         let temporal_exists = TemporalExistsTrack::new(tool)?;
@@ -91,15 +91,30 @@ impl Liveness {
         };
         let sym_es = sym_perms.as_deref().map(SymEmersonSistlaTrack::new);
         let while_plus = WhilePlusTrack::new(tool, has_dup_fps)?;
-        let need_fair_track = has_temporals
+        let has_properties = temporal.is_some();
+        let implicit_mc_only =
+            !has_properties && implicit_mc && while_plus.is_none() && temporal_exists.is_none();
+        let statically_closed = has_temporals
+            && implicit_mc
+            && !has_dup_fps
+            && while_plus.is_none()
+            && temporal_exists.is_none()
+            && static_closure::is_statically_machine_closed(tool);
+        let need_fair_track = (has_temporals && !statically_closed)
             || ((while_plus.is_some() || temporal_exists.is_some())
                 && !lock(&tool.spec).temporals.is_empty());
         let machine_closure = if need_fair_track {
-            MachineClosureTrack::new(tool, has_dup_fps)?
+            match MachineClosureTrack::new(tool, has_dup_fps) {
+                Ok(track) => track,
+                Err(err) if implicit_mc_only => {
+                    Self::warn_skip_implicit_mc(warn_mc, &err.message);
+                    return Ok(None);
+                }
+                Err(err) => return Err(err),
+            }
         } else {
             None
         };
-        let has_properties = temporal.is_some();
         let solutions = match &temporal {
             Some(expr) => {
                 let sols = process_liveness_with_ext(expr, tool.ext_mode())?;
@@ -121,6 +136,7 @@ impl Liveness {
         let mut plan = EvalPlan::new(&solutions);
         plan.track_sym_es = sym_es.is_some();
         plan.track_te = temporal_exists.is_some() && sym_es.is_none();
+        plan.implicit_mc_only = implicit_mc_only;
         if !plan.track_sym_es {
             if let Some(mc) = &machine_closure {
                 plan.attach_machine_closure(mc.plan_unshared_copy());
@@ -136,7 +152,9 @@ impl Liveness {
             scratch: EvalScratch::default(),
             has_properties,
             machine_closure,
-            report_machine_closure: has_temporals,
+            report_machine_closure: has_temporals && !statically_closed,
+            implicit_mc_only,
+            warn_mc,
             while_plus,
             temporal_exists,
             sym_es,
@@ -160,15 +178,6 @@ impl Liveness {
 
     pub(crate) fn has_machine_closure(&self) -> bool {
         self.report_machine_closure && self.machine_closure.is_some()
-    }
-
-    pub(crate) fn check_machine_closure(&self) -> Option<MachineClosureResult> {
-        if !self.report_machine_closure {
-            return None;
-        }
-        self.machine_closure
-            .as_ref()
-            .map(MachineClosureTrack::check)
     }
 
     pub(crate) fn node_count(&self) -> usize {
@@ -199,34 +208,6 @@ impl Liveness {
         Ok(())
     }
 
-    pub(crate) fn add_init_state(
-        &mut self,
-        tool: &ToolInner,
-        state: &State,
-        fingerprint: u64,
-    ) -> VResult<()> {
-        if let Some(sym) = self.sym_es.as_mut() {
-            if let State::Mut(cur) = state {
-                sym.add_init_state(tool, cur, fingerprint)?;
-            }
-            return Ok(());
-        }
-        if self.has_properties {
-            let bits = self.plan.eval_init_bits(tool, state)?;
-            self.graph.add_init(fingerprint, &bits);
-        }
-        if let Some(mc) = self.machine_closure.as_mut() {
-            mc.add_init_state(tool, state, fingerprint)?;
-        }
-        if let Some(wp) = self.while_plus.as_mut() {
-            wp.add_init_state(tool, state, fingerprint)?;
-        }
-        if let Some(te) = self.temporal_exists.as_mut() {
-            te.add_init_state(state, fingerprint);
-        }
-        Ok(())
-    }
-
     pub(crate) fn add_next_state(
         &mut self,
         tool: &ToolInner,
@@ -250,6 +231,11 @@ impl Liveness {
         if let (Some(sym), Some(sym_step)) = (self.sym_es.as_mut(), step.sym_step.take()) {
             sym.record_step(*sym_step);
             return;
+        }
+        if let Some(msg) = step.mc_error.take() {
+            if self.machine_closure.is_some() {
+                self.disable_implicit_mc(&msg);
+            }
         }
         if let (Some(mc), Some(mc_step)) = (self.machine_closure.as_mut(), step.mc_step.take()) {
             mc.record_prepared_step(*mc_step);

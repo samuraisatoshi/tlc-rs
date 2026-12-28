@@ -185,3 +185,94 @@ fn unsafe_or_already_bound_guard_is_not_drained_ahead_of_first() {
     ];
     assert_eq!(schedule_def_use(&already_bound_guard, &bound), None);
 }
+
+#[test]
+fn static_conj_may_reorder_flags_ordered_ooo_and_formal_param_cases() {
+    use crate::context::Context;
+    use crate::lock::lock;
+    use crate::obj::Obj;
+    use crate::spec::{construct, SpecSource};
+    use crate::state::StateMut;
+    use std::fs;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tla_value::Fp64;
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let gate = tla_intern::exclusive();
+    tla_intern::reset();
+    let dir = std::env::temp_dir().join(format!(
+        "tlcrs-reorder-flag-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).expect("mkdir");
+    let tla = "---- MODULE M ----\nEXTENDS Naturals\nVARIABLES x, y\nOrdered == x' = x + 1 /\\ y' = x' + 1\nOoo == x' > 0 /\\ x' = 1\nParamDom(S) == x' \\in S /\\ x' = 1\nHelper(e) == e > 0 /\\ x' = 1\nInit == x = 0 /\\ y = 0\nNext == (Ordered \\/ Ooo \\/ ParamDom({1, 2}) \\/ Helper(x')) /\\ y' = y\n====\n";
+    fs::write(dir.join("M.tla"), tla).expect("write");
+    let source = SpecSource {
+        spec_dir: dir.clone(),
+        root_name: "M".to_string(),
+        config_text: "INIT Init\nNEXT Next\n".to_string(),
+        standard_modules: None,
+    };
+    let tool = construct(&source, Fp64::from_index(0).expect("fp64")).expect("construct");
+    tool.set_ext_mode(true);
+    let find_body = |name: &str| {
+        let tok = tla_intern::intern(name);
+        let obj = lock(&tool.spec)
+            .unprocessed_defns
+            .get(&tok)
+            .cloned()
+            .expect(name);
+        let Obj::Node(def) = obj else {
+            panic!("not node")
+        };
+        tool.sema.op_def(def).body
+    };
+    let ordered_body = find_body("Ordered");
+    let ooo_body = find_body("Ooo");
+    let param_body = find_body("ParamDom");
+    let helper_body = find_body("Helper");
+    assert!(!tool
+        .info(ordered_body)
+        .expect("ordered info")
+        .conj_may_reorder());
+    assert!(tool.info(ooo_body).expect("ooo info").conj_may_reorder());
+    assert!(tool
+        .info(param_body)
+        .expect("param info")
+        .conj_may_reorder());
+    assert!(!tool
+        .info(helper_body)
+        .expect("helper info")
+        .conj_may_reorder());
+    let helper_def = {
+        let Obj::Node(def) = lock(&tool.spec)
+            .unprocessed_defns
+            .get(&tla_intern::intern("Helper"))
+            .cloned()
+            .expect("helper")
+        else {
+            panic!("not node")
+        };
+        def
+    };
+    let formal = tool
+        .sema
+        .op_def(helper_def)
+        .params
+        .as_ref()
+        .expect("params")[0];
+    let x_prime = tool
+        .sema
+        .op_appl(tool.sema.op_appl(ooo_body).operands[0])
+        .operands[0];
+    let lazy_x_prime = crate::values::LazyValue::new(&tool, x_prime, Context::empty(), false);
+    let sym_ctx = Context::empty().cons(formal, Obj::Value(lazy_x_prime));
+    assert!(sym_ctx.has_symbolic());
+    let s1 = crate::state::State::Mut(std::sync::Arc::new(StateMut::empty()));
+    let reordered = tool.reorder_conjuncts(helper_body, &sym_ctx, &s1);
+    let h_ops = &tool.sema.op_appl(helper_body).operands;
+    assert_eq!(reordered, Some(vec![h_ops[1], h_ops[0]]));
+    drop(gate);
+    let _ = fs::remove_dir_all(&dir);
+}

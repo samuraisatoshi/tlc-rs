@@ -1,0 +1,183 @@
+const BUG_DEFAULT_MC_REFUSES_DFID: Bool;
+const BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY: Bool;
+const BUG_PARTIAL_GRAPH_CLAIMS_CLOSED: Bool;
+
+struct State {
+    phase: Int,
+    mc_request: Int,
+    mode: Int,
+    engine: Int,
+    has_properties: Bool,
+    has_temporals: Bool,
+    truncated: Bool,
+    result: Int,
+    metal_blocked: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            mc_request: 0,
+            mode: 0,
+            engine: 0,
+            has_properties: false,
+            has_temporals: false,
+            truncated: false,
+            result: 4,
+            metal_blocked: false,
+        }
+    }
+
+    action plan(
+        self,
+        mc_request: Int,
+        mode: Int,
+        engine: Int,
+        has_properties: Bool,
+        has_temporals: Bool,
+        truncated: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let incompat = mode != 0;
+        let metal_safety = engine == 1 && !has_properties;
+        let metal_blocked = mc_request != 0 && has_temporals && metal_safety
+            && (mc_request == 2 || BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY);
+        let result = if mc_request == 0 || !has_temporals {
+            4
+        } else if incompat {
+            if mc_request == 2 || BUG_DEFAULT_MC_REFUSES_DFID { 2 } else { 1 }
+        } else if mc_request == 1 && metal_safety && !BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY {
+            1
+        } else if truncated && BUG_PARTIAL_GRAPH_CLAIMS_CLOSED {
+            3
+        } else {
+            0
+        };
+        State {
+            phase: 1,
+            mc_request,
+            mode,
+            engine,
+            has_properties,
+            has_temporals,
+            truncated,
+            result,
+            metal_blocked,
+        }
+    }
+
+    action next(self) -> State {
+        any mc_request in 0..=2 {
+            any mode in 0..=3 {
+                any engine in 0..=1 {
+                    any has_properties: Bool {
+                        any has_temporals: Bool {
+                            any truncated: Bool {
+                                self.plan(
+                                    mc_request,
+                                    mode,
+                                    engine,
+                                    has_properties,
+                                    has_temporals,
+                                    truncated,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_default_mc_never_refuses_incompatible_mode(self) -> Bool {
+        !(self.phase == 1 && self.mc_request == 1 && self.has_temporals && self.mode != 0)
+            || self.result == 1
+    }
+
+    fn inv_explicit_mc_refuses_incompatible_mode(self) -> Bool {
+        !(self.phase == 1 && self.mc_request == 2 && self.has_temporals && self.mode != 0)
+            || self.result == 2
+    }
+
+    fn inv_metal_safety_auto_skips_default_mc(self) -> Bool {
+        !(self.phase == 1
+            && self.mc_request == 1
+            && self.has_temporals
+            && self.mode == 0
+            && self.engine == 1
+            && !self.has_properties)
+            || (!self.metal_blocked && self.result == 1)
+    }
+
+    fn inv_partial_graph_never_claims_closed(self) -> Bool {
+        !(self.phase == 1 && self.truncated) || self.result != 3
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1)
+            && (self.mc_request == 0 || self.mc_request == 1 || self.mc_request == 2)
+            && (self.mode == 0 || self.mode == 1 || self.mode == 2 || self.mode == 3)
+            && (self.engine == 0 || self.engine == 1)
+            && (self.result == 0 || self.result == 1 || self.result == 2 || self.result == 3 || self.result == 4)
+            && (self.phase != 0 || (!self.truncated && !self.metal_blocked && self.result == 4))
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_default_mc_never_refuses_incompatible_mode()
+            && self.inv_explicit_mc_refuses_incompatible_mode()
+            && self.inv_metal_safety_auto_skips_default_mc()
+            && self.inv_partial_graph_never_claims_closed()
+    }
+}
+
+model bug_default_mc_refuses_dfid {
+    const BUG_DEFAULT_MC_REFUSES_DFID = true;
+    const BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY = false;
+    const BUG_PARTIAL_GRAPH_CLAIMS_CLOSED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_default_mc_never_refuses_incompatible_mode];
+    deadlock = false;
+    expect = invariant(State::inv_default_mc_never_refuses_incompatible_mode);
+}
+
+model bug_default_mc_disables_metal_on_safety {
+    const BUG_DEFAULT_MC_REFUSES_DFID = false;
+    const BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY = true;
+    const BUG_PARTIAL_GRAPH_CLAIMS_CLOSED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_metal_safety_auto_skips_default_mc];
+    deadlock = false;
+    expect = invariant(State::inv_metal_safety_auto_skips_default_mc);
+}
+
+model bug_partial_graph_claims_closed {
+    const BUG_DEFAULT_MC_REFUSES_DFID = false;
+    const BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY = false;
+    const BUG_PARTIAL_GRAPH_CLAIMS_CLOSED = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_partial_graph_never_claims_closed];
+    deadlock = false;
+    expect = invariant(State::inv_partial_graph_never_claims_closed);
+}
+
+model fixed_unified_mc_auto_skip {
+    const BUG_DEFAULT_MC_REFUSES_DFID = false;
+    const BUG_DEFAULT_MC_DISABLES_METAL_ON_SAFETY = false;
+    const BUG_PARTIAL_GRAPH_CLAIMS_CLOSED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_default_mc_never_refuses_incompatible_mode,
+        State::inv_explicit_mc_refuses_incompatible_mode,
+        State::inv_metal_safety_auto_skips_default_mc,
+        State::inv_partial_graph_never_claims_closed,
+    ];
+    deadlock = false;
+    expect = ok;
+}

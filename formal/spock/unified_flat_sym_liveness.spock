@@ -1,0 +1,147 @@
+const BUG_FLAT_DROPS_SEEN_SYM_EDGE: Bool;
+const BUG_FLAT_SKIPS_SYM_INIT_DUP: Bool;
+const BUG_FLAT_SYM_FP_MISMATCH: Bool;
+
+struct State {
+    phase: Int,
+    parallel: Bool,
+    dup_init_fp: Bool,
+    seen_succ: Bool,
+    stuttering: Bool,
+    sym_init_tracked: Bool,
+    edge_sent_to_sym_es: Bool,
+    stutter_sent: Bool,
+    flat_fp_matches_interp: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            parallel: false,
+            dup_init_fp: false,
+            seen_succ: false,
+            stuttering: false,
+            sym_init_tracked: false,
+            edge_sent_to_sym_es: false,
+            stutter_sent: false,
+            flat_fp_matches_interp: true,
+        }
+    }
+
+    action step_flat_sym(
+        self,
+        parallel: Bool,
+        dup_init_fp: Bool,
+        seen_succ: Bool,
+        stuttering: Bool,
+    ) -> State {
+        require self.phase == 0;
+        let sym_init_tracked = !dup_init_fp || !BUG_FLAT_SKIPS_SYM_INIT_DUP;
+        let edge_sent = !seen_succ || !BUG_FLAT_DROPS_SEEN_SYM_EDGE;
+        let stutter_sent = stuttering;
+        let fp_ok = !BUG_FLAT_SYM_FP_MISMATCH;
+        State {
+            phase: 1,
+            parallel,
+            dup_init_fp,
+            seen_succ,
+            stuttering,
+            sym_init_tracked,
+            edge_sent_to_sym_es: edge_sent,
+            stutter_sent,
+            flat_fp_matches_interp: fp_ok,
+        }
+    }
+
+    action next(self) -> State {
+        any parallel: Bool {
+            any dup_init_fp: Bool {
+                any seen_succ: Bool {
+                    any stuttering: Bool {
+                        self.step_flat_sym(parallel, dup_init_fp, seen_succ, stuttering)
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_seen_sym_edges_preserved(self) -> Bool {
+        !(self.phase == 1 && self.seen_succ) || self.edge_sent_to_sym_es
+    }
+
+    fn inv_sym_init_duplicates_tracked(self) -> Bool {
+        !(self.phase == 1 && self.dup_init_fp) || self.sym_init_tracked
+    }
+
+    fn inv_flat_sym_fp_matches_interp(self) -> Bool {
+        !(self.phase == 1) || self.flat_fp_matches_interp
+    }
+
+    fn inv_stuttering_preserved(self) -> Bool {
+        !(self.phase == 1 && self.stuttering) || self.stutter_sent
+    }
+
+    fn inv_phase_shape(self) -> Bool {
+        (self.phase == 0 || self.phase == 1)
+            && (self.phase != 0 || self.flat_fp_matches_interp)
+    }
+
+    fn all_inductive(self) -> Bool {
+        self.inv_phase_shape()
+            && self.inv_seen_sym_edges_preserved()
+            && self.inv_sym_init_duplicates_tracked()
+            && self.inv_flat_sym_fp_matches_interp()
+            && self.inv_stuttering_preserved()
+    }
+}
+
+model bug_flat_drops_seen_sym_edge {
+    const BUG_FLAT_DROPS_SEEN_SYM_EDGE = true;
+    const BUG_FLAT_SKIPS_SYM_INIT_DUP = false;
+    const BUG_FLAT_SYM_FP_MISMATCH = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_seen_sym_edges_preserved];
+    deadlock = false;
+    expect = invariant(State::inv_seen_sym_edges_preserved);
+}
+
+model bug_flat_skips_sym_init_dup {
+    const BUG_FLAT_DROPS_SEEN_SYM_EDGE = false;
+    const BUG_FLAT_SKIPS_SYM_INIT_DUP = true;
+    const BUG_FLAT_SYM_FP_MISMATCH = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sym_init_duplicates_tracked];
+    deadlock = false;
+    expect = invariant(State::inv_sym_init_duplicates_tracked);
+}
+
+model bug_flat_sym_fp_mismatch {
+    const BUG_FLAT_DROPS_SEEN_SYM_EDGE = false;
+    const BUG_FLAT_SKIPS_SYM_INIT_DUP = false;
+    const BUG_FLAT_SYM_FP_MISMATCH = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_flat_sym_fp_matches_interp];
+    deadlock = false;
+    expect = invariant(State::inv_flat_sym_fp_matches_interp);
+}
+
+model fixed_unified_flat_sym_liveness {
+    const BUG_FLAT_DROPS_SEEN_SYM_EDGE = false;
+    const BUG_FLAT_SKIPS_SYM_INIT_DUP = false;
+    const BUG_FLAT_SYM_FP_MISMATCH = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::all_inductive,
+        State::inv_seen_sym_edges_preserved,
+        State::inv_sym_init_duplicates_tracked,
+        State::inv_flat_sym_fp_matches_interp,
+        State::inv_stuttering_preserved,
+    ];
+    deadlock = false;
+    expect = ok;
+}

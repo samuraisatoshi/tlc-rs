@@ -63,7 +63,7 @@ pub(super) fn tlc18_check(options: &Options) -> Result<()> {
     let known = parse_known(&read(&fixtures.join(KNOWN_FILE))?)?;
     let expected = load_expected(&fixtures, &cases)?;
     let work = fresh_work(options, DEFAULT_CHECK_WORK)?;
-    let runner = ProgramRunner::for_binary(&binary, timeout(options)?)?;
+    let runner = ProgramRunner::for_classic_binary(&binary, timeout(options)?)?;
     let check = check_cases(
         &cases,
         &fixtures,

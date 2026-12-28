@@ -31,9 +31,7 @@ fn match_line(line: &str) -> Option<&'static str> {
             || line.contains("unsupported")
             || line.contains('/'))
     {
-        return Some(
-            "Opt-in fix: re-run with --tlcrs-ext (3B) or tlc-rs-ext --tlcrs-ext for exact Reals rationals.",
-        );
+        return Some("Opt-in fix: re-run with --tlcrs-ext (3B) for exact Reals rationals.");
     }
     if line.contains("either undefined or not an operator")
         || line.contains("was not yet assigned")
@@ -64,9 +62,7 @@ pub fn beyond_tlc_hint(error_line: Option<&str>, stdout: &[String]) -> Option<&'
             || l.contains("unsupported")
     });
     if mentions_reals && reals_failure {
-        return Some(
-            "Opt-in fix: re-run with --tlcrs-ext (3B) or tlc-rs-ext --tlcrs-ext for exact Reals rationals.",
-        );
+        return Some("Opt-in fix: re-run with --tlcrs-ext (3B) for exact Reals rationals.");
     }
     if has_symmetry_liveness_warning(stdout) {
         return Some(

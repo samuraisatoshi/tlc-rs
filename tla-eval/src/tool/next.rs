@@ -123,7 +123,7 @@ impl ToolInner {
         }
         let mut s1_slot: Option<State> = None;
         let mut regs = [const { Value::Null }; ACT_MAX_REGS];
-        let ir_active = !self.ext_mode() && !progs.is_empty() && crate::tool::action_ir::active();
+        let ir_active = !progs.is_empty() && crate::tool::action_ir::active();
         let mut picked = [0u32; DISPATCH_MAX];
         let picked_len = if ir_active {
             dispatch.and_then(|d| d.select(state, &mut picked))
@@ -292,7 +292,7 @@ impl ToolInner {
         let Data::LetIn(let_in) = &self.sema.node(pred).data else {
             unreachable!("LetInNode")
         };
-        if crate::callstack::recording_threads() || crate::coverage::enabled() || self.ext_mode() {
+        if crate::callstack::recording_threads() || crate::coverage::enabled() {
             return self.get_next_states_node(action, let_in.body, acts, c, s0, s1, nss);
         }
         let (pure_mask, strict_mask, plan) = self.info(pred).map_or((0, 0, None), |info| {
@@ -305,7 +305,12 @@ impl ToolInner {
         }
         let mut c1 = c.clone();
         if let Some(plan) = plan {
-            if plan.prefix_len > 0 {
+            let let_may_reorder = self.ext_mode()
+                && (c1.has_symbolic()
+                    || self
+                        .info(pred)
+                        .is_none_or(super::node_info::NodeInfo::conj_may_reorder));
+            if plan.prefix_len > 0 && !let_may_reorder {
                 if strict_mask != 0 {
                     self.bind_let_mask(
                         &let_in.op_defs,
@@ -424,7 +429,7 @@ impl ToolInner {
         };
         let mut c1 = c.clone();
         for sub in substs {
-            c1.push(sub.op, self.get_val(sub.expr, c, false));
+            c1.push(sub.op, self.get_subst_val(sub.op, sub.expr, c, false));
         }
         self.get_next_states_node(action, body, acts, &c1, s0, s1, nss)
     }

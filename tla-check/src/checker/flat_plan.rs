@@ -85,8 +85,6 @@ impl Checker {
         note(self.continuation, "-continue");
         note(self.use_view, "-view");
         note(self.coverage, "-coverage");
-        note(self.tool.ext_mode(), "--tlcrs-ext");
-        note(self.check_machine_closure, "--tlcrs-check-machine-closure");
         found
     }
 
@@ -178,7 +176,7 @@ impl Checker {
             return Ok(());
         }
         if choice.kind == EngineKind::Metal && choice.factory.is_none() {
-            return Err("Error: Metal needs tlc-rs-jit on macOS aarch64.".into());
+            return Err("Error: Metal requires macOS aarch64 with Metal GPU support.".into());
         }
         match self.build_flat(choice) {
             Ok(plan) => {

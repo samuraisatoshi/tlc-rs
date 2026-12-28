@@ -140,12 +140,15 @@ impl ToolInner {
         if self.is_square_action(box_arg) {
             let inner = self.sema.op_appl(box_arg).operands.clone();
             let (arg, subscript) = (inner[0], inner[1]);
-            self.check_subscript(subscript, c, subs);
+            let sub_vars = self.check_subscript(subscript, c, subs);
             if lock(&self.spec).next_pred.is_some() {
                 return fail_params(ec::TLC_CANT_HANDLE_TOO_MANY_NEXT_STATE_RELS, &[]);
             }
             let action = self.pred_action(arg, c, subs, None);
-            lock(&self.spec).next_pred = Some(action);
+            let mut spec = lock(&self.spec);
+            spec.next_pred = Some(action);
+            spec.next_subscript = Some(subscript);
+            spec.next_subscript_vars = sub_vars.unwrap_or_default();
         } else {
             let action = self.pred_action(pred, c, subs, None);
             lock(&self.spec)
@@ -155,14 +158,12 @@ impl ToolInner {
         Ok(())
     }
 
-    /// `boxArg instanceof OpApplNode` com o operador `[A]_v`.
     fn is_square_action(&self, node: Nid) -> bool {
         self.sema.kind(node) == OP_APPL_KIND
             && op_code(&self.sema.name(self.sema.op_appl(node).operator)) == OPCODE_SA
     }
 
-    /// O subscrito de `[A]_v` tem de conter todas as variáveis de estado; senão o TLC avisa.
-    fn check_subscript(&self, subscript: Nid, c: &Context, subs: &[Nid]) {
+    fn check_subscript(&self, subscript: Nid, c: &Context, subs: &[Nid]) -> Option<Vec<Nid>> {
         let mut c1 = c.clone();
         for sn in subs.iter().rev() {
             for sub in self.sema.subst_in_substs(*sn) {
@@ -173,7 +174,7 @@ impl ToolInner {
         let collected = catch_throwable(|| self.collect_subscript_vars(subscript, &c1, &mut found));
         if collected.is_err() {
             sink::print_warning(ec::TLC_COULD_NOT_DETERMINE_SUBSCRIPT, &[]);
-            return;
+            return None;
         }
         let variables = lock(&self.spec).variables.clone();
         for variable in variables {
@@ -184,6 +185,7 @@ impl ToolInner {
                 );
             }
         }
+        (!found.is_empty()).then_some(found)
     }
 
     /// `SubscriptCollector.enter(subscript, c)`: as variáveis que aparecem (em tuplas aninhadas)

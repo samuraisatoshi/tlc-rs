@@ -82,7 +82,18 @@ fn classic_mode_preserves_tlc_error_on_reversed_conjuncts() {
     let tla = "---- MODULE Rev ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == /\\ x' > x\n        /\\ x' = (x + 1) % 3\nInv == x \\in 0..2\n====\n";
     let cfg = "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n";
     write_case(&dir, "Rev", tla, cfg);
-    let res = run_tlc_rs(&dir, "Rev.tla", "Rev.cfg", "1", &[], &[]);
+    let res = run_tlc_rs(
+        &dir,
+        "Rev.tla",
+        "Rev.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+        &[],
+    );
     assert_eq!(
         res.code, 75,
         "stdout:\n{}\nstderr:\n{}",

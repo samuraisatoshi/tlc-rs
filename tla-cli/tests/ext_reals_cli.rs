@@ -33,7 +33,7 @@ impl Drop for TempDir {
 }
 
 fn bin() -> &'static str {
-    env!("CARGO_BIN_EXE_tlc-rs-ext")
+    env!("CARGO_BIN_EXE_tlc-rs")
 }
 
 #[test]
@@ -48,7 +48,14 @@ fn ext_binary_rejects_reals_without_ext_flag() {
         "INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n",
     );
     let out = Command::new(bin())
-        .args(["-config", cfg.to_str().unwrap(), spec.to_str().unwrap()])
+        .args([
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+            "-config",
+            cfg.to_str().unwrap(),
+            spec.to_str().unwrap(),
+        ])
         .output()
         .unwrap();
     assert_ne!(out.status.code(), Some(0));

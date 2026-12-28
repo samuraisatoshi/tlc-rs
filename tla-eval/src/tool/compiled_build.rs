@@ -338,12 +338,11 @@ impl<'a> OpBuilder<'a> {
                     self.note_dep(operator);
                     let a = Box::new(self.compile_node(args[0], bindings, depth)?);
                     let b = Box::new(self.compile_node(args[1], bindings, depth)?);
-                    let rest = &method.signature[method.signature.find("tlc2.module.")? + 12..];
-                    let (module, mpart) = rest.split_once('.')?;
+                    let (module, mname) = MethodValue::std_module_method(method.signature)?;
                     if module != "Naturals" && module != "Integers" {
                         return None;
                     }
-                    return match mpart.split('(').next()? {
+                    return match mname {
                         "Plus" => Some(Ir::Add(a, b)),
                         "Minus" => Some(Ir::Sub(a, b)),
                         "Times" => Some(Ir::Mul(a, b)),

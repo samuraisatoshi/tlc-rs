@@ -183,3 +183,19 @@ Run the check. It needs no jar:
 ./target/release/xtask fetch-oracle --with-tlc18
 ./target/release/xtask tlc18-oracle --jar .refs/tla2tools-1.8.0.jar [--java <java>] --work /tmp/tlcrs-tlc18-oracle
 ```
+
+---
+
+## 5. `v0.9.0` Unified Single-Binary Benchmark (`tlaplus/Examples`, `245` Specs)
+
+Measured on `next` (`9dd81ce`) against frozen **Java TLC `1.8.0`** (`-workers 1`, `timeout=60s`, `jobs=4`).
+See [`V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md`](../obsidian-vault/03-Performance/V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md) for full details.
+
+| Mode | Specs OK | Timeout Diffs (`60s`) | Wall (`139` searched) | Aggregate | Median |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Java TLC `1.8.0` | Baseline | Baseline | `427.52 s` | `1.00x` | `1.00x` |
+| `tlc-rs` Classic (`=off`) | `244 / 245` | `1` | `284.55 s` | `1.50x` | `9.91x` |
+| `tlc-rs` Unified (zero flags) | `240 / 245` | `5` | `400.14 s` | `1.07x` | `8.88x` |
+
+1. Zero wrong verdicts and zero wrong state counts occurred across all `245` specs.
+2. Engine dispatch in unified mode: `interp=216`, `flat-jit-pure=24`, `flat-jit-hybrid=5`.

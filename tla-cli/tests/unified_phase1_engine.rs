@@ -57,7 +57,7 @@ fn write_case(dir: &Path, name: &str, tla: &str, cfg: &str) {
 }
 
 fn distinct_line(stdout: &str) -> Option<&str> {
-    stdout.lines().find(|l| l.contains("states generated,"))
+    stdout.lines().find(|l| l.contains("distinct states found"))
 }
 
 #[test]

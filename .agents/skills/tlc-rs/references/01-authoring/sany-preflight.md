@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | `SPECIFICATION Spec` | PlusCal models, `WF_`/`SF_` fairness, and `<>` liveness | Required for temporal `PROPERTY` checks |
 | `INIT Init` / `NEXT Next` | Safety-only TLA+ specs without fairness | Faster setup for invariant and deadlock checks |
-| `SYMMETRY Sym` | Equivalent model-value permutations or `OrdinalSymmetry(D)` | Enable `--tlcrs-ext` for sound liveness (`0` warning `2279`) |
+| `SYMMETRY Sym` | Equivalent model-value permutations or `OrdinalSymmetry(D)` | Sound liveness (`0` warning `2279`) is enabled by default |
 | `CONSTRAINT StateBound` | Infinite counters, retries, or queues | Bounds reachable graph for exhaustive BFS |
 | `POSTCONDITION CheckStats` | Check `TLCGet("stats")` after search ends | Exits `10` on failure |
 | `VIEW ViewExpr` | Project states during fingerprinting | Do not combine with temporal `\EE` (`3A`) |

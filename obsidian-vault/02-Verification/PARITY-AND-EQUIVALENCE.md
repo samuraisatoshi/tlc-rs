@@ -1,13 +1,14 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.7.0-next
-updated: 2026-12-25
+version: v0.9.0
+updated: 2026-12-28
 ---
 
 # Operating Premises and Equivalence Guarantees
 
 `tlc-rs` enforces parity against the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tlc18-8650790`, `rev 8650790`).
+Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity in the unified `v0.9.0` binary.
 Speed optimizations do not alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
 
 ## 1. Reference Oracle Pin
@@ -146,6 +147,6 @@ See [`BEYOND-TLC-SCORECARD.md`](BEYOND-TLC-SCORECARD.md) for the live head-to-he
 | `2D` | Exact discrete compaction | `tla-layout/src/compact_domain_tests.rs`, `tla-cli/tests/wave2_discrete_compaction.rs` | Metamorphic equivalence vs uncompacted interpreter + A/B benchmark |
 | `2E` | Static pre-proof auditor | `tla-sema/src/audit_tests.rs`, `tla-cli/tests/wave2_static_audit.rs` | Synthetic defect corpus (`4` finding codes, `proof=no`) + MCP round-trip |
 | `3A` | Temporal `\EE` refinement witnesses | `tla-check/tests/ext_temporal_exists_fuzz.rs`, `tla-cli/tests/wave3_temporal_exists_cli.rs` | `1,000`-graph brute-force fuzz, `500` CNF fuzz, `TwoPhase` → `TCommit` (`<= 512` tuples) |
-| `3B` | Exact `Reals` rationals | `ext/tla-ext/tests/exact_reals_fuzz.rs`, `ext/tlc-rs-ext/tests/ext_reals_cli.rs` | `1,500` `CoreI128Exact` vs `BigRationalAdapter` pairs, `300` chains `> i128::MAX` ($\mathbb{Q}$ only) |
-| `3C` | Ontology alignment & Lean 4 export | `ontology/tla-ontology/tests/ontology_fuzz.rs`, `ontology/tlc-rs-ontology/tests/ontology_cli.rs` | `300`-graph `oxttl` round-trip fuzz + `lean` exit `0` (skeletons, `proof=no`) |
+| `3B` | Exact `Reals` rationals | `ext/tla-ext/tests/exact_reals_fuzz.rs`, `tla-cli/tests/ext_reals_cli.rs` | `1,500` `CoreI128Exact` vs `BigRationalAdapter` pairs, `300` chains `> i128::MAX` ($\mathbb{Q}$ only) |
+| `3C` | Ontology alignment & Lean 4 export | `ontology/tla-ontology/tests/ontology_fuzz.rs`, `tla-cli/tests/ontology_cli.rs` | `300`-graph `oxttl` round-trip fuzz + `lean` exit `0` (skeletons, `proof=no`) |
 | `FUZZ` | Front-end mutation fuzz | `tla-sema/tests/parser_sany_fuzz.rs` | `500` mutated TLA+ and `.cfg` inputs (`0` panics) |

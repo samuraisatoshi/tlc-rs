@@ -117,7 +117,7 @@ pub fn once(group: &'static str, init: impl FnOnce()) {
 
 /// O nome de um número (`UniqueString.uidToUniqueString`), se existir.
 pub fn text_of(tok: Tok) -> Option<Arc<str>> {
-    table().texts.get(tok.0 as usize - 1).cloned()
+    reader::text_of(tok)
 }
 
 /// Chama `with` com o texto do número, sem copiar o texto nem o contar de novo: o caminho quente

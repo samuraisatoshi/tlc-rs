@@ -71,3 +71,28 @@ pub(crate) fn with_text<R>(tok: Tok, with: impl FnOnce(&str) -> R) -> Option<R> 
     let with = with.take()?;
     table.texts.get(index).map(|text| with(text))
 }
+
+pub(crate) fn text_of(tok: Tok) -> Option<Arc<str>> {
+    let index = tok.0.checked_sub(1)? as usize;
+    for attempt in 0..2 {
+        let generation = GENERATION.load(Ordering::Acquire);
+        let served = LOCAL.with(|cell| {
+            let local = cell.try_borrow().ok()?;
+            if local.generation != generation {
+                return None;
+            }
+            local.texts.get(index).cloned()
+        });
+        if served.is_some() {
+            return served;
+        }
+        if attempt == 0 {
+            LOCAL.with(|cell| {
+                if let Ok(mut local) = cell.try_borrow_mut() {
+                    local.refresh();
+                }
+            });
+        }
+    }
+    table().texts.get(index).cloned()
+}

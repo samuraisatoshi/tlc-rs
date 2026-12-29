@@ -78,6 +78,44 @@ fn to_int_exact(total: i64) -> VResult<Value> {
     }
 }
 
+enum TlcGetKey {
+    Duration,
+    Diameter,
+    Distinct,
+    Queue,
+    Level,
+    Stats,
+    Unknown,
+}
+
+enum TlcSetKey {
+    Exit,
+    Pause,
+    Unknown,
+}
+
+fn classify_get_key(tok: tla_intern::Tok) -> TlcGetKey {
+    tla_intern::with_text(tok, |name| match name {
+        "duration" => TlcGetKey::Duration,
+        "diameter" => TlcGetKey::Diameter,
+        "distinct" => TlcGetKey::Distinct,
+        "queue" => TlcGetKey::Queue,
+        "level" => TlcGetKey::Level,
+        "stats" => TlcGetKey::Stats,
+        _ => TlcGetKey::Unknown,
+    })
+    .unwrap_or(TlcGetKey::Unknown)
+}
+
+fn classify_set_key(tok: tla_intern::Tok) -> TlcSetKey {
+    tla_intern::with_text(tok, |name| match name {
+        "exit" => TlcSetKey::Exit,
+        "pause" => TlcSetKey::Pause,
+        _ => TlcSetKey::Unknown,
+    })
+    .unwrap_or(TlcSetKey::Unknown)
+}
+
 /// `TLCGet(v)`. Com o verificador de modelos (`TLCGlobals.mainChecker`) um índice lê o valor local
 /// do worker e os nomes `diameter`, `distinct`, `queue` e `level` leem o estado da busca;
 /// sem ele o jar não tem de onde ler: um índice lê o simulador, que não existe
@@ -95,24 +133,25 @@ pub fn tlc_get(args: &[Value]) -> VResult<Value> {
             None => npe("Cannot invoke \"tlc2.tool.Simulator.getLocalValue(int)\" because \"tlc2.TLCGlobals.simulator\" is null"),
         },
         Value::Str(tok) => {
-            let name = tla_intern::text_of(*tok).map(|text| text.to_string()).unwrap_or_default();
-            if name == "duration" {
+            let key = classify_get_key(*tok);
+            if matches!(key, TlcGetKey::Duration) {
                 let seconds = START.with(|start| start.get().map(|at| at.elapsed().as_secs()).unwrap_or(0));
                 return Ok(Value::Int(seconds.min(i32::MAX as u64) as i32));
             }
             let Some(counts) = counts else {
-                return Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[&name]));
+                let name = tla_intern::text_of(*tok).unwrap_or_default();
+                return Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[name.as_ref()]));
             };
-            match name.as_str() {
-                "diameter" => to_int_exact(counts.diameter),
-                "distinct" => to_int_exact(counts.distinct),
-                "queue" => to_int_exact(counts.queue),
-                "level" => Ok(Value::Int(
+            match key {
+                TlcGetKey::Diameter => to_int_exact(counts.diameter),
+                TlcGetKey::Distinct => to_int_exact(counts.distinct),
+                TlcGetKey::Queue => to_int_exact(counts.queue),
+                TlcGetKey::Level => Ok(Value::Int(
                     super::checked_level()
                         .or_else(super::current_level)
                         .map_or(0, |level| i32::try_from(level).unwrap_or(i32::MAX)),
                 )),
-                "stats" => {
+                TlcGetKey::Stats => {
                     let seconds = START.with(|start| start.get().map(|at| at.elapsed().as_secs()).unwrap_or(0));
                     let names = ["queue", "distinct", "initial", "generated", "diameter", "duration", "worker"]
                         .iter()
@@ -129,7 +168,11 @@ pub fn tlc_get(args: &[Value]) -> VResult<Value> {
                     ];
                     Ok(Value::record(names, values, false))
                 }
-                _ => Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[&name])),
+                TlcGetKey::Duration => unreachable!(),
+                TlcGetKey::Unknown => {
+                    let name = tla_intern::text_of(*tok).unwrap_or_default();
+                    Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[name.as_ref()]))
+                }
             }
         }
         _ => Err(eval_error(
@@ -156,11 +199,8 @@ pub fn tlc_set(args: &[Value]) -> VResult<Value> {
                 "Cannot invoke \"tlc2.tool.Simulator.setAllValues(int, tlc2.value.IValue)\" because \"tlc2.TLCGlobals.simulator\" is null",
             )
         }
-        Value::Str(tok) => {
-            let name = tla_intern::text_of(*tok)
-                .map(|text| text.to_string())
-                .unwrap_or_default();
-            if name == "exit" {
+        Value::Str(tok) => match classify_set_key(*tok) {
+            TlcSetKey::Exit => {
                 if matches!(val, Value::Bool(true)) {
                     if installed {
                         super::request_stop();
@@ -168,13 +208,11 @@ pub fn tlc_set(args: &[Value]) -> VResult<Value> {
                         npe("Cannot invoke \"tlc2.tool.AbstractChecker.stop()\" because \"tlc2.TLCGlobals.mainChecker\" is null");
                     }
                 }
-                return Ok(Value::Bool(true));
+                Ok(Value::Bool(true))
             }
-            if name == "pause" {
-                return Ok(Value::Bool(true));
-            }
-            Err(set_argument_error(vidx)?)
-        }
+            TlcSetKey::Pause => Ok(Value::Bool(true)),
+            TlcSetKey::Unknown => Err(set_argument_error(vidx)?),
+        },
         _ => Err(set_argument_error(vidx)?),
     }
 }

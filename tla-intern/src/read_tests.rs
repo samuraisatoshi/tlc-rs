@@ -119,3 +119,29 @@ fn a_read_that_interns_inside_sees_the_new_name() {
     });
     assert_eq!(seen.as_deref(), Some("outer+late"));
 }
+
+#[test]
+fn text_of_reads_a_known_text_while_the_table_lock_is_held() {
+    let _alone = alone();
+    let tok = intern("cached");
+    let (ready_sender, ready) = mpsc::channel();
+    let (go_sender, go) = mpsc::channel::<()>();
+    let (done_sender, done) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        assert_eq!(text_of(tok).as_deref(), Some("cached"));
+        ready_sender.send(()).expect("ready");
+        go.recv().expect("go");
+        done_sender.send(text_of(tok)).expect("done");
+    });
+    ready.recv().expect("reader warm");
+    let held = table();
+    go_sender.send(()).expect("go");
+    let answer = done.recv_timeout(Duration::from_secs(2));
+    drop(held);
+    reader.join().expect("reader joined");
+    assert_eq!(
+        answer.ok().flatten().as_deref(),
+        Some("cached"),
+        "text_of waited for the table lock"
+    );
+}

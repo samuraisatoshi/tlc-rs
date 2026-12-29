@@ -94,6 +94,10 @@ impl<'a> Prechecker<'a> {
         match &self.tool.sema.node(node).data {
             Data::Label(label) => self.walk(owner, label.body, &key_params, depth + 1),
             Data::LetIn(let_in) => self.walk(owner, let_in.body, &key_params, depth + 1),
+            Data::Decimal(_) => {
+                self.refusals
+                    .push(format!("{owner}: Reals is not compiled yet"));
+            }
             Data::SubstIn(_) | Data::ApSubstIn(_) => {
                 self.refusals.push(format!(
                     "{owner}: the operator sits under an INSTANCE substitution"

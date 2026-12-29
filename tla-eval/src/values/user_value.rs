@@ -86,6 +86,13 @@ impl ExtValue for UserValue {
         Ok(self.obj.is_finite())
     }
 
+    fn is_empty(&self, me: &Value) -> VResult<bool> {
+        if !self.obj.is_finite() {
+            return Ok(false);
+        }
+        fail(format!("Shouldn't call isEmpty() on value {}", me.ppr()?))
+    }
+
     fn size(&self, me: &Value) -> VResult<i32> {
         fail(format!(
             "Attempted to compute the number of elements in the overridden value {}.",

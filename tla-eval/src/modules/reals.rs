@@ -46,6 +46,22 @@ impl RealValue {
         }
         Ok(Value::ext(RealValue { ratio: norm }))
     }
+
+    pub fn from_decimal_image(image: &str) -> VResult<Value> {
+        let Some((int_part, frac_part)) = image.split_once('.') else {
+            return fail(format!("Invalid decimal literal: {image}"));
+        };
+        let combined = format!("{int_part}{frac_part}");
+        let trimmed = combined.trim_start_matches('0');
+        let numerator = if trimmed.is_empty() { "0" } else { trimmed };
+        let mut denominator = String::with_capacity(frac_part.len() + 1);
+        denominator.push('1');
+        for _ in 0..frac_part.len() {
+            denominator.push('0');
+        }
+        let ratio = map_exact_err(ExactRatio::new(numerator, denominator))?;
+        Self::from_ratio(ratio)
+    }
 }
 
 impl ExtKind for RealValue {

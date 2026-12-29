@@ -198,6 +198,13 @@ pub(crate) fn exact_size_within_bound(val: &Value, bound: usize) -> VResult<Opti
             Ok((sz <= limit).then_some(sz as usize))
         }
         Value::SetOfFcns(fcns) => {
+            match fcns.space_state()? {
+                Some(crate::lazy::SetOfFcnsSpace::Empty) => return Ok(Some(0)),
+                Some(crate::lazy::SetOfFcnsSpace::EmptyDomain) => {
+                    return Ok((1 <= limit).then_some(1));
+                }
+                _ => {}
+            }
             let Some(dsz) = exact_size_within_bound(&fcns.domain, bound)? else {
                 return Ok(None);
             };
@@ -269,7 +276,15 @@ fn elements_yield_strictly_sorted(val: &Value) -> VResult<bool> {
             }
             _ => Ok(false),
         },
-        Value::SetOfFcns(fcns) => elements_yield_strictly_sorted(&fcns.range),
+        Value::SetOfFcns(fcns) => {
+            if matches!(
+                fcns.space_state()?,
+                Some(crate::lazy::SetOfFcnsSpace::Empty | crate::lazy::SetOfFcnsSpace::EmptyDomain)
+            ) {
+                return Ok(true);
+            }
+            elements_yield_strictly_sorted(&fcns.range)
+        }
         Value::SetOfRcds(rcds) => {
             for v in &rcds.values {
                 if !elements_yield_strictly_sorted(v)? {

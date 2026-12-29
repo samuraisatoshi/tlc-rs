@@ -24,6 +24,7 @@ pub use cap::SetCap;
 pub use cup::SetCup;
 pub use diff::SetDiff;
 pub use set_of_fcns::SetOfFcns;
+pub(crate) use set_of_fcns::SpaceState as SetOfFcnsSpace;
 pub use set_of_rcds::SetOfRcds;
 pub use set_of_tuples::SetOfTuples;
 pub use subset::SetSubset;

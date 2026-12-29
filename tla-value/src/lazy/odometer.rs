@@ -26,6 +26,14 @@ impl Odometer {
         }
     }
 
+    pub fn empty() -> Odometer {
+        Odometer {
+            enums: None,
+            current: Vec::new(),
+            done: true,
+        }
+    }
+
     /// O trecho do construtor que liga o enumerador da posição `index` e lê o primeiro elemento.
     /// Devolve `false` se a posição não tem elemento: o produto é vazio e o laço do construtor
     /// para.

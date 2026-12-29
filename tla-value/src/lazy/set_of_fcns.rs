@@ -14,7 +14,35 @@ use crate::lazy::{expand, shown, LazyCache, LazySet, ENUM_BOUND};
 use crate::shared::SharedList;
 use crate::value::Value;
 
-/// `SetOfFcnsValue`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SpaceState {
+    Empty,
+    EmptyDomain,
+    NonEmpty,
+}
+
+fn set_emptiness(val: &Value) -> VResult<Option<bool>> {
+    match val {
+        Value::Set(set) => Ok(Some(set.raw_len() == 0)),
+        Value::Interval(intv) => Ok(Some(intv.low > intv.high)),
+        Value::Subset(sub) => {
+            if sub.set.kind() != kind::SETPREDVALUE {
+                sub.set.is_finite()?;
+            }
+            Ok(Some(false))
+        }
+        Value::SetOfFcns(fcns) => Ok(fcns
+            .space_state()?
+            .map(|st| matches!(st, SpaceState::Empty))),
+        _ => match val.is_finite() {
+            Ok(false) => Ok(Some(false)),
+            Ok(true) => Ok(Some(val.is_empty()?)),
+            Err(_) if val.kind() == kind::SETPREDVALUE => Ok(None),
+            Err(err) => Err(err),
+        },
+    }
+}
+
 #[derive(Debug)]
 pub struct SetOfFcns {
     pub domain: Value,
@@ -39,8 +67,34 @@ impl SetOfFcns {
         }
     }
 
-    /// O número de funções, ou `None` se estoura um `int`; o laço de `size()` e do `toString`.
+    pub(crate) fn space_state_of(domain: &Value, range: &Value) -> VResult<Option<SpaceState>> {
+        let dom = set_emptiness(domain)?;
+        if dom == Some(true) {
+            if range.kind() != kind::SETPREDVALUE {
+                let _ = range.is_finite()?;
+            }
+            return Ok(Some(SpaceState::EmptyDomain));
+        }
+        let ran = set_emptiness(range)?;
+        if ran == Some(true) && dom == Some(false) {
+            return Ok(Some(SpaceState::Empty));
+        }
+        if dom == Some(false) && ran == Some(false) {
+            return Ok(Some(SpaceState::NonEmpty));
+        }
+        Ok(None)
+    }
+
+    pub(crate) fn space_state(&self) -> VResult<Option<SpaceState>> {
+        Self::space_state_of(&self.domain, &self.range)
+    }
+
     fn product(&self) -> VResult<Option<i64>> {
+        match self.space_state()? {
+            Some(SpaceState::EmptyDomain) => return Ok(Some(1)),
+            Some(SpaceState::Empty) => return Ok(Some(0)),
+            _ => {}
+        }
         let dsz = self.domain.size()?;
         let rsz = i64::from(self.range.size()?);
         let mut sz: i64 = 1;
@@ -56,6 +110,11 @@ impl SetOfFcns {
     pub(crate) fn fast_size_if_materializable(&self) -> VResult<Option<usize>> {
         if let Some(ready) = self.cache.ready() {
             return Ok(Some(ready.normalized_elems()?.len()));
+        }
+        match self.space_state()? {
+            Some(SpaceState::EmptyDomain) => return Ok(Some(1)),
+            Some(SpaceState::Empty) => return Ok(Some(0)),
+            _ => {}
         }
         let bound = crate::set_enum::set_bound();
         let dsz = match &self.domain {
@@ -246,6 +305,12 @@ impl LazySet for SetOfFcns {
     }
 
     fn is_finite(&self, _me: &Value) -> VResult<bool> {
+        if matches!(
+            self.space_state()?,
+            Some(SpaceState::Empty | SpaceState::EmptyDomain)
+        ) {
+            return Ok(true);
+        }
         Ok(self.domain.is_finite()? && self.range.is_finite()?)
     }
 
@@ -329,7 +394,22 @@ impl LazySet for SetOfFcns {
 
     fn equals(&self, me: &Value, other: &Value) -> VResult<bool> {
         if let Value::SetOfFcns(other) = other {
-            return Ok(self.domain.equals(&other.domain)? && self.range.equals(&other.range)?);
+            match (self.space_state()?, other.space_state()?) {
+                (Some(SpaceState::Empty), Some(SpaceState::Empty))
+                | (Some(SpaceState::EmptyDomain), Some(SpaceState::EmptyDomain)) => {
+                    return Ok(true)
+                }
+                (Some(SpaceState::Empty), Some(_))
+                | (Some(_), Some(SpaceState::Empty))
+                | (Some(SpaceState::EmptyDomain), Some(_))
+                | (Some(_), Some(SpaceState::EmptyDomain)) => return Ok(false),
+                (Some(SpaceState::NonEmpty), Some(SpaceState::NonEmpty)) => {
+                    return Ok(
+                        self.domain.equals(&other.domain)? && self.range.equals(&other.range)?
+                    );
+                }
+                _ => {}
+            }
         }
         if let Some(self_len) = self.fast_size_if_materializable()? {
             match other {
@@ -390,6 +470,21 @@ struct FcnsElements {
 
 impl FcnsElements {
     fn new(domain: &Value, range: &Value) -> VResult<FcnsElements> {
+        match SetOfFcns::space_state_of(domain, range)? {
+            Some(SpaceState::EmptyDomain) => {
+                return Ok(FcnsElements {
+                    dom: Arc::new(SharedList::sealed(Vec::new())),
+                    odometer: Odometer::new(0),
+                });
+            }
+            Some(SpaceState::Empty) => {
+                return Ok(FcnsElements {
+                    dom: Arc::new(SharedList::sealed(Vec::new())),
+                    odometer: Odometer::empty(),
+                });
+            }
+            _ => {}
+        }
         let Some(Value::Set(dom_set)) = domain.to_set_enum()? else {
             return fail(format!(
                 "Attempted to enumerate a set of the form [D -> R],but the domain D:\n{}\ncannot be enumerated.",

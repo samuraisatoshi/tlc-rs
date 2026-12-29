@@ -78,7 +78,7 @@ impl Liveness {
             .flatten()
             .filter(|p| !p.is_empty());
         let sym_es_active = sym_perms.is_some();
-        let has_dup_fps = {
+        let (has_dup_fps, has_view) = {
             let config = &lock(&tool.spec).config;
             let has_symmetry = !config.symmetry.is_empty();
             if has_symmetry && !sym_es_active {
@@ -87,16 +87,16 @@ impl Liveness {
             if !config.constraints.is_empty() || !config.action_constraints.is_empty() {
                 sink::print_warning(ec::TLC_FEATURE_LIVENESS_CONSTRAINTS, &[]);
             }
-            has_symmetry || !config.view.is_empty()
+            let view = !config.view.is_empty();
+            (has_symmetry || view, view)
         };
-        let sym_es = sym_perms.as_deref().map(SymEmersonSistlaTrack::new);
         let while_plus = WhilePlusTrack::new(tool, has_dup_fps)?;
         let has_properties = temporal.is_some();
         let implicit_mc_only =
             !has_properties && implicit_mc && while_plus.is_none() && temporal_exists.is_none();
         let statically_closed = has_temporals
             && implicit_mc
-            && !has_dup_fps
+            && !has_view
             && while_plus.is_none()
             && temporal_exists.is_none()
             && static_closure::is_statically_machine_closed(tool);
@@ -132,6 +132,7 @@ impl Liveness {
         {
             return Ok(None);
         }
+        let sym_es = sym_perms.as_deref().map(SymEmersonSistlaTrack::new);
         let graph = CompactBehaviorGraph::from_solutions(&solutions, has_dup_fps);
         let mut plan = EvalPlan::new(&solutions);
         plan.track_sym_es = sym_es.is_some();

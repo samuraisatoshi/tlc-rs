@@ -158,7 +158,29 @@ impl ToolInner {
         Ok(())
     }
 
-    fn is_square_action(&self, node: Nid) -> bool {
+    fn is_square_action(&self, mut node: Nid) -> bool {
+        if self.ext_mode() {
+            let mut depth = 0usize;
+            while depth < 32 {
+                depth += 1;
+                match self.sema.kind(node) {
+                    tla_sema::ast::LABEL_KIND => node = self.sema.label_body(node),
+                    tla_sema::ast::LET_IN_KIND => {
+                        let tla_sema::graph::Data::LetIn(li) = &self.sema.node(node).data else {
+                            break;
+                        };
+                        node = li.body;
+                    }
+                    OP_APPL_KIND
+                        if op_code(&self.sema.name(self.sema.op_appl(node).operator))
+                            == OPCODE_NOP =>
+                    {
+                        node = self.sema.op_appl(node).operands[0];
+                    }
+                    _ => break,
+                }
+            }
+        }
         self.sema.kind(node) == OP_APPL_KIND
             && op_code(&self.sema.name(self.sema.op_appl(node).operator)) == OPCODE_SA
     }

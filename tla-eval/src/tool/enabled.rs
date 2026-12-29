@@ -237,10 +237,12 @@ impl ToolInner {
                         && op_info.tail.is_none()
                         && self.op_code_of(op_node) == 0
                     {
-                        if let Some(found) =
-                            self.try_enabled_closure(op_node, args, acts, c, s0, s1)?
-                        {
-                            return Ok(found);
+                        if op_info.may_have_closure() {
+                            if let Some(found) =
+                                self.try_enabled_closure(op_node, args, acts, c, s0, s1)?
+                            {
+                                return Ok(found);
+                            }
                         }
                         let c1 = self.get_op_context(op_node, args, c, true);
                         return self.enabled_node(op_info.op_body, acts, &c1, s0, s1);
@@ -252,10 +254,12 @@ impl ToolInner {
                 if self.is_op_def(*node) {
                     opcode = self.op_code_of(*node);
                     if opcode == 0 {
-                        if let Some(found) =
-                            self.try_enabled_closure(*node, args, acts, c, s0, s1)?
-                        {
-                            return Ok(found);
+                        if self.info(*node).is_none_or(|i| i.may_have_closure()) {
+                            if let Some(found) =
+                                self.try_enabled_closure(*node, args, acts, c, s0, s1)?
+                            {
+                                return Ok(found);
+                            }
                         }
                         let c1 = self.get_op_context(*node, args, c, true);
                         let body = self.op_body(*node);

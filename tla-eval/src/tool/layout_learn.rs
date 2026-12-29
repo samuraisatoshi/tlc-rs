@@ -241,6 +241,7 @@ impl ToolInner {
         while sampler.failure.is_none()
             && !sampler.timed_out
             && sampler.seen.len() < sampler.limit
+            && !tla_msg::limits::stopped()
             && !sampler
                 .deadline
                 .is_some_and(|limit| std::time::Instant::now() >= limit)

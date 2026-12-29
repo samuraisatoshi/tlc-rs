@@ -99,8 +99,19 @@ impl ToolInner {
                 return Some(var);
             }
         }
-        if !matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
-            return None;
+        match &self.sema.node(expr).data {
+            Data::Label(label) => return self.get_var(label.body, c, cutoff),
+            Data::LetIn(let_in) => {
+                let mut c1 = c.clone();
+                for &def in &let_in.op_defs {
+                    if self.sema.kind(def) == USER_DEFINED_OP_KIND {
+                        c1.push(def, Obj::Node(def));
+                    }
+                }
+                return self.get_var(let_in.body, &c1, cutoff);
+            }
+            Data::OpAppl(_) => {}
+            _ => return None,
         }
         let op_node = self.sema.op_appl(expr).operator;
         if self.sema.arity(op_node) != 0 {
@@ -121,10 +132,20 @@ impl ToolInner {
         is_var_decl.then_some(op_node)
     }
 
-    /// `getPrimedVar(expr, c, cutoff)`: a variável, se a expressão é uma variável com linha.
     pub fn get_primed_var(&self, expr: Nid, c: &Context, cutoff: bool) -> Option<Nid> {
-        if !matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
-            return None;
+        match &self.sema.node(expr).data {
+            Data::Label(label) => return self.get_primed_var(label.body, c, cutoff),
+            Data::LetIn(let_in) => {
+                let mut c1 = c.clone();
+                for &def in &let_in.op_defs {
+                    if self.sema.kind(def) == USER_DEFINED_OP_KIND {
+                        c1.push(def, Obj::Node(def));
+                    }
+                }
+                return self.get_primed_var(let_in.body, &c1, cutoff);
+            }
+            Data::OpAppl(_) => {}
+            _ => return None,
         }
         let op_node = self.sema.op_appl(expr).operator;
         if self.op_code_of(op_node) == OPCODE_PRIME {

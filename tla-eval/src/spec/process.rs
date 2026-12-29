@@ -48,7 +48,7 @@ impl ToolInner {
     }
 
     /// `defns.get(name)` com o nome em texto, que `Defns.get(String)` interna.
-    pub(super) fn defn_named(&self, name: &str) -> Option<Obj> {
+    pub fn defn_named(&self, name: &str) -> Option<Obj> {
         self.defn(intern(name))
     }
 

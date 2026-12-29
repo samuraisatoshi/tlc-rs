@@ -71,6 +71,10 @@ impl MachineClosureTrack {
         Ok(())
     }
 
+    pub(super) fn finalize_init_activity(&mut self) {
+        self.plan.finalize_init_activity();
+    }
+
     pub(super) fn record_prepared_step(&mut self, step: PreparedLiveStep) {
         self.graph.record_step(CompactStep {
             current_fp: step.current_fp,
@@ -183,5 +187,18 @@ impl super::Liveness {
             te.add_init_state(state, fingerprint);
         }
         Ok(())
+    }
+
+    pub(crate) fn finalize_init_activity(&mut self) {
+        if self.sym_es.is_some() {
+            return;
+        }
+        self.plan.finalize_init_activity();
+        if let Some(mc) = self.machine_closure.as_mut() {
+            mc.finalize_init_activity();
+        }
+        if let Some(wp) = self.while_plus.as_mut() {
+            wp.finalize_init_activity();
+        }
     }
 }

@@ -384,6 +384,9 @@ impl Checker {
                 }
             }
             report::initial_states_generated(self.total_generated(), self.fps.len());
+            if let Some(live) = self.liveness.as_mut() {
+                live.finalize_init_activity();
+            }
         }
         sink::debug_line("init processed");
         if lock(&self.tool.spec).actions.is_empty() {
@@ -433,7 +436,7 @@ impl Checker {
                 // vira erro; a mensagem e o traço do contraexemplo são do L3.5. Quando a checagem
                 // periódica já achou e imprimiu o contraexemplo, a busca terminou ali (`Worker`
                 // devolve com `done`), e repetir a checagem imprimiria um segundo traço.
-                if self.live_counterexample.is_none() {
+                if self.live_counterexample.is_none() && self.error_code == ec::NO_ERROR {
                     if let Some(code) = self.finish_liveness() {
                         return code;
                     }

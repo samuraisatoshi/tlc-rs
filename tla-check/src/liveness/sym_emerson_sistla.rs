@@ -320,7 +320,7 @@ impl SymEmersonSistlaTrack {
         let mut mc_graph = mc_bundle.map(|(s, _)| CompactBehaviorGraph::from_solutions(s, false));
         let mut wp_graph = wp_bundle
             .map(|(s, _)| CompactBehaviorGraph::from_solutions(std::slice::from_ref(s), false));
-        let main_plan = plan.unshared_copy_base();
+        let mut main_plan = plan.unshared_copy_base();
         let mut mc_plan = mc_bundle.map(|(_, p)| p.unshared_copy_base());
         let mut wp_plan = wp_bundle.map(|(_, p)| p.unshared_copy_base());
         let mut main_scratch = EvalScratch::default();
@@ -356,7 +356,10 @@ impl SymEmersonSistlaTrack {
                 queue.push_back((orbit_idx, g_idx, raw_fp, state));
             }
         }
-
+        main_plan.finalize_init_activity();
+        for p in [mc_plan.as_mut(), wp_plan.as_mut()].into_iter().flatten() {
+            p.finalize_init_activity();
+        }
         while let Some((orbit_idx, g_idx, cur_fp, cur_state)) = queue.pop_front() {
             if concrete_by_fp.len() > MAX_LIFTED_STATES {
                 return fail(format!(

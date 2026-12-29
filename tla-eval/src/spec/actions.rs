@@ -21,6 +21,9 @@ impl ToolInner {
         let mut found: Vec<Action> = Vec::new();
         if let Some(next) = next {
             self.actions_of_next(&next, &mut found)?;
+            if found.is_empty() {
+                found.push(next);
+            }
         }
         for (index, action) in found.iter_mut().enumerate() {
             action.id = index;

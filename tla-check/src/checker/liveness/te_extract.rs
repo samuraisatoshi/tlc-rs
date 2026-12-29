@@ -81,9 +81,33 @@ fn scan_top_level(
                     }
                     Ok(())
                 }
-                OPCODE_BOX | OPCODE_IMPLIES | OPCODE_EQUIV | OPCODE_CASE | OPCODE_DL
-                | OPCODE_LOR | OPCODE_LNOT | OPCODE_DIAMOND | OPCODE_LEADTO | OPCODE_WF
-                | OPCODE_SF | OPCODE_TF | OPCODE_ARROW | OPCODE_ITE | OPCODE_BE | OPCODE_BF => {
+                OPCODE_IMPLIES if appl.operands.len() == 2 => {
+                    if positive
+                        && tool.ext_mode()
+                        && crate::liveness::ast_to_live::is_spec_root_ref(
+                            tool,
+                            appl.operands[0],
+                            con,
+                        )
+                    {
+                        return scan_top_level(
+                            tool,
+                            appl.operands[1],
+                            con,
+                            prop_name,
+                            true,
+                            out,
+                            depth + 1,
+                        );
+                    }
+                    for &arg in &appl.operands {
+                        scan_top_level(tool, arg, con, prop_name, false, out, depth + 1)?;
+                    }
+                    Ok(())
+                }
+                OPCODE_BOX | OPCODE_EQUIV | OPCODE_CASE | OPCODE_DL | OPCODE_LOR | OPCODE_LNOT
+                | OPCODE_DIAMOND | OPCODE_LEADTO | OPCODE_WF | OPCODE_SF | OPCODE_TF
+                | OPCODE_ARROW | OPCODE_ITE | OPCODE_BE | OPCODE_BF => {
                     for &arg in &appl.operands {
                         scan_top_level(tool, arg, con, prop_name, false, out, depth + 1)?;
                     }

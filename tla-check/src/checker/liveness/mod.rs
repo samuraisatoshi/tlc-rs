@@ -6,6 +6,7 @@ mod order;
 mod parse;
 mod periodic;
 mod plan;
+mod plan_tableau;
 mod representatives;
 mod scratch;
 mod static_closure;

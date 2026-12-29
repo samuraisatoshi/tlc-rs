@@ -17,19 +17,19 @@ Every symmetric baseline passes on `-workers 1` and `-workers 4` with zero Warni
 
 ## Run the Ruler
 
-1. Build `tlc-rs`, `tlc-rs-ext`, and `xtask` in release mode.
+1. Build the unified `tlc-rs` and `xtask` binaries in release mode.
 2. Execute the command below from the repository root.
 
 ```bash
 ./target/release/xtask critical-check \
   --jar .refs/tla2tools-1.8.0.jar \
   --binary target/release/tlc-rs \
-  --ext-binary ext/target/release/tlc-rs-ext \
   --work .oracle-out/critical-check
 ```
 
 Do not run `tlc-rs` directly inside `corpus/safety-critical/`.
 The ruler stages each domain in the temporary `--work` directory.
+All Beyond-TLC tracks (`1A`–`3B`) run in zero-flag default mode, and `2E` checks both `strict=5` and `default_warn=0`.
 The expected summary line is `CRITICAL_CHECK_OK 33/33`.
 
 ## Exit Code Reference
@@ -40,7 +40,7 @@ The expected summary line is `CRITICAL_CHECK_OK 33/33`.
 | `5` | Strict static audit detects weak safety or disconnected variables. |
 | `12` | Safety invariant fails in a reachable state. |
 | `13` | Temporal, liveness, closure, or refinement property fails. |
-| `75` | Classic mode rejects an opt-in Beyond-TLC construct. |
+| `75` | Classic mode (`=off`) rejects a Beyond-TLC construct. |
 
 ## Domain 1: Orbital Booster Recovery
 
@@ -100,5 +100,5 @@ The model covers backup ventilation, redundant SpO2/EtCO2 monitors, power loss, 
 | `IcuWeakAudit` | `WeakAudit.cfg` | 2E | `Safety == TRUE` and unused variable | `5` |
 
 In `m7_overdose_fraction`, integer division hides the defect (`101 \div 3 + 101 \div 6 = 49 <= 50`).
-Exact rational arithmetic in `tlc-rs-ext` exposes the overdose (`101 / 3 + 101 / 6 = 50.5 > 50`).
+Exact rational arithmetic in unified `tlc-rs` exposes the overdose (`101 / 3 + 101 / 6 = 50.5 > 50`).
 

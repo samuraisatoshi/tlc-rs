@@ -14,7 +14,7 @@
 10. Set `TLCRS_ENGINE=interp` to force the tree interpreter. Read the `engine=` field of the `WHO` line to see the engine used.
 11. Read `Stopped inside: <place>.` after an `exit=4` stop. Reduce the constants or the set at that place.
 12. Run `--tlcrs-audit` (`exit=5`) and `--tlcrs-ontology` (`exit=6`) before BFS to catch weak specs early.
-13. Pass `--tlcrs-ext` or `--tlcrs-check-machine-closure` only when opting into Beyond-TLC verification modes.
+13. Unified `tlc-rs` enables Beyond-TLC defaults automatically; pass `=off` flags for classic TLC `1.8.0` parity.
 
 ## Recommended Command Pattern
 

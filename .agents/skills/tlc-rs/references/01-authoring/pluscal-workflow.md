@@ -10,7 +10,7 @@
 6. Use `--fair algorithm` when checking `<>` liveness properties on PlusCal workflows.
 7. Use `SPECIFICATION Spec` in `.cfg` for PlusCal models instead of raw `INIT`/`NEXT`.
 8. Set `CHECK_DEADLOCK FALSE` in `.cfg` when a PlusCal algorithm terminates cleanly at `"Done"`.
-9. Combine `--tlcrs-translate` with `--tlcrs-audit`, `--tlcrs-check-machine-closure`, or `--tlcrs-ext` to harden PlusCal specs.
+9. Unified `tlc-rs` runs `--tlcrs-ext`, `--tlcrs-check-machine-closure`, and `--tlcrs-audit=warn` by default with `--tlcrs-translate`.
 10. Do not edit text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION`.
 
 ## Commands
@@ -23,7 +23,7 @@
 | Report auto-added labels | `tlc-rs --tlcrs-pcal --report-labels <Spec>.tla` |
 | Translate and prove | `tlc-rs --tlcrs-translate --tlcrs-max-time 60s --tlcrs-llm -coverage 1 <Spec>.tla` |
 | Translate and audit quality | `tlc-rs --tlcrs-translate --tlcrs-audit --tlcrs-llm <Spec>.tla` |
-| Translate and check fairness closure | `tlc-rs --tlcrs-translate --tlcrs-check-machine-closure --tlcrs-llm <Spec>.tla` |
+| Translate and check fairness closure | `tlc-rs --tlcrs-translate --tlcrs-llm <Spec>.tla` |
 
 ## Exit Codes
 

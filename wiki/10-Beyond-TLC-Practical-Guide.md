@@ -261,10 +261,14 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 ---
 
 ## 7. Verification Commands
+## 7. Verification Commands
 
-1. Run your specification with zero flags for unified `v0.9.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
-2. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
-3. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
+1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.
+2. Pass `-tool` or `-nowarning` to suppress non-fatal `stderr` lines (`tlc-rs engine:` and audit warnings) for machine consumers.
+3. Run your specification with zero flags for unified `v0.9.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
+4. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
+5. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
+6. Note that `RealTime` and monotonic data types are not implemented in `tlc-rs`.
 
 ```sh
 python3 examples/10-beyond-tlc/verify-beyond-tlc.py

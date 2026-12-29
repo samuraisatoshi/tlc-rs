@@ -154,9 +154,11 @@ fn evaluate_audit(options: &RunOptions) -> (AuditPayload, std::path::PathBuf, In
         tla_intern::reset();
     }
     let mut loader = LoaderConfig::oracle(spec_dir);
+    loader.library_dirs = options.library_dirs.clone();
     let std_loc = standard_modules_location();
     loader.standard_dir_display = std_loc.clone();
-    loader.library_path_display = format!("{std_loc}/");
+    loader.library_path_display =
+        LoaderConfig::format_library_path_display(&loader.library_dirs, &std_loc);
     let mut spec = Spec::new(loader, &root_name);
     spec.validate_parse_units = true;
     let verdict = spec.run_front_end();

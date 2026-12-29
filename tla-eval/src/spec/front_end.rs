@@ -14,15 +14,18 @@ use super::{ConstructError, SpecSource};
 /// `SANY.frontEndMain(specObj, rootFile, ToolIO.out)` e as conferências que `processSpec` faz
 /// em seguida. Devolve o grafo semântico, com as listas de cada módulo já calculadas, e os nomes
 /// das unidades que trazem um algoritmo PlusCal.
-pub(super) fn run(source: &SpecSource) -> Result<(Sema, Vec<String>), ConstructError> {
+pub(super) fn run(
+    source: &SpecSource,
+    library_dirs: &[std::path::PathBuf],
+) -> Result<(Sema, Vec<String>), ConstructError> {
     let mut loader = LoaderConfig::oracle(source.spec_dir.clone());
+    loader.library_dirs = library_dirs.to_vec();
     if let Some(location) = &source.standard_modules {
         loader.standard_dir_display = location.clone();
-        loader.library_path_display = format!("{location}/");
+        loader.library_path_display =
+            LoaderConfig::format_library_path_display(&loader.library_dirs, location);
     }
     let mut spec = Spec::new(loader, &source.root_name);
-    // `SANY.frontEndMain` valida a tradução PlusCal de cada unidade (o front-end isolado, não).
-    spec.validate_parse_units = true;
     // `SpecProcessor:315-343`: o Toolbox recebe as duas mensagens em volta do front-end.
     if sink::tool() {
         sink::print_message(ec::TLC_SANY_START, &[]);

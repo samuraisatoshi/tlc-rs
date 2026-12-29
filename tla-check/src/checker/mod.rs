@@ -24,6 +24,8 @@ mod replay_expansion;
 mod summary;
 pub(crate) mod telemetry_reg;
 pub(crate) mod thrown;
+mod vacuity;
+mod vacuity_run;
 mod worker;
 mod worker_queues;
 
@@ -68,6 +70,7 @@ pub struct CheckOutcome {
     pub liveness: Option<Counterexample>,
     pub refused: Option<String>,
     pub exited: Option<i32>,
+    pub vacuity_failed: bool,
 }
 
 pub struct Checker {
@@ -162,6 +165,7 @@ pub struct Checker {
     pub(crate) flat_refused: Option<String>,
     pub(crate) exit_now: Option<i32>,
     pub(crate) metal_trace_path: Option<std::path::PathBuf>,
+    pub(crate) vacuity: Option<vacuity::VacuityHandle>,
 }
 
 impl Checker {
@@ -186,6 +190,7 @@ impl Checker {
             options.ext.check_machine_closure && !options.ext.check_machine_closure_explicit,
             options.warnings && !options.tool,
         )?;
+        let vacuity = vacuity::VacuityHandle::new(tool, options.ext.vacuity);
         telemetry_reg::register_spec_entities(
             tool,
             check_deadlock,
@@ -246,6 +251,7 @@ impl Checker {
             flat_refused: None,
             exit_now: None,
             metal_trace_path: options.metal_trace,
+            vacuity,
         };
         checker.publish();
         Ok(checker)
@@ -310,6 +316,10 @@ impl Checker {
             liveness: self.live_counterexample.take(),
             refused: self.flat_refused.take(),
             exited: self.exit_now,
+            vacuity_failed: self
+                .vacuity
+                .as_ref()
+                .is_some_and(vacuity::VacuityHandle::is_failed),
         }
     }
 
@@ -453,7 +463,11 @@ impl Checker {
                         return self.error_code;
                     }
                 }
-                if self.live_counterexample.is_none() && self.error_code == ec::NO_ERROR {
+                let vacuity_failed = self.run_vacuity_check();
+                if self.live_counterexample.is_none()
+                    && self.error_code == ec::NO_ERROR
+                    && !vacuity_failed
+                {
                     self.publish();
                     let postcondition = self.tool.check_postconditions();
                     if postcondition != ec::NO_ERROR {

@@ -409,6 +409,13 @@ fn finish_of(outcome: Outcome, started: Instant) -> (i32, history::recorder::Fin
             (exit, finish_with(exit, "verdict", None))
         }
         Outcome::Exited(exit) => (exit, finish_with(exit, "replay", None)),
+        Outcome::Vacuity => {
+            banner::print_finished(started.elapsed().as_millis());
+            (
+                EXIT_AUDIT_WEAK,
+                finish_with(EXIT_AUDIT_WEAK, "vacuity", None),
+            )
+        }
         Outcome::Refused(message) => {
             for line in message.lines() {
                 sink::eprintln(line);

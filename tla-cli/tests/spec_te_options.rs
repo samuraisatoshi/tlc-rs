@@ -86,7 +86,7 @@ fn no_te_in_any_case_runs_like_no_generate_spec_te() {
         let out = folder.run(&[flag]);
         assert_eq!(out.status.code(), Some(12), "{flag}");
         assert_eq!(stable_stdout(&out), expected, "{flag}");
-        assert!(out.stderr.is_empty(), "{flag}");
+        assert_eq!(out.stderr, reference.stderr, "{flag}");
     }
     assert!(
         folder.trace_files().is_empty(),

@@ -13,6 +13,7 @@ mod level;
 mod naturals;
 mod random;
 mod reals;
+pub(crate) use reals::is_real_ext;
 mod reals_ops;
 mod sequences;
 pub(crate) use sequences::SeqSet;

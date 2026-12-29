@@ -8,7 +8,7 @@
 4. Define a `TypeOK` invariant in every specification and list `INVARIANT TypeOK` in `.cfg`.
 5. Do not write weak invariants that only repeat action guards.
 6. Bound all `CONSTANTS` to small finite values (`2..3` processes, `2..4` items) in `.cfg`.
-7. Use exact `Reals` (`--tlcrs-ext` or `tlc-rs-ext`) for fractions or integers exceeding `32`-bit classic bounds.
+7. Exact `Reals` (`BigRational`, `3B`) are enabled by default in `tlc-rs`; pass `--tlcrs-ext=off` for classic TLC `1.8.0` bounds.
 
 ## `.cfg` Configuration Guide
 
@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | `SPECIFICATION Spec` | PlusCal models, `WF_`/`SF_` fairness, and `<>` liveness | Required for temporal `PROPERTY` checks |
 | `INIT Init` / `NEXT Next` | Safety-only TLA+ specs without fairness | Faster setup for invariant and deadlock checks |
-| `SYMMETRY Sym` | Equivalent model-value permutations or `OrdinalSymmetry(D)` | Enable `--tlcrs-ext` for sound liveness (`0` warning `2279`) |
+| `SYMMETRY Sym` | Equivalent model-value permutations or `OrdinalSymmetry(D)` | Sound liveness (`0` warning `2279`) is enabled by default |
 | `CONSTRAINT StateBound` | Infinite counters, retries, or queues | Bounds reachable graph for exhaustive BFS |
 | `POSTCONDITION CheckStats` | Check `TLCGet("stats")` after search ends | Exits `10` on failure |
 | `VIEW ViewExpr` | Project states during fingerprinting | Do not combine with temporal `\EE` (`3A`) |

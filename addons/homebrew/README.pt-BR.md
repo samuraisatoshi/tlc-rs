@@ -4,9 +4,9 @@
 
 ## 1. Visão Geral
 
-O repositório `samuraisatoshi/homebrew-tap` fornece três fórmulas independentes para macOS e Linux.  
-A fórmula `tlc-rs` instala somente o binário clássico sem dependências externas.  
-A fórmula `tlc-rs-jit` instala o binário opcional com JIT Cranelift (e GPU Metal opt-in em Apple Silicon).  
+O repositório `samuraisatoshi/homebrew-tap` fornece a fórmula unificada `tlc-rs` e a fórmula opcional `tlc-rs-addons` para macOS e Linux.  
+A fórmula `tlc-rs` instala o binário unificado com JIT Cranelift, GPU Metal opcional em Apple Silicon, `Reals` exato (`3B`) e ontologia/Lean 4 (`3C`).  
+A fórmula `tlc-rs-jit` permanece como alias transitório obsoleto apontando para `tlc-rs`.  
 A fórmula `tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` e os pacotes opcionais de plugins.
 
 ## 2. Instalação via Homebrew (`macOS` e `Linux`)
@@ -16,27 +16,23 @@ A fórmula `tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` e os pacote
    brew tap samuraisatoshi/tap
    brew trust samuraisatoshi/tap
    ```
-2. Instale apenas o binário clássico para uso exclusivo no terminal:
+2. Instale o binário unificado `tlc-rs`:
    ```sh
    brew install tlc-rs
    ```
-3. Instale `tlc-rs-jit` quando quiser o motor compilado com JIT Cranelift:
-   ```sh
-   brew install tlc-rs-jit
-   ```
-4. Instale `tlc-rs-addons` quando precisar de plugins de agentes ou diagramas Mermaid:
+3. Instale `tlc-rs-addons` quando precisar de plugins de agentes ou diagramas Mermaid:
    ```sh
    brew install tlc-rs-addons
    ```
-5. Ative somente os plugins dos *harnesses* escolhidos por você:
+4. Ative somente os plugins dos *harnesses* escolhidos por você:
    ```sh
    tlc-rs-plugin install antigravity grok codex
    ```
-6. Consulte o status de instalação de todos os *harnesses* suportados:
+5. Consulte o status de instalação de todos os *harnesses* suportados:
    ```sh
    tlc-rs-plugin status
    ```
-7. Remova qualquer plugin instalado quando não precisar mais dele:
+6. Remova qualquer plugin instalado quando não precisar mais dele:
    ```sh
    tlc-rs-plugin uninstall grok
    ```
@@ -45,8 +41,7 @@ A fórmula `tlc-rs-addons` instala `tlc-rs-plugin`, `tlc-rs-mermaid` e os pacote
 
 | Objetivo | Comando |
 | :--- | :--- |
-| **Somente binário clássico** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh` |
-| **Core + binário JIT opcional** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --with-jit` |
+| **Binário unificado `tlc-rs`** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh` |
 | **Binário + plugins escolhidos** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host antigravity,grok` |
 | **Binário + todos os plugins** | `curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh \| sh -s -- --host all` |
 

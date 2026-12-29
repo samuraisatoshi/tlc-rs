@@ -6,7 +6,7 @@ use tla_value::error::VResult;
 use crate::liveness::ast_to_live;
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
 use crate::liveness::machine_closure::{check_machine_closure, MachineClosureResult};
-use crate::liveness::solution::process_liveness;
+use crate::liveness::solution::process_liveness_with_ext;
 use crate::liveness::{LiveExpr, OrderOfSolution};
 
 use super::plan::EvalPlan;
@@ -26,16 +26,17 @@ impl MachineClosureTrack {
         if temporals.is_empty() {
             return Ok(None);
         }
+        let ext_mode = tool.ext_mode();
         let mut parts = Vec::with_capacity(temporals.len());
         for (action, _) in &temporals {
-            parts.push(ast_to_live::from_action(tool, action)?);
+            parts.push(ast_to_live::from_action_with_ext(tool, action, ext_mode)?);
         }
         let temporal = if parts.len() == 1 {
             parts.pop().expect("single temporal")
         } else {
             LiveExpr::Conj(parts)
         };
-        let solutions = process_liveness(&temporal)?;
+        let solutions = process_liveness_with_ext(&temporal, ext_mode)?;
         let graph = CompactBehaviorGraph::from_solutions(&solutions, has_dup_fps);
         let plan = EvalPlan::new(&solutions);
         Ok(Some(MachineClosureTrack {
@@ -88,11 +89,99 @@ impl MachineClosureTrack {
         self.multiplier = 1;
     }
 
+    pub(super) fn is_empty(&self) -> bool {
+        self.graph.init_nodes().is_empty()
+    }
+
     pub(super) fn check(&self) -> MachineClosureResult {
         check_machine_closure(&self.solutions, &self.graph)
     }
 
     pub(super) fn fair_reachable_fps(&self) -> std::collections::HashSet<u64> {
         crate::liveness::while_plus::fair_reachable_fps(&self.solutions, &self.graph)
+    }
+}
+
+type McCheckOutput = (
+    MachineClosureResult,
+    Option<Vec<std::sync::Arc<tla_eval::state::StateMut>>>,
+);
+
+impl super::Liveness {
+    pub(crate) fn check_machine_closure(&self, tool: &ToolInner) -> VResult<Option<McCheckOutput>> {
+        if !self.report_machine_closure {
+            return Ok(None);
+        }
+        let Some(mc) = self.machine_closure.as_ref() else {
+            return Ok(None);
+        };
+        if let Some(sym) = self.sym_es.as_ref() {
+            return sym
+                .check_machine_closure(tool, mc.solutions(), mc.plan())
+                .map(Some);
+        }
+        Ok(Some((mc.check(), None)))
+    }
+
+    pub(crate) fn machine_closure_graph_empty(&self) -> bool {
+        match self.sym_es.as_ref() {
+            Some(sym) => sym.is_empty(),
+            None => self
+                .machine_closure
+                .as_ref()
+                .is_none_or(MachineClosureTrack::is_empty),
+        }
+    }
+
+    pub(super) fn disable_implicit_mc(&mut self, msg: &str) {
+        Self::warn_skip_implicit_mc(self.warn_mc, msg);
+        self.machine_closure = None;
+        self.report_machine_closure = false;
+        self.plan.mc_plan = None;
+        self.plan.implicit_mc_only = false;
+    }
+
+    pub(super) fn warn_skip_implicit_mc(warn_mc: bool, msg: &str) {
+        if warn_mc {
+            tla_msg::sink::eprintln(&format!(
+                "Warning: skipping default machine-closure check (failed to evaluate temporal assumption: {msg})."
+            ));
+        }
+    }
+
+    pub(crate) fn add_init_state(
+        &mut self,
+        tool: &ToolInner,
+        state: &State,
+        fingerprint: u64,
+    ) -> VResult<()> {
+        if let Some(sym) = self.sym_es.as_mut() {
+            if let State::Mut(cur) = state {
+                sym.add_init_state(tool, cur, fingerprint)?;
+            }
+            return Ok(());
+        }
+        if self.has_properties {
+            let bits = self.plan.eval_init_bits(tool, state)?;
+            self.graph.add_init(fingerprint, &bits);
+        }
+        let mut mc_err = None;
+        if let Some(mc) = self.machine_closure.as_mut() {
+            match mc.add_init_state(tool, state, fingerprint) {
+                Ok(()) => {}
+                Err(err) if self.implicit_mc_only => mc_err = Some(err.message.clone()),
+                Err(err) => return Err(err),
+            }
+        }
+        if let Some(msg) = mc_err {
+            self.disable_implicit_mc(&msg);
+        }
+        if let Some(wp) = self.while_plus.as_mut() {
+            wp.add_init_state(tool, state, fingerprint)?;
+        }
+        if let Some(te) = self.temporal_exists.as_mut() {
+            te.add_init_state(state, fingerprint);
+        }
+        Ok(())
     }
 }

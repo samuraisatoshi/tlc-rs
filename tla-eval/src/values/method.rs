@@ -44,14 +44,9 @@ enum FastOp {
 
 impl FastOp {
     fn of_signature(signature: &str) -> FastOp {
-        let Some(start) = signature.find("tlc2.module.") else {
+        let Some((module, name)) = MethodValue::std_module_method(signature) else {
             return FastOp::None;
         };
-        let rest = &signature[start + "tlc2.module.".len()..];
-        let Some((module, method)) = rest.split_once('.') else {
-            return FastOp::None;
-        };
-        let name = method.split('(').next().unwrap_or_default();
         match module {
             "Naturals" | "Integers" => match name {
                 "Plus" => FastOp::Plus,
@@ -106,6 +101,20 @@ impl MethodValue {
     }
 
     /// O `MethodValue` que o valor é, se é.
+    pub fn std_module_method(signature: &str) -> Option<(&str, &str)> {
+        let rest = signature
+            .find("tlc2.module.")
+            .map(|pos| &signature[pos + "tlc2.module.".len()..])
+            .or_else(|| {
+                signature
+                    .find("tlcrs.ext.")
+                    .map(|pos| &signature[pos + "tlcrs.ext.".len()..])
+            })?;
+        let (module, method) = rest.split_once('.')?;
+        let name = method.split('(').next()?;
+        Some((module, name))
+    }
+
     pub fn of(value: &Value) -> Option<&MethodValue> {
         match value {
             Value::Ext(ext) => ext.cast::<MethodValue>(),

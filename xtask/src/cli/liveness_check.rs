@@ -61,7 +61,7 @@ pub(super) fn liveness_check(options: &Options) -> Result<()> {
         .map_err(|e| XtaskError::io(format!("criando {}", work.display()), e))?;
     let work = canonical(&work)?;
     let jar_runner = ProgramRunner::for_jar(java, &jar, timeout)?;
-    let binary_runner = ProgramRunner::for_binary(&binary, timeout)?;
+    let binary_runner = ProgramRunner::for_classic_binary(&binary, timeout)?;
     let corpus_root = canonical(&options.path_or("corpus", DEFAULT_CORPUS))?;
     let census = parse_labels(&read(&options.path_or("census", DEFAULT_CENSUS))?);
     let exclusions = parse_labels(&read(&options.path_or("exclusions", DEFAULT_EXCLUSIONS))?);

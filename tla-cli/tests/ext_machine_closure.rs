@@ -59,7 +59,18 @@ fn classic_mode_ignores_non_machine_closed_spec() {
     let tla = "---- MODULE NonMc ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ x' = 1\nSpec == Init /\\ [][Next]_x /\\ <>(x = 99)\n====\n";
     let cfg = "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n";
     write_case(&dir, "NonMc", tla, cfg);
-    let r = run_tlc_rs(&dir, "NonMc.tla", "NonMc.cfg", "1", &[], &[]);
+    let r = run_tlc_rs(
+        &dir,
+        "NonMc.tla",
+        "NonMc.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+        &[],
+    );
     assert_eq!(r.code, 0, "stdout:\n{}\nstderr:\n{}", r.stdout, r.stderr);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -155,7 +166,18 @@ fn vacuous_property_trap_is_caught_only_with_flag() {
     let tla = "---- MODULE Vacuous ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == x = 0 /\\ x' = 1\nSpec == Init /\\ [][Next]_x /\\ <>(x = 99)\nProp == <>(x = 123)\n====\n";
     let cfg = "SPECIFICATION Spec\nPROPERTY Prop\nCHECK_DEADLOCK FALSE\n";
     write_case(&dir, "Vacuous", tla, cfg);
-    let off = run_tlc_rs(&dir, "Vacuous.tla", "Vacuous.cfg", "1", &[], &[]);
+    let off = run_tlc_rs(
+        &dir,
+        "Vacuous.tla",
+        "Vacuous.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+        &[],
+    );
     assert_eq!(
         off.code, 0,
         "classic off stdout:\n{}\nstderr:\n{}",

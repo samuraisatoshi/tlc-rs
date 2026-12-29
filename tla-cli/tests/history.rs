@@ -33,7 +33,11 @@ fn a_run_with_history_keeps_the_exact_output_the_stderr_and_a_complete_meta() {
     let before = world.listing(&world.work);
     let output = world.run_checked(&[], "Finite.tla");
     assert_eq!(code(&output), 0, "{}", stderr(&output));
-    assert_eq!(stderr(&output), "");
+    assert!(
+        stderr(&output).contains("tlc-rs engine: flat-jit"),
+        "{}",
+        stderr(&output)
+    );
     let runs = world.saved_runs();
     assert_eq!(runs.len(), 1);
     let run = &runs[0];

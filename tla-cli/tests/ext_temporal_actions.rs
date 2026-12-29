@@ -60,7 +60,10 @@ fn even_angle_action_rejected_without_ext_and_passes_with_ext() {
     let dir = temp_dir("even-ok");
     write_case(&dir, "EvenActOk", tla, cfg);
 
-    for args in [vec![], vec!["--tlcrs-ext=off"]] {
+    for args in [
+        vec!["--tlcrs-ext=off"],
+        vec!["--tlcrs-ext=off", "--tlcrs-audit=off"],
+    ] {
         let off = run_tlc_rs(&dir, "EvenActOk.tla", "EvenActOk.cfg", "1", &args, &[]);
         assert_ne!(off.code, 0, "{args:?} stdout:\n{}", off.stdout);
         assert!(
@@ -142,7 +145,18 @@ fn implies_always_square_action_rejected_off_and_checked_on() {
 
     let dir_ok = temp_dir("imp-ok");
     write_case(&dir_ok, "ImpOk", tla_ok, cfg);
-    let off = run_tlc_rs(&dir_ok, "ImpOk.tla", "ImpOk.cfg", "1", &[], &[]);
+    let off = run_tlc_rs(
+        &dir_ok,
+        "ImpOk.tla",
+        "ImpOk.cfg",
+        "1",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+        &[],
+    );
     assert_ne!(off.code, 0, "off stdout:\n{}", off.stdout);
     assert!(
         off.stdout.contains("must be of forms <>[]A or []<>A"),

@@ -137,6 +137,7 @@ def run_engine(
         case["cfg"],
         case["tla"],
     ]
+    env = None
     if engine == "tlc18":
         cmd = [
             "java",
@@ -149,8 +150,16 @@ def run_engine(
         ] + common
     elif engine == "tlc-rs":
         cmd = [cfg.tlc_rs] + common
+        env = dict(os.environ)
+        env["TLCRS_ENGINE"] = "interp"
+        env["TLCRS_EXT"] = "off"
+        env["TLCRS_CHECK_MACHINE_CLOSURE"] = "off"
+        env["TLCRS_AUDIT"] = "off"
     else:
         cmd = [cfg.tlc_jit] + common
+        env = dict(os.environ)
+        for k in ("TLCRS_ENGINE", "TLCRS_EXT", "TLCRS_CHECK_MACHINE_CLOSURE", "TLCRS_AUDIT"):
+            env.pop(k, None)
 
     t0 = time.monotonic()
     timed_out = False
@@ -160,6 +169,7 @@ def run_engine(
             cwd=str(sb),
             capture_output=True,
             text=True,
+            env=env,
             timeout=cfg.timeout,
         )
         wall = time.monotonic() - t0
@@ -263,7 +273,7 @@ def classify_rs_vs_jit(case_id: str, rs: dict, jit: dict) -> tuple[str, str]:
 
 
 def run_case(case: dict, cfg: argparse.Namespace, work_root: pathlib.Path) -> dict:
-    r18 = run_engine(case, "tlc18", cfg, work_root)
+    r18 = cfg.cached_tlc18.get(case["id"]) or run_engine(case, "tlc18", cfg, work_root)
     r_rs = run_engine(case, "tlc-rs", cfg, work_root)
     r_jit = run_engine(case, "tlc-rs-jit", cfg, work_root)
     status_rs, reason_rs = classify_vs_tlc18(case["id"], r18, r_rs)
@@ -292,8 +302,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--corpus", default="benchmark/tlaplus-examples")
     parser.add_argument("--jar", default=".refs/tla2tools-1.8.0.jar")
+    parser.add_argument("--reuse-jar", default="")
     parser.add_argument("--tlc-rs", default="target/release/tlc-rs")
-    parser.add_argument("--tlc-jit", default="jit/target/release/tlc-rs-jit")
+    parser.add_argument("--tlc-jit", default=None)
     parser.add_argument("--timeout", type=int, default=20)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0)
@@ -306,12 +317,21 @@ def main() -> int:
     corpus = pathlib.Path(cfg.corpus).resolve()
     cfg.jar = str(pathlib.Path(cfg.jar).resolve())
     cfg.tlc_rs = str(pathlib.Path(cfg.tlc_rs).resolve())
-    cfg.tlc_jit = str(pathlib.Path(cfg.tlc_jit).resolve())
+    cfg.tlc_jit = str(pathlib.Path(cfg.tlc_jit).resolve()) if cfg.tlc_jit else cfg.tlc_rs
+    cfg.cached_tlc18 = (
+        {
+            r["id"]: r["tlc18"]
+            for r in json.loads(pathlib.Path(cfg.reuse_jar).read_text())
+            if isinstance(r.get("tlc18"), dict)
+        }
+        if cfg.reuse_jar
+        else {}
+    )
     for label, path in [
         ("corpus", corpus),
         ("jar", pathlib.Path(cfg.jar)),
         ("tlc-rs", pathlib.Path(cfg.tlc_rs)),
-        ("tlc-rs-jit", pathlib.Path(cfg.tlc_jit)),
+        ("tlc-rs-unified", pathlib.Path(cfg.tlc_jit)),
     ]:
         if not path.exists():
             print(f"error: missing {label}: {path}", file=sys.stderr)
@@ -362,8 +382,8 @@ def main() -> int:
     print("\n=== EXAMPLES PARITY SUMMARY ===")
     print(f"Total: {len(results)}")
     print(f"tlc-rs vs TLC 1.8.0: {dict(rs_counts)}")
-    print(f"tlc-rs-jit vs TLC 1.8.0: {dict(jit_counts)}")
-    print(f"tlc-rs vs tlc-rs-jit: {dict(pair_counts)}")
+    print(f"tlc-rs-unified vs TLC 1.8.0: {dict(jit_counts)}")
+    print(f"tlc-rs-classic vs tlc-rs-unified: {dict(pair_counts)}")
     print(f"jit engine modes: {dict(jit_modes)}")
     if searched_ok:
         sum18 = sum(r["tlc18"]["wall_s"] for r in searched_ok)
@@ -374,7 +394,7 @@ def main() -> int:
         print(
             f"Wall totals ({len(searched_ok)} searched): TLC18={sum18:.2f}s | "
             f"tlc-rs={sum_rs:.2f}s ({sum18/max(sum_rs,0.001):.2f}x agg, med {statistics.median(sp_rs):.2f}x) | "
-            f"tlc-rs-jit={sum_jit:.2f}s ({sum18/max(sum_jit,0.001):.2f}x agg, med {statistics.median(sp_jit):.2f}x)"
+            f"tlc-rs-unified={sum_jit:.2f}s ({sum18/max(sum_jit,0.001):.2f}x agg, med {statistics.median(sp_jit):.2f}x)"
         )
 
     failures = [

@@ -19,9 +19,7 @@ PURE_SAFE_ROOTS = [
     "tla-layout/src/lib.rs",
     "tla-seal/src/lib.rs",
     "ext/tla-ext/src/lib.rs",
-    "ext/tlc-rs-ext/src/main.rs",
     "ontology/tla-ontology/src/lib.rs",
-    "ontology/tlc-rs-ontology/src/main.rs",
     "jit/jit-check/src/main.rs",
 ]
 
@@ -251,15 +249,52 @@ def check_refcell_reentrancy() -> list[str]:
     return errors
 
 
+DOMAIN_CRATES = {
+    "tla-intern",
+    "tla-msg",
+    "tla-value",
+    "tla-layout",
+    "tla-flat",
+    "tla-syntax",
+    "tla-sema",
+    "tla-eval",
+    "tla-check",
+    "tla-seal",
+    "tla-pcal",
+    "xtask",
+}
+
+ADAPTER_MEMBERS = {
+    "jit/tla-jit",
+    "jit/tla-metal",
+    "jit/jit-check",
+    "ext/tla-ext",
+    "ontology/tla-ontology",
+}
+
+
+def iter_dep_sections(data: dict):
+    for sec in ("dependencies", "dev-dependencies", "build-dependencies"):
+        yield sec, data.get(sec, {})
+    for target, tdata in data.get("target", {}).items():
+        if not isinstance(tdata, dict):
+            continue
+        for sec in ("dependencies", "dev-dependencies", "build-dependencies"):
+            yield f"target.{target}.{sec}", tdata.get(sec, {})
+
+
 def check_hexagonal_dag_and_supply_chain() -> list[str]:
     errors = []
     lock_path = ROOT / "Cargo.lock"
-    if lock_path.is_file():
-        for lineno, line in enumerate(lock_path.read_text(encoding="utf-8").splitlines(), 1):
-            if line.startswith("source = "):
-                errors.append(f"CORE-LOCK: Cargo.lock:{lineno} lists external source")
-    else:
+    if not lock_path.is_file():
         errors.append("CORE-LOCK: missing root Cargo.lock")
+    deny_path = ROOT / "deny.toml"
+    if not deny_path.is_file():
+        errors.append("DENY: missing root deny.toml")
+    else:
+        deny_data = tomllib.loads(deny_path.read_text(encoding="utf-8"))
+        if deny_data.get("bans", {}).get("wildcards") != "deny":
+            errors.append("DENY: [bans].wildcards must be 'deny'")
 
     root_manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
     members = root_manifest.get("workspace", {}).get("members", [])
@@ -267,32 +302,32 @@ def check_hexagonal_dag_and_supply_chain() -> list[str]:
         manifest_path = ROOT / member / "Cargo.toml"
         data = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
         pkg = data.get("package", {}).get("name", member)
-        for sec in ("dependencies", "dev-dependencies", "build-dependencies"):
-            for dep, spec in data.get(sec, {}).items():
-                if not isinstance(spec, dict) or "path" not in spec:
-                    errors.append(f"CORE-DEP: {member} {sec}.{dep} is non-path")
-                    continue
-                dep_path = spec["path"].replace("\\", "/")
-                if any(f"/{p}" in f"/{dep_path}" for p in ISOLATED_PREFIXES):
-                    errors.append(f"CORE-DEP: {member} depends on isolated crate {dep}")
-                if sec == "dependencies" and dep in LAYER_FORBIDDEN.get(pkg, set()):
-                    errors.append(f"LAYER: {pkg} must not depend on {dep}")
-
-    for ws in ("ext", "ontology"):
-        ws_toml = ROOT / ws / "Cargo.toml"
-        if not ws_toml.is_file():
-            continue
-        ws_data = tomllib.loads(ws_toml.read_text(encoding="utf-8"))
-        for member in ws_data.get("workspace", {}).get("members", []):
-            m_data = tomllib.loads((ROOT / ws / member / "Cargo.toml").read_text(encoding="utf-8"))
-            for sec in ("dependencies", "dev-dependencies", "build-dependencies"):
-                for dep, spec in m_data.get(sec, {}).items():
+        if pkg in DOMAIN_CRATES or pkg == "tla-cli":
+            for sec, deps in iter_dep_sections(data):
+                for dep, spec in deps.items():
+                    if not isinstance(spec, dict) or "path" not in spec:
+                        errors.append(f"CORE-DEP: {member} {sec}.{dep} is non-path")
+                        continue
+                    dep_path = spec["path"].replace("\\", "/")
+                    if pkg in DOMAIN_CRATES and any(
+                        f"/{p}" in f"/{dep_path}" for p in ISOLATED_PREFIXES
+                    ):
+                        errors.append(f"CORE-DEP: {member} depends on adapter crate {dep}")
+                    if (
+                        pkg in DOMAIN_CRATES
+                        and sec == "dependencies"
+                        and dep in LAYER_FORBIDDEN.get(pkg, set())
+                    ):
+                        errors.append(f"LAYER: {pkg} must not depend on {dep}")
+        elif member in ADAPTER_MEMBERS:
+            for sec, deps in iter_dep_sections(data):
+                for dep, spec in deps.items():
                     if isinstance(spec, dict) and "path" in spec:
                         continue
                     version = spec if isinstance(spec, str) else spec.get("version", "")
                     if not version.startswith("="):
                         errors.append(
-                            f"PIN: {ws}/{member}/Cargo.toml {sec}.{dep} version '{version}' must start with '='"
+                            f"PIN: {member}/Cargo.toml {sec}.{dep} version '{version}' must start with '='"
                         )
     return errors
 

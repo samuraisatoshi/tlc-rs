@@ -108,3 +108,15 @@ DEFAULT_ARGS=-workers 1 -fp 0 -seed 1 -noTE
 1. Parity on all `17` Slow-17 models: `gen`, `dist`, and exit code equal to `jar v1.7.4`.
 2. Compare against previous `next` (`2825af0`): `ElevatorSafetyLarge` runs in `297.85 s` instead of `347.64 s`.
 3. Scope: one host, one session, one run per model. Do not extrapolate to other hosts.
+
+## 7. `v0.9.0` Unified Single-Binary Benchmark (`245` Official `tlaplus/Examples`)
+
+| Mode | OK / Total | Wrong Verdicts | Wall (`139` searched) | Aggregate | Median |
+| :--- | :--- | :---: | ---: | ---: | ---: |
+| Java TLC `1.8.0` (`rev 8650790`) | Baseline | `0` | `427.52 s` | `1.00x` | `1.00x` |
+| `tlc-rs` Classic (`=off`) | `244 / 245` | `0` | `284.55 s` | `1.50x` | `9.91x` |
+| `tlc-rs` Unified (zero flags) | `240 / 245` | `0` | `400.14 s` | `1.07x` | `8.88x` |
+
+1. Timeout diffs (`60s`, `jobs=4`): `1` classic, `5` unified. Zero wrong state counts.
+2. Engine dispatch: `interp=216`, `flat-jit-pure=24`, `flat-jit-hybrid=5`.
+3. Report: [`V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md`](../obsidian-vault/03-Performance/V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md).

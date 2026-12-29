@@ -9,7 +9,19 @@ on:
       - main
       - next
       - "rc/v*"
+    paths-ignore:
+      - "wiki/**"
+      - "obsidian-vault/**"
+      - "README*.md"
+      - "CHANGELOG.md"
+      - "docs/**"
   pull_request:
+    paths-ignore:
+      - "wiki/**"
+      - "obsidian-vault/**"
+      - "README*.md"
+      - "CHANGELOG.md"
+      - "docs/**"
 
 permissions:
   contents: read
@@ -77,11 +89,11 @@ jobs:
       - name: cargo clippy --workspace --all-targets -- -D warnings
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: cargo test --workspace
-        run: cargo test --workspace
+      - name: cargo test --workspace --locked
+        run: cargo test --workspace --locked
 
-      - name: cargo build --release -q -p xtask
-        run: cargo build --release -q -p xtask
+      - name: cargo build --release -q -p xtask -p tla-cli
+        run: cargo build --release -q -p xtask -p tla-cli
 
       - name: PlusCal golden rulers (5 stages)
         run: |
@@ -99,98 +111,13 @@ jobs:
           run_ruler pcal-gen     corpus/pcal-test-model
           run_ruler pcal-crc     corpus/pcal-examples
 
-  supply-chain:
-    name: supply chain (cargo-deny, core has 0 external crates)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: cargo deny check (core workspace)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
-          arguments: --workspace
-
-      - name: Core lockfile has no registry or git source
-        run: |
-          set -euo pipefail
-          if grep -n '^source = ' Cargo.lock; then
-            echo "::error::Cargo.lock lists an external source."
-            exit 1
-          fi
-
-  canary:
-    name: "canary: unpinned stable clippy (non-blocking)"
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Rust toolchain (unpinned stable)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Print toolchain versions
-        run: |
-          set -euo pipefail
-          rustc --version
-          cargo clippy --version
-
-      - name: Cache ~/.cargo and target (canary)
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: canary-stable
-
-      - name: cargo clippy --workspace --all-targets -- -D warnings
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-  jit:
-    name: jit (fmt + clippy + test + cargo-deny)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
-        uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache ~/.cargo and jit/target
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: tier-1-jit
-          workspaces: jit -> target
-
-      - name: cargo fmt --manifest-path jit/Cargo.toml --all --check
-        run: cargo fmt --manifest-path jit/Cargo.toml --all --check
-
-      - name: cargo clippy --manifest-path jit/Cargo.toml --workspace --all-targets -- -D warnings
-        run: cargo clippy --manifest-path jit/Cargo.toml --workspace --all-targets -- -D warnings
-
-      - name: cargo test --manifest-path jit/Cargo.toml --workspace
-        run: cargo test --manifest-path jit/Cargo.toml --workspace
-
-      - name: Build and smoke-check tlc-rs-jit release binary
+      - name: Smoke-check unified tlc-rs binary (flat-jit, Reals, ontology)
         shell: bash
         run: |
           set -euo pipefail
-          cargo build --manifest-path jit/Cargo.toml --release --locked -p tlc-rs-jit
-          JIT_BIN="jit/target/release/tlc-rs-jit"
-          "${JIT_BIN}" --help-llm general >/dev/null
-          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-jit-smoke.XXXXXX")"
+          BIN="target/release/tlc-rs"
+          "${BIN}" --help-llm general >/dev/null
+          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-unified-smoke.XXXXXX")"
           trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
           cat > "${SMOKE_DIR}/Smoke.tla" <<'EOF'
           ---- MODULE Smoke ----
@@ -202,56 +129,9 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Smoke.cfg"
-          TLCRS_ENGINE=flat "${JIT_BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
+          TLCRS_ENGINE=flat "${BIN}" -config "${SMOKE_DIR}/Smoke.cfg" "${SMOKE_DIR}/Smoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
           grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
           grep -F "tlc-rs engine: flat-jit" "${SMOKE_DIR}/err.txt"
-
-      - name: cargo deny check (jit workspace)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
-          manifest-path: jit/Cargo.toml
-          arguments: --all-features --locked --config jit/deny.toml
-
-  ext:
-    name: ext (fmt + clippy + test + cargo-deny)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
-        uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache ~/.cargo and ext/target
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: tier-1-ext
-          workspaces: ext -> target
-
-      - name: cargo fmt --manifest-path ext/Cargo.toml --all --check
-        run: cargo fmt --manifest-path ext/Cargo.toml --all --check
-
-      - name: cargo clippy --manifest-path ext/Cargo.toml --workspace --all-targets --locked -- -D warnings
-        run: cargo clippy --manifest-path ext/Cargo.toml --workspace --all-targets --locked -- -D warnings
-
-      - name: cargo test --manifest-path ext/Cargo.toml --workspace --locked
-        run: cargo test --manifest-path ext/Cargo.toml --workspace --locked
-
-      - name: Build and smoke-check tlc-rs-ext release binary
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo build --manifest-path ext/Cargo.toml --release --locked -p tlc-rs-ext
-          EXT_BIN="ext/target/release/tlc-rs-ext"
-          "${EXT_BIN}" --help-llm general >/dev/null
-          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-ext-smoke.XXXXXX")"
-          trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
           cat > "${SMOKE_DIR}/ExtRealsSmoke.tla" <<'EOF'
           ---- MODULE ExtRealsSmoke ----
           EXTENDS Reals
@@ -263,55 +143,8 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT Inv\nCHECK_DEADLOCK FALSE\nCONSTRAINT Constraint\n' > "${SMOKE_DIR}/ExtRealsSmoke.cfg"
-          "${EXT_BIN}" --tlcrs-ext -config "${SMOKE_DIR}/ExtRealsSmoke.cfg" "${SMOKE_DIR}/ExtRealsSmoke.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
-          grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/out.txt"
-
-      - name: cargo deny check (ext workspace)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
-          manifest-path: ext/Cargo.toml
-          arguments: --all-features --locked --config ext/deny.toml
-
-  ontology:
-    name: ontology (fmt + clippy + test + cargo-deny)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Rust toolchain (1.97.1, with rustfmt and clippy)
-        uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache ~/.cargo and ontology/target
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: tier-1-ontology
-          workspaces: ontology -> target
-
-      - name: cargo fmt --manifest-path ontology/Cargo.toml --all --check
-        run: cargo fmt --manifest-path ontology/Cargo.toml --all --check
-
-      - name: cargo clippy --manifest-path ontology/Cargo.toml --workspace --all-targets --locked -- -D warnings
-        run: cargo clippy --manifest-path ontology/Cargo.toml --workspace --all-targets --locked -- -D warnings
-
-      - name: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
-        run: cargo test --manifest-path ontology/Cargo.toml --workspace --locked
-
-      - name: Build and smoke-check tlc-rs-ontology release binary
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo build --manifest-path ontology/Cargo.toml --release --locked -p tlc-rs-ontology
-          ONT_BIN="ontology/target/release/tlc-rs-ontology"
-          "${ONT_BIN}" --help-llm general >/dev/null
-          SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/tlcrs-ont-smoke.XXXXXX")"
-          trap 'rm -rf -- "${SMOKE_DIR}"' EXIT
+          "${BIN}" --tlcrs-ext -config "${SMOKE_DIR}/ExtRealsSmoke.cfg" "${SMOKE_DIR}/ExtRealsSmoke.tla" > "${SMOKE_DIR}/ext_out.txt" 2> "${SMOKE_DIR}/ext_err.txt"
+          grep -F "Model checking completed. No error has been found." "${SMOKE_DIR}/ext_out.txt"
           cat > "${SMOKE_DIR}/Abstract.tla" <<'EOF'
           ---- MODULE Abstract ----
           EXTENDS Integers
@@ -331,18 +164,31 @@ jobs:
           ====
           EOF
           printf 'INIT Init\nNEXT Next\nINVARIANT TypeOK\nCHECK_DEADLOCK FALSE\n' > "${SMOKE_DIR}/Impl.cfg"
-          "${ONT_BIN}" --tlcrs-ontology --tlcrs-llm=stdout \
+          "${BIN}" --tlcrs-ontology --tlcrs-llm=stdout \
             --tlcrs-ontology-turtle "${SMOKE_DIR}/out.ttl" \
             --tlcrs-ontology-lean "${SMOKE_DIR}/Impl.lean" \
-            -config "${SMOKE_DIR}/Impl.cfg" "${SMOKE_DIR}/Impl.tla" > "${SMOKE_DIR}/out.txt" 2> "${SMOKE_DIR}/err.txt"
-          grep -F "ONTOLOGY_OK" "${SMOKE_DIR}/out.txt"
+            -config "${SMOKE_DIR}/Impl.cfg" "${SMOKE_DIR}/Impl.tla" > "${SMOKE_DIR}/ont_out.txt" 2> "${SMOKE_DIR}/ont_err.txt"
+          grep -F "ONTOLOGY_OK" "${SMOKE_DIR}/ont_out.txt"
           grep -F "hasInvariant" "${SMOKE_DIR}/out.ttl"
           grep -F "refines" "${SMOKE_DIR}/out.ttl"
           grep -F "RefinementTo_Abstract" "${SMOKE_DIR}/Impl.lean"
 
-      - name: cargo deny check (ontology workspace)
+  supply-chain:
+    name: supply chain (cargo-deny, exact pins, domain crates 0 external)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: cargo deny check (unified workspace)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check
-          manifest-path: ontology/Cargo.toml
-          arguments: --all-features --locked --config ontology/deny.toml
+          arguments: --all-features --locked
+
+
+
+

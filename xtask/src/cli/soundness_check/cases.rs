@@ -20,7 +20,16 @@ fn check_1a_diff(ctx: &Ctx, id: &str, reordered: &str, ordered: &str, cfg: &str)
             ("Spec.cfg", cfg),
         ],
     )?;
-    let classic = ctx.run_rs(&dir, "Spec.cfg", "Reord.tla", &[])?;
+    let classic = ctx.run_rs(
+        &dir,
+        "Spec.cfg",
+        "Reord.tla",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    )?;
     let ext = ctx.run_rs(&dir, "Spec.cfg", "Reord.tla", &["--tlcrs-ext"])?;
     let ext_tot = parse_totals(&ext.stdout);
     if classic.code != 75 || ext.code != 0 || ext_tot.is_none() {
@@ -310,7 +319,16 @@ fn case_2b_cdot(ctx: &Ctx) -> CaseOut {
             ),
         ],
     )?;
-    let classic = ctx.run_rs(&dir, "Ok.cfg", "Burn.tla", &[])?;
+    let classic = ctx.run_rs(
+        &dir,
+        "Ok.cfg",
+        "Burn.tla",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    )?;
     let ok = ctx.run_rs(&dir, "Ok.cfg", "Burn.tla", &["--tlcrs-ext"])?;
     let bug = ctx.run_rs(&dir, "Bug.cfg", "Burn.tla", &["--tlcrs-ext"])?;
     if classic.code == 75 && ok.code == 0 && bug.code == 12 {
@@ -423,7 +441,16 @@ fn case_3b_reals(ctx: &Ctx) -> CaseOut {
             ),
         ],
     )?;
-    let classic = ctx.run_rs(&dir, "Ok.cfg", "ExactQ.tla", &[])?;
+    let classic = ctx.run_rs(
+        &dir,
+        "Ok.cfg",
+        "ExactQ.tla",
+        &[
+            "--tlcrs-ext=off",
+            "--tlcrs-check-machine-closure=off",
+            "--tlcrs-audit=off",
+        ],
+    )?;
     let ok = ctx.run_rs(&dir, "Ok.cfg", "ExactQ.tla", &["--tlcrs-ext"])?;
     let bad = ctx.run_rs(&dir, "Bad.cfg", "ExactQ.tla", &["--tlcrs-ext"])?;
     if classic.code == 75 && ok.code == 0 && bad.code == 12 {

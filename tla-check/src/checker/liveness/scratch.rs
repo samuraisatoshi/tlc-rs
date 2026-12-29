@@ -23,6 +23,7 @@ pub(crate) struct PreparedLiveStep {
     pub(crate) wp_step: Option<Box<PreparedLiveStep>>,
     pub(crate) sym_step: Option<Box<crate::liveness::sym_emerson_sistla::SymPreparedStep>>,
     pub(crate) te_step: Option<Box<crate::liveness::sym_emerson_sistla::SymPreparedStep>>,
+    pub(crate) mc_error: Option<String>,
 }
 
 pub(crate) struct EvalScratch {
@@ -68,6 +69,7 @@ impl EvalPlan {
             .wp_plan
             .as_ref()
             .map(|plan| Box::new(plan.unshared_copy()));
+        copy.implicit_mc_only = self.implicit_mc_only;
         copy.track_sym_es = self.track_sym_es;
         copy.track_te = self.track_te;
         copy
@@ -93,6 +95,7 @@ impl EvalPlan {
             solutions: self.solutions.clone(),
             mc_plan: None,
             wp_plan: None,
+            implicit_mc_only: false,
             track_sym_es: false,
             track_te: false,
         }
@@ -130,6 +133,7 @@ impl EvalPlan {
                 wp_step: None,
                 sym_step,
                 te_step: None,
+                mc_error: None,
             });
         }
         let any_tableau = self.solutions.iter().any(|s| s.tableau.is_some());
@@ -236,16 +240,24 @@ impl EvalPlan {
             per_solution_consistent.push(consistent_vec);
         }
         scratch.next_states.clear();
+        let mut mc_error = None;
         let mc_step = if let Some(mc_plan) = &self.mc_plan {
             let mc_scratch = scratch.mc_scratch.get_or_insert_with(Default::default);
-            Some(Box::new(mc_plan.prepare_step(
+            match mc_plan.prepare_step(
                 tool,
                 current,
                 current_fp,
                 successors,
                 &mut scratch.mc_multiplier,
                 mc_scratch,
-            )?))
+            ) {
+                Ok(step) => Some(Box::new(step)),
+                Err(err) if self.implicit_mc_only => {
+                    mc_error = Some(err.message.clone());
+                    None
+                }
+                Err(err) => return Err(err),
+            }
         } else {
             None
         };
@@ -288,6 +300,7 @@ impl EvalPlan {
             wp_step,
             sym_step: None,
             te_step,
+            mc_error,
         })
     }
 }

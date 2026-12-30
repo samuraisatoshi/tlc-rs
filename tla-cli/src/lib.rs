@@ -10,6 +10,7 @@ mod banner;
 mod diskspace;
 mod help;
 mod history;
+pub mod inductive_cmd;
 mod limits;
 pub mod live;
 pub mod llm;
@@ -42,6 +43,7 @@ pub use adapters::install_default_adapters;
 pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TRACE};
 
 pub use audit_cmd::EXIT_AUDIT_WEAK;
+pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
 
@@ -93,6 +95,9 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.ontology_enabled() {
                 return ontology_cmd::run_ontology(&options);
+            }
+            if options.ext.inductive_enabled() {
+                return inductive_cmd::run_inductive(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

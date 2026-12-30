@@ -102,18 +102,39 @@ Track `4C` upgrades `--tlcrs-ontology-lean` from abstract skeletons to typed sca
 4. Emit `theorem concreteProofObligations` only when every invariant `init` and `next` obligation discharges.
 5. Fail closed to `Opaque` for compound values or conflicting variable types while keeping the abstract skeleton valid.
 
-## 6. Formal Verification Matrix
+## 6. Phase 2 Track `4D`: Inductive Checker, SMT-LIB2, and `DRAT`/`LRAT` Certificates (`3A+`)
+
+Track `4D` adds `--tlcrs-inductive`, `--tlcrs-inductive-smt`, and `--tlcrs-proof-cert` for inductive invariance and certified SAT/LIA decisions.
+
+| Component | Module | Guarantee |
+| :--- | :--- | :--- |
+| Proof Verifiers | `tla-check/src/proof_cert.rs` | Independent hint-checked `LRAT` and RUP `DRAT` verifiers (`0` external crates) |
+| Certified CDCL | `tla-check/src/cdcl_oracle.rs`, `cdcl_lrat.rs` | Emits `LRAT`/`DRAT` proofs; fails closed if `verify_lrat` rejects |
+| `3A+` Wiring | `tla-check/src/liveness/temporal_exists.rs`, `run.rs` | Records verified `LRAT`/`DRAT` certificates during `\EE` checks |
+| SMT-LIB2 Export | `tla-check/src/inductive/smt2.rs` | Deterministic `QF_LIA`/`QF_NIA`/`QF_SLIA`/`ALL` obligations |
+| Inductive Solver | `tla-check/src/inductive/{solver,lin_form,bool_cnf,lia_cert,cti}.rs` | Exact DNF, `i128` GCD+FM certificates, Tseitin `LRAT`, verified CTI |
+| CLI & Assurance | `tla-cli/src/inductive_cmd.rs`, `inductive_render.rs` | Exits `0` (`proof=yes`), `12` (`CTI`), `7` (`INCONCLUSIVE`), `2` (`REFUSED`) |
+
+### 6.1 Soundness Rules
+
+1. Do not report `INDUCTIVE_PROVED` unless every `init` and `step` obligation carries a verified certificate.
+2. Do not report `INDUCTIVE_REFUTED` when any assumption or invariant is opaque or when `verify_cti` fails.
+3. Fail closed to exit `7` (`INDUCTIVE_INCONCLUSIVE`) on quantifiers, `div`/`mod`, non-linear products, or bound caps.
+4. Do not return `CertifiedSatVerdict::Unsat` unless independent `verify_lrat` accepts the proof.
+5. Preserve classic TLC `1.8.0` parity when `--tlcrs-ext=off` and inductive flags are absent.
+
+## 7. Formal Verification Matrix
 
 | Track | Formal Model | Independent Oracle | Acceptance Criterion |
 | :--- | :--- | :--- | :--- |
 | `4A` | `formal/tla/SemanticVacuity.tla`, `formal/spock/ext_semantic_vacuity.spock` | Directed CLI and parallel BFS oracle suite | `0` false vacuity reports on partial runs; `exit 5` with `proof=no` in `strict` mode |
 | `4B` | `formal/tla/TemporalSoundness4B.tla`, `formal/spock/ext_temporal_soundness_4b.spock` | Monolithic product comparison and MUS oracle | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
 | `4C` | `formal/tla/OntologyLean4C.tla`, `formal/spock/ext_ontology_lean_4c.spock` | Lean 4.37.1 kernel typecheck (`lean`) | Generated Lean 4 module exits `0` with empty `stderr`, zero `sorry`, and sound auto-discharge |
-| `4D` | `formal/tla/`, `formal/spock/` | Independent `DRAT`/`LRAT` and SMT verifier | Every `UNSAT` decision carries a verified proof certificate |
+| `4D` | `formal/tla/InductiveProofCert4D.tla`, `formal/spock/ext_inductive_proof_cert_4d.spock` | Independent `DRAT`/`LRAT` verifier and Z3 `4.16.0` | Every `UNSAT` decision carries a verified proof certificate; zero Z3 disagreements |
 | `4E` | `formal/tla/`, `formal/spock/` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
 | `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
 
-## 6. Phased Execution and Release Gates
+## 8. Phased Execution and Release Gates
 
 1. Implement each track on its own topic branch (`feat/wave4-<track>-<slug>`) from `next`.
 2. Verify formal `formal/tla/*.cfg` models with `tlc-rs` and `spock check --no-cache formal/spock/`.

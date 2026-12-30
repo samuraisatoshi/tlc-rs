@@ -27,7 +27,7 @@ See [`../01-Architecture/RFC-V010-WAVE4.md`](../01-Architecture/RFC-V010-WAVE4.m
 | `4A` | `#227` | Vacuity checks (`--tlcrs-check-vacuity`) | Merged (`a432af0`) |
 | `4B` | `#228` | Temporal soundness (`1B+`, `1C+`, `2A+`) | Merged (`15d7321`) |
 | `4C` | `#229` | Semantic TLA+ to Lean 4 translation (`--tlcrs-ontology-lean`) | Merged (`e1799cf`) |
-| `4D` | Pending | Inductive invariant and proof certificates (`--tlcrs-inductive`, `--tlcrs-proof-cert`) | Active (`CD-WAVE4-4D`) |
+| `4D` | In PR | Inductive checker, SMT-LIB2 export, `DRAT`/`LRAT` certificates (`--tlcrs-inductive`, `--tlcrs-proof-cert`) | Verified (`CD-WAVE4-4D`) |
 | `4E` | Pending | Next Wave 4 symbolic expressiveness track | Backlog (`CD-WAVE4-4E`) |
 | `4F` | Pending | Final Wave 4 integration track | Backlog (`CD-WAVE4-4F`) |
 

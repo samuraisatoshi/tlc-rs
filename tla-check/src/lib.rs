@@ -4,16 +4,19 @@
 
 #![forbid(unsafe_code)]
 
+mod cdcl_lrat;
 pub mod cdcl_oracle;
 mod checker;
 pub mod checkpoint;
 mod engine;
 pub mod exit_status;
+pub mod inductive;
 pub mod liveness;
 pub mod mermaid_dump;
 mod options;
 mod post_parse;
 pub mod probability;
+pub mod proof_cert;
 mod replay;
 mod report;
 mod run;
@@ -25,7 +28,8 @@ mod writer;
 
 pub use checker::{CheckOutcome, Checker};
 pub use engine::{
-    last_report, temporal_exists_used, EngineChoice, EngineFactory, EngineKind, EngineReport,
+    last_report, proof_cert_count, temporal_exists_used, EngineChoice, EngineFactory, EngineKind,
+    EngineReport,
 };
 pub use mermaid_dump::{MermaidCollector, MermaidGraph};
 pub use run::{

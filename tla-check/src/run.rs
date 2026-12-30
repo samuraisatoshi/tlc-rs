@@ -117,12 +117,14 @@ fn run(request: &CheckRequest) -> CheckRun {
 pub fn process(request: &ProcessRequest) -> Outcome {
     crate::engine::clear_report();
     crate::engine::reset_temporal_exists_used();
+    crate::engine::reset_proof_certs();
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {
         tla_intern::reset();
     }
     tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Parse);
     let outcome = process_unlimited(request);
+    flush_proof_certs(&request.options);
     tla_msg::telemetry::state().set_stage(tla_msg::telemetry::Stage::Done);
     tla_eval::tool::ir_stats::report();
     match (&outcome, tla_msg::limits::state().hit()) {
@@ -131,6 +133,31 @@ pub fn process(request: &ProcessRequest) -> Outcome {
             Outcome::Stopped(hit)
         }
         _ => outcome,
+    }
+}
+
+fn flush_proof_certs(options: &ProcessOptions) {
+    let Some(path) = &options.ext.proof_cert else {
+        return;
+    };
+    let certs = crate::engine::take_proof_certs();
+    if certs.is_empty() {
+        if options.warnings && !options.tool {
+            sink::eprintln(
+                "Warning: --tlcrs-proof-cert requested but no SAT/UNSAT certificate was produced in this run.",
+            );
+        }
+        return;
+    }
+    let body = match crate::proof_cert::ProofFormat::from_path(path) {
+        crate::proof_cert::ProofFormat::Lrat => crate::proof_cert::format_lrat(&certs[0].steps),
+        crate::proof_cert::ProofFormat::Drat => crate::proof_cert::format_drat(&certs[0].steps),
+        crate::proof_cert::ProofFormat::Json => crate::proof_cert::format_sat_certs_json(&certs),
+    };
+    if let Err(err) = crate::post_parse::write_atomic(path, &body) {
+        sink::eprintln(&format!(
+            "Error: cannot write --tlcrs-proof-cert file: {err}"
+        ));
     }
 }
 

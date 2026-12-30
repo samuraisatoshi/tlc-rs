@@ -94,44 +94,55 @@ pub fn tlc_get(args: &[Value]) -> VResult<Value> {
             },
             None => npe("Cannot invoke \"tlc2.tool.Simulator.getLocalValue(int)\" because \"tlc2.TLCGlobals.simulator\" is null"),
         },
-        Value::Str(tok) => {
-            let name = tla_intern::text_of(*tok).map(|text| text.to_string()).unwrap_or_default();
-            if name == "duration" {
+        Value::Str(tok) => match classify_tlc_get(*tok) {
+            TlcGetKey::Duration => {
                 let seconds = START.with(|start| start.get().map(|at| at.elapsed().as_secs()).unwrap_or(0));
-                return Ok(Value::Int(seconds.min(i32::MAX as u64) as i32));
+                Ok(Value::Int(seconds.min(i32::MAX as u64) as i32))
             }
-            let Some(counts) = counts else {
-                return Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[&name]));
-            };
-            match name.as_str() {
-                "diameter" => to_int_exact(counts.diameter),
-                "distinct" => to_int_exact(counts.distinct),
-                "queue" => to_int_exact(counts.queue),
-                "level" => Ok(Value::Int(
-                    super::checked_level()
-                        .or_else(super::current_level)
-                        .map_or(0, |level| i32::try_from(level).unwrap_or(i32::MAX)),
-                )),
-                "stats" => {
-                    let seconds = START.with(|start| start.get().map(|at| at.elapsed().as_secs()).unwrap_or(0));
-                    let names = ["queue", "distinct", "initial", "generated", "diameter", "duration", "worker"]
-                        .iter()
-                        .map(|name| tla_intern::intern(name))
-                        .collect();
-                    let values = vec![
-                        to_int_exact(counts.queue)?,
-                        to_int_exact(counts.distinct)?,
-                        to_int_exact(counts.initial)?,
-                        to_int_exact(counts.generated)?,
-                        to_int_exact(counts.diameter)?,
-                        Value::Int(seconds.min(i32::MAX as u64) as i32),
-                        Value::Int(0),
-                    ];
-                    Ok(Value::record(names, values, false))
+            key => {
+                let Some(counts) = counts else {
+                    let name = tla_intern::text_of(*tok);
+                    return Err(eval_error(
+                        ec::TLC_MODULE_TLCGET_UNDEFINED,
+                        &[name.as_deref().unwrap_or("")],
+                    ));
+                };
+                match key {
+                    TlcGetKey::Diameter => to_int_exact(counts.diameter),
+                    TlcGetKey::Distinct => to_int_exact(counts.distinct),
+                    TlcGetKey::Queue => to_int_exact(counts.queue),
+                    TlcGetKey::Level => Ok(Value::Int(
+                        super::checked_level()
+                            .or_else(super::current_level)
+                            .map_or(0, |level| i32::try_from(level).unwrap_or(i32::MAX)),
+                    )),
+                    TlcGetKey::Stats => {
+                        let seconds = START.with(|start| start.get().map(|at| at.elapsed().as_secs()).unwrap_or(0));
+                        let names = ["queue", "distinct", "initial", "generated", "diameter", "duration", "worker"]
+                            .iter()
+                            .map(|name| tla_intern::intern(name))
+                            .collect();
+                        let values = vec![
+                            to_int_exact(counts.queue)?,
+                            to_int_exact(counts.distinct)?,
+                            to_int_exact(counts.initial)?,
+                            to_int_exact(counts.generated)?,
+                            to_int_exact(counts.diameter)?,
+                            Value::Int(seconds.min(i32::MAX as u64) as i32),
+                            Value::Int(0),
+                        ];
+                        Ok(Value::record(names, values, false))
+                    }
+                    TlcGetKey::Other | TlcGetKey::Duration => {
+                        let name = tla_intern::text_of(*tok);
+                        Err(eval_error(
+                            ec::TLC_MODULE_TLCGET_UNDEFINED,
+                            &[name.as_deref().unwrap_or("")],
+                        ))
+                    }
                 }
-                _ => Err(eval_error(ec::TLC_MODULE_TLCGET_UNDEFINED, &[&name])),
             }
-        }
+        },
         _ => Err(eval_error(
             ec::TLC_MODULE_ONE_ARGUMENT_ERROR,
             &["TLCGet", "nonnegative integer", &ppr(vidx)?],
@@ -156,11 +167,8 @@ pub fn tlc_set(args: &[Value]) -> VResult<Value> {
                 "Cannot invoke \"tlc2.tool.Simulator.setAllValues(int, tlc2.value.IValue)\" because \"tlc2.TLCGlobals.simulator\" is null",
             )
         }
-        Value::Str(tok) => {
-            let name = tla_intern::text_of(*tok)
-                .map(|text| text.to_string())
-                .unwrap_or_default();
-            if name == "exit" {
+        Value::Str(tok) => match classify_tlc_set(*tok) {
+            TlcSetKey::Exit => {
                 if matches!(val, Value::Bool(true)) {
                     if installed {
                         super::request_stop();
@@ -168,15 +176,51 @@ pub fn tlc_set(args: &[Value]) -> VResult<Value> {
                         npe("Cannot invoke \"tlc2.tool.AbstractChecker.stop()\" because \"tlc2.TLCGlobals.mainChecker\" is null");
                     }
                 }
-                return Ok(Value::Bool(true));
+                Ok(Value::Bool(true))
             }
-            if name == "pause" {
-                return Ok(Value::Bool(true));
-            }
-            Err(set_argument_error(vidx)?)
-        }
+            TlcSetKey::Pause => Ok(Value::Bool(true)),
+            TlcSetKey::Other => Err(set_argument_error(vidx)?),
+        },
         _ => Err(set_argument_error(vidx)?),
     }
+}
+
+enum TlcGetKey {
+    Duration,
+    Diameter,
+    Distinct,
+    Queue,
+    Level,
+    Stats,
+    Other,
+}
+
+fn classify_tlc_get(tok: tla_intern::Tok) -> TlcGetKey {
+    tla_intern::with_text(tok, |name| match name {
+        "duration" => TlcGetKey::Duration,
+        "diameter" => TlcGetKey::Diameter,
+        "distinct" => TlcGetKey::Distinct,
+        "queue" => TlcGetKey::Queue,
+        "level" => TlcGetKey::Level,
+        "stats" => TlcGetKey::Stats,
+        _ => TlcGetKey::Other,
+    })
+    .unwrap_or(TlcGetKey::Other)
+}
+
+enum TlcSetKey {
+    Exit,
+    Pause,
+    Other,
+}
+
+fn classify_tlc_set(tok: tla_intern::Tok) -> TlcSetKey {
+    tla_intern::with_text(tok, |name| match name {
+        "exit" => TlcSetKey::Exit,
+        "pause" => TlcSetKey::Pause,
+        _ => TlcSetKey::Other,
+    })
+    .unwrap_or(TlcSetKey::Other)
 }
 
 fn set_argument_error(vidx: &Value) -> VResult<tla_value::ValueError> {

@@ -257,7 +257,8 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 | `2E` | Syntactic Heuristic (`proof=no`) | `exit 0` (no audit) | `Pass: exit 0` (`def_warn=0`) | `Caught: exit 5` (`QUALITY_WEAK`) | Heuristics only; not semantic proof |
 | `3A` | Bounded Safety Witness | `exit 255` | `Pass: exit 0` (`56` st) | `Caught: exit 13` | `<= 512` tuples; no liveness `\EE`, `VIEW`, `-dfid` |
 | `3B` | Exact Finite-State MC (`Q`) | `exit 75` | `Pass: exit 0` (`5` st) | `Caught: exit 12` | Exact `Q` to `10^96`; no irrationals or dense time |
-| `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Structural Lean 4 skeletons only (`proof=no`) |
+| `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Typed scalar Lean 4 subset with tactic proofs (`proof=no`) |
+| `4D` | Certified Inductive / SAT | `exit 0` (no inductive mode) | `Pass: exit 0` (`proof=yes`) | `Caught: exit 12` (`CTI`) | Scalar `LIA`-FM and `LRAT`/`DRAT`; opaque fails closed (`exit 7`) |
 
 ---
 

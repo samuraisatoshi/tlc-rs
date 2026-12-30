@@ -11,6 +11,22 @@ pub fn from_run_options(
     used_temporal_exists: bool,
     exact_backend_tag: &'static str,
 ) -> Option<AssuranceSeal> {
+    from_run_options_with_certs(
+        ext_mode,
+        check_machine_closure,
+        used_temporal_exists,
+        exact_backend_tag,
+        0,
+    )
+}
+
+pub fn from_run_options_with_certs(
+    ext_mode: bool,
+    check_machine_closure: bool,
+    used_temporal_exists: bool,
+    exact_backend_tag: &'static str,
+    proof_cert_count: usize,
+) -> Option<AssuranceSeal> {
     if !ext_mode && !check_machine_closure {
         return None;
     }
@@ -21,6 +37,9 @@ pub fn from_run_options(
         bounds.push("2b_closure<=100000");
         bounds.push("2c_sym_lifted<=2000000");
         bounds.push("3a_ee_tuples<=512");
+        if proof_cert_count > 0 {
+            bounds.push("3a_lrat_verified");
+        }
         bounds.push(exact_backend_tag);
     }
     if check_machine_closure {
@@ -41,7 +60,7 @@ pub fn from_run_options(
 
 #[cfg(test)]
 mod tests {
-    use super::from_run_options;
+    use super::{from_run_options, from_run_options_with_certs};
 
     #[test]
     fn omits_seal_when_no_ext_flags_active() {
@@ -53,6 +72,11 @@ mod tests {
         let bounded = from_run_options(true, false, true, "3b_core_i128").expect("seal");
         assert_eq!(bounded.tier, "bounded_safety_witness");
         assert!(bounded.bounds.contains(&"3b_core_i128"));
+        assert!(!bounded.bounds.contains(&"3a_lrat_verified"));
+
+        let certified =
+            from_run_options_with_certs(true, false, true, "3b_big_rational", 1).expect("seal");
+        assert!(certified.bounds.contains(&"3a_lrat_verified"));
 
         let exact = from_run_options(true, false, false, "3b_big_rational").expect("seal");
         assert_eq!(exact.tier, "exact_finite_state_mc");

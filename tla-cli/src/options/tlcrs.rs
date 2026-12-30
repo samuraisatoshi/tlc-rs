@@ -148,6 +148,27 @@ impl Reader<'_> {
                 .apply_ontology_lean(val.as_deref(), super::ext::OPTION_ONTOLOGY_LEAN)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_INDUCTIVE {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_inductive(val.as_deref(), super::ext::OPTION_INDUCTIVE)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_INDUCTIVE_SMT {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_inductive_smt(val.as_deref(), super::ext::OPTION_INDUCTIVE_SMT)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_PROOF_CERT {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_proof_cert(val.as_deref(), super::ext::OPTION_PROOF_CERT)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

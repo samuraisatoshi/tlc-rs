@@ -65,7 +65,7 @@ pub(crate) fn run(
     Ok(())
 }
 
-fn write_atomic(path: &Path, body: &str) -> io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, body: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;

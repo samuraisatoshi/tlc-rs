@@ -47,6 +47,7 @@ pub struct ExtOptions {
     pub vacuity: VacuityMode,
     pub ontology_turtle: Option<PathBuf>,
     pub ontology_lean: Option<PathBuf>,
+    pub proof_cert: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

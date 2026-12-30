@@ -494,7 +494,7 @@ Enables static def-use conjunct reordering in next-state actions (for example, x
 Enables extended temporal action equations (<><<A>>_v and P => [][A]_v) and while-plus (F -+-> G) in PROPERTY checks.
 Enables action composition (\cdot) and bounded ENABLED Next^+ /\ P closure.
 Enables sound SYMMETRY liveness (Emerson-Sistla) and OrdinalSymmetry(D) canonicalization.
-Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
+Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle with verified LRAT/DRAT proof certificates and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
 Enables exact Reals rational arithmetic via the built-in arbitrary-precision BigRational adapter with zero IEEE 754 rounding drift.
 With --tlcrs-ext=off, output, errors, and exit codes match TLC 1.8.0.
 
@@ -522,6 +522,24 @@ Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 Writes deterministic Lean 4 obligations and typed semantic definitions with sound tactic proofs for supported scalar fragments to <file>.
 Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is also set.
 Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
+
+@topic --tlcrs-inductive
+--tlcrs-inductive[=on|off]   (or TLCRS_INDUCTIVE=1 or 0)
+Off by default. Checks inductive invariance (Init => Inv and Inv /\ Next => Inv') for scalar obligations without running state-space exploration.
+Cannot be combined with explicit --tlcrs-audit or --tlcrs-ontology.
+Returns exit code 0 (INDUCTIVE_PROVED, proof=yes), 12 (INDUCTIVE_REFUTED with verified CTI, proof=no), 7 (INDUCTIVE_INCONCLUSIVE, proof=no), 2 (REFUSED), 150 (parse/sema error), or 151 (config error).
+Use --tlcrs-inductive-smt <file> to export deterministic SMT-LIB2 obligations and --tlcrs-proof-cert <file> to write LRAT, DRAT, or JSON proof certificates.
+
+@topic --tlcrs-inductive-smt
+--tlcrs-inductive-smt <file>
+Writes deterministic SMT-LIB2 inductive obligations to <file>.
+Implies --tlcrs-inductive. Refused with --tlcrs-inductive=off, explicit --tlcrs-audit, or --tlcrs-ontology.
+
+@topic --tlcrs-proof-cert
+--tlcrs-proof-cert <file>
+Writes independently verified proof certificates to <file> (.lrat, .drat, .smt2, or JSON bundle tlcrs.proof_cert.v1).
+Works with --tlcrs-inductive and with default-on --tlcrs-ext temporal existential (\EE) refinement checks.
+Refused when combined with --tlcrs-ext=off without --tlcrs-inductive.
 
 @topic cfg-guide
 WHO=llm-agent
@@ -572,13 +590,15 @@ ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
 2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|2000000 concrete states
 2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
 2E|Inv==TRUE / orphan vars|default warn stderr; --tlcrs-audit|0/5|heuristic; proof=no
-3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; no VIEW/-dfid
+3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; LRAT/DRAT certs
 3B|Reals / (exit 75) or >i128|default ON (BigRational built in)|0|exact Q + Infinity to 10^96
-3C|term drift / Lean 4 skeleton|--tlcrs-ontology / --tlcrs-ontology-*|0/6|skeletons; proof=no
+3C|term drift / Lean 4 semantic|--tlcrs-ontology / --tlcrs-ontology-*|0/6|scalar subset; proof=no
+4D|inductive / SMT2 / LRAT-DRAT|--tlcrs-inductive / --tlcrs-proof-cert|0/7/12|scalar LIA-FM + LRAT/DRAT
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
+@alias TLCRS_INDUCTIVE --tlcrs-inductive
 @alias TLCRS_AUDIT --tlcrs-audit
 @alias TLCRS_AUDIT_STRICT --tlcrs-audit-strict
 @alias TLCRS_CHECK_MACHINE_CLOSURE --tlcrs-check-machine-closure

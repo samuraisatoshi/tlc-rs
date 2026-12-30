@@ -3,6 +3,8 @@ use std::fmt;
 
 use tla_flat::{Compiled, Engine};
 
+use crate::proof_cert::SatProofCert;
+
 pub type EngineFactory = fn(Compiled) -> Result<Box<dyn Engine>, String>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -66,6 +68,8 @@ pub struct EngineReport {
 thread_local! {
     static LAST: RefCell<Option<EngineReport>> = const { RefCell::new(None) };
     static TEMPORAL_EXISTS_USED: Cell<bool> = const { Cell::new(false) };
+    static PROOF_CERTS: RefCell<Vec<SatProofCert>> = const { RefCell::new(Vec::new()) };
+    static PROOF_CERT_COUNT: Cell<usize> = const { Cell::new(0) };
 }
 
 pub fn last_report() -> Option<EngineReport> {
@@ -90,4 +94,22 @@ pub(crate) fn mark_temporal_exists_used() {
 
 pub(crate) fn reset_temporal_exists_used() {
     TEMPORAL_EXISTS_USED.with(|flag| flag.set(false));
+}
+
+pub(crate) fn reset_proof_certs() {
+    PROOF_CERTS.with(|slot| slot.borrow_mut().clear());
+    PROOF_CERT_COUNT.with(|count| count.set(0));
+}
+
+pub(crate) fn record_proof_cert(cert: SatProofCert) {
+    PROOF_CERTS.with(|slot| slot.borrow_mut().push(cert));
+    PROOF_CERT_COUNT.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+pub(crate) fn take_proof_certs() -> Vec<SatProofCert> {
+    PROOF_CERTS.with(|slot| std::mem::take(&mut *slot.borrow_mut()))
+}
+
+pub fn proof_cert_count() -> usize {
+    PROOF_CERT_COUNT.with(Cell::get)
 }

@@ -427,10 +427,7 @@ impl ToolInner {
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => (&subst.substs, subst.body),
             _ => unreachable!("SubstInNode"),
         };
-        let mut c1 = c.clone();
-        for sub in substs {
-            c1.push(sub.op, self.get_subst_val(sub.op, sub.expr, c, false));
-        }
+        let c1 = self.apply_substs(substs, c, false);
         self.get_next_states_node(action, body, acts, &c1, s0, s1, nss)
     }
 

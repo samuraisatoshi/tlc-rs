@@ -23,9 +23,15 @@ pub struct OpLambdaValue {
     con: Context,
     state: State,
     pstate: Option<State>,
+    may_have_prime: bool,
 }
 
 impl OpLambdaValue {
+    #[inline]
+    pub fn may_have_prime(&self) -> bool {
+        self.may_have_prime
+    }
+
     pub fn new(
         tool: &Tool,
         op_def: Nid,
@@ -33,12 +39,16 @@ impl OpLambdaValue {
         state: State,
         pstate: Option<State>,
     ) -> Value {
+        let may_have_prime = con.has_symbolic()
+            || (!op_def.is_null()
+                && tool.sema.node(op_def).lvl.level >= tla_sema::ast::ACTION_LEVEL);
         Value::ext(OpLambdaValue {
             op_def,
             tool: tool.clone(),
             con,
             state,
             pstate,
+            may_have_prime,
         })
     }
 

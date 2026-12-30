@@ -7,7 +7,7 @@ use crate::opcode::{OPCODE_CL, OPCODE_LAND};
 use crate::state::{State, StateFun};
 use crate::tool::ToolInner;
 
-pub(super) const MAX_WALK_DEPTH: usize = 16;
+pub(super) const MAX_WALK_DEPTH: usize = 64;
 
 #[derive(Clone, Default)]
 pub(super) struct ConjunctDeps {
@@ -66,12 +66,26 @@ impl ToolInner {
         if flat.len() <= 1 {
             return false;
         }
-        let mut sim_bound = HashSet::new();
+        let mut deps = Vec::with_capacity(flat.len());
         for &node in &flat {
             let Some(dep) = self.collect_conjunct_deps(node, &empty, false) else {
                 return true;
             };
-            if !dep.uses.is_subset(&sim_bound) {
+            deps.push(dep);
+        }
+        let mut later_defs = vec![HashSet::new(); deps.len()];
+        for i in (0..deps.len().saturating_sub(1)).rev() {
+            let mut union = later_defs[i + 1].clone();
+            union.extend(deps[i + 1].defs.iter().copied());
+            later_defs[i] = union;
+        }
+        let mut sim_bound = HashSet::new();
+        for (i, dep) in deps.iter().enumerate() {
+            if dep
+                .uses
+                .iter()
+                .any(|v| !sim_bound.contains(v) && later_defs[i].contains(v))
+            {
                 return true;
             }
             sim_bound.extend(dep.defs.iter().copied());

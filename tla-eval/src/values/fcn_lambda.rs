@@ -34,9 +34,15 @@ pub struct FcnLambdaValue {
     pub(super) control: AtomicI32,
     pub(super) fcn_rcd: Spin<Option<Value>>,
     rec_name: AtomicU32,
+    may_have_prime: bool,
 }
 
 impl FcnLambdaValue {
+    #[inline]
+    pub fn may_have_prime(&self) -> bool {
+        self.may_have_prime
+    }
+
     /// `new FcnLambdaValue(params, body, tool, c, s0, s1, control)`: copia os estados.
     pub fn new(
         tool: &Tool,
@@ -47,6 +53,12 @@ impl FcnLambdaValue {
         s1: Option<&State>,
         control: i32,
     ) -> Value {
+        let may_have_prime = con.has_symbolic()
+            || params
+                .domains
+                .iter()
+                .any(crate::context::value_may_have_prime)
+            || (!body.is_null() && tool.sema.node(body).lvl.level >= tla_sema::ast::ACTION_LEVEL);
         Value::ext(FcnLambdaValue {
             params: Arc::new(params),
             body,
@@ -58,6 +70,7 @@ impl FcnLambdaValue {
             control: AtomicI32::new(control),
             fcn_rcd: Spin::new(None),
             rec_name: AtomicU32::new(Nid::NULL.0),
+            may_have_prime,
         })
     }
 
@@ -67,6 +80,11 @@ impl FcnLambdaValue {
     }
 
     fn copy_of(&self, excepts: Option<Vec<ValueExcept>>, fcn_rcd: Option<Value>) -> Value {
+        let may_have_prime = self.may_have_prime
+            || excepts.as_ref().is_some_and(|ex| {
+                ex.iter()
+                    .any(|e| crate::context::value_may_have_prime(&e.value))
+            });
         Value::ext(FcnLambdaValue {
             params: Arc::clone(&self.params),
             body: self.body,
@@ -78,6 +96,7 @@ impl FcnLambdaValue {
             control: AtomicI32::new(self.control()),
             fcn_rcd: Spin::new(fcn_rcd),
             rec_name: AtomicU32::new(self.rec_name.load(Ordering::Relaxed)),
+            may_have_prime,
         })
     }
 

@@ -9,7 +9,18 @@ use tla_sema::graph::{Data, Nid};
 use tla_value::error::{fail_params, VResult};
 
 use super::te_ast::{resolve_op_with_args, subst_context};
+use crate::liveness::te_liveness::TeLiveKind;
+
 use super::te_domain::{certify_domains, DomainSpec};
+
+#[derive(Clone)]
+pub(super) struct TeLiveExpr {
+    pub(super) kind: TeLiveKind,
+    pub(super) is_action: bool,
+    pub(super) pred_p: (Nid, Context),
+    pub(super) pred_q: Option<(Nid, Context)>,
+    pub(super) subscript: Option<(Nid, Context)>,
+}
 
 #[derive(Clone)]
 pub(super) struct TeObligation {
@@ -19,8 +30,8 @@ pub(super) struct TeObligation {
     pub(super) init_preds: Vec<(Nid, Context)>,
     pub(super) always_state_preds: Vec<(Nid, Context)>,
     pub(super) always_action_preds: Vec<(Nid, Context)>,
+    pub(super) live_obligations: Vec<TeLiveExpr>,
 }
-
 pub(super) fn extract_te_obligations(tool: &ToolInner) -> VResult<Vec<TeObligation>> {
     let checks = lock(&tool.spec).implied_temporals.clone();
     if checks.is_empty() {
@@ -125,6 +136,41 @@ struct BodyAcc {
     init_preds: Vec<(Nid, Context)>,
     always_state_preds: Vec<(Nid, Context)>,
     always_action_preds: Vec<(Nid, Context)>,
+    live_obligations: Vec<TeLiveExpr>,
+}
+
+fn unwrap_box_inner(
+    tool: &ToolInner,
+    node: Nid,
+    con: &Context,
+    depth: usize,
+) -> Option<(Nid, Context)> {
+    if depth > 64 {
+        return None;
+    }
+    match &tool.sema.node(node).data {
+        Data::Label(lb) => unwrap_box_inner(tool, lb.body, con, depth + 1),
+        Data::SubstIn(_) | Data::ApSubstIn(_) => {
+            let (body, con1) = subst_context(tool, node, con);
+            unwrap_box_inner(tool, body, &con1, depth + 1)
+        }
+        Data::OpAppl(appl) => {
+            let (opcode, expanded) = resolve_op_with_args(tool, node, con);
+            if opcode == OPCODE_NOP && appl.operands.len() == 1 {
+                return unwrap_box_inner(tool, appl.operands[0], con, depth + 1);
+            }
+            if let Some((body, con1)) = expanded {
+                if appl.operands.is_empty() {
+                    return unwrap_box_inner(tool, body, &con1, depth + 1);
+                }
+            }
+            if opcode == OPCODE_BOX && appl.operands.len() == 1 {
+                return Some((appl.operands[0], con.clone()));
+            }
+            None
+        }
+        _ => None,
+    }
 }
 
 fn parse_te_node(
@@ -138,6 +184,7 @@ fn parse_te_node(
         init_preds: Vec::new(),
         always_state_preds: Vec::new(),
         always_action_preds: Vec::new(),
+        live_obligations: Vec::new(),
     };
     collect_te_body(tool, root, con, false, &mut acc, 0)?;
     if acc.hidden_vars.is_empty() {
@@ -157,6 +204,30 @@ fn parse_te_node(
             return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(pred)]);
         }
     }
+    for live in &acc.live_obligations {
+        if contains_temporal_or_enabled(tool, live.pred_p.0, &live.pred_p.1, 0) {
+            return fail_params(
+                ec::TLC_LIVE_CANNOT_HANDLE_FORMULA,
+                &[tool.node_text(live.pred_p.0)],
+            );
+        }
+        if let Some((q, ref qcon)) = live.pred_q {
+            if contains_temporal_or_enabled(tool, q, qcon, 0) || is_action_expr(tool, q, qcon) {
+                return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(q)]);
+            }
+        }
+        if live.kind == TeLiveKind::LeadsTo && is_action_expr(tool, live.pred_p.0, &live.pred_p.1) {
+            return fail_params(
+                ec::TLC_LIVE_CANNOT_HANDLE_FORMULA,
+                &[tool.node_text(live.pred_p.0)],
+            );
+        }
+        if let Some((sub, ref scon)) = live.subscript {
+            if contains_temporal_or_enabled(tool, sub, scon, 0) {
+                return fail_params(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA, &[tool.node_text(sub)]);
+            }
+        }
+    }
     Ok(TeObligation {
         property_name: prop_name.to_string(),
         hidden_vars: acc.hidden_vars,
@@ -164,6 +235,7 @@ fn parse_te_node(
         init_preds: acc.init_preds,
         always_state_preds: acc.always_state_preds,
         always_action_preds: acc.always_action_preds,
+        live_obligations: acc.live_obligations,
     })
 }
 
@@ -209,8 +281,69 @@ fn collect_te_body(
                     Ok(())
                 }
                 OPCODE_BOX => collect_te_body(tool, appl.operands[0], con, true, acc, depth + 1),
-                OPCODE_DIAMOND | OPCODE_WF | OPCODE_SF | OPCODE_LEADTO | OPCODE_ARROW
-                | OPCODE_TF | OPCODE_TE | OPCODE_ENABLED => reject_formula(tool, node),
+                OPCODE_DIAMOND if appl.operands.len() == 1 => {
+                    if in_box {
+                        let p = appl.operands[0];
+                        acc.live_obligations.push(TeLiveExpr {
+                            kind: TeLiveKind::AlwaysEventually,
+                            is_action: is_action_expr(tool, p, con),
+                            pred_p: (p, con.clone()),
+                            pred_q: None,
+                            subscript: None,
+                        });
+                    } else if let Some((inner, inner_con)) =
+                        unwrap_box_inner(tool, appl.operands[0], con, 0)
+                    {
+                        acc.live_obligations.push(TeLiveExpr {
+                            kind: TeLiveKind::EventuallyAlways,
+                            is_action: is_action_expr(tool, inner, &inner_con),
+                            pred_p: (inner, inner_con),
+                            pred_q: None,
+                            subscript: None,
+                        });
+                    } else {
+                        let p = appl.operands[0];
+                        acc.live_obligations.push(TeLiveExpr {
+                            kind: TeLiveKind::Eventually,
+                            is_action: is_action_expr(tool, p, con),
+                            pred_p: (p, con.clone()),
+                            pred_q: None,
+                            subscript: None,
+                        });
+                    }
+                    Ok(())
+                }
+                OPCODE_LEADTO if appl.operands.len() == 2 => {
+                    acc.live_obligations.push(TeLiveExpr {
+                        kind: TeLiveKind::LeadsTo,
+                        is_action: false,
+                        pred_p: (appl.operands[0], con.clone()),
+                        pred_q: Some((appl.operands[1], con.clone())),
+                        subscript: None,
+                    });
+                    Ok(())
+                }
+                OPCODE_WF if appl.operands.len() == 2 => {
+                    acc.live_obligations.push(TeLiveExpr {
+                        kind: TeLiveKind::WeakFair,
+                        is_action: true,
+                        pred_p: (appl.operands[1], con.clone()),
+                        pred_q: None,
+                        subscript: Some((appl.operands[0], con.clone())),
+                    });
+                    Ok(())
+                }
+                OPCODE_SF if appl.operands.len() == 2 => {
+                    acc.live_obligations.push(TeLiveExpr {
+                        kind: TeLiveKind::StrongFair,
+                        is_action: true,
+                        pred_p: (appl.operands[1], con.clone()),
+                        pred_q: None,
+                        subscript: Some((appl.operands[0], con.clone())),
+                    });
+                    Ok(())
+                }
+                OPCODE_ARROW | OPCODE_TF | OPCODE_TE | OPCODE_ENABLED => reject_formula(tool, node),
                 _ => {
                     if in_box {
                         if is_action_expr(tool, node, con) {

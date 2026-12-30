@@ -131,7 +131,7 @@ Track `4D` adds `--tlcrs-inductive`, `--tlcrs-inductive-smt`, and `--tlcrs-proof
 | `4B` | `formal/tla/TemporalSoundness4B.tla`, `formal/spock/ext_temporal_soundness_4b.spock` | Monolithic product comparison and MUS oracle | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
 | `4C` | `formal/tla/OntologyLean4C.tla`, `formal/spock/ext_ontology_lean_4c.spock` | Lean 4.37.1 kernel typecheck (`lean`) | Generated Lean 4 module exits `0` with empty `stderr`, zero `sorry`, and sound auto-discharge |
 | `4D` | `formal/tla/InductiveProofCert4D.tla`, `formal/spock/ext_inductive_proof_cert_4d.spock` | Independent `DRAT`/`LRAT` verifier and Z3 `4.16.0` | Every `UNSAT` decision carries a verified proof certificate; zero Z3 disagreements |
-| `4E` | `formal/tla/`, `formal/spock/` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
+| `4E` | `formal/tla/Wave4EWitnessSym.tla`, `formal/spock/ext_wave4e_witness_sym.spock` | Brute-force lasso witness enumerator (`160` randomized cases) | `100%` agreement on `\EE` safety/liveness, sound `VIEW`, and `2C+` coset quotient |
 | `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
 
 ## 8. Phased Execution and Release Gates

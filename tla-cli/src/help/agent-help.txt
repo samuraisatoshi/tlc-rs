@@ -553,7 +553,7 @@ SYMMETRY Sym|model-value perms or OrdinalSymmetry(D)|add --tlcrs-ext for sound l
 CONSTRAINT P|bound infinite counters/queues|required for finite exhaustive BFS
 ACTION_CONSTRAINT A|filter transitions|disables flat-engine auto path
 POSTCONDITION Q|check TLCGet("stats") post-BFS|exit 10 on fail
-VIEW V|state projection for fingerprinting|refused with \EE (3A)
+VIEW V|state projection for fingerprinting|sound var/tuple projection allowed with \EE (3A); lossy VIEW refused
 INVARIANT TypeOK|domain+safety assertion|pair with -coverage 1
 PROPERTY P|temporal/action/while-plus/\EE|use -lncheck final for liveness
 CHECK_DEADLOCK FALSE|clean halt or PlusCal Done|keep TRUE for concurrent protocols
@@ -587,10 +587,10 @@ ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
 1C|<><<A>>_v or P=>[][A]_v (exit 255)|default ON (--tlcrs-ext=off)|0|P level <= 1
 2A|while-plus -+-> (exit 255)|default ON (--tlcrs-ext=off)|0/13|finite-state only
 2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|100000 mid states; interp
-2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|2000000 concrete states
+2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|coset quotient + 2000000 lifted; CHOOSE fallback
 2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
 2E|Inv==TRUE / orphan vars|default warn stderr; --tlcrs-audit|0/5|heuristic; proof=no
-3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; LRAT/DRAT certs
+3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; liveness+CEGIS+VIEW; LRAT/DRAT
 3B|Reals / (exit 75) or >i128|default ON (BigRational built in)|0|exact Q + Infinity to 10^96
 3C|term drift / Lean 4 semantic|--tlcrs-ontology / --tlcrs-ontology-*|0/6|scalar subset; proof=no
 4D|inductive / SMT2 / LRAT-DRAT|--tlcrs-inductive / --tlcrs-proof-cert|0/7/12|scalar LIA-FM + LRAT/DRAT

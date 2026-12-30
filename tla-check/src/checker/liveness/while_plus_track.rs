@@ -8,7 +8,7 @@ use tla_value::error::VResult;
 
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
 use crate::liveness::while_plus::{
-    check_while_plus_graph, CompiledSafetyProp, SafetyProp, WhilePlusObligation,
+    check_while_plus_graph_with_mc, CompiledSafetyProp, SafetyProp, WhilePlusObligation,
 };
 use crate::liveness::{Counterexample, LiveExpr, OrderOfSolution};
 
@@ -115,6 +115,7 @@ impl<'a> Extractor<'a> {
         init_guards: &[usize],
         suffix_guards: &[usize],
         always_suffix: bool,
+        hyps: &[SafetyProp],
         out: &mut Vec<WhilePlusObligation>,
         depth: usize,
     ) -> VResult<()> {
@@ -128,6 +129,7 @@ impl<'a> Extractor<'a> {
                 init_guards,
                 suffix_guards,
                 always_suffix,
+                hyps,
                 out,
                 depth + 1,
             ),
@@ -137,6 +139,7 @@ impl<'a> Extractor<'a> {
                 init_guards,
                 suffix_guards,
                 always_suffix,
+                hyps,
                 out,
                 depth + 1,
             ),
@@ -148,6 +151,7 @@ impl<'a> Extractor<'a> {
                     init_guards,
                     suffix_guards,
                     always_suffix,
+                    hyps,
                     out,
                     depth + 1,
                 )
@@ -161,6 +165,7 @@ impl<'a> Extractor<'a> {
                         init_guards,
                         suffix_guards,
                         always_suffix,
+                        hyps,
                         out,
                         depth + 1,
                     );
@@ -175,9 +180,18 @@ impl<'a> Extractor<'a> {
                         let Some(compiled) = CompiledSafetyProp::compile(&prop) else {
                             return self.reject_formula(node);
                         };
+                        let hypothesis = if hyps.is_empty() {
+                            None
+                        } else {
+                            let Some(h) = super::while_plus_safety::compile_hyps(hyps) else {
+                                return self.reject_formula(node);
+                            };
+                            Some(h)
+                        };
                         out.push(WhilePlusObligation {
                             branch: 0,
                             prop: compiled,
+                            hypothesis,
                             init_guards: init_guards.to_vec(),
                             suffix_guards: suffix_guards.to_vec(),
                             always_suffix,
@@ -193,10 +207,40 @@ impl<'a> Extractor<'a> {
                                 init_guards,
                                 suffix_guards,
                                 always_suffix,
+                                hyps,
                                 out,
                                 depth + 1,
                             )?;
                         }
+                        Ok(())
+                    }
+                    OPCODE_DL | OPCODE_LOR => {
+                        if !self.contains_arrow(node, con, depth + 1) {
+                            return Ok(());
+                        }
+                        if !self.is_pure_safety(node, con, depth + 1) {
+                            return self.reject_formula(node);
+                        }
+                        let prop = self.extract_closure(node, con, false, true, depth + 1)?;
+                        let Some(compiled) = CompiledSafetyProp::compile(&prop) else {
+                            return self.reject_formula(node);
+                        };
+                        let hypothesis = if hyps.is_empty() {
+                            None
+                        } else {
+                            let Some(h) = super::while_plus_safety::compile_hyps(hyps) else {
+                                return self.reject_formula(node);
+                            };
+                            Some(h)
+                        };
+                        out.push(WhilePlusObligation {
+                            branch: 0,
+                            prop: compiled,
+                            hypothesis,
+                            init_guards: init_guards.to_vec(),
+                            suffix_guards: suffix_guards.to_vec(),
+                            always_suffix,
+                        });
                         Ok(())
                     }
                     OPCODE_BOX => {
@@ -213,6 +257,7 @@ impl<'a> Extractor<'a> {
                             init_guards,
                             suffix_guards,
                             true,
+                            hyps,
                             out,
                             depth + 1,
                         )
@@ -220,41 +265,79 @@ impl<'a> Extractor<'a> {
                     OPCODE_IMPLIES => {
                         let lhs = appl.operands[0];
                         let rhs = appl.operands[1];
-                        if self.contains_arrow(lhs, con, depth + 1) {
-                            return self.reject_formula(node);
-                        }
-                        if !self.contains_arrow(rhs, con, depth + 1) {
+                        let lhs_arrow = self.contains_arrow(lhs, con, depth + 1);
+                        let rhs_arrow = self.contains_arrow(rhs, con, depth + 1);
+                        if !lhs_arrow && !rhs_arrow {
                             return Ok(());
                         }
-                        if self.tool.get_level_bound(lhs, con) > 1 {
+                        if !lhs_arrow && self.tool.get_level_bound(lhs, con) <= 1 {
+                            let guard = self.intern_state(lhs, con);
+                            return if always_suffix {
+                                let mut next_suffix = suffix_guards.to_vec();
+                                next_suffix.push(guard);
+                                self.collect_obligations(
+                                    rhs,
+                                    con,
+                                    init_guards,
+                                    &next_suffix,
+                                    true,
+                                    hyps,
+                                    out,
+                                    depth + 1,
+                                )
+                            } else {
+                                let mut next_init = init_guards.to_vec();
+                                next_init.push(guard);
+                                self.collect_obligations(
+                                    rhs,
+                                    con,
+                                    &next_init,
+                                    suffix_guards,
+                                    false,
+                                    hyps,
+                                    out,
+                                    depth + 1,
+                                )
+                            };
+                        }
+                        if !self.is_pure_safety(lhs, con, depth + 1) {
                             return self.reject_formula(node);
                         }
-                        let guard = self.intern_state(lhs, con);
-                        if always_suffix {
-                            let mut next_suffix = suffix_guards.to_vec();
-                            next_suffix.push(guard);
-                            self.collect_obligations(
+                        let lhs_prop = self.extract_closure(lhs, con, false, true, depth + 1)?;
+                        let mut next_hyps = hyps.to_vec();
+                        next_hyps.push(lhs_prop);
+                        if rhs_arrow {
+                            return self.collect_obligations(
                                 rhs,
                                 con,
                                 init_guards,
-                                &next_suffix,
-                                true,
-                                out,
-                                depth + 1,
-                            )
-                        } else {
-                            let mut next_init = init_guards.to_vec();
-                            next_init.push(guard);
-                            self.collect_obligations(
-                                rhs,
-                                con,
-                                &next_init,
                                 suffix_guards,
-                                false,
+                                always_suffix,
+                                &next_hyps,
                                 out,
                                 depth + 1,
-                            )
+                            );
                         }
+                        if !self.is_pure_safety(rhs, con, depth + 1) {
+                            return self.reject_formula(node);
+                        }
+                        let rhs_prop = self.extract_closure(rhs, con, false, true, depth + 1)?;
+                        let Some(compiled) = CompiledSafetyProp::compile(&rhs_prop) else {
+                            return self.reject_formula(node);
+                        };
+                        let Some(hypothesis) = super::while_plus_safety::compile_hyps(&next_hyps)
+                        else {
+                            return self.reject_formula(node);
+                        };
+                        out.push(WhilePlusObligation {
+                            branch: 0,
+                            prop: compiled,
+                            hypothesis: Some(hypothesis),
+                            init_guards: init_guards.to_vec(),
+                            suffix_guards: suffix_guards.to_vec(),
+                            always_suffix,
+                        });
+                        Ok(())
                     }
                     OPCODE_BF => {
                         let body = appl.operands[0];
@@ -283,6 +366,7 @@ impl<'a> Extractor<'a> {
                                 init_guards,
                                 suffix_guards,
                                 always_suffix,
+                                hyps,
                                 out,
                                 depth + 1,
                             )?;
@@ -333,6 +417,7 @@ impl WhilePlusTrack {
                 &[],
                 &[],
                 false,
+                &[],
                 &mut obligations,
                 0,
             )?;
@@ -402,12 +487,13 @@ impl WhilePlusTrack {
     pub(super) fn check(
         &self,
         fair_fps: Option<&std::collections::HashSet<u64>>,
+        mc_ctx: Option<(&[OrderOfSolution], &CompactBehaviorGraph)>,
     ) -> Option<Counterexample> {
         let fair_mask = fair_fps.map(|fps| {
             (0..self.graph.node_count())
                 .map(|idx| fps.contains(&self.graph.node_fp(idx)))
                 .collect::<Vec<bool>>()
         });
-        check_while_plus_graph(&self.obligations, &self.graph, fair_mask.as_deref())
+        check_while_plus_graph_with_mc(&self.obligations, &self.graph, fair_mask.as_deref(), mc_ctx)
     }
 }

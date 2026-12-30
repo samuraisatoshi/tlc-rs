@@ -19,9 +19,9 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 | Track | Spec Problem | Unified `tlc-rs` Mode / Flag | Expected Exit / Output | Declared Bound |
 | :--- | :--- | :--- | :--- | :--- |
 | `1A` | Primed conjunct order rejected (`exit 75`) | Default ON (`--tlcrs-ext=off` disables) | `0` (reordered conjuncts) | Top-level conjuncts; cycles keep source order |
-| `1B` | Unclosed fairness passes vacuously | Default ON (`--tlcrs-check-machine-closure=off` disables) | `13` (unclosed spec detected) | Finite explored state graphs only |
-| `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`VALID`) | Precondition `P` requires level `<= 1` |
-| `2A` | While-plus `-+->` rejected (`exit 255`) | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | Finite-state checking only |
+| `1B` | Unclosed fairness passes vacuously | Default ON (`--tlcrs-check-machine-closure=off` disables) | `13` (unclosed spec + causal MUS) | Finite explored state graphs (`<= 32` conjuncts for MUS) |
+| `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`VALID`) | General `P` (state, action, temporal, `[]`-wrapped) via action-aware tableau |
+| `2A` | While-plus `-+->` or `H => (E -+-> G)` rejected (`exit 255`) | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | Finite-state; circular liveness AG rejected |
 | `2B` | `\cdot` or `ENABLED Next^+` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (composed macro-steps) | `100,000` intermediate states; `interp` |
 | `2C` | `SYMMETRY` liveness warns `2279` | Default ON (`--tlcrs-ext=off` disables) | `13` (`0` warning `2279`) | `2,000,000` lifted concrete states |
 | `2D` | High RAM or runtime on discrete domains | Automatic (no flag) | Identical verdict and fingerprint | Exact compaction (`1.99x–2.73x`) |

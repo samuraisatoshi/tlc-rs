@@ -12,16 +12,18 @@ pub struct TBGraphNode {
     nexts: Vec<usize>,
     index: usize,
     state_preds: Vec<LiveExpr>,
+    action_preds: Vec<LiveExpr>,
 }
 
 impl TBGraphNode {
-    /// Como no Java, guarda tanto os predicados positivos quanto suas negações.
     pub fn new(particle: TBPar) -> TBGraphNode {
         let mut state_preds = Vec::new();
+        let mut action_preds = Vec::new();
         for index in 0..particle.len() {
             let expr = particle.expr_at(index);
             match expr {
                 LiveExpr::State(..) | LiveExpr::StateEnabled(..) => state_preds.push(expr.clone()),
+                LiveExpr::Action(..) => action_preds.push(expr.clone()),
                 LiveExpr::Neg(body)
                     if matches!(
                         body.as_ref(),
@@ -29,6 +31,9 @@ impl TBGraphNode {
                     ) =>
                 {
                     state_preds.push(expr.clone());
+                }
+                LiveExpr::Neg(body) if matches!(body.as_ref(), LiveExpr::Action(..)) => {
+                    action_preds.push(expr.clone());
                 }
                 _ => {}
             }
@@ -38,6 +43,7 @@ impl TBGraphNode {
             nexts: Vec::new(),
             index: 0,
             state_preds,
+            action_preds,
         }
     }
 
@@ -68,6 +74,10 @@ impl TBGraphNode {
     pub fn state_preds(&self) -> &[LiveExpr] {
         &self.state_preds
     }
+
+    pub fn action_preds(&self) -> &[LiveExpr] {
+        &self.action_preds
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -75,13 +85,11 @@ pub struct TBGraph {
     tf: LiveExpr,
     nodes: Vec<TBGraphNode>,
     init_cnt: usize,
-    /// Folhas de estado do tableau, na ordem estável da primeira aparição: cada posição
-    /// é o bit que o grafo de comportamento preenche por estado.
     state_leaves: Vec<LiveExpr>,
+    action_leaves: Vec<LiveExpr>,
 }
 
 impl TBGraph {
-    /// A lista cresce durante o laço, como no construtor de `TBGraph` do Java.
     pub fn new(tf: &LiveExpr) -> TBGraph {
         let initial = TBPar::from_items(vec![tf.clone()]);
         let particles = initial.particle_closure();
@@ -90,6 +98,7 @@ impl TBGraph {
             nodes: Vec::new(),
             init_cnt: 0,
             state_leaves: Vec::new(),
+            action_leaves: Vec::new(),
         };
         for index in 0..particles.len() {
             graph
@@ -112,14 +121,30 @@ impl TBGraph {
             graph.nodes[index].set_index(index);
         }
         graph.state_leaves = graph.collect_state_leaves();
+        graph.action_leaves = graph.collect_action_leaves();
         graph
     }
 
-    /// Primeira aparição de cada folha positiva; a negação usa a folha do corpo.
     fn collect_state_leaves(&self) -> Vec<LiveExpr> {
         let mut leaves = Vec::new();
         for node in &self.nodes {
             for predicate in node.state_preds() {
+                let leaf = match predicate {
+                    LiveExpr::Neg(body) => body.as_ref(),
+                    other => other,
+                };
+                if !leaves.contains(leaf) {
+                    leaves.push(leaf.clone());
+                }
+            }
+        }
+        leaves
+    }
+
+    fn collect_action_leaves(&self) -> Vec<LiveExpr> {
+        let mut leaves = Vec::new();
+        for node in &self.nodes {
+            for predicate in node.action_preds() {
                 let leaf = match predicate {
                     LiveExpr::Neg(body) => body.as_ref(),
                     other => other,
@@ -150,12 +175,18 @@ impl TBGraph {
         self.nodes.is_empty()
     }
 
-    /// Folhas de estado do tableau: o contrato de bits do grafo de comportamento.
     pub fn state_leaves(&self) -> &[LiveExpr] {
         &self.state_leaves
     }
 
-    /// Posição estável da folha nos bits do comportamento; o corpo da negação é a folha.
+    pub fn action_leaves(&self) -> &[LiveExpr] {
+        &self.action_leaves
+    }
+
+    pub fn has_action_preds(&self) -> bool {
+        !self.action_leaves.is_empty()
+    }
+
     pub fn state_leaf_index(&self, leaf: &LiveExpr) -> Option<usize> {
         self.state_leaves
             .iter()

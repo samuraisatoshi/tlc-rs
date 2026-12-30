@@ -34,8 +34,15 @@ fn even_action_limit_rejects_nine_and_allows_eight() {
             .map(|i| LiveExpr::Even(Box::new(action(i))))
             .collect(),
     );
-    let err = process_liveness_with_ext(&nine, true).unwrap_err();
+    let err = process_liveness_with_ext(&nine, false).unwrap_err();
     assert_eq!(err.code, ec::TLC_LIVE_WRONG_FORMULA_FORMAT);
+    let spilled = process_liveness_with_ext(&nine, true).expect("spill 9th even action");
+    assert_eq!(spilled.len(), 1);
+    assert_eq!(spilled[0].pems()[0].even_action.len(), 8);
+    assert!(spilled[0]
+        .tableau()
+        .expect("spilled tableau")
+        .has_action_preds());
 }
 
 #[test]

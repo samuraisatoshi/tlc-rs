@@ -32,9 +32,9 @@ This report contains zero local user paths and zero JVM dependencies for `tlc-rs
 | ID | Declared Boundary |
 | :--- | :--- |
 | `1A` | Top-level conjuncts; cycles and side effects keep source order |
-| `1B` | Finite explored state graphs only |
-| `1C` | Precondition `P` requires level `<= 1` |
-| `2A` | Finite-state checking only |
+| `1B` | Finite explored state graphs; causal MUS diagnostics cap at `32` conjuncts (`1B+`) |
+| `1C` | General `P` (state, action, temporal, `[]`-wrapped) under `--tlcrs-ext` (`1C+`) |
+| `2A` | Finite-state checking; Abadi-Lamport safety discharge rejects circular liveness (`2A+`) |
 | `2B` | Closure capped at `100,000` intermediate states; runs on `interp` |
 | `2C` | Lifted concrete graph capped at `2,000,000` states |
 | `2E` | Syntactic heuristics (`proof=no`), not semantic proof |

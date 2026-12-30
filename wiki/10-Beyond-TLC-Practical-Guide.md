@@ -132,7 +132,7 @@ SafeLock == (phase = "ascent") => [][AllowedStep]_vars
 In TLA+, `P => [][A]_v` evaluates precondition `P` at the initial state.
 By default, `StageSeparationOk.cfg` passes with exit `0` (`4` distinct states, `16 ms`).
 `StageSeparationBug.cfg` adds `UncommandedValveVent` after touchdown and fails with exit `13` (`19 ms`).
-**Scope limit**: Precondition `P` in `P => [][A]_v` requires temporal level `<= 1`.
+**Scope limit**: Under `--tlcrs-ext` (`1C+`), precondition `P` accepts state, action, temporal, and `[]`-wrapped formulas via action-aware tableau checking.
 
 ### `2A` — While-Plus `-+->` Assume-Guarantee (Default ON)
 
@@ -148,6 +148,7 @@ In `DroneshipContract.tla`, `SensorDegrade` violates `imuDrift <= MaxDrift` befo
 By default, `DroneshipContractOk.cfg` passes with exit `0` (`5` distinct states, `17 ms`).
 `DroneshipContractBug.cfg` detects the premature lateral breach with exit `13` (`17 ms`).
 Per *Specifying Systems* §10.7 and §16.2.4, `M -+-> E` tests safety closure `C(M)`, so `FALSE -+-> <>P` holds trivially.
+Track `2A+` also verifies hypothesis implications `H => (E -+-> G)` and modular Abadi-Lamport safety discharge while rejecting circular liveness dependencies.
 **Scope limit**: Applies to finite-state checking only.
 ### `2C` — Sound `SYMMETRY` Liveness (Default ON)
 

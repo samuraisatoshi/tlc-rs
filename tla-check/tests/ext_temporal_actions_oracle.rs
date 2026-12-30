@@ -435,8 +435,15 @@ fn edge_cases_prefix_filter_prefix_even_ea_and_overflow() {
             .map(|i| LiveExpr::Even(Box::new(action(i))))
             .collect(),
     );
-    let err = process_liveness_with_ext(&nine_evens, true).unwrap_err();
+    let err = process_liveness_with_ext(&nine_evens, false).unwrap_err();
     assert_eq!(err.code, ec::TLC_LIVE_WRONG_FORMULA_FORMAT);
+    let spilled = process_liveness_with_ext(&nine_evens, true).expect("spill 9th even action");
+    assert_eq!(spilled.len(), 1);
+    assert_eq!(spilled[0].pems()[0].even_action.len(), 8);
+    assert!(spilled[0]
+        .tableau()
+        .expect("spilled tableau")
+        .has_action_preds());
 }
 
 #[test]

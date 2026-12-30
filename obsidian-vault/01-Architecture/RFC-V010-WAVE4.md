@@ -63,18 +63,37 @@ Classic TLC reports `exit 0` even when implication antecedents or fairness actio
 6. In `warn` mode, print deterministic `Warning: [CODE]` lines to `stderr` and keep exit `0`.
 7. In `strict` mode, print `Error: [CODE]` lines, suppress `No error has been found`, and exit `5` (`VACUITY_DETECTED`, `proof=no`).
 
-## 4. Formal Verification Matrix
+## 4. Phase 1 Track `4B`: Temporal Soundness (`1B+`, `1C+`, `2A+`)
+
+Track `4B` strengthens temporal soundness under `--tlcrs-ext` without breaking classic TLC `1.8.0` parity (`=off`).
+
+| Sub-Track | Capability | Module | Formal Bound / Guarantee |
+| :--- | :--- | :--- | :--- |
+| `1B+` | Causal closure diagnostics (`no_outgoing_cycle`, `syntactic_contradiction`, `individual_unsatisfiable`, `conflicting_assumptions`) | `tla-check/src/liveness/machine_closure_diag.rs` | Deletion-based MUS over tagged fairness conjuncts (`<= 32` conjuncts) |
+| `1C+` | General `P` (state, action, temporal, `[]`-wrapped) in `P => [][A]_v` and `<><<A>>_v` | `tla-check/src/liveness/action_mask.rs`, `tb_graph.rs`, `tb_par.rs`, `ext_views.rs` | Action-aware tableau edges; spills `even_action > 8` to tableau |
+| `2A+` | Hypothesis implications `H => (E -+-> G)` and modular Abadi-Lamport discharge | `tla-check/src/liveness/assume_guarantee.rs`, `assume_guarantee_fair.rs` | Circular safety lag sound; circular liveness dependencies rejected |
+
+### 4.1 Soundness Rules
+
+1. Run causal diagnosis only after machine-closure detects a reachable state with no fair continuation.
+2. Emit `; cause=<kind> [<minimal_core>]` in the machine-closure violation message for stdout, `--tlcrs-llm`, `--tlcrs-trace-json`, and MCP.
+3. Evaluate tableau action predicates on each outgoing transition `(u, q) -> (v, q')` in both `CompactBehaviorGraph` and `BEGraph`.
+4. Reject `H => (E -+-> G)` when `H` or the conclusion contains non-safety operators (`<>`, `WF`, `SF`, `~>`).
+5. Reject modular assume-guarantee proofs that contain a cycle in `liveness_depends_on`.
+6. Fail closed (`ModularVerdict::FormulaRejected`) when a safety formula exceeds `MAX_SAFETY_NODES`.
+
+## 5. Formal Verification Matrix
 
 | Track | Formal Model | Independent Oracle | Acceptance Criterion |
 | :--- | :--- | :--- | :--- |
 | `4A` | `formal/tla/SemanticVacuity.tla`, `formal/spock/ext_semantic_vacuity.spock` | Directed CLI and parallel BFS oracle suite | `0` false vacuity reports on partial runs; `exit 5` with `proof=no` in `strict` mode |
-| `4B` | `formal/tla/`, `formal/spock/` | Monolithic product comparison | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
+| `4B` | `formal/tla/TemporalSoundness4B.tla`, `formal/spock/ext_temporal_soundness_4b.spock` | Monolithic product comparison and MUS oracle | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
 | `4C` | `formal/tla/`, `formal/spock/` | Lean 4 kernel typecheck (`lean`) | Generated Lean 4 module compiles and checks target obligations |
 | `4D` | `formal/tla/`, `formal/spock/` | Independent `DRAT`/`LRAT` and SMT verifier | Every `UNSAT` decision carries a verified proof certificate |
 | `4E` | `formal/tla/`, `formal/spock/` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
 | `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
 
-## 5. Phased Execution and Release Gates
+## 6. Phased Execution and Release Gates
 
 1. Implement each track on its own topic branch (`feat/wave4-<track>-<slug>`) from `next`.
 2. Verify formal `formal/tla/*.cfg` models with `tlc-rs` and `spock check --no-cache formal/spock/`.

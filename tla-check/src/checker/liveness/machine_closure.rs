@@ -5,8 +5,10 @@ use tla_value::error::VResult;
 
 use crate::liveness::ast_to_live;
 use crate::liveness::compact_graph::{CompactBehaviorGraph, CompactStep};
-use crate::liveness::machine_closure::{check_machine_closure, MachineClosureResult};
-use crate::liveness::solution::process_liveness_with_ext;
+use crate::liveness::machine_closure::MachineClosureResult;
+use crate::liveness::machine_closure_diag::check_and_diagnose;
+use crate::liveness::pem::ActionClassifyMode;
+use crate::liveness::solution::process_tagged_liveness_with_mode;
 use crate::liveness::{LiveExpr, OrderOfSolution};
 
 use super::plan::EvalPlan;
@@ -15,6 +17,8 @@ use super::scratch::{EvalScratch, PreparedLiveStep};
 pub(super) struct MachineClosureTrack {
     graph: CompactBehaviorGraph,
     solutions: Vec<OrderOfSolution>,
+    temporal_parts: Vec<(String, LiveExpr)>,
+    mode: ActionClassifyMode,
     plan: EvalPlan,
     scratch: EvalScratch,
     multiplier: usize,
@@ -27,21 +31,32 @@ impl MachineClosureTrack {
             return Ok(None);
         }
         let ext_mode = tool.ext_mode();
-        let mut parts = Vec::with_capacity(temporals.len());
-        for (action, _) in &temporals {
-            parts.push(ast_to_live::from_action_with_ext(tool, action, ext_mode)?);
+        let mode = if ext_mode {
+            ActionClassifyMode::ExtActionTableau
+        } else {
+            ActionClassifyMode::Classic
+        };
+        let mut temporal_parts = Vec::with_capacity(temporals.len());
+        let mut next_tag = 1u32;
+        for (action, label) in &temporals {
+            let mut expr = ast_to_live::from_action_with_ext(tool, action, ext_mode)?;
+            expr.tag_expr(&mut next_tag);
+            temporal_parts.push((label.clone(), expr));
         }
+        let mut parts: Vec<LiveExpr> = temporal_parts.iter().map(|(_, e)| e.clone()).collect();
         let temporal = if parts.len() == 1 {
             parts.pop().expect("single temporal")
         } else {
             LiveExpr::Conj(parts)
         };
-        let solutions = process_liveness_with_ext(&temporal, ext_mode)?;
+        let solutions = process_tagged_liveness_with_mode(&temporal, mode)?;
         let graph = CompactBehaviorGraph::from_solutions(&solutions, has_dup_fps);
         let plan = EvalPlan::new(&solutions);
         Ok(Some(MachineClosureTrack {
             graph,
             solutions,
+            temporal_parts,
+            mode,
             plan,
             scratch: EvalScratch::default(),
             multiplier: 1,
@@ -54,6 +69,18 @@ impl MachineClosureTrack {
 
     pub(super) fn solutions(&self) -> &[OrderOfSolution] {
         &self.solutions
+    }
+
+    pub(super) fn graph(&self) -> &CompactBehaviorGraph {
+        &self.graph
+    }
+
+    pub(super) fn temporal_parts(&self) -> &[(String, LiveExpr)] {
+        &self.temporal_parts
+    }
+
+    pub(super) fn mode(&self) -> ActionClassifyMode {
+        self.mode
     }
 
     pub(super) fn plan(&self) -> &EvalPlan {
@@ -94,7 +121,11 @@ impl MachineClosureTrack {
     }
 
     pub(super) fn check(&self) -> MachineClosureResult {
-        check_machine_closure(&self.solutions, &self.graph)
+        check_and_diagnose(
+            &self.solutions,
+            &self.graph,
+            Some((&self.temporal_parts, self.mode)),
+        )
     }
 
     pub(super) fn fair_reachable_fps(&self) -> std::collections::HashSet<u64> {
@@ -117,7 +148,12 @@ impl super::Liveness {
         };
         if let Some(sym) = self.sym_es.as_ref() {
             return sym
-                .check_machine_closure(tool, mc.solutions(), mc.plan())
+                .check_machine_closure(
+                    tool,
+                    mc.solutions(),
+                    mc.plan(),
+                    Some((mc.temporal_parts(), mc.mode())),
+                )
                 .map(Some);
         }
         Ok(Some((mc.check(), None)))

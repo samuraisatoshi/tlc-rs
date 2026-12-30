@@ -276,3 +276,243 @@ fn static_conj_may_reorder_flags_ordered_ooo_and_formal_param_cases() {
     drop(gate);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn issue_220_static_later_defs_and_prime_level_symbolic_tracking() {
+    use crate::context::Context;
+    use crate::lock::lock;
+    use crate::obj::Obj;
+    use crate::spec::{construct, SpecSource};
+    use crate::state::StateMut;
+    use crate::values::{FcnLambdaValue, FcnParams, PredVars, SetPredValue};
+    use std::fs;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+    use tla_value::{Fp64, Value};
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let gate = tla_intern::exclusive();
+    tla_intern::reset();
+    let dir = std::env::temp_dir().join(format!(
+        "tlcrs-220-static-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).expect("mkdir");
+    let tla = "---- MODULE M220 ----\nEXTENDS Naturals\nVARIABLES x, y, z\nOuterBound == /\\ y' = x' + 1\n              /\\ z' = x' + 2\nLaterDef == /\\ y' = x' + 1\n            /\\ x' = 2\nStateSet == {m \\in {1, 2} : x = m}\nStateFcn == [m \\in {1, 2} |-> x + m]\nInit == x = 0 /\\ y = 0 /\\ z = 0\nNext == /\\ x' = 1\n        /\\ OuterBound\n        /\\ LaterDef\n====\n";
+    fs::write(dir.join("M220.tla"), tla).expect("write");
+    let source = SpecSource {
+        spec_dir: dir.clone(),
+        root_name: "M220".to_string(),
+        config_text: "INIT Init\nNEXT Next\n".to_string(),
+        standard_modules: None,
+    };
+    let tool = construct(&source, Fp64::from_index(0).expect("fp64")).expect("construct");
+    tool.set_ext_mode(true);
+    let find_body = |name: &str| {
+        let tok = tla_intern::intern(name);
+        let Obj::Node(def) = lock(&tool.spec)
+            .unprocessed_defns
+            .get(&tok)
+            .cloned()
+            .expect(name)
+        else {
+            panic!("not node");
+        };
+        tool.sema.op_def(def).body
+    };
+    assert!(!tool
+        .info(find_body("OuterBound"))
+        .expect("outer bound info")
+        .conj_may_reorder());
+    assert!(tool
+        .info(find_body("LaterDef"))
+        .expect("later def info")
+        .conj_may_reorder());
+
+    let s0 = crate::state::State::Mut(Arc::new(StateMut::empty()));
+    let state_set_body = find_body("StateSet");
+    let sp = SetPredValue::new(
+        &tool,
+        PredVars::One(tla_sema::graph::Nid::NULL),
+        Value::Int(1),
+        state_set_body,
+        state_set_body,
+        Context::empty(),
+        &s0,
+        None,
+        0,
+    );
+    assert!(!SetPredValue::of(&sp).expect("sp").may_have_prime());
+    let sp_ctx = Context::empty().cons(state_set_body, Obj::Value(sp));
+    assert!(!sp_ctx.has_symbolic());
+
+    let state_fcn_body = find_body("StateFcn");
+    let fl = FcnLambdaValue::new(
+        &tool,
+        FcnParams::new(vec![], vec![], vec![]),
+        state_fcn_body,
+        Context::empty(),
+        &s0,
+        None,
+        0,
+    );
+    assert!(!FcnLambdaValue::of(&fl).expect("fl").may_have_prime());
+    let fl_ctx = Context::empty().cons(state_fcn_body, Obj::Value(fl));
+    assert!(!fl_ctx.has_symbolic());
+
+    drop(gate);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn issue_220_let_primed_set_and_instance_aliasing_stay_sound() {
+    use crate::action::Action;
+    use crate::context::Context;
+    use crate::lock::lock;
+    use crate::obj::Obj;
+    use crate::spec::{construct, SpecSource};
+    use crate::state::{State, StateMut};
+    use std::fs;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+    use tla_value::Fp64;
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let gate = tla_intern::exclusive();
+    tla_intern::reset();
+    let dir = std::env::temp_dir().join(format!(
+        "tlcrs-220-sound-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).expect("mkdir");
+    let base = "---- MODULE Base220 ----\nEXTENDS Naturals\nVARIABLES a, b\nAliasStep == a' > 0 /\\ b' = 1\nOrderedStep == a' = 1 /\\ b' = a' + 1\n====\n";
+    let main = "---- MODULE Main220 ----\nEXTENDS Naturals\nVARIABLES x, y\nHelper(e) == e # {} /\\ x' = 1\nLetPrimed == LET s == {m \\in {1, 2} : x' = m} IN Helper(s) /\\ y' = y\nAliased == INSTANCE Base220 WITH a <- x, b <- x\nDistinct == INSTANCE Base220 WITH a <- x, b <- y\nAliasedWrap == Aliased!AliasStep /\\ y' = y\nDistinctWrap == Distinct!OrderedStep\nInit == x = 0 /\\ y = 0\nNext == LetPrimed \\/ AliasedWrap \\/ DistinctWrap\n====\n";
+    fs::write(dir.join("Base220.tla"), base).expect("write base");
+    fs::write(dir.join("Main220.tla"), main).expect("write main");
+    let source = SpecSource {
+        spec_dir: dir.clone(),
+        root_name: "Main220".to_string(),
+        config_text: "INIT Init\nNEXT Next\n".to_string(),
+        standard_modules: None,
+    };
+    let tool = construct(&source, Fp64::from_index(0).expect("fp64")).expect("construct");
+    tool.set_ext_mode(true);
+    let find_body = |name: &str| {
+        let tok = tla_intern::intern(name);
+        let Obj::Node(def) = lock(&tool.spec)
+            .unprocessed_defns
+            .get(&tok)
+            .cloned()
+            .expect(name)
+        else {
+            panic!("not node");
+        };
+        tool.sema.op_def(def).body
+    };
+    let let_node = find_body("LetPrimed");
+    let aliased_wrap = find_body("AliasedWrap");
+    let distinct_wrap = find_body("DistinctWrap");
+    let s0 = State::Mut(Arc::new(StateMut::from_values(vec![
+        tla_value::Value::Int(0),
+        tla_value::Value::Int(0),
+    ])));
+
+    let let_succs = tool
+        .get_next_states_of_action(&Action::unnamed(let_node, Context::empty()), &s0)
+        .expect("let succs");
+    assert_eq!(let_succs.len(), 1);
+
+    let aliased_succs = tool
+        .get_next_states_of_action(&Action::unnamed(aliased_wrap, Context::empty()), &s0)
+        .expect("aliased succs");
+    assert_eq!(aliased_succs.len(), 1);
+
+    if let tla_sema::graph::Data::SubstIn(subst) = &tool.sema.node(distinct_wrap).data {
+        let c_distinct = tool.apply_substs(&subst.substs, &Context::empty(), false);
+        assert!(!c_distinct.has_symbolic());
+    }
+    let distinct_succs = tool
+        .get_next_states_of_action(&Action::unnamed(distinct_wrap, Context::empty()), &s0)
+        .expect("distinct succs");
+    assert_eq!(distinct_succs.len(), 1);
+
+    let x_tok = tla_intern::intern("x");
+    let y_tok = tla_intern::intern("y");
+    assert!(matches!(
+        aliased_succs[0].lookup(x_tok),
+        Some(tla_value::Value::Int(1))
+    ));
+    assert!(matches!(
+        distinct_succs[0].lookup(x_tok),
+        Some(tla_value::Value::Int(1))
+    ));
+    assert!(matches!(
+        distinct_succs[0].lookup(y_tok),
+        Some(tla_value::Value::Int(2))
+    ));
+
+    drop(gate);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn issue_220_deep_let_choose_helper_stays_fast_path() {
+    use crate::lock::lock;
+    use crate::obj::Obj;
+    use crate::spec::{construct, SpecSource};
+    use std::fs;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tla_value::Fp64;
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let gate = tla_intern::exclusive();
+    tla_intern::reset();
+    let dir = std::env::temp_dir().join(format!(
+        "tlcrs-220-depth-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).expect("mkdir");
+    let tla = "---- MODULE BaseDepth220 ----\nEXTENDS Integers, FiniteSets\nCONSTANTS Nodes, MaxVal\nVARIABLES val, epoch, log, ready, tag\nInit == /\\ val = [n \\in Nodes |-> 0]\n        /\\ epoch = [n \\in Nodes |-> 0]\n        /\\ log = [n \\in Nodes |-> {}]\n        /\\ ready = [n \\in Nodes |-> FALSE]\n        /\\ tag = [n \\in Nodes |-> 0]\nCommitStep(n, v) == /\\ val' = [val EXCEPT ![n] = v]\n                    /\\ epoch' = [epoch EXCEPT ![n] = @ + 1]\nFinishStep(n) ==\n    LET active == {m \\in Nodes : val'[m] > 0}\n        snap   == [m \\in Nodes |-> val'[m] + epoch'[m]]\n        best   == CHOOSE m \\in Nodes : \\A k \\in Nodes : snap[m] >= snap[k]\n    IN /\\ log' = [log EXCEPT ![n] = @ \\cup {val'[n]}]\n       /\\ ready' = [ready EXCEPT ![n] = (Cardinality(active) >= 2 /\\ snap[best] >= 2)]\n       /\\ tag' = [tag EXCEPT ![n] = IF snap[n] > MaxVal THEN MaxVal ELSE snap[n]]\nAdvance(n) ==\n    \\E v \\in 1..MaxVal :\n        /\\ val[n] < v\n        /\\ epoch[n] < MaxVal\n        /\\ CommitStep(n, v)\n        /\\ FinishStep(n)\nNext == \\E n \\in Nodes : Advance(n)\n====\n";
+    fs::write(dir.join("BaseDepth220.tla"), tla).expect("write");
+    let source = SpecSource {
+        spec_dir: dir.clone(),
+        root_name: "BaseDepth220".to_string(),
+        config_text: "CONSTANTS\n  Nodes = {1, 2}\n  MaxVal = 2\nINIT Init\nNEXT Next\n"
+            .to_string(),
+        standard_modules: None,
+    };
+    let tool = construct(&source, Fp64::from_index(0).expect("fp64")).expect("construct");
+    tool.set_ext_mode(true);
+    let find_body = |name: &str| {
+        let tok = tla_intern::intern(name);
+        let Obj::Node(def) = lock(&tool.spec)
+            .unprocessed_defns
+            .get(&tok)
+            .cloned()
+            .expect(name)
+        else {
+            panic!("not node");
+        };
+        tool.sema.op_def(def).body
+    };
+    let finish_let = find_body("FinishStep");
+    let finish_body = match &tool.sema.node(finish_let).data {
+        tla_sema::graph::Data::LetIn(let_in) => let_in.body,
+        _ => panic!("expected LetIn"),
+    };
+    let advance_exists = find_body("Advance");
+    let advance_conj = tool.sema.op_appl(advance_exists).operands[0];
+    assert!(!tool
+        .info(finish_body)
+        .expect("finish info")
+        .conj_may_reorder());
+    assert!(!tool
+        .info(advance_conj)
+        .expect("advance info")
+        .conj_may_reorder());
+    drop(gate);
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -13,7 +13,7 @@ use crate::opcode::{eval_control, OPCODE_EXC};
 use crate::tool::ToolInner;
 use crate::values::SetPredValue;
 
-const MAX_FOLD_SET_PRED: usize = 4096;
+pub(super) const MAX_FOLD_SET_PRED: usize = 4096;
 
 pub(super) fn bounded_set_size(value: &Value, budget: usize) -> Option<usize> {
     match value {

@@ -46,6 +46,19 @@ fn refuse(what: impl Into<String>, reason: impl Into<String>) -> Refusal {
 
 impl ToolInner {
     pub fn compile_flat(&self, layout: &StateLayout) -> Result<Compiled, Vec<Refusal>> {
+        self.compile_flat_bounded(layout, None)
+    }
+
+    pub fn compile_flat_bounded(
+        &self,
+        layout: &StateLayout,
+        budget: Option<std::time::Duration>,
+    ) -> Result<Compiled, Vec<Refusal>> {
+        let deadline = budget.map(|duration| std::time::Instant::now() + duration);
+        let budget_hit = || {
+            tla_msg::limits::stopped()
+                || deadline.is_some_and(|limit| std::time::Instant::now() >= limit)
+        };
         let (vars, actions, invariants, constraints) = {
             let spec = lock(&self.spec);
             (
@@ -71,6 +84,12 @@ impl ToolInner {
         let mut refusals = Vec::new();
         let mut cx = Cx::new(self, layout, vars.clone(), substituted.clone());
         for action in &actions {
+            if budget_hit() {
+                return Err(vec![refuse(
+                    "compile",
+                    "flat compilation exceeded auto budget",
+                )]);
+            }
             let name = tla_intern::text_of(action.name)
                 .map(|text| text.to_string())
                 .unwrap_or_default();
@@ -85,6 +104,12 @@ impl ToolInner {
         let next = cx.b.finish(slots, None);
         let mut predicates: Vec<Program> = Vec::new();
         for (action, name) in &invariants {
+            if budget_hit() {
+                return Err(vec![refuse(
+                    "compile",
+                    "flat compilation exceeded auto budget",
+                )]);
+            }
             let mut pcx = Cx::new(self, layout, vars.clone(), substituted.clone());
             pcx.con = action.con.clone();
             if !action.substs.is_empty() {
@@ -100,6 +125,12 @@ impl ToolInner {
             }
         }
         for constraint in &constraints {
+            if budget_hit() {
+                return Err(vec![refuse(
+                    "compile",
+                    "flat compilation exceeded auto budget",
+                )]);
+            }
             let mut pcx = Cx::new(self, layout, vars.clone(), substituted.clone());
             match pcx.boolean(*constraint, &Env::default()) {
                 Ok(result) => predicates.push(pcx.b.finish(slots, Some(result))),

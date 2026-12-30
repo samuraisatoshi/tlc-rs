@@ -74,6 +74,24 @@ pub fn construct_with_ext_and_hook<F>(
     source: &SpecSource,
     fp64: Fp64,
     ext_mode: bool,
+    on_sema: F,
+) -> Result<Tool, ConstructError>
+where
+    F: FnMut(
+        &mut tla_sema::sema::Sema,
+        tla_sema::graph::Nid,
+        &tla_syntax::config::ModelConfig,
+        bool,
+    ) -> Result<(), String>,
+{
+    construct_with_ext_libs_and_hook(source, &[], fp64, ext_mode, on_sema)
+}
+
+pub fn construct_with_ext_libs_and_hook<F>(
+    source: &SpecSource,
+    library_dirs: &[PathBuf],
+    fp64: Fp64,
+    ext_mode: bool,
     mut on_sema: F,
 ) -> Result<Tool, ConstructError>
 where
@@ -95,7 +113,7 @@ where
     values::create_in_reading_order(&config.created);
     let constants = values::ConfigConstants::convert(&config);
     tla_value::model::set_values();
-    let (mut sema, pluscal_units) = front_end::run(source)?;
+    let (mut sema, pluscal_units) = front_end::run(source, library_dirs)?;
     if let Some(root_mod) = sema.modules.root {
         on_sema(&mut sema, root_mod, &config, !pluscal_units.is_empty())
             .map_err(|msg| ConstructError::Value(ValueError::fail(msg)))?;

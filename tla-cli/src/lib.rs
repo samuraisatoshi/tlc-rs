@@ -352,7 +352,9 @@ fn execute(
     request.options.engine = engine;
     let result = catch_unwind(AssertUnwindSafe(|| tla_check::process(&request)));
     if let Some(report) = tla_check::last_report() {
-        sink::eprintln(&request::engine_line(&report));
+        if (!options.tool && options.warnings) || collector.is_some() {
+            sink::eprintln(&request::engine_line(&report));
+        }
     }
     if let Some(watchdog) = watchdog {
         watchdog.finish();

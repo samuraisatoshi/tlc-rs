@@ -99,8 +99,19 @@ impl ToolInner {
                 return Some(var);
             }
         }
-        if !matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
-            return None;
+        match &self.sema.node(expr).data {
+            Data::Label(label) => return self.get_var(label.body, c, cutoff),
+            Data::LetIn(let_in) => {
+                let mut c1 = c.clone();
+                for &def in &let_in.op_defs {
+                    if self.sema.kind(def) == USER_DEFINED_OP_KIND {
+                        c1.push(def, Obj::Node(def));
+                    }
+                }
+                return self.get_var(let_in.body, &c1, cutoff);
+            }
+            Data::OpAppl(_) => {}
+            _ => return None,
         }
         let op_node = self.sema.op_appl(expr).operator;
         if self.sema.arity(op_node) != 0 {
@@ -121,10 +132,20 @@ impl ToolInner {
         is_var_decl.then_some(op_node)
     }
 
-    /// `getPrimedVar(expr, c, cutoff)`: a variável, se a expressão é uma variável com linha.
     pub fn get_primed_var(&self, expr: Nid, c: &Context, cutoff: bool) -> Option<Nid> {
-        if !matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
-            return None;
+        match &self.sema.node(expr).data {
+            Data::Label(label) => return self.get_primed_var(label.body, c, cutoff),
+            Data::LetIn(let_in) => {
+                let mut c1 = c.clone();
+                for &def in &let_in.op_defs {
+                    if self.sema.kind(def) == USER_DEFINED_OP_KIND {
+                        c1.push(def, Obj::Node(def));
+                    }
+                }
+                return self.get_primed_var(let_in.body, &c1, cutoff);
+            }
+            Data::OpAppl(_) => {}
+            _ => return None,
         }
         let op_node = self.sema.op_appl(expr).operator;
         if self.op_code_of(op_node) == OPCODE_PRIME {
@@ -255,16 +276,83 @@ impl ToolInner {
     /// dos `INSTANCE` por onde a fórmula passou, da mais externa à mais interna. Cada ponto de
     /// entrada pede o contexto de novo, com valores preguiçosos novos e a sua própria marca de
     /// cache (`false` ao gerar estados, `true` ao avaliar), como o `SubstInNode` faz.
+    pub(crate) fn apply_substs(
+        &self,
+        substs: &[tla_sema::graph::Subst],
+        c: &Context,
+        cachable: bool,
+    ) -> Context {
+        let mut c1 = c.clone();
+        for sub in substs {
+            c1.push(sub.op, self.get_subst_val(sub.op, sub.expr, c, cachable));
+        }
+        if !c1.has_symbolic() && self.substs_alias_vars(substs, c) {
+            c1.mark_symbolic();
+        }
+        c1
+    }
+
+    fn subst_target_var(&self, expr: Nid, c: &Context, depth: usize) -> Option<Nid> {
+        if expr == Nid::NULL || depth > 8 {
+            return None;
+        }
+        let mut cur = expr;
+        loop {
+            match &self.sema.node(cur).data {
+                Data::Label(label) => cur = label.body,
+                Data::OpAppl(appl)
+                    if self.op_code_of(appl.operator) == OPCODE_NOP && appl.operands.len() == 1 =>
+                {
+                    cur = appl.operands[0];
+                }
+                _ => break,
+            }
+        }
+        let Data::OpAppl(appl) = &self.sema.node(cur).data else {
+            return None;
+        };
+        if !appl.operands.is_empty() {
+            return None;
+        }
+        let op = appl.operator;
+        match c.lookup_ref(op) {
+            Some(Obj::Value(val)) => {
+                let lazy = LazyValue::of(val)?;
+                self.subst_target_var(lazy.expr, &lazy.con, depth + 1)
+            }
+            Some(Obj::Node(node)) => (self.sema.kind(*node) == VARIABLE_DECL_KIND).then_some(*node),
+            None => self
+                .info(cur)
+                .and_then(|info| info.appl_var)
+                .or_else(|| (self.sema.kind(op) == VARIABLE_DECL_KIND).then_some(op)),
+        }
+    }
+
+    fn substs_alias_vars(&self, substs: &[tla_sema::graph::Subst], c: &Context) -> bool {
+        for (i, sub_i) in substs.iter().enumerate() {
+            if self.sema.kind(sub_i.op) != VARIABLE_DECL_KIND {
+                continue;
+            }
+            let Some(target_i) = self.subst_target_var(sub_i.expr, c, 0) else {
+                continue;
+            };
+            for sub_j in &substs[i + 1..] {
+                if self.sema.kind(sub_j.op) != VARIABLE_DECL_KIND {
+                    continue;
+                }
+                if self.subst_target_var(sub_j.expr, c, 0) == Some(target_i) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     pub fn action_context(&self, action: &Action, cachable: bool) -> Context {
         let mut c = action.con.clone();
         for sn in &action.substs {
-            let outer = c.clone();
-            for sub in self.sema.subst_in_substs(*sn) {
-                c.push(
-                    sub.op,
-                    self.get_subst_val(sub.op, sub.expr, &outer, cachable),
-                );
-            }
+            let substs = self.sema.subst_in_substs(*sn);
+            c = self.apply_substs(&substs, &c, cachable);
         }
         c
     }

@@ -7,7 +7,7 @@ use crate::opcode::{OPCODE_CL, OPCODE_LAND};
 use crate::state::{State, StateFun};
 use crate::tool::ToolInner;
 
-pub(super) const MAX_WALK_DEPTH: usize = 16;
+pub(super) const MAX_WALK_DEPTH: usize = 64;
 
 #[derive(Clone, Default)]
 pub(super) struct ConjunctDeps {
@@ -66,12 +66,26 @@ impl ToolInner {
         if flat.len() <= 1 {
             return false;
         }
-        let mut sim_bound = HashSet::new();
+        let mut deps = Vec::with_capacity(flat.len());
         for &node in &flat {
             let Some(dep) = self.collect_conjunct_deps(node, &empty, false) else {
                 return true;
             };
-            if !dep.uses.is_subset(&sim_bound) {
+            deps.push(dep);
+        }
+        let mut later_defs = vec![HashSet::new(); deps.len()];
+        for i in (0..deps.len().saturating_sub(1)).rev() {
+            let mut union = later_defs[i + 1].clone();
+            union.extend(deps[i + 1].defs.iter().copied());
+            later_defs[i] = union;
+        }
+        let mut sim_bound = HashSet::new();
+        for (i, dep) in deps.iter().enumerate() {
+            if dep
+                .uses
+                .iter()
+                .any(|v| !sim_bound.contains(v) && later_defs[i].contains(v))
+            {
                 return true;
             }
             sim_bound.extend(dep.defs.iter().copied());
@@ -154,16 +168,27 @@ impl ToolInner {
             return None;
         }
         let mut deps = Vec::with_capacity(flat.len());
+        let mut sim_bound = initial_bound.clone();
+        let mut needs_reorder = false;
         for &node in &flat {
+            let item = self.collect_conjunct_deps(node, c, cutoff)?;
+            if !needs_reorder && !item.uses.is_subset(&sim_bound) {
+                needs_reorder = true;
+            }
+            sim_bound.extend(item.defs.iter().copied());
+            deps.push(item);
+        }
+        if !needs_reorder {
+            return None;
+        }
+        for (&node, item) in flat.iter().zip(deps.iter_mut()) {
             let mut visited = HashSet::new();
             if self.has_observable_side_effect(node, c, 0, &mut visited) {
                 return None;
             }
-            let mut item = self.collect_conjunct_deps(node, c, cutoff)?;
             item.has_partial = self.has_partial_conjunct(node, c, initial_bound);
             item.has_guard = self.has_short_circuit_guard(node, c, 0);
             item.safe_guard_drain = self.is_safe_guard_conjunct(node, c);
-            deps.push(item);
         }
         if cutoff && self.has_enabled_tok_collision(initial_bound, &deps) {
             return None;

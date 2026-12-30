@@ -119,3 +119,51 @@ fn a_read_that_interns_inside_sees_the_new_name() {
     });
     assert_eq!(seen.as_deref(), Some("outer+late"));
 }
+
+#[test]
+fn text_of_reads_a_cached_token_while_the_table_lock_is_held() {
+    let _alone = alone();
+    let tok = intern("level");
+    let (ready_sender, ready) = mpsc::channel();
+    let (go_sender, go) = mpsc::channel::<()>();
+    let (done_sender, done) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let _ = text_of(tok);
+        ready_sender.send(()).expect("ready");
+        go.recv().expect("go");
+        done_sender.send(text_of(tok)).expect("done");
+    });
+    ready.recv().expect("the reader is warm");
+    let held = table();
+    go_sender.send(()).expect("go");
+    let answer = done.recv_timeout(Duration::from_secs(2));
+    drop(held);
+    reader.join().expect("the reader did not panic");
+    assert_eq!(
+        answer.ok().flatten().as_deref(),
+        Some("level"),
+        "text_of on a cached token waited for the table lock"
+    );
+}
+
+#[test]
+fn text_of_hides_old_texts_after_reset() {
+    let _alone = alone();
+    let tok = intern("old");
+    let (ready_sender, ready) = mpsc::channel();
+    let (go_sender, go) = mpsc::channel::<()>();
+    let (done_sender, done) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        assert_eq!(text_of(tok).as_deref(), Some("old"));
+        ready_sender.send(()).expect("ready");
+        go.recv().expect("go");
+        done_sender.send(text_of(tok)).expect("done");
+    });
+    ready.recv().expect("the reader is warm");
+    reset();
+    assert_eq!(intern("new"), tok);
+    go_sender.send(()).expect("go");
+    let answer = done.recv().expect("an answer");
+    reader.join().expect("the reader did not panic");
+    assert_eq!(answer.as_deref(), Some("new"));
+}

@@ -99,6 +99,9 @@ impl Cx<'_> {
                     None,
                 ));
             }
+            if super::fold::bounded_set_size(&set, super::fold::MAX_FOLD_SET_PRED).is_none() {
+                return Err("folded quantifier bound exceeds compile cardinality limit".to_string());
+            }
             let elems = enumerate(&set).map_err(|e| e.to_string())?;
             if elems.is_empty() {
                 return Ok((Bound::Empty, None));

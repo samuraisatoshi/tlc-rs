@@ -62,7 +62,10 @@ impl ToolInner {
                                     Ok(())
                                 };
                             }
-                            if self.try_next_closure(action, op_node, args, acts, c, s0, s1, nss)? {
+                            if info.may_have_closure()
+                                && self
+                                    .try_next_closure(action, op_node, args, acts, c, s0, s1, nss)?
+                            {
                                 return Ok(());
                             }
                             let c1 = self.get_op_context(op_node, args, c, true);
@@ -133,7 +136,10 @@ impl ToolInner {
                                     Ok(())
                                 };
                             }
-                            if self.try_next_closure(action, *node, args, acts, c, s0, s1, nss)? {
+                            if self.info(*node).is_none_or(|i| i.may_have_closure())
+                                && self
+                                    .try_next_closure(action, *node, args, acts, c, s0, s1, nss)?
+                            {
                                 return Ok(());
                             }
                             let c1 = self.get_op_context(*node, args, c, true);

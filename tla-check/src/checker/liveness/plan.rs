@@ -9,13 +9,11 @@ use tla_sema::graph::Nid;
 use tla_value::error::{VResult, ValueError};
 use tla_value::Value;
 
-use crate::liveness::bt_graph::CheckBits;
-use crate::liveness::tb_graph::TBGraph;
 use crate::liveness::{LiveExpr, OrderOfSolution};
 
 use super::atoms::{
     ActionAtom, ActionAtomKind, CompiledAction, CompiledState, SolutionPlan, StateAtom,
-    StateAtomKind, SubscriptAtom, TableauPlan,
+    StateAtomKind, SubscriptAtom,
 };
 
 pub(crate) struct EvalPlan {
@@ -54,11 +52,16 @@ impl EvalPlan {
                 .iter()
                 .map(|expr| plan.compile_action(expr))
                 .collect();
-            let tableau = solution.tableau().map(|tb| plan.compile_tableau(tb));
+            let tableau = solution
+                .tableau()
+                .map(|tb| plan.compile_tableau(tb, solution.state_bin()));
             plan.solutions.push(SolutionPlan {
                 state_bin,
+                check_state_len: solution.check_state().len(),
                 actions,
                 tableau,
+                active: true,
+                init_matched: false,
             });
         }
         plan
@@ -72,7 +75,7 @@ impl EvalPlan {
         self.wp_plan = Some(Box::new(plan));
     }
 
-    fn intern_state_atom(
+    pub(super) fn intern_state_atom(
         &mut self,
         expr: &LiveExpr,
         nid: Nid,
@@ -190,99 +193,6 @@ impl EvalPlan {
         }
     }
 
-    fn compile_tableau(&mut self, tableau: &TBGraph) -> TableauPlan {
-        let mut leaf_ids = Vec::with_capacity(tableau.state_leaves().len());
-        for leaf in tableau.state_leaves() {
-            if let LiveExpr::State(nid, con, _, sub) | LiveExpr::StateEnabled(nid, con, _, sub) =
-                leaf
-            {
-                leaf_ids.push(self.intern_state_atom(leaf, *nid, con, *sub));
-            }
-        }
-        let mut nodes = Vec::with_capacity(tableau.len());
-        for index in 0..tableau.len() {
-            let mut preds = Vec::new();
-            for predicate in tableau.get_node(index).state_preds() {
-                match predicate {
-                    LiveExpr::State(nid, con, _, sub)
-                    | LiveExpr::StateEnabled(nid, con, _, sub) => {
-                        let id = self.intern_state_atom(predicate, *nid, con, *sub);
-                        let local = leaf_ids.iter().position(|&cand| cand == id).unwrap();
-                        preds.push((local, true));
-                    }
-                    LiveExpr::Neg(body) => match body.as_ref() {
-                        LiveExpr::State(nid, con, _, sub)
-                        | LiveExpr::StateEnabled(nid, con, _, sub) => {
-                            let id = self.intern_state_atom(body, *nid, con, *sub);
-                            let local = leaf_ids.iter().position(|&cand| cand == id).unwrap();
-                            preds.push((local, false));
-                        }
-                        _ => unreachable!(),
-                    },
-                    _ => unreachable!(),
-                }
-            }
-            nodes.push(preds);
-        }
-        TableauPlan { leaf_ids, nodes }
-    }
-
-    pub(crate) fn eval_init_bits(
-        &self,
-        tool: &ToolInner,
-        state: &State,
-    ) -> VResult<Vec<CheckBits>> {
-        let memoize = !tla_eval::coverage::enabled();
-        let mut s0_memo = vec![None; self.state_atoms.len()];
-        self.eval_state_bins_bits(tool, state, &mut s0_memo, memoize)
-    }
-
-    pub(super) fn eval_state_bins_bits(
-        &self,
-        tool: &ToolInner,
-        state: &State,
-        memo: &mut [Option<bool>],
-        memoize: bool,
-    ) -> VResult<Vec<CheckBits>> {
-        let mut out = Vec::with_capacity(self.solutions.len());
-        for solution in &self.solutions {
-            let mut bits = CheckBits::empty();
-            for (idx, item) in solution.state_bin.iter().enumerate() {
-                if self.eval_compiled_state(tool, item, state, memo, memoize)? {
-                    bits.set(idx);
-                }
-            }
-            out.push(bits);
-        }
-        Ok(out)
-    }
-
-    pub(super) fn eval_tableau_bits(
-        &self,
-        tool: &ToolInner,
-        tableau: &TableauPlan,
-        next: &State,
-        memo: &mut [Option<bool>],
-        leaf_vals: &mut Vec<bool>,
-        memoize: bool,
-    ) -> VResult<CheckBits> {
-        leaf_vals.clear();
-        leaf_vals.reserve(tableau.leaf_ids.len());
-        for &atom_id in &tableau.leaf_ids {
-            leaf_vals.push(self.eval_state_atom(tool, atom_id, next, memo, memoize)?);
-        }
-        let mut consistent = CheckBits::empty();
-        for (node_idx, preds) in tableau.nodes.iter().enumerate() {
-            let holds = preds
-                .iter()
-                .all(|&(local_idx, expected)| leaf_vals[local_idx] == expected);
-            if holds {
-                consistent.set(node_idx);
-            }
-        }
-        Ok(consistent)
-    }
-
     pub(super) fn eval_compiled_state(
         &self,
         tool: &ToolInner,
@@ -320,7 +230,7 @@ impl EvalPlan {
         }
     }
 
-    fn eval_state_atom(
+    pub(super) fn eval_state_atom(
         &self,
         tool: &ToolInner,
         id: usize,

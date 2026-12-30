@@ -253,6 +253,7 @@ impl ToolInner {
                 let mut u_visited = HashSet::new();
                 self.collect_unchanged_deps(args[0], c, cutoff, depth + 1, &mut u_visited, out)
             }
+            OPCODE_FA if !c.has_symbolic() && self.get_level_bound(node, c) <= 1 => true,
             OPCODE_FA | OPCODE_CDOT => false,
             OPCODE_ENABLED => true,
             0 if args.is_empty() => {

@@ -22,7 +22,6 @@ pub(super) fn is_statically_machine_closed(tool: &ToolInner) -> bool {
             || !spec.model_constraints.is_empty()
             || !spec.action_constraints.is_empty()
             || !spec.config.view.is_empty()
-            || !spec.config.symmetry.is_empty()
         {
             return false;
         }

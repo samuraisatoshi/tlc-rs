@@ -30,7 +30,6 @@ Adding any third-party crate requires explicit owner approval, a pinned version,
 1. Keep `jit/` in its own workspace with its own `Cargo.lock`.
 2. Do not make any core crate depend on a `jit/` crate.
 3. Scan a lockfile with `python3 xtask/generators/cargo_sbom.py <dir> <file>` and `snyk_sbom_scan`.
-4. Read the evidence in `obsidian-vault/04-Operations/V040-DEPENDENCY-SPIKE.md`.
 
 ## 2. Isolated `unsafe` Surface and Runtime Security Controls (`v0.2.0`)
 

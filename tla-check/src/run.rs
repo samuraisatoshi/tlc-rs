@@ -117,6 +117,9 @@ fn run(request: &CheckRequest) -> CheckRun {
 pub fn process(request: &ProcessRequest) -> Outcome {
     crate::engine::clear_report();
     crate::engine::reset_temporal_exists_used();
+    crate::engine::reset_ee_liveness_used();
+    crate::engine::reset_sym_quotient_used();
+    crate::engine::reset_refinement_witnesses();
     crate::engine::reset_proof_certs();
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {

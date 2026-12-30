@@ -36,9 +36,9 @@ This report contains zero local user paths and zero JVM dependencies for `tlc-rs
 | `1C` | General `P` (state, action, temporal, `[]`-wrapped) under `--tlcrs-ext` (`1C+`) |
 | `2A` | Finite-state checking; Abadi-Lamport safety discharge rejects circular liveness (`2A+`) |
 | `2B` | Closure capped at `100,000` intermediate states; runs on `interp` |
-| `2C` | Lifted concrete graph capped at `2,000,000` states |
+| `2C` | On-the-fly coset-quotient liveness (`2C+`, stabilizer `H <= G`, `CHOOSE` fallback) + `2,000,000` lifted states |
 | `2E` | Syntactic heuristics (`proof=no`), not semantic proof |
-| `3A` | Certified finite-domain safety witnesses (`<= 512` tuples) with `LRAT`/`DRAT` proofs (`4D`); refuses `VIEW` and `-dfid` |
+| `3A` | Certified finite-domain safety and liveness witnesses (`<= 512` tuples, `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS) with `LRAT`/`DRAT` proofs (`4D`/`4E`); sound var/tuple `VIEW` allowed; refuses lossy `VIEW` and `-dfid` |
 | `3B` | Exact rationals (Q) and `Infinity`; core `tlc-rs` caps at `i128` |
 | `3C` | Typed scalar semantic Lean 4 translation (`Int`, `Bool`, `String`, `4C`) with sound tactic discharge and zero `sorry`; compound values stay `Opaque` (`proof=no`) |
 

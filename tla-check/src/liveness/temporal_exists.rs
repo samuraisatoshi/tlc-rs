@@ -7,7 +7,7 @@ mod cnf;
 
 #[cfg(test)]
 use cnf::trace_pair_allowed;
-use cnf::{decode_assignment, encode_mapping_cnf_inner, validate_shapes};
+pub(crate) use cnf::{decode_assignment, encode_mapping_cnf_inner, validate_shapes};
 pub use cnf::{encode_mapping_cnf, encode_trace_cnf, reachable_states};
 
 const MAX_SUBSET_STATES: usize = 200_000;

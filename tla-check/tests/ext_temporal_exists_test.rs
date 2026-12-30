@@ -339,10 +339,21 @@ Prop == \EE h : [](h \in {0, 1}) /\ <>(h = 1)
 ====
 "#;
     let (o3, out3) = run_spec("TeLive", live_tla, cfg, ext_opts());
+    assert_eq!(o3, Outcome::Finished(ec::NO_ERROR), "live: {out3}");
+
+    let nested_tla = r#"---- MODULE TeNestedLive ----
+EXTENDS Naturals
+VARIABLE x
+Init == x = 0
+Next == x' = 1 - x
+Prop == \EE h : [](h \in {0, 1}) /\ <>(<>(h = 1))
+====
+"#;
+    let (o4, out4) = run_spec("TeNestedLive", nested_tla, cfg, ext_opts());
     assert_eq!(
-        o3,
+        o4,
         Outcome::Finished(ec::TLC_LIVE_CANNOT_HANDLE_FORMULA),
-        "live: {out3}"
+        "nested: {out4}"
     );
 }
 

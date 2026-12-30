@@ -28,7 +28,7 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 | `2E` | Trivial invariants or orphan variables | Default `warn` on `stderr` (`--tlcrs-audit-strict` CI gate) | `0` warn / `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
 | `3A` | Temporal `\EE` refinement rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`56` states) / `13` broken | `<= 512` tuples; refuses `VIEW` and `-dfid` |
 | `3B` | `Reals` `/` rejected or `i128` overflow | Default ON (`--tlcrs-ext=off` disables) | `0` (exact `Q` to `10^96`) | Exact `Q` and `Infinity` to `10^96` |
-| `3C` | Term drift or Lean 4 skeleton export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Lean 4 skeletons only (`proof=no`) |
+| `3C` | Term drift or semantic Lean 4 export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Typed scalar subset with sound tactic discharge (`proof=no`, zero `sorry`) |
 
 ## 3. Mandatory Agent Boundaries
 

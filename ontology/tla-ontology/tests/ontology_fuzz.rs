@@ -190,6 +190,7 @@ fn random_graph(rng: &mut SplitMix64, idx: usize) -> SpecOntologyGraph {
         refinements,
         blast_radius,
         triples,
+        lean_semantics: None,
     }
 }
 
@@ -200,6 +201,12 @@ fn find_lean() -> Option<PathBuf> {
             if !text.is_empty() {
                 return Some(PathBuf::from(text));
             }
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let elan = PathBuf::from(home).join(".elan").join("bin").join("lean");
+        if elan.is_file() {
+            return Some(elan);
         }
     }
     let fallback = Path::new("/opt/homebrew/bin/lean");

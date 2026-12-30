@@ -225,7 +225,7 @@ tlc-rs --tlcrs-ontology --tlcrs-llm=stdout \
 
 `FlightControlImpl.cfg` exits `0` (`ONTOLOGY_OK`, `33 ms`) and `lean FlightControl.lean` exits `0`.
 `FlightControlGap.cfg` flags unmapped `rawSensorDrift` with exit `6` (`ONTOLOGY_GAPS`, `19 ms`).
-**Scope limit**: Structural Lean 4 skeletons (`proof=no`), not full semantic TLA+-to-Lean translation.
+**Scope limit**: Typed scalar subset (`Int`, `Bool`, `String`) with sound Fourier-Motzkin and congruence auto-discharge (`proof=no`, zero `sorry`); compound values stay `Opaque` in the abstract skeleton.
 
 ---
 

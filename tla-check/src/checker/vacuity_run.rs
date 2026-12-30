@@ -12,6 +12,8 @@ impl Checker {
             || self.stopped_by_limit
             || tla_eval::modules::stop_requested()
             || self.dfid.is_some()
+            || self.recover.is_some()
+            || self.recovered
             || distinct == 0
         {
             return false;

@@ -192,3 +192,26 @@ fn vacuity_env_var_and_bare_flag_work() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn vacuity_refuses_recover_with_exit_2() {
+    let dir = temp_dir("recover");
+    write_vacuous_spec(&dir);
+    let chk = dir.join("chk");
+    let _ = fs::create_dir_all(&chk);
+    let (code, _out, err) = run(
+        &dir,
+        &[
+            "--tlcrs-check-vacuity=warn",
+            "-recover",
+            chk.to_str().expect("utf8 path"),
+            "-config",
+            "Vac.cfg",
+            "Vac.tla",
+        ],
+        &[],
+    );
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("-recover"), "{err}");
+    let _ = fs::remove_dir_all(&dir);
+}

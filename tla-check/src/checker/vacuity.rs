@@ -224,12 +224,12 @@ fn eval_steps(
     };
     match first {
         EvalStep::Subst(node) => {
-            let mut con1 = con.clone();
-            if let Data::SubstIn(subst) | Data::ApSubstIn(subst) = &tool.sema.node(*node).data {
-                for sub in &subst.substs {
-                    con1.push(sub.op, tool.get_val(sub.expr, con, false));
+            let con1 = match &tool.sema.node(*node).data {
+                Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
+                    tool.apply_substs(&subst.substs, con, false)
                 }
-            }
+                _ => con.clone(),
+            };
             eval_steps(tool, state, &con1, rest, leaf)
         }
         EvalStep::OpCall { def, args } => {

@@ -454,7 +454,7 @@ Combine with --tlcrs-check-machine-closure to block non-machine-closed liveness 
 
 @topic --tlcrs-check-vacuity
 --tlcrs-check-vacuity[=warn|strict|off]   (or TLCRS_CHECK_VACUITY=warn, strict, or off)
-Off by default in Phase 1. Checks semantic vacuity across exhaustive BFS runs (refuses -simulate and -dfid with exit code 2).
+Off by default in Phase 1. Checks semantic vacuity across exhaustive BFS runs (refuses -recover, -simulate, and -dfid with exit code 2).
 Detects three finding codes: VACUOUS_INVARIANT_ANTECEDENT, VACUOUS_LEADSTO_ANTECEDENT, and VACUOUS_FAIRNESS_NEVER_ENABLED.
 In warn mode, prints Warning: [CODE] lines to stderr and keeps exit code 0.
 In strict mode, prints Error: [CODE] lines, suppresses No error has been found, and exits 5 (VACUITY_DETECTED, proof=no).

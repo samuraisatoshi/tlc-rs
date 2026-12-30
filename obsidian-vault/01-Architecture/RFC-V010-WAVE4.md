@@ -1,14 +1,15 @@
 ---
-title: RFC — v1.0.0 Beyond-TLC Wave 4 (Temporal Soundness, Theorem Provers, and Symbolic Expressiveness)
+title: RFC — v0.10.x Beyond-TLC Wave 4 (Temporal Soundness, Theorem Provers, and Symbolic Expressiveness)
 project: tlc-rs
-version: v1.0.0-draft
-updated: 2026-12-29
+version: v0.10.0-draft
+updated: 2026-12-30
 ---
 
-# RFC: `v1.0.0` Beyond-TLC Wave 4
+# RFC: `v0.10.x` Beyond-TLC Wave 4
 
-This RFC defines the `v1.0.0` roadmap for `tlc-rs`.
-Wave 3 (`v0.9.0`) delivered all `10` original Beyond-TLC tracks in one unified binary.
+This RFC defines the Wave 4 minor-version roadmap (`v0.10.x`, `v0.11.x`, and later) for `tlc-rs`.
+`tlc-rs` advances through minor versions until the repository owner declares `v1.0.0` maturity.
+Wave 3 (`v0.9.x`) delivered all `10` original Beyond-TLC tracks in one unified binary.
 Wave 4 expands three axes: temporal soundness, theorem prover bridges, and expressiveness beyond explicit finite graphs.
 
 ## 1. Scope and Phased Roadmap
@@ -30,7 +31,7 @@ Wave 4 expands three axes: temporal soundness, theorem prover bridges, and expre
 4. Do not add `unsafe` blocks outside allowlisted adapter files.
 5. Keep every Rust source file at `LOC <= 540` lines with `0` comments.
 6. Preserve `100%` classic TLC `1.8.0` parity when opt-out flags (`=off`) and `TLCRS_ENGINE=interp` are set.
-7. Model core invariants in `formal/spock/` before editing checker or evaluator crates.
+7. Model core invariants in `formal/tla/` (verified with `tlc-rs`) and `formal/spock/` before editing checker or evaluator crates.
 
 ## 3. Phase 1 Track `4A`: Runtime Semantic Vacuity Checker
 
@@ -41,7 +42,7 @@ Classic TLC reports `exit 0` even when implication antecedents or fairness actio
 
 | Flag / Variable | Values | Default | Behavior |
 | :--- | :--- | :--- | :--- |
-| `--tlcrs-check-vacuity` | `off`, `warn`, `strict` (bare flag = `warn`) | `off` (Phase 1) | Calibrated for default `warn` before `v1.0.0` |
+| `--tlcrs-check-vacuity` | `off`, `warn`, `strict` (bare flag = `warn`) | `off` (Phase 1) | Calibrated for default `warn` in a later minor release |
 | `TLCRS_CHECK_VACUITY` | `off`, `warn`, `strict` | `off` | Environment fallback when the CLI flag is absent |
 
 ### 3.2 Finding Codes
@@ -54,8 +55,8 @@ Classic TLC reports `exit 0` even when implication antecedents or fairness actio
 
 ### 3.3 Soundness and Exit Contract
 
-1. Run vacuity probes only during exhaustive BFS without `-simulate` or `-dfid`.
-2. Refuse `-simulate` and `-dfid` with exit `2` when `--tlcrs-check-vacuity` is active.
+1. Run vacuity probes only during exhaustive BFS without `-recover`, `-simulate`, or `-dfid`.
+2. Refuse `-recover`, `-simulate`, and `-dfid` with exit `2` when `--tlcrs-check-vacuity` is active.
 3. Wrap probe evaluation in silenced output and paused coverage contexts.
 4. Do not emit vacuity verdicts when the search stops early, hits a limit, or finds a model error.
 5. Do not emit vacuity verdicts when `--tlcrs-check-vacuity=off` is active.
@@ -64,20 +65,19 @@ Classic TLC reports `exit 0` even when implication antecedents or fairness actio
 
 ## 4. Formal Verification Matrix
 
-| Track | Spock Model | Independent Oracle | Acceptance Criterion |
+| Track | Formal Model | Independent Oracle | Acceptance Criterion |
 | :--- | :--- | :--- | :--- |
-| `4A` | `formal/spock/ext_semantic_vacuity.spock` | Directed CLI and parallel BFS oracle suite | `0` false vacuity reports on partial runs; `exit 5` with `proof=no` in `strict` mode |
-| `4B` | `formal/spock/ext_assume_guarantee.spock` | Monolithic product comparison | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
-| `4C` | `formal/spock/ext_lean_translation.spock` | Lean 4 kernel typecheck (`lean`) | Generated Lean 4 module compiles and checks target obligations |
-| `4D` | `formal/spock/ext_inductive_drat.spock` | Independent `DRAT`/`LRAT` and SMT verifier | Every `UNSAT` decision carries a verified proof certificate |
-| `4E` | `formal/spock/ext_te_liveness.spock` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
-| `4F` | `formal/spock/ext_symbolic_bmc.spock` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
+| `4A` | `formal/tla/SemanticVacuity.tla`, `formal/spock/ext_semantic_vacuity.spock` | Directed CLI and parallel BFS oracle suite | `0` false vacuity reports on partial runs; `exit 5` with `proof=no` in `strict` mode |
+| `4B` | `formal/tla/`, `formal/spock/` | Monolithic product comparison | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
+| `4C` | `formal/tla/`, `formal/spock/` | Lean 4 kernel typecheck (`lean`) | Generated Lean 4 module compiles and checks target obligations |
+| `4D` | `formal/tla/`, `formal/spock/` | Independent `DRAT`/`LRAT` and SMT verifier | Every `UNSAT` decision carries a verified proof certificate |
+| `4E` | `formal/tla/`, `formal/spock/` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
+| `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
 
 ## 5. Phased Execution and Release Gates
 
 1. Implement each track on its own topic branch (`feat/wave4-<track>-<slug>`) from `next`.
-2. Verify `spock check --no-cache formal/spock/` before opening any Pull Request.
+2. Verify formal `formal/tla/*.cfg` models with `tlc-rs` and `spock check --no-cache formal/spock/`.
 3. Run `python3 scripts/governance-check.py --base next` and verify `0` violations.
 4. Run `eval-check`, `check-check`, `cli-check`, `critical-check`, and `verify-beyond-tlc.py`.
-5. Run `scripts/examples-parity.py` before cutting `rc/v1.0.0`.
-6. Do not merge or tag `v1.0.0` without explicit owner authorization and passing required checks.
+5. Run `scripts/examples-parity.py` before cutting each minor release candidate.

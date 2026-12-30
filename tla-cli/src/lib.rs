@@ -309,6 +309,22 @@ fn execute(
     // `UniqueString.internTbl.recover(fromChkpt)`: a primeira leitura da retomada, antes da linha
     // de início (o jar a faz no começo de `TLC.process`). Um diretório ausente sai como o aviso de
     // exceção inesperada do jar, com o código geral.
+    if matches!(
+        options.ext.vacuity,
+        Some(tla_check::VacuityMode::Warn | tla_check::VacuityMode::Strict)
+    ) && options.recover.is_some()
+    {
+        sink::eprintln(
+            "Error: --tlcrs-check-vacuity requires exhaustive BFS (do not combine with -recover, -simulate, or -dfid).",
+        );
+        if let Some(watchdog) = watchdog {
+            watchdog.finish();
+        }
+        let fin = finish_with(EXIT_REFUSED, "refused", None);
+        llm::emit(options, &collector, &recorder, started, 0, 1, fin);
+        history::wiring::finish(recorder, fin);
+        return EXIT_REFUSED;
+    }
     if let Some(from) = &options.recover {
         match tla_check::probe_recover(from) {
             tla_check::RecoverProbe::Ready => {}

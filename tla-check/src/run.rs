@@ -277,11 +277,12 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             }
 
             if request.options.ext.vacuity != VacuityMode::Off
-                && (request.options.dfid.is_some()
+                && (request.options.recover.is_some()
+                    || request.options.dfid.is_some()
                     || matches!(request.options.mode, Mode::Simulate { .. }))
             {
                 return Outcome::Refused(
-                    "Error: --tlcrs-check-vacuity requires exhaustive BFS (do not combine with -simulate or -dfid)."
+                    "Error: --tlcrs-check-vacuity requires exhaustive BFS (do not combine with -recover, -simulate, or -dfid)."
                         .to_string(),
                 );
             }

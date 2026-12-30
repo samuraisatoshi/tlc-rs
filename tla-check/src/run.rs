@@ -21,21 +21,17 @@ use crate::report;
 /// Rust são maiores que os da JVM.
 const STACK_BYTES: usize = 512 * 1024 * 1024;
 
-pub use crate::options::{CheckRequest, DumpOptions, ExtOptions, LnCheck, Mode, ProcessOptions};
+pub use crate::options::{
+    CheckRequest, DumpOptions, ExtOptions, LnCheck, Mode, ProcessOptions, VacuityMode,
+};
 
-/// Como `process` terminou.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// A verificação rodou até o fim: o código de erro (`EC`), ou `NO_ERROR`.
     Finished(i32),
-    /// Um limite de execução (card 019) parou a verificação: a mensagem e os totais parciais já
-    /// foram escritos.
     Stopped(tla_msg::limits::Hit),
-    /// O que foi pedido está fora do que o binário executa nesta combinação (o `-simulate` de um
-    /// modelo com propriedade temporal, por exemplo): a mensagem vai ao erro padrão e o código é o
-    /// de recusa. Nada do jar foi escrito.
     Refused(String),
     Exited(i32),
+    Vacuity,
 }
 
 /// O que `TLC.process` recebe da linha de comando: a especificação, o `.cfg`, como o `.cfg` se
@@ -99,6 +95,7 @@ fn run(request: &CheckRequest) -> CheckRun {
     }) {
         Outcome::Finished(code) => (code, exit_status(code)),
         Outcome::Exited(exit) => (tla_msg::ec::GENERAL, exit),
+        Outcome::Vacuity => (tla_msg::ec::GENERAL, 5),
         Outcome::Stopped(_) | Outcome::Refused(_) => {
             panic!("check_spec não recusa nem para por limite")
         }
@@ -279,6 +276,17 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
                 }
             }
 
+            if request.options.ext.vacuity != VacuityMode::Off
+                && (request.options.recover.is_some()
+                    || request.options.dfid.is_some()
+                    || matches!(request.options.mode, Mode::Simulate { .. }))
+            {
+                return Outcome::Refused(
+                    "Error: --tlcrs-check-vacuity requires exhaustive BFS (do not combine with -recover, -simulate, or -dfid)."
+                        .to_string(),
+                );
+            }
+
             if request.options.mermaid_dump.is_some()
                 && (request.options.dfid.is_some()
                     || matches!(request.options.mode, Mode::Simulate { .. }))
@@ -355,6 +363,7 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             }
             match outcome.limit {
                 Some(hit) => Outcome::Stopped(hit),
+                None if outcome.vacuity_failed => Outcome::Vacuity,
                 None if request.options.generate_spec_te
                     && outcome.code != tla_msg::ec::NO_ERROR =>
                 {

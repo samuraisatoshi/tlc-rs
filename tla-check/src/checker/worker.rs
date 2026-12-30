@@ -423,6 +423,7 @@ impl NextAdapter<'_> {
         if unseen && self.check_invariants(&entry, successor, &succ_state)? {
             return Err(ValueError::stop());
         }
+        self.checker.observe_vacuity(unseen, &succ_state);
         if self.check_implied(&entry, successor, current, &succ_state)? {
             return Err(ValueError::stop());
         }

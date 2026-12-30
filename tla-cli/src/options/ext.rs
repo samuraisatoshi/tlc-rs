@@ -1,4 +1,4 @@
-use tla_check::ExtOptions;
+use tla_check::{ExtOptions, VacuityMode};
 
 pub const OPTION_EXT: &str = "--tlcrs-ext";
 pub const VARIABLE_EXT: &str = "TLCRS_EXT";
@@ -8,6 +8,8 @@ pub const OPTION_AUDIT: &str = "--tlcrs-audit";
 pub const VARIABLE_AUDIT: &str = "TLCRS_AUDIT";
 pub const OPTION_AUDIT_STRICT: &str = "--tlcrs-audit-strict";
 pub const VARIABLE_AUDIT_STRICT: &str = "TLCRS_AUDIT_STRICT";
+pub const OPTION_VACUITY: &str = "--tlcrs-check-vacuity";
+pub const VARIABLE_VACUITY: &str = "TLCRS_CHECK_VACUITY";
 pub const OPTION_ONTOLOGY: &str = "--tlcrs-ontology";
 pub const VARIABLE_ONTOLOGY: &str = "TLCRS_ONTOLOGY";
 pub const OPTION_ONTOLOGY_TURTLE: &str = "--tlcrs-ontology-turtle";
@@ -26,6 +28,7 @@ pub struct Requested {
     pub check_machine_closure: Option<bool>,
     pub audit: Option<AuditMode>,
     pub audit_strict: Option<bool>,
+    pub vacuity: Option<VacuityMode>,
     pub ontology: Option<bool>,
     pub ontology_turtle: Option<String>,
     pub ontology_lean: Option<String>,
@@ -60,6 +63,14 @@ impl Requested {
         self.audit_strict = Some(match value {
             Some(text) => parse_bool(text, name)?,
             None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_vacuity(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.vacuity = Some(match value {
+            Some(text) => parse_vacuity_mode(text, name)?,
+            None => VacuityMode::Warn,
         });
         Ok(())
     }
@@ -135,6 +146,11 @@ impl Requested {
                 self.audit_strict = Some(parse_bool(&text, VARIABLE_AUDIT_STRICT)?);
             }
         }
+        if self.vacuity.is_none() {
+            if let Some(text) = lookup(VARIABLE_VACUITY).filter(|t| !t.trim().is_empty()) {
+                self.vacuity = Some(parse_vacuity_mode(&text, VARIABLE_VACUITY)?);
+            }
+        }
         if self.ontology.is_none() {
             if let Some(text) = lookup(VARIABLE_ONTOLOGY).filter(|t| !t.trim().is_empty()) {
                 self.ontology = Some(parse_bool(&text, VARIABLE_ONTOLOGY)?);
@@ -171,6 +187,15 @@ impl Requested {
         if self.audit_strict == Some(true) {
             hashed.push((OPTION_AUDIT_STRICT.to_string(), "1".to_string()));
         }
+        match self.vacuity {
+            Some(VacuityMode::Warn) => {
+                hashed.push((OPTION_VACUITY.to_string(), "warn".to_string()));
+            }
+            Some(VacuityMode::Strict) => {
+                hashed.push((OPTION_VACUITY.to_string(), "strict".to_string()));
+            }
+            Some(VacuityMode::Off) | None => {}
+        }
         if self.ontology == Some(true) {
             hashed.push((OPTION_ONTOLOGY.to_string(), "1".to_string()));
         }
@@ -183,6 +208,7 @@ impl Requested {
             check_machine_closure: self.check_machine_closure.unwrap_or(true),
             check_machine_closure_explicit: self.check_machine_closure == Some(true),
             audit_warn: self.audit_warn_enabled(),
+            vacuity: self.vacuity.unwrap_or(VacuityMode::Off),
             ontology_turtle: self
                 .ontology_turtle
                 .as_deref()
@@ -209,6 +235,17 @@ pub fn parse_bool(text: &str, name: &str) -> Result<bool, String> {
         "0" | "off" | "false" => Ok(false),
         other => Err(format!(
             "Error: invalid value '{other}' for {name} (expected on, off, 1, 0, true, or false)."
+        )),
+    }
+}
+
+pub fn parse_vacuity_mode(text: &str, name: &str) -> Result<VacuityMode, String> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "0" | "off" | "false" => Ok(VacuityMode::Off),
+        "warn" | "1" | "on" | "true" => Ok(VacuityMode::Warn),
+        "strict" => Ok(VacuityMode::Strict),
+        other => Err(format!(
+            "Error: invalid value '{other}' for {name} (expected off, warn, strict, on, 1, 0, true, or false)."
         )),
     }
 }

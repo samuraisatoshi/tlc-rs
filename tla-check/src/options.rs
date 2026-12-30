@@ -30,12 +30,21 @@ pub enum Mode {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VacuityMode {
+    #[default]
+    Off,
+    Warn,
+    Strict,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ExtOptions {
     pub ext: bool,
     pub check_machine_closure: bool,
     pub check_machine_closure_explicit: bool,
     pub audit_warn: bool,
+    pub vacuity: VacuityMode,
     pub ontology_turtle: Option<PathBuf>,
     pub ontology_lean: Option<PathBuf>,
 }

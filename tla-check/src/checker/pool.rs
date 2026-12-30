@@ -103,6 +103,7 @@ pub(super) struct Shared {
     pub(super) level_exact: bool,
     pub(super) busy: Box<[CachePadded<AtomicU32>]>,
     pub(super) flat: Option<super::parallel_expand::FlatShared>,
+    pub(super) vacuity_plan: Option<super::vacuity::VacuityPlan>,
 }
 
 impl Shared {

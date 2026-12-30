@@ -85,6 +85,7 @@ impl Checker {
         note(self.continuation, "-continue");
         note(self.use_view, "-view");
         note(self.coverage, "-coverage");
+        note(self.vacuity.is_some(), "--tlcrs-check-vacuity");
         found
     }
 

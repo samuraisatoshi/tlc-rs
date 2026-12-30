@@ -120,6 +120,13 @@ impl Reader<'_> {
                 .apply_audit_strict(val.as_deref(), super::ext::OPTION_AUDIT_STRICT)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_VACUITY {
+            let val = inline.or_else(|| self.optional_vacuity_value());
+            return self
+                .ext
+                .apply_vacuity(val.as_deref(), super::ext::OPTION_VACUITY)
+                .map_err(Stop::Usage);
+        }
         if name == super::ext::OPTION_ONTOLOGY {
             let val = inline.or_else(|| self.optional_bool_value());
             return self
@@ -186,6 +193,18 @@ impl Reader<'_> {
     fn optional_bool_value(&mut self) -> Option<String> {
         let next = self.args.get(self.index)?;
         if matches!(next.as_str(), "0" | "1" | "on" | "off" | "true" | "false") {
+            self.index += 1;
+            return Some(next.clone());
+        }
+        None
+    }
+
+    fn optional_vacuity_value(&mut self) -> Option<String> {
+        let next = self.args.get(self.index)?;
+        if matches!(
+            next.to_ascii_lowercase().as_str(),
+            "0" | "1" | "on" | "off" | "true" | "false" | "warn" | "strict"
+        ) {
             self.index += 1;
             return Some(next.clone());
         }

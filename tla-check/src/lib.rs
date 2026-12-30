@@ -30,5 +30,5 @@ pub use engine::{
 pub use mermaid_dump::{MermaidCollector, MermaidGraph};
 pub use run::{
     check_spec, probe_recover, process, CheckRequest, CheckRun, Defect, DumpOptions, ExtOptions,
-    LnCheck, Mode, Outcome, ProcessOptions, ProcessRequest, RecoverProbe,
+    LnCheck, Mode, Outcome, ProcessOptions, ProcessRequest, RecoverProbe, VacuityMode,
 };

@@ -79,7 +79,7 @@ A caller that truncates the output can lose the success line; the exit code alon
 2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet; nothing was checked; the reason is on standard error
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
-5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no)
+5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no) or strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no)
 6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
 11   deadlock reached
@@ -451,6 +451,14 @@ Combine with --tlcrs-llm for ASD-STE100 5W2H output or --tlcrs-trace-json for RF
 Off by default. Runs the static pre-proof audit before BFS and liveness checking.
 Refuses to run weak specs with exit code 5 (QUALITY_WEAK, proof=no) and no Finished verdict.
 Combine with --tlcrs-check-machine-closure to block non-machine-closed liveness specs.
+
+@topic --tlcrs-check-vacuity
+--tlcrs-check-vacuity[=warn|strict|off]   (or TLCRS_CHECK_VACUITY=warn, strict, or off)
+Off by default in Phase 1. Checks semantic vacuity across exhaustive BFS runs (refuses -recover, -simulate, and -dfid with exit code 2).
+Detects three finding codes: VACUOUS_INVARIANT_ANTECEDENT, VACUOUS_LEADSTO_ANTECEDENT, and VACUOUS_FAIRNESS_NEVER_ENABLED.
+In warn mode, prints Warning: [CODE] lines to stderr and keeps exit code 0.
+In strict mode, prints Error: [CODE] lines, suppresses No error has been found, and exits 5 (VACUITY_DETECTED, proof=no).
+Does not report vacuity when BFS stops early, hits a limit, or finds a model error.
 
 @topic --tlcrs-translate
 --tlcrs-translate[=on|off]   (or TLCRS_TRANSLATE=1 or 0)

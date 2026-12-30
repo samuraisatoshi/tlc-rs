@@ -49,6 +49,7 @@ pub struct CompiledSafetyProp {
 pub struct WhilePlusObligation {
     pub branch: usize,
     pub prop: CompiledSafetyProp,
+    pub hypothesis: Option<CompiledSafetyProp>,
     pub init_guards: Vec<usize>,
     pub suffix_guards: Vec<usize>,
     pub always_suffix: bool,
@@ -216,8 +217,13 @@ pub fn fair_reachable_fps(
     }
     for (sol_idx, solution) in solutions.iter().enumerate() {
         if let Some(tableau) = solution.tableau() {
-            let product =
-                ExactTableauProduct::build(behavior, sol_idx, tableau, solution.state_bin());
+            let product = ExactTableauProduct::build(
+                behavior,
+                sol_idx,
+                tableau,
+                solution.state_bin(),
+                solution.check_action(),
+            );
             let prod_good = compute_solution_good_nodes(&product, solution);
             for (prod_node, &is_good) in prod_good.iter().enumerate() {
                 if is_good {
@@ -244,13 +250,22 @@ pub fn check_while_plus_graph(
     graph: &CompactBehaviorGraph,
     fair_reachable: Option<&[bool]>,
 ) -> Option<Counterexample> {
+    check_while_plus_graph_with_mc(obligations, graph, fair_reachable, None)
+}
+
+pub fn check_while_plus_graph_with_mc(
+    obligations: &[WhilePlusObligation],
+    graph: &CompactBehaviorGraph,
+    fair_reachable: Option<&[bool]>,
+    mc_ctx: Option<(&[OrderOfSolution], &CompactBehaviorGraph)>,
+) -> Option<Counterexample> {
     if graph.init_nodes().is_empty() || obligations.is_empty() {
         return None;
     }
     let reach_parents = compute_reach_parents(graph);
     for obligation in obligations {
         if let Some(cex) =
-            check_single_obligation(obligation, graph, fair_reachable, &reach_parents)
+            check_single_obligation(obligation, graph, fair_reachable, mc_ctx, &reach_parents)
         {
             return Some(cex);
         }
@@ -309,6 +324,7 @@ fn check_single_obligation(
     ob: &WhilePlusObligation,
     graph: &CompactBehaviorGraph,
     fair_reachable: Option<&[bool]>,
+    mc_ctx: Option<(&[OrderOfSolution], &CompactBehaviorGraph)>,
     reach_parents: &[Option<u32>],
 ) -> Option<Counterexample> {
     let state_bits = graph.state_checks(ob.branch);
@@ -330,6 +346,16 @@ fn check_single_obligation(
         None
     };
     let parents_ref = local_parents.as_deref().unwrap_or(reach_parents);
+    if ob.hypothesis.is_some() {
+        return super::assume_guarantee::check_hypothesis_obligation(
+            ob,
+            graph,
+            fair_reachable,
+            mc_ctx,
+            parents_ref,
+            &guarded_inits,
+        );
+    }
     let mut seeds = Vec::new();
     if ob.always_suffix {
         let reach_visited = compute_visited_from(graph, &guarded_inits);
@@ -404,7 +430,7 @@ fn check_single_obligation(
     None
 }
 
-fn compute_visited_from(graph: &CompactBehaviorGraph, starts: &[u32]) -> Vec<bool> {
+pub(super) fn compute_visited_from(graph: &CompactBehaviorGraph, starts: &[u32]) -> Vec<bool> {
     let mut visited = vec![false; graph.node_count()];
     let mut queue = VecDeque::new();
     for &init in starts {
@@ -427,7 +453,7 @@ fn compute_visited_from(graph: &CompactBehaviorGraph, starts: &[u32]) -> Vec<boo
     visited
 }
 
-fn build_counterexample(
+pub(super) fn build_counterexample(
     solution: usize,
     _violating_state: usize,
     entries: &[(usize, Option<usize>)],

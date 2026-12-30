@@ -137,6 +137,10 @@ fn ast_to_live_appl(
             temporal_or_level(tool, node, con, result)
         }
         OPCODE_DL | OPCODE_LOR => {
+            if ext_mode && allow_arrow && args.iter().any(|&a| contains_arrow_ast(tool, a, con, 0))
+            {
+                return Ok(LiveExpr::Bool(true));
+            }
             let result = LiveExpr::Disj(translate_all(tool, args, con, ext_mode, false, false)?);
             temporal_or_level(tool, node, con, result)
         }
@@ -157,6 +161,16 @@ fn ast_to_live_appl(
         OPCODE_IMPLIES => {
             if ext_mode && allow_te && is_spec_root_ref(tool, args[0], con) {
                 return ast_to_live(tool, args[1], con, ext_mode, allow_arrow, true);
+            }
+            if ext_mode && allow_arrow && contains_arrow_ast(tool, args[0], con, 0) {
+                return Ok(LiveExpr::Bool(true));
+            }
+            if ext_mode
+                && allow_arrow
+                && contains_arrow_ast(tool, args[1], con, 0)
+                && tool.get_level_bound(args[0], con) > 1
+            {
+                return Ok(LiveExpr::Bool(true));
             }
             let left = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
             let right = ast_to_live(tool, args[1], con, ext_mode, allow_arrow, false)?;
@@ -336,6 +350,10 @@ fn temporal_or_level(
 
 fn leaf_by_level(tool: &ToolInner, node: Nid, con: &Context, level: i32) -> VResult<LiveExpr> {
     ast_to_live_level(tool, node, con, level)
+}
+
+fn contains_arrow_ast(tool: &ToolInner, node: Nid, con: &Context, depth: usize) -> bool {
+    super::ast_to_live_arrow::contains_arrow_ast(tool, node, con, depth)
 }
 
 fn ast_to_live_level(tool: &ToolInner, node: Nid, con: &Context, level: i32) -> VResult<LiveExpr> {

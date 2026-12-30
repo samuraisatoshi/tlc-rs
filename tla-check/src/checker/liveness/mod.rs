@@ -15,6 +15,7 @@ mod te_domain;
 mod te_extract;
 mod te_track;
 mod while_plus_closure;
+mod while_plus_safety;
 mod while_plus_track;
 use self::late::ConcreteLateStates;
 use self::machine_closure::MachineClosureTrack;
@@ -310,7 +311,11 @@ impl Liveness {
                 .machine_closure
                 .as_ref()
                 .map(MachineClosureTrack::fair_reachable_fps);
-            if let Some(cex) = wp.check(fair.as_ref()) {
+            let mc_ctx = self
+                .machine_closure
+                .as_ref()
+                .map(|m| (m.solutions(), m.graph()));
+            if let Some(cex) = wp.check(fair.as_ref(), mc_ctx) {
                 return Ok(Some(cex));
             }
         }
@@ -407,7 +412,11 @@ impl Liveness {
                 .machine_closure
                 .as_ref()
                 .map(MachineClosureTrack::fair_reachable_fps);
-            if let Some(cex) = wp.check(fair.as_ref()) {
+            let mc_ctx = self
+                .machine_closure
+                .as_ref()
+                .map(|m| (m.solutions(), m.graph()));
+            if let Some(cex) = wp.check(fair.as_ref(), mc_ctx) {
                 return Ok(Some(cex));
             }
         }

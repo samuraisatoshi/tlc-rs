@@ -155,8 +155,8 @@ impl TBPar {
                 LiveExpr::Bool(_)
                 | LiveExpr::State(..)
                 | LiveExpr::StateEnabled(..)
-                | LiveExpr::Next(..) => result.items.push(expr),
-                LiveExpr::Action(..) => panic!("TLC_LIVE_ENCOUNTERED_ACTIONS"),
+                | LiveExpr::Next(..)
+                | LiveExpr::Action(..) => result.items.push(expr),
             }
         }
         result
@@ -171,13 +171,13 @@ impl TBPar {
                 LiveExpr::Neg(body) if matches!(body.as_ref(), LiveExpr::Bool(true)) => {
                     return false;
                 }
-                LiveExpr::State(..) | LiveExpr::StateEnabled(..) => {
+                LiveExpr::State(..) | LiveExpr::StateEnabled(..) | LiveExpr::Action(..) => {
                     positive.push_unique(expr.clone())
                 }
                 LiveExpr::Neg(body)
                     if matches!(
                         body.as_ref(),
-                        LiveExpr::State(..) | LiveExpr::StateEnabled(..)
+                        LiveExpr::State(..) | LiveExpr::StateEnabled(..) | LiveExpr::Action(..)
                     ) =>
                 {
                     negative.push_unique(body.as_ref().clone());

@@ -1,6 +1,10 @@
 //! Liveness: representação, tableau, ordens de solução e verificador em memória, sem avaliação de predicados.
 
+pub(crate) mod action_mask;
+pub mod assume_guarantee;
+pub(crate) mod assume_guarantee_fair;
 pub mod ast_to_live;
+mod ast_to_live_arrow;
 pub mod be_graph;
 pub mod bt_graph;
 pub(crate) mod compact_bits;
@@ -23,6 +27,7 @@ mod late_tests;
 pub mod live_check;
 pub mod live_expr;
 pub mod machine_closure;
+pub mod machine_closure_diag;
 pub(crate) mod machine_closure_product;
 pub(crate) mod machine_closure_scc;
 pub mod pem;
@@ -37,6 +42,13 @@ pub mod while_plus;
 #[cfg(test)]
 mod while_plus_tests;
 
+pub use assume_guarantee::{
+    verify_modular_assume_guarantee, ComponentContract, DischargeSpec, ModularVerdict,
+};
 pub use live_check::{Counterexample, LiveWorker};
 pub use live_expr::LiveExpr;
-pub use solution::{process_liveness, process_liveness_with_ext, OrderOfSolution};
+pub use machine_closure_diag::{CausalClosureDiagnosis, CausalClosureKind};
+pub use pem::ActionClassifyMode;
+pub use solution::{
+    process_liveness, process_liveness_with_ext, process_liveness_with_mode, OrderOfSolution,
+};

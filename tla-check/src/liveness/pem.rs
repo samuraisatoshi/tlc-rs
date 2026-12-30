@@ -24,11 +24,30 @@ pub enum Classification {
 }
 
 /// `classifyExpr`: reconhece apenas os dois padrões especiais antes do erro de ações.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionClassifyMode {
+    Classic,
+    ExtFastPath,
+    ExtActionTableau,
+}
+
 pub fn classify_expr(expr: &LiveExpr) -> VResult<Classification> {
-    classify_expr_with_ext(expr, false)
+    classify_expr_with_mode(expr, ActionClassifyMode::Classic)
 }
 
 pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classification> {
+    let mode = if ext_mode {
+        ActionClassifyMode::ExtFastPath
+    } else {
+        ActionClassifyMode::Classic
+    };
+    classify_expr_with_mode(expr, mode)
+}
+
+pub fn classify_expr_with_mode(
+    expr: &LiveExpr,
+    mode: ActionClassifyMode,
+) -> VResult<Classification> {
     match expr {
         LiveExpr::Even(body) => {
             if let LiveExpr::All(inner) = body.as_ref() {
@@ -36,7 +55,8 @@ pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classi
                     return Ok(Classification::EAAction(inner.as_ref().clone()));
                 }
             }
-            if ext_mode && body.level() == 2 && body.contain_action() {
+            if mode == ActionClassifyMode::ExtFastPath && body.level() == 2 && body.contain_action()
+            {
                 return Ok(Classification::EvenAction(body.as_ref().clone()));
             }
         }
@@ -50,13 +70,14 @@ pub fn classify_expr_with_ext(expr: &LiveExpr, ext_mode: bool) -> VResult<Classi
                     return Ok(Classification::AEAction(inner.as_ref().clone()));
                 }
             }
-            if ext_mode && body.level() == 2 && body.contain_action() {
+            if mode == ActionClassifyMode::ExtFastPath && body.level() == 2 && body.contain_action()
+            {
                 return Ok(Classification::AlwaysAction(body.as_ref().clone()));
             }
         }
         _ => {}
     }
-    if expr.contain_action() {
+    if mode == ActionClassifyMode::Classic && expr.contain_action() {
         return Err(ValueError::fail_params(
             ec::TLC_LIVE_WRONG_FORMULA_FORMAT,
             &[],

@@ -1,5 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 
+use super::action_mask::ActionMask;
 use super::be_graph::BEGraph;
 use super::bt_graph::{CheckBits, CheckMask};
 use super::compact_bits::BitMatrix;
@@ -115,9 +116,13 @@ pub(crate) fn build_ext_be_product<'a>(
     behavior: &'a BEGraph,
     tableau: &TBGraph,
     state_bin: &[LiveExpr],
+    check_action: &[LiveExpr],
 ) -> ExtBEProductView<'a> {
     assert!(tableau.len() <= u16::MAX as usize, "tableau node overflow");
     let masks = TabMask::compile(tableau, state_bin);
+    let action_masks = tableau
+        .has_action_preds()
+        .then(|| ActionMask::compile(tableau, check_action));
     let mut node_state: Vec<u32> = Vec::new();
     let mut node_tableau: Vec<u16> = Vec::new();
     let mut link_spans: Vec<u64> = Vec::new();
@@ -161,6 +166,11 @@ pub(crate) fn build_ext_be_product<'a>(
         for succ in behavior.node(state).successors() {
             let next_state = behavior.target_of(succ);
             let bits = succ.checks_bits();
+            if let Some(ref amasks) = action_masks {
+                if !amasks[tab].matches_bits(bits) {
+                    continue;
+                }
+            }
             for next_pos in 0..next_count {
                 let next_tab = tab_node.next_at(next_pos);
                 if !succ.consistent(next_tab) {
@@ -372,9 +382,13 @@ pub(crate) fn build_ext_compact_product(
     branch: usize,
     tableau: &TBGraph,
     state_bin: &[LiveExpr],
+    check_action: &[LiveExpr],
 ) -> CompactBTGraph {
     assert!(tableau.len() <= u16::MAX as usize, "tableau node overflow");
     let masks = TabMask::compile(tableau, state_bin);
+    let action_masks = tableau
+        .has_action_preds()
+        .then(|| ActionMask::compile(tableau, check_action));
     let action_checks = behavior.action_checks(branch);
     let mut node_state: Vec<u32> = Vec::new();
     let mut node_tableau: Vec<u16> = Vec::new();
@@ -425,6 +439,11 @@ pub(crate) fn build_ext_compact_product(
             let next_state = behavior.edge_target(edge_idx);
             let mut bits = CheckBits::empty();
             action_checks.or_into_bits(edge_idx, &mut bits);
+            if let Some(ref amasks) = action_masks {
+                if !amasks[tab].matches_bits(&bits) {
+                    continue;
+                }
+            }
             for next_pos in 0..next_count {
                 let next_tab = tab_node.next_at(next_pos);
                 if !behavior.tableau_consistent(branch, edge_idx, next_state, next_tab) {

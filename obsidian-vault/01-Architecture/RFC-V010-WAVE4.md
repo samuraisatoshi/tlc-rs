@@ -82,13 +82,33 @@ Track `4B` strengthens temporal soundness under `--tlcrs-ext` without breaking c
 5. Reject modular assume-guarantee proofs that contain a cycle in `liveness_depends_on`.
 6. Fail closed (`ModularVerdict::FormulaRejected`) when a safety formula exceeds `MAX_SAFETY_NODES`.
 
-## 5. Formal Verification Matrix
+## 5. Phase 2 Track `4C`: Semantic TLA+ to Lean 4 Translation (`3C+`)
+
+Track `4C` upgrades `--tlcrs-ontology-lean` from abstract skeletons to typed scalar semantics with sound tactic proofs.
+
+| Component | Module | Guarantee |
+| :--- | :--- | :--- |
+| Typed IR | `tla-sema/src/ontology_lean_ir.rs` | `Int`, `Bool`, `String` scalar AST plus fail-closed `Opaque` status |
+| Type Inference | `tla-sema/src/ontology_lean_types.rs` | Fixed-point inference across `Init`, `Next`, `INVARIANT`, `ASSUME`, and `.cfg` |
+| Translator | `tla-sema/src/ontology_lean_extract.rs`, `ontology_lean_sets.rs` | Logic, arithmetic, `UNCHANGED`, `IF`, `CASE`, sets, quantifiers, refinements |
+| Sound Pre-Verifier | `tla-sema/src/ontology_lean_prove.rs`, `ontology_lean_atoms.rs` | Bounded DNF + exact `i128` Fourier-Motzkin + congruence closure |
+| Lean 4 Emitter | `tla-sema/src/ontology_lean_emit.rs`, `ontology_lean_emit_ref.rs` | Zero `sorry`, zero `axiom`, zero Lean 4.37.1 warnings (`proof=no` static stage) |
+
+### 5.1 Soundness Rules
+
+1. Do not emit `theorem auto_*` unless `can_auto_discharge` proves every DNF branch unsatisfiable.
+2. Drop positive-polarity `Implies` and `Iff` premises in the pre-verifier to match pure Lean 4 core tactics.
+3. Reject `Quant`, `Div`, `Mod`, non-linear `Mul`, and symbolic constants from auto-discharge.
+4. Emit `theorem concreteProofObligations` only when every invariant `init` and `next` obligation discharges.
+5. Fail closed to `Opaque` for compound values or conflicting variable types while keeping the abstract skeleton valid.
+
+## 6. Formal Verification Matrix
 
 | Track | Formal Model | Independent Oracle | Acceptance Criterion |
 | :--- | :--- | :--- | :--- |
 | `4A` | `formal/tla/SemanticVacuity.tla`, `formal/spock/ext_semantic_vacuity.spock` | Directed CLI and parallel BFS oracle suite | `0` false vacuity reports on partial runs; `exit 5` with `proof=no` in `strict` mode |
 | `4B` | `formal/tla/TemporalSoundness4B.tla`, `formal/spock/ext_temporal_soundness_4b.spock` | Monolithic product comparison and MUS oracle | Modular verdict matches monolithic check; causal fairness witness replays cleanly |
-| `4C` | `formal/tla/`, `formal/spock/` | Lean 4 kernel typecheck (`lean`) | Generated Lean 4 module compiles and checks target obligations |
+| `4C` | `formal/tla/OntologyLean4C.tla`, `formal/spock/ext_ontology_lean_4c.spock` | Lean 4.37.1 kernel typecheck (`lean`) | Generated Lean 4 module exits `0` with empty `stderr`, zero `sorry`, and sound auto-discharge |
 | `4D` | `formal/tla/`, `formal/spock/` | Independent `DRAT`/`LRAT` and SMT verifier | Every `UNSAT` decision carries a verified proof certificate |
 | `4E` | `formal/tla/`, `formal/spock/` | Brute-force lasso witness enumerator | `100%` agreement on `\EE` safety and liveness refinement witnesses |
 | `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |

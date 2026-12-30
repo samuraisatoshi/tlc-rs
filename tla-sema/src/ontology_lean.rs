@@ -120,6 +120,20 @@ const RESERVED_LEAN_IDENTS: &[&str] = &[
     "refMap",
     "ref_init",
     "ref_step",
+    "st",
+    "cParams",
+    "Constants",
+    "specInit",
+    "specNext",
+    "specAssume",
+    "concreteModel",
+    "concreteProofObligations",
+    "ConcreteSemantics",
+    "tlcrs_not_and",
+    "tlcrs_not_or",
+    "tlcrs_not_imp",
+    "tlcrs_not_iff",
+    "tlcrs_not_not",
 ];
 
 pub fn render_lean4(graph: &SpecOntologyGraph) -> OntLeanExport {
@@ -165,8 +179,15 @@ pub fn render_lean4(graph: &SpecOntologyGraph) -> OntLeanExport {
     if vars.is_empty() {
         let _ = writeln!(out, "  unit : Unit := ()");
     } else {
-        for var in &vars {
-            let _ = writeln!(out, "  {var} : Int");
+        for (raw, var) in graph.variables.iter().zip(vars.iter()) {
+            let ty = graph
+                .lean_semantics
+                .as_ref()
+                .filter(|s| !s.untranslatable_vars.contains(raw))
+                .and_then(|s| s.var_types.get(raw))
+                .copied()
+                .unwrap_or(crate::ontology_lean_ir::LeanType::Int);
+            let _ = writeln!(out, "  {var} : {}", ty.lean_name());
         }
     }
     let _ = writeln!(out, "deriving DecidableEq, Repr");
@@ -276,13 +297,39 @@ pub fn render_lean4(graph: &SpecOntologyGraph) -> OntLeanExport {
         }
     }
     let _ = writeln!(out);
+    let obligation_count = 2 * graph.invariants.len() + 2 * graph.refinements.len();
+    let (discharged_count, pending_count, translated_formulas) = match &graph.lean_semantics {
+        Some(sem) => {
+            let stats = crate::ontology_lean_emit::emit_semantic_lean4(
+                &mut out,
+                sem,
+                &graph.variables,
+                &vars,
+                &graph.invariants,
+                &invs,
+                &graph.refinements,
+                &ref_suffixes,
+                obligation_count,
+            );
+            (
+                stats.discharged_count,
+                stats.pending_count,
+                stats.translated_formulas,
+            )
+        }
+        None => (0, obligation_count, 0),
+    };
+
+    let _ = writeln!(out);
     let _ = writeln!(out, "end TlcRs.Export.{mod_name}");
 
-    let obligation_count = 2 * graph.invariants.len() + 2 * graph.refinements.len();
     OntLeanExport {
         module_name: mod_name,
         body: out,
         obligation_count,
+        discharged_count,
+        pending_count,
+        translated_formulas,
     }
 }
 
@@ -306,7 +353,7 @@ fn sanitize_ident_raw(raw: &str) -> String {
     }
 }
 
-fn sanitize_ident(raw: &str) -> String {
+pub(crate) fn sanitize_ident(raw: &str) -> String {
     let s = sanitize_ident_raw(raw);
     if RESERVED_LEAN_IDENTS.contains(&s.as_str()) {
         format!("tla_{s}")
@@ -315,7 +362,7 @@ fn sanitize_ident(raw: &str) -> String {
     }
 }
 
-fn unique_ident(base: &str, used: &mut BTreeSet<String>) -> String {
+pub(crate) fn unique_ident(base: &str, used: &mut BTreeSet<String>) -> String {
     if used.insert(base.to_string()) {
         return base.to_string();
     }
@@ -346,6 +393,7 @@ mod tests {
             refinements: Vec::new(),
             blast_radius: Vec::new(),
             triples: Vec::new(),
+            lean_semantics: None,
         }
     }
 

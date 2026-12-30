@@ -508,7 +508,7 @@ Checks that every reachable state has a fair continuation under fairness and tem
 Off by default as standalone preflight. Runs static ontology extraction, refinement gap analysis, blast-radius reporting, and Lean 4 obligation export (proof=no).
 Does not run state-space exploration. Cannot be combined with explicit --tlcrs-audit.
 Returns exit code 0 (ONTOLOGY_OK), 6 (ONTOLOGY_GAPS), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
-Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write Lean 4 skeleton obligations.
+Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write semantic Lean 4 obligations.
 Combine with --tlcrs-llm for ASD-STE100 5W2H output, --tlcrs-explain for Developer Coach output, or --tlcrs-trace-json for RFC 8259 JSON.
 Uses the built-in oxrdf/oxttl adapter.
 
@@ -519,7 +519,7 @@ Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is al
 Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 
 @topic --tlcrs-ontology-lean
-Writes deterministic Lean 4 skeleton obligations for the extracted specification ontology to <file>.
+Writes deterministic Lean 4 obligations and typed semantic definitions with sound tactic proofs for supported scalar fragments to <file>.
 Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is also set.
 Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 

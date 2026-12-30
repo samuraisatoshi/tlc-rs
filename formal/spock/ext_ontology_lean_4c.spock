@@ -1,0 +1,133 @@
+const BUG_SOUNDNESS_LIE: Bool;
+const BUG_TYPE_CONFLICT: Bool;
+const BUG_PARTIAL_PROVED: Bool;
+
+struct State {
+    scalar_type_ok: Bool,
+    formula_translated: Bool,
+    neg_unsat: Bool,
+    auto_discharged: Bool,
+    pending_zero: Bool,
+    concrete_proved: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            scalar_type_ok: true,
+            formula_translated: false,
+            neg_unsat: false,
+            auto_discharged: false,
+            pending_zero: false,
+            concrete_proved: false,
+        }
+    }
+
+    action translate_and_check(self, type_ok: Bool, want_translate: Bool, unsat: Bool) -> State {
+        let translated = if BUG_TYPE_CONFLICT {
+            want_translate
+        } else {
+            want_translate && type_ok
+        };
+        let discharged = if BUG_SOUNDNESS_LIE {
+            translated
+        } else {
+            translated && unsat
+        };
+        let proved = if BUG_PARTIAL_PROVED {
+            true
+        } else {
+            discharged && translated
+        };
+        State {
+            scalar_type_ok: type_ok,
+            formula_translated: translated,
+            neg_unsat: unsat,
+            auto_discharged: discharged,
+            pending_zero: discharged,
+            concrete_proved: proved,
+        }
+    }
+
+    action next(self) -> State {
+        any type_ok in {false, true} {
+            any want_translate in {false, true} {
+                any unsat in {false, true} {
+                    self.translate_and_check(type_ok, want_translate, unsat)
+                }
+            }
+        }
+    }
+
+    fn inv_no_soundness_lie(self) -> Bool {
+        !self.auto_discharged || self.neg_unsat
+    }
+
+    fn inv_type_safety(self) -> Bool {
+        !self.formula_translated || self.scalar_type_ok
+    }
+
+    fn inv_total_obligations(self) -> Bool {
+        !self.concrete_proved || (self.pending_zero && self.formula_translated)
+    }
+}
+
+model bug_auto_discharge_unsound {
+    const BUG_SOUNDNESS_LIE = true;
+    const BUG_TYPE_CONFLICT = false;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_soundness_lie,
+        State::inv_type_safety,
+        State::inv_total_obligations,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_soundness_lie);
+}
+
+model bug_type_conflict_translated {
+    const BUG_SOUNDNESS_LIE = false;
+    const BUG_TYPE_CONFLICT = true;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_soundness_lie,
+        State::inv_type_safety,
+        State::inv_total_obligations,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_type_safety);
+}
+
+model bug_concrete_proof_with_pending {
+    const BUG_SOUNDNESS_LIE = false;
+    const BUG_TYPE_CONFLICT = false;
+    const BUG_PARTIAL_PROVED = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_soundness_lie,
+        State::inv_type_safety,
+        State::inv_total_obligations,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_total_obligations);
+}
+
+model fixed_ontology_lean_4c {
+    const BUG_SOUNDNESS_LIE = false;
+    const BUG_TYPE_CONFLICT = false;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_soundness_lie,
+        State::inv_type_safety,
+        State::inv_total_obligations,
+    ];
+    deadlock = false;
+    expect = ok;
+}

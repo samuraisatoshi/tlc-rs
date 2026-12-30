@@ -40,7 +40,7 @@ This report contains zero local user paths and zero JVM dependencies for `tlc-rs
 | `2E` | Syntactic heuristics (`proof=no`), not semantic proof |
 | `3A` | Certified finite-domain safety witnesses (`<= 512` tuples); refuses `VIEW` and `-dfid` |
 | `3B` | Exact rationals (Q) and `Infinity`; core `tlc-rs` caps at `i128` |
-| `3C` | Structural Lean 4 skeleton obligations (`proof=no`), not full translation |
+| `3C` | Typed scalar semantic Lean 4 translation (`Int`, `Bool`, `String`, `4C`) with sound tactic discharge and zero `sorry`; compound values stay `Opaque` (`proof=no`) |
 
 ## 3. Additional Transparent Optimization
 

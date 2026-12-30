@@ -24,8 +24,8 @@ pub(super) fn solve_transducer_cegis(
 
     let mut next_var = 1usize;
     let mut active_var: HashMap<(usize, usize), u32> = HashMap::new();
-    for u in 0..n {
-        if !reach[u] {
+    for (u, &is_reach) in reach.iter().enumerate().take(n) {
+        if !is_reach {
             continue;
         }
         for (val, &ok) in tables.state_ok[u].iter().enumerate().take(d) {
@@ -41,8 +41,8 @@ pub(super) fn solve_transducer_cegis(
 
     let mut trans_var: HashMap<(usize, usize, usize, usize), u32> = HashMap::new();
     let mut trans_base: HashMap<(usize, usize, usize), (usize, Vec<usize>)> = HashMap::new();
-    for u in 0..n {
-        if !reach[u] {
+    for (u, &is_reach) in reach.iter().enumerate().take(n) {
+        if !is_reach {
             continue;
         }
         for (ei, &w) in graph.edges[u].iter().enumerate() {
@@ -96,8 +96,8 @@ pub(super) fn solve_transducer_cegis(
         clauses.push(Clause(init_lits));
     }
 
-    for u in 0..n {
-        if !reach[u] {
+    for (u, &is_reach) in reach.iter().enumerate().take(n) {
+        if !is_reach {
             continue;
         }
         for (ei, &w) in graph.edges[u].iter().enumerate() {

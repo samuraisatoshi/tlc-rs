@@ -26,9 +26,9 @@ HELP
   A help request is answered before anything else on the line is read, so it never fails because of the rest of the line.
 
 TOPICS
-  subjects:   verdict, exit-codes, output, trust, limits, eval-notice, engine, history, refused-options, refused-models, cfg-guide, pluscal-guide, beyond-tlc
+  subjects:   verdict, exit-codes, output, trust, limits, eval-notice, engine, library, history, refused-options, refused-models, cfg-guide, pluscal-guide, beyond-tlc
   help by words:   --help-llm (it also takes loose words such as timeout or threads)
-  executed:   -config, -deadlock, -fp, -seed, -workers, -maxSetSize, -nowarning, -continue, -terse, -view, -metadir, -cleanup, -depth
+  executed:   -config, -deadlock, -fp, -seed, -workers, -maxSetSize, -nowarning, -continue, -terse, -view, -metadir, -cleanup, -depth, -I, --lib, -DTLA-Library=
   executed, with their own line below:   -aril, -checkpoint, -coverage, -debug, -dfid, -difftrace, -dump, -generateSpecTE, -noGenerateSpecTE, -noTE, -lncheck, -recover, -simulate, -tool, -userFile
   accepted, no effect:   -modelcheck, -gzip, -fpbits, -fpmem, -noGenerateSpecTEBin, -noTEBin
   refused (exit 2):   none of the options (only some forms and combinations; topic refused-options)
@@ -136,7 +136,7 @@ To stop such a run, use --tlcrs-max-time. The run then ends with exit code 4 and
 Evaluation engine for the state search. The variable TLCRS_ENGINE picks it: auto, interp, flat or metal. An empty variable counts as unset. Any other value is a usage error (exit code 1, no search).
 auto is the default in tlc-rs and compiles the next-state relation to machine code via the built-in Cranelift flat-jit engine when the model allows it, falling back to interp when it does not. interp is the tree interpreter. flat requires the flat engine and stops with exit code 1 when the model does not allow it.
 The flat engine runs on one worker or on several (-workers N). VIEW, action constraints, action properties, coverage, dump, checkpoint, recover and dfid make auto use interp. TLCRS_ENGINE=metal is opt-in on macOS aarch64 with Metal GPU support. It runs the flat search on the GPU and refuses symmetry and liveness. It refuses before start when Metal is missing or the model is outside the subset. The engine never changes the verdict, the counts, the exit code or the trace. A state that the flat engine cannot handle runs on interp.
-A run that uses the flat engine writes one line on standard error that starts with "tlc-rs engine:". It names the engine, the number of flat and interpreted states and the refusals. With --tlcrs-llm, the WHO line adds engine, flat_states, interpreted_states and engine_refused. With --tlcrs-trace-json, the key engine holds the same facts.
+A run that uses the flat engine writes one line on standard error that starts with "tlc-rs engine:". It names the engine, the number of flat and interpreted states and the refusals. Both -tool and -nowarning suppress this stderr line when --tlcrs-llm and --tlcrs-trace-json are inactive. With --tlcrs-llm, the WHO line adds engine, flat_states, interpreted_states and engine_refused. With --tlcrs-trace-json, the key engine holds the same facts.
 
 @topic history
 Optional history of runs, off by default. With --tlcrs-history (or TLCRS_HISTORY=1) each run is saved in a managed folder, tied to a hash of the job, so runs can be listed and cleaned by hash.
@@ -751,3 +751,18 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @synonym extensions beyond-tlc
 @synonym tracks beyond-tlc
 @synonym scorecard beyond-tlc
+@synonym include library
+@synonym community-modules library
+
+@topic library
+Module library search paths for EXTENDS and INSTANCE resolution.
+Options: -I <dir> (also -I<dir>), --lib <dir> (also --lib=<dir>), -DTLA-Library=<pathlist>, and environment variable TLA_LIBRARY.
+Each option and TLA_LIBRARY accepts one directory or a path list separated by ':' on Unix or ';' on Windows.
+Search order: specification directory first, then CLI flags in order, then TLA_LIBRARY directories in order, then built-in StandardModules, then monolith modules.
+Works across normal model checking, --tlcrs-sany, --tlcrs-audit, and --tlcrs-ontology.
+In MCP mode (--tlcrs-mcp), TLA_LIBRARY is scrubbed from child processes to preserve --tlcrs-mcp-root confinement.
+
+@alias -I library
+@alias --lib library
+@alias -DTLA-Library library
+@alias TLA_LIBRARY library

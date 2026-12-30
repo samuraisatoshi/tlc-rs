@@ -19,7 +19,8 @@ use crate::values::MethodValue;
 
 pub(crate) use super::node_info::NodeInfo;
 use super::node_info::{
-    NODE_FLAG_CONJ_MAY_REORDER, NODE_FLAG_HAS_AT, NODE_FLAG_IS_OP_DEF, NODE_FLAG_TAIL_METHOD,
+    NODE_FLAG_CONJ_MAY_REORDER, NODE_FLAG_HAS_AT, NODE_FLAG_IS_OP_DEF, NODE_FLAG_MAY_HAVE_CLOSURE,
+    NODE_FLAG_TAIL_METHOD,
 };
 
 /// O que o `SpecData` guarda e a busca lê a cada estado, copiado uma vez. Sem isto a expansão de
@@ -305,6 +306,9 @@ impl Resolved {
             }
             if tool.static_node_may_reorder(node, kind, appl_opcode, let_plan.is_some()) {
                 flags |= NODE_FLAG_CONJ_MAY_REORDER;
+            }
+            if super::node_info::op_def_may_have_closure(&tool.sema, node) {
+                flags |= NODE_FLAG_MAY_HAVE_CLOSURE;
             }
             info.push(NodeInfo {
                 kind,

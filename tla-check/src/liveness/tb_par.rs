@@ -167,6 +167,10 @@ impl TBPar {
         let mut negative = TBPar::new();
         for expr in &self.items {
             match expr {
+                LiveExpr::Bool(false) => return false,
+                LiveExpr::Neg(body) if matches!(body.as_ref(), LiveExpr::Bool(true)) => {
+                    return false;
+                }
                 LiveExpr::State(..) | LiveExpr::StateEnabled(..) => {
                     positive.push_unique(expr.clone())
                 }

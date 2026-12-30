@@ -182,8 +182,9 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
     tla_eval::modules::set_random_seed(request.options.seed);
     let mut post_parse_err: Option<String> = None;
     match catch_unwind(AssertUnwindSafe(|| {
-        tla_eval::spec::construct_with_ext_and_hook(
+        tla_eval::spec::construct_with_ext_libs_and_hook(
             &source,
+            &request.options.library_dirs,
             fp64,
             request.options.ext.ext,
             |sema, root_mod, config, has_pcal| {

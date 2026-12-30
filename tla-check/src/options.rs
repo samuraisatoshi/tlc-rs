@@ -72,6 +72,7 @@ pub struct ProcessOptions {
     pub metal_trace: Option<PathBuf>,
     pub engine: crate::engine::EngineChoice,
     pub ext: ExtOptions,
+    pub library_dirs: Vec<PathBuf>,
 }
 
 impl Default for ProcessOptions {
@@ -107,6 +108,7 @@ impl Default for ProcessOptions {
             metal_trace: None,
             engine: crate::engine::EngineChoice::default(),
             ext: ExtOptions::default(),
+            library_dirs: Vec::new(),
         }
     }
 }

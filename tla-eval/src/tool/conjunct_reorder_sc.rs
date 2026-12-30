@@ -17,6 +17,22 @@ use crate::tool::conjunct_reorder::MAX_WALK_DEPTH;
 use crate::tool::ToolInner;
 use crate::values::{LazyValue, MethodValue, SetPredValue, UserValue};
 
+#[inline]
+fn is_plain_scalar(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Model(_) | Value::Interval(_)
+    )
+}
+
+fn collect_non_scalars(slice: &[Value], out: &mut Vec<Value>) {
+    for v in slice {
+        if !is_plain_scalar(v) {
+            out.push(v.clone());
+        }
+    }
+}
+
 impl ToolInner {
     pub(super) fn has_short_circuit_guard(&self, node: Nid, c: &Context, depth: usize) -> bool {
         let mut visited = HashSet::new();
@@ -103,8 +119,12 @@ impl ToolInner {
         }
         match value {
             Value::Set(se) => {
-                let elems = se.with_raw_elems(|e| e.to_vec());
-                elems
+                let nested = se.with_raw_elems(|e| {
+                    let mut out = Vec::new();
+                    collect_non_scalars(e, &mut out);
+                    out
+                });
+                nested
                     .iter()
                     .any(|v| self.value_has_guard(v, depth + 1, visited))
             }
@@ -113,21 +133,27 @@ impl ToolInner {
                 .iter()
                 .any(|v| self.value_has_guard(v, depth + 1, visited)),
             Value::Record(r) => {
-                let vals = crate::lock::lock(&r.values).clone();
-                vals.iter()
+                let nested = {
+                    let vals = crate::lock::lock(&r.values);
+                    let mut out = Vec::new();
+                    collect_non_scalars(&vals, &mut out);
+                    out
+                };
+                nested
+                    .iter()
                     .any(|v| self.value_has_guard(v, depth + 1, visited))
             }
             Value::Fcn(f) => {
-                let (dom, vals) = f.with_raw_parts(|d, v| (d.map(<[Value]>::to_vec), v.to_vec()));
-                if let Some(dom) = dom {
-                    if dom
-                        .iter()
-                        .any(|v| self.value_has_guard(v, depth + 1, visited))
-                    {
-                        return true;
+                let nested = f.with_raw_parts(|d, v| {
+                    let mut out = Vec::new();
+                    if let Some(dom) = d {
+                        collect_non_scalars(dom, &mut out);
                     }
-                }
-                vals.iter()
+                    collect_non_scalars(v, &mut out);
+                    out
+                });
+                nested
+                    .iter()
                     .any(|v| self.value_has_guard(v, depth + 1, visited))
             }
             Value::Subset(s) => self.value_has_guard(&s.set, depth + 1, visited),
@@ -205,11 +231,19 @@ impl ToolInner {
         }
         match value {
             Value::Set(se) => {
-                let elems = se.with_raw_elems(|e| e.to_vec());
-                if check_partial && !se.is_normalized() && elems.len() > 1 {
+                let unnorm = check_partial && !se.is_normalized();
+                let (unnorm_multi, nested) = se.with_raw_elems(|e| {
+                    if unnorm && e.len() > 1 {
+                        return (true, Vec::new());
+                    }
+                    let mut out = Vec::new();
+                    collect_non_scalars(e, &mut out);
+                    (false, out)
+                });
+                if unnorm_multi {
                     return true;
                 }
-                elems
+                nested
                     .iter()
                     .any(|v| self.value_has_effect_or_partial(v, depth + 1, visited, check_partial))
             }
@@ -218,20 +252,27 @@ impl ToolInner {
                 .iter()
                 .any(|v| self.value_has_effect_or_partial(v, depth + 1, visited, check_partial)),
             Value::Record(r) => {
-                let vals = crate::lock::lock(&r.values).clone();
-                vals.iter()
+                let nested = {
+                    let vals = crate::lock::lock(&r.values);
+                    let mut out = Vec::new();
+                    collect_non_scalars(&vals, &mut out);
+                    out
+                };
+                nested
+                    .iter()
                     .any(|v| self.value_has_effect_or_partial(v, depth + 1, visited, check_partial))
             }
             Value::Fcn(f) => {
-                let (dom, vals) = f.with_raw_parts(|d, v| (d.map(<[Value]>::to_vec), v.to_vec()));
-                if let Some(dom) = dom {
-                    if dom.iter().any(|v| {
-                        self.value_has_effect_or_partial(v, depth + 1, visited, check_partial)
-                    }) {
-                        return true;
+                let nested = f.with_raw_parts(|d, v| {
+                    let mut out = Vec::new();
+                    if let Some(dom) = d {
+                        collect_non_scalars(dom, &mut out);
                     }
-                }
-                vals.iter()
+                    collect_non_scalars(v, &mut out);
+                    out
+                });
+                nested
+                    .iter()
                     .any(|v| self.value_has_effect_or_partial(v, depth + 1, visited, check_partial))
             }
             Value::Subset(s) => {

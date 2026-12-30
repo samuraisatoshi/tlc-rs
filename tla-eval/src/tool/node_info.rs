@@ -7,6 +7,7 @@ pub(crate) const NODE_FLAG_IS_OP_DEF: u8 = 1 << 0;
 pub(crate) const NODE_FLAG_HAS_AT: u8 = 1 << 1;
 pub(crate) const NODE_FLAG_TAIL_METHOD: u8 = 1 << 2;
 pub(crate) const NODE_FLAG_CONJ_MAY_REORDER: u8 = 1 << 3;
+pub(crate) const NODE_FLAG_MAY_HAVE_CLOSURE: u8 = 1 << 4;
 
 pub(crate) struct NodeInfo {
     pub kind: i32,
@@ -56,6 +57,50 @@ impl NodeInfo {
     pub(crate) fn conj_may_reorder(&self) -> bool {
         (self.flags & NODE_FLAG_CONJ_MAY_REORDER) != 0
     }
+
+    #[inline]
+    pub(crate) fn may_have_closure(&self) -> bool {
+        (self.flags & NODE_FLAG_MAY_HAVE_CLOSURE) != 0
+    }
+}
+
+pub(super) fn op_def_may_have_closure(sema: &tla_sema::sema::Sema, def: Nid) -> bool {
+    use crate::opcode::{op_code, OPCODE_CDOT, OPCODE_DL, OPCODE_LOR, OPCODE_NOP};
+    use tla_sema::ast::OP_APPL_KIND;
+    if !sema.is_op_def(def) {
+        return false;
+    }
+    let mut body = sema.op_def(def).body;
+    while !body.is_null() && sema.kind(body) == OP_APPL_KIND {
+        let appl = sema.op_appl(body);
+        if op_code(&sema.name(appl.operator)) == OPCODE_NOP && appl.operands.len() == 1 {
+            body = appl.operands[0];
+        } else {
+            break;
+        }
+    }
+    if body.is_null() || sema.kind(body) != OP_APPL_KIND {
+        return false;
+    }
+    let appl = sema.op_appl(body);
+    let code = op_code(&sema.name(appl.operator));
+    if !matches!(code, OPCODE_DL | OPCODE_LOR) || appl.operands.len() != 2 {
+        return false;
+    }
+    appl.operands.iter().any(|&arm| {
+        let mut cur = arm;
+        while !cur.is_null() && sema.kind(cur) == OP_APPL_KIND {
+            let a = sema.op_appl(cur);
+            if op_code(&sema.name(a.operator)) == OPCODE_NOP && a.operands.len() == 1 {
+                cur = a.operands[0];
+            } else {
+                break;
+            }
+        }
+        !cur.is_null()
+            && sema.kind(cur) == OP_APPL_KIND
+            && op_code(&sema.name(sema.op_appl(cur).operator)) == OPCODE_CDOT
+    })
 }
 
 pub(super) fn may_use_at(sema: &tla_sema::sema::Sema, node: Nid) -> bool {

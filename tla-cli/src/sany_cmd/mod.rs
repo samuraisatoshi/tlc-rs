@@ -9,12 +9,13 @@ use std::time::Instant;
 
 use tla_check::exit_status::exit_status;
 use tla_eval::lock::lock;
-use tla_eval::spec::{construct, ConstructError, SpecSource};
+use tla_eval::spec::{ConstructError, SpecSource};
 use tla_msg::{ec, sink};
 use tla_sema::spec::{LoaderConfig, Spec, Verdict};
 use tla_value::Fp64;
 
 use crate::llm::Requested;
+use crate::options::library::{collect_env_library_dirs, parse_library_option};
 use crate::pcal_cmd::{apply_ux, consume_optional_mode, resolve_tla_path, split_tlcrs_ux};
 use crate::request::standard_modules_location;
 use deps::{analyze_module, analyze_tool, SanyDeps};
@@ -30,6 +31,7 @@ pub struct SanyArgs {
     pub spec: String,
     pub config: Option<String>,
     pub warnings: bool,
+    pub library_dirs: Vec<PathBuf>,
     pub ux: Requested,
 }
 
@@ -84,6 +86,7 @@ pub fn parse_args(
     let mut spec: Option<String> = None;
     let mut config: Option<String> = None;
     let mut warnings = true;
+    let mut library_dirs = Vec::new();
     let mut ux = Requested::default();
     let mut idx = 0usize;
     while idx < args.len() {
@@ -104,6 +107,16 @@ pub fn parse_args(
             config = Some(cfg.clone());
             continue;
         }
+        if let Some(res) = parse_library_option(arg, || {
+            let val = args.get(idx).cloned();
+            if val.is_some() {
+                idx += 1;
+            }
+            val
+        }) {
+            library_dirs.extend(res?);
+            continue;
+        }
         if let Some((name, inline)) = split_tlcrs_ux(arg) {
             let val = inline.or_else(|| consume_optional_mode(args, &mut idx, spec.is_some()));
             apply_ux(&mut ux, name, val.as_deref())?;
@@ -122,11 +135,13 @@ pub fn parse_args(
     let Some(spec) = spec else {
         return Err("Error: Missing input TLA+ module.".to_string());
     };
+    library_dirs.extend(collect_env_library_dirs(lookup));
     ux.fill_from_environment(lookup)?;
     Ok(SanyArgs {
         spec,
         config,
         warnings,
+        library_dirs,
         ux,
     })
 }
@@ -190,10 +205,15 @@ pub fn execute(args: &SanyArgs) -> i32 {
             &path,
             &display,
             args.warnings,
+            &args.library_dirs,
         ),
-        CfgResolution::None => {
-            validate_module_only(&tla_path, &spec_dir, &root_name, args.warnings)
-        }
+        CfgResolution::None => validate_module_only(
+            &tla_path,
+            &spec_dir,
+            &root_name,
+            args.warnings,
+            &args.library_dirs,
+        ),
     };
     drop(alone);
     finish_sany(
@@ -212,11 +232,14 @@ fn validate_with_cfg(
     cfg_path: &Path,
     cfg_display: &str,
     warnings: bool,
+    library_dirs: &[PathBuf],
 ) -> SanySummary {
     let config_text = match fs::read_to_string(cfg_path) {
-        Ok(t) => t,
-        Err(e) => {
-            let msg = format!("Cannot read {cfg_display}: {e}");
+        Ok(text) => text,
+        Err(err) => {
+            let msg = format!(
+                "TLC encountered the following error when trying to read the configuration file {cfg_display}: {err}"
+            );
             return SanySummary::failed(
                 "CONFIG_ERROR",
                 151,
@@ -238,7 +261,15 @@ fn validate_with_cfg(
     sink::set_warnings(warnings);
     let _ = sink::take();
     let fp64 = Fp64::from_index(0).expect("fp 0");
-    let outcome = catch_unwind(AssertUnwindSafe(|| construct(&source, fp64)));
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        tla_eval::spec::construct_with_ext_libs_and_hook(
+            &source,
+            library_dirs,
+            fp64,
+            false,
+            |_, _, _, _| Ok(()),
+        )
+    }));
     let captured = sink::take().join("\n");
     sink::set_echo(true);
     sink::set_warnings(true);
@@ -395,17 +426,19 @@ fn validate_with_cfg(
         ),
     }
 }
-
 fn validate_module_only(
     tla_path: &Path,
     spec_dir: &Path,
     root_name: &str,
     warnings: bool,
+    library_dirs: &[PathBuf],
 ) -> SanySummary {
     let mut loader = LoaderConfig::oracle(spec_dir.to_path_buf());
+    loader.library_dirs = library_dirs.to_vec();
     let std_loc = standard_modules_location();
     loader.standard_dir_display = std_loc.clone();
-    loader.library_path_display = format!("{std_loc}/");
+    loader.library_path_display =
+        LoaderConfig::format_library_path_display(&loader.library_dirs, &std_loc);
     let mut spec = Spec::new(loader, root_name);
     spec.validate_parse_units = true;
     let verdict = spec.run_front_end();

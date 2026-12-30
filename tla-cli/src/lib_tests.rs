@@ -42,6 +42,7 @@ fn options(main: &str, config: Option<&str>) -> RunOptions {
         priority: None,
         llm_ux: llm::Requested::default(),
         ext: options::ext::Requested::default(),
+        library_dirs: Vec::new(),
         hashed: Vec::new(),
     }
 }

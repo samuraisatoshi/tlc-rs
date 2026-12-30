@@ -117,7 +117,7 @@ impl Checker {
         };
         let compiled = self
             .tool
-            .compile_flat(&layout)
+            .compile_flat_bounded(&layout, budget)
             .map_err(|refusals| refusals.iter().map(ToString::to_string).collect::<Vec<_>>())?;
         let engine = match choice.factory {
             Some(factory) => factory(compiled.clone()).map_err(|reason| vec![reason])?,

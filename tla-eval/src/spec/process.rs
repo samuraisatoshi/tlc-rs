@@ -48,7 +48,7 @@ impl ToolInner {
     }
 
     /// `defns.get(name)` com o nome em texto, que `Defns.get(String)` interna.
-    pub(super) fn defn_named(&self, name: &str) -> Option<Obj> {
+    pub fn defn_named(&self, name: &str) -> Option<Obj> {
         self.defn(intern(name))
     }
 
@@ -202,9 +202,13 @@ impl ToolInner {
     /// As classes Java que substituem os módulos: o que elas definem vai para o corpo da
     /// definição de mesmo nome e para a tabela de definições.
     fn apply_java_modules(&self, modules_in_order: &[Nid]) -> VResult<()> {
+        let use_ext_reals = self.ext_mode()
+            && modules_in_order
+                .iter()
+                .any(|m| &*self.sema.name(*m) == "Reals");
         for module in modules_in_order {
             let name = self.sema.name(*module).to_string();
-            let Some(java) = modules::load_class_for_mode(&name, self.ext_mode()) else {
+            let Some(java) = modules::load_class_for_mode(&name, use_ext_reals) else {
                 continue;
             };
             let mut java_defs: HashMap<Tok, Value> = HashMap::new();

@@ -153,6 +153,14 @@ impl LiveExpr {
     pub fn push_neg(&self) -> LiveExpr {
         match self {
             LiveExpr::Bool(value) => LiveExpr::Bool(!value),
+            LiveExpr::Conj(items)
+                if items.len() == 2 && items[0].level() <= 1 && items[1].level() > 1 =>
+            {
+                LiveExpr::Disj(vec![
+                    items[0].push_neg(),
+                    LiveExpr::Conj(vec![items[0].to_nnf(), items[1].push_neg()]),
+                ])
+            }
             LiveExpr::Conj(items) => LiveExpr::Disj(push_neg_all(items)),
             LiveExpr::Disj(items) => LiveExpr::Conj(push_neg_all(items)),
             LiveExpr::Neg(body) => body.to_nnf(),
@@ -519,14 +527,12 @@ mod tests {
         let context =
             Context::empty().cons(Nid(99), tla_eval::obj::Obj::Value(tla_value::Value::Int(7)));
         let leaf = LiveExpr::State(Nid(1), context, 0, None);
-        match leaf.clone() {
-            LiveExpr::State(_, context, _, _) => {
-                assert!(matches!(
-                    context.lookup(Nid(99)),
-                    Some(tla_eval::obj::Obj::Value(tla_value::Value::Int(7)))
-                ));
-            }
-            other => panic!("folha errada: {other:?}"),
-        }
+        let LiveExpr::State(_, context, _, _) = leaf.clone() else {
+            panic!("folha errada");
+        };
+        assert!(matches!(
+            context.lookup(Nid(99)),
+            Some(tla_eval::obj::Obj::Value(tla_value::Value::Int(7)))
+        ));
     }
 }

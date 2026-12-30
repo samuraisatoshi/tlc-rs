@@ -9,6 +9,7 @@ use tla_value::{MVPerm, Value};
 use super::compact_check::check_compact_solution;
 use super::compact_graph::{CompactBehaviorGraph, CompactStep};
 use super::live_check::Counterexample;
+use super::machine_closure::{check_machine_closure, MachineClosureResult};
 use super::solution::OrderOfSolution;
 use super::while_plus::{check_while_plus_graph, fair_reachable_fps, WhilePlusObligation};
 use crate::checker::liveness::{EvalPlan, EvalScratch};
@@ -117,16 +118,21 @@ pub(crate) struct SymPreparedStep {
     pub(crate) successors: Vec<(Arc<StateMut>, u64)>,
 }
 
-type RawStep = (usize, Arc<StateMut>, Vec<(Arc<StateMut>, u64)>);
-type Aqg = (Vec<Vec<(usize, usize)>>, Vec<(usize, usize)>);
+const MAX_RAW_STEPS: usize = 2_000_000;
+
+type RawStep = (u64, Arc<StateMut>, Vec<(Arc<StateMut>, u64)>);
+type Aqg = (
+    Vec<Vec<(usize, usize)>>,
+    Vec<(usize, usize)>,
+    Vec<Arc<StateMut>>,
+);
 
 pub(crate) struct SymEmersonSistlaTrack {
     group: SymGroup,
     init_states: Vec<(Arc<StateMut>, u64)>,
     seen_init_raw: HashSet<u64>,
-    orbit_by_fp: HashMap<u64, usize>,
-    orbit_reps: Vec<Arc<StateMut>>,
     raw_steps: Vec<RawStep>,
+    raw_steps_overflow: bool,
 }
 
 struct LiftedGraphs {
@@ -138,34 +144,61 @@ struct LiftedGraphs {
     concrete_edges: Vec<(u64, Vec<u64>)>,
 }
 
+fn resolve_orbit(
+    group: &SymGroup,
+    buckets: &mut HashMap<u64, Vec<usize>>,
+    reps: &mut Vec<Arc<StateMut>>,
+    sym_fp: u64,
+    state: &Arc<StateMut>,
+) -> VResult<(usize, usize)> {
+    if let Some(found) = find_orbit(group, buckets, reps, sym_fp, state)? {
+        return Ok(found);
+    }
+    if reps.len() >= MAX_LIFTED_STATES {
+        return fail(format!(
+            "Symmetry liveness orbit table exceeded {MAX_LIFTED_STATES} orbits."
+        ));
+    }
+    let idx = reps.len();
+    reps.push(Arc::clone(state));
+    buckets.entry(sym_fp).or_default().push(idx);
+    Ok((idx, 0))
+}
+
+fn find_orbit(
+    group: &SymGroup,
+    buckets: &HashMap<u64, Vec<usize>>,
+    reps: &[Arc<StateMut>],
+    sym_fp: u64,
+    state: &StateMut,
+) -> VResult<Option<(usize, usize)>> {
+    let Some(indices) = buckets.get(&sym_fp) else {
+        return Ok(None);
+    };
+    for &idx in indices {
+        if let Some(alpha) = group.find_mapping(&reps[idx], state)? {
+            return Ok(Some((idx, alpha)));
+        }
+    }
+    Ok(None)
+}
+
 impl SymEmersonSistlaTrack {
     pub(crate) fn new(perms: &[MVPerm]) -> Self {
         Self {
             group: SymGroup::from_perms(perms),
             init_states: Vec::new(),
             seen_init_raw: HashSet::new(),
-            orbit_by_fp: HashMap::new(),
-            orbit_reps: Vec::new(),
             raw_steps: Vec::new(),
+            raw_steps_overflow: false,
         }
     }
 
     pub(crate) fn reset_scratch(&mut self) {
         self.init_states.clear();
         self.seen_init_raw.clear();
-        self.orbit_by_fp.clear();
-        self.orbit_reps.clear();
         self.raw_steps.clear();
-    }
-
-    fn ensure_orbit(&mut self, sym_fp: u64, rep: &Arc<StateMut>) -> usize {
-        if let Some(&idx) = self.orbit_by_fp.get(&sym_fp) {
-            return idx;
-        }
-        let idx = self.orbit_reps.len();
-        self.orbit_by_fp.insert(sym_fp, idx);
-        self.orbit_reps.push(Arc::new(rep.unshared_copy()));
-        idx
+        self.raw_steps_overflow = false;
     }
 
     pub(crate) fn add_init_state(
@@ -174,7 +207,6 @@ impl SymEmersonSistlaTrack {
         state: &Arc<StateMut>,
         sym_fp: u64,
     ) -> VResult<()> {
-        self.ensure_orbit(sym_fp, state);
         let raw_fp = tool.raw_state_fingerprint(state)?;
         if self.seen_init_raw.insert(raw_fp) {
             self.init_states
@@ -184,14 +216,17 @@ impl SymEmersonSistlaTrack {
     }
 
     pub(crate) fn record_step(&mut self, step: SymPreparedStep) {
-        let orbit_idx = self.ensure_orbit(step.current_fp, &step.current);
+        if self.raw_steps.len() >= MAX_RAW_STEPS {
+            self.raw_steps_overflow = true;
+            return;
+        }
         let copied_succs = step
             .successors
             .into_iter()
             .map(|(s, fp)| (Arc::new(s.unshared_copy()), fp))
             .collect();
         self.raw_steps.push((
-            orbit_idx,
+            step.current_fp,
             Arc::new(step.current.unshared_copy()),
             copied_succs,
         ));
@@ -203,26 +238,49 @@ impl SymEmersonSistlaTrack {
                 "Symmetry liveness requires SYMMETRY to be a permutation group closed under composition.",
             );
         }
-        let orbit_count = self.orbit_reps.len();
-        let mut edge_sets: Vec<BTreeSet<(usize, usize)>> = vec![BTreeSet::new(); orbit_count];
-        for (src_orbit, src_state, succs) in &self.raw_steps {
-            let src_rep = &self.orbit_reps[*src_orbit];
-            let Some(alpha) = self.group.find_mapping(src_rep, src_state)? else {
-                return fail(
-                    "Symmetry liveness could not match source state to orbit representative.",
-                );
-            };
+        if self.raw_steps_overflow {
+            return fail(format!(
+                "Symmetry liveness recorded steps exceeded {MAX_RAW_STEPS} steps."
+            ));
+        }
+        let mut orbit_buckets: HashMap<u64, Vec<usize>> = HashMap::new();
+        let mut orbit_reps: Vec<Arc<StateMut>> = Vec::new();
+        let mut src_resolved: Vec<(usize, usize)> = Vec::with_capacity(self.raw_steps.len());
+        for (init_state, init_fp) in &self.init_states {
+            let _ = resolve_orbit(
+                &self.group,
+                &mut orbit_buckets,
+                &mut orbit_reps,
+                *init_fp,
+                init_state,
+            )?;
+        }
+        for (src_fp, src_state, _) in &self.raw_steps {
+            let pair = resolve_orbit(
+                &self.group,
+                &mut orbit_buckets,
+                &mut orbit_reps,
+                *src_fp,
+                src_state,
+            )?;
+            src_resolved.push(pair);
+        }
+        let mut edge_sets: Vec<BTreeSet<(usize, usize)>> = vec![BTreeSet::new(); orbit_reps.len()];
+        for ((_, _, succs), &(src_orbit, alpha)) in self.raw_steps.iter().zip(src_resolved.iter()) {
             let alpha_inv = self.group.inv[alpha];
             for (succ_state, succ_fp) in succs {
-                let Some(&dst_orbit) = self.orbit_by_fp.get(succ_fp) else {
+                let Some((dst_orbit, beta)) = find_orbit(
+                    &self.group,
+                    &orbit_buckets,
+                    &orbit_reps,
+                    *succ_fp,
+                    succ_state,
+                )?
+                else {
                     continue;
                 };
-                let dst_rep = &self.orbit_reps[dst_orbit];
-                let Some(beta) = self.group.find_mapping(dst_rep, succ_state)? else {
-                    return fail("Symmetry liveness could not match successor state to orbit representative.");
-                };
                 let gamma = self.group.mul[beta][alpha_inv];
-                edge_sets[*src_orbit].insert((dst_orbit, gamma));
+                edge_sets[src_orbit].insert((dst_orbit, gamma));
             }
         }
         let edges = edge_sets
@@ -232,20 +290,21 @@ impl SymEmersonSistlaTrack {
         let mut inits = Vec::with_capacity(self.init_states.len());
         let mut seen_inits = BTreeSet::new();
         for (init_state, init_fp) in &self.init_states {
-            let Some(&orbit_idx) = self.orbit_by_fp.get(init_fp) else {
+            let Some((orbit_idx, g)) = find_orbit(
+                &self.group,
+                &orbit_buckets,
+                &orbit_reps,
+                *init_fp,
+                init_state,
+            )?
+            else {
                 continue;
-            };
-            let rep = &self.orbit_reps[orbit_idx];
-            let Some(g) = self.group.find_mapping(rep, init_state)? else {
-                return fail(
-                    "Symmetry liveness could not match initial state to orbit representative.",
-                );
             };
             if seen_inits.insert((orbit_idx, g)) {
                 inits.push((orbit_idx, g));
             }
         }
-        Ok((edges, inits))
+        Ok((edges, inits, orbit_reps))
     }
 
     fn lift_graphs(
@@ -256,13 +315,12 @@ impl SymEmersonSistlaTrack {
         mc_bundle: Option<(&[OrderOfSolution], &EvalPlan)>,
         wp_bundle: Option<(&OrderOfSolution, &EvalPlan)>,
     ) -> VResult<LiftedGraphs> {
-        let (aqg_edges, aqg_inits) = self.build_aqg()?;
+        let (aqg_edges, aqg_inits, orbit_reps) = self.build_aqg()?;
         let mut main_graph = CompactBehaviorGraph::from_solutions(solutions, false);
         let mut mc_graph = mc_bundle.map(|(s, _)| CompactBehaviorGraph::from_solutions(s, false));
         let mut wp_graph = wp_bundle
             .map(|(s, _)| CompactBehaviorGraph::from_solutions(std::slice::from_ref(s), false));
-
-        let main_plan = plan.unshared_copy_base();
+        let mut main_plan = plan.unshared_copy_base();
         let mut mc_plan = mc_bundle.map(|(_, p)| p.unshared_copy_base());
         let mut wp_plan = wp_bundle.map(|(_, p)| p.unshared_copy_base());
         let mut main_scratch = EvalScratch::default();
@@ -277,7 +335,7 @@ impl SymEmersonSistlaTrack {
         let mut visited: HashSet<u64> = HashSet::new();
 
         for (orbit_idx, g_idx) in aqg_inits {
-            let state = permute_state(&self.orbit_reps[orbit_idx], &self.group.perms[g_idx])?;
+            let state = permute_state(&orbit_reps[orbit_idx], &self.group.perms[g_idx])?;
             let raw_fp = tool.raw_state_fingerprint(&state)?;
             if visited.insert(raw_fp) {
                 let st_ref = State::Mut(Arc::clone(&state));
@@ -298,7 +356,7 @@ impl SymEmersonSistlaTrack {
                 queue.push_back((orbit_idx, g_idx, raw_fp, state));
             }
         }
-
+        main_plan.finalize_init_activity();
         while let Some((orbit_idx, g_idx, cur_fp, cur_state)) = queue.pop_front() {
             if concrete_by_fp.len() > MAX_LIFTED_STATES {
                 return fail(format!(
@@ -309,8 +367,7 @@ impl SymEmersonSistlaTrack {
             let mut seen_succ: HashSet<u64> = HashSet::new();
             for &(dst_orbit, gamma) in &aqg_edges[orbit_idx] {
                 let g_next = self.group.mul[gamma][g_idx];
-                let dst_state =
-                    permute_state(&self.orbit_reps[dst_orbit], &self.group.perms[g_next])?;
+                let dst_state = permute_state(&orbit_reps[dst_orbit], &self.group.perms[g_next])?;
                 let dst_fp = tool.raw_state_fingerprint(&dst_state)?;
                 if seen_succ.insert(dst_fp) {
                     if visited.insert(dst_fp) {
@@ -428,22 +485,16 @@ impl SymEmersonSistlaTrack {
         tool: &ToolInner,
         solutions: &[OrderOfSolution],
         plan: &EvalPlan,
-    ) -> VResult<(
-        crate::liveness::machine_closure::MachineClosureResult,
-        Option<Vec<Arc<StateMut>>>,
-    )> {
+    ) -> VResult<(MachineClosureResult, Option<Vec<Arc<StateMut>>>)> {
         if self.init_states.is_empty() {
-            return Ok((
-                crate::liveness::machine_closure::MachineClosureResult::Closed,
-                None,
-            ));
+            return Ok((MachineClosureResult::Closed, None));
         }
         let empty_plan = EvalPlan::new(&[]);
         let lifted = self.lift_graphs(tool, &[], &empty_plan, Some((solutions, plan)), None)?;
         let mc_graph = lifted.mc_graph.as_ref().expect("mc_graph");
-        let res = crate::liveness::machine_closure::check_machine_closure(solutions, mc_graph);
+        let res = check_machine_closure(solutions, mc_graph);
         let concrete = match &res {
-            crate::liveness::machine_closure::MachineClosureResult::Violated(v) => v
+            MachineClosureResult::Violated(v) => v
                 .witness_path
                 .iter()
                 .map(|fp| lifted.concrete_by_fp.get(fp).map(Arc::clone))

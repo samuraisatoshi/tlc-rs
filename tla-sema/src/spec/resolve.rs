@@ -50,6 +50,21 @@ impl Spec {
                 display_path: display,
             });
         }
+        for dir in &self.config.library_dirs {
+            let candidate = dir.join(&source_file_name);
+            if candidate.exists() {
+                let display = std::fs::canonicalize(&candidate)
+                    .unwrap_or_else(|_| candidate.clone())
+                    .display()
+                    .to_string();
+                return Some(Resolved {
+                    file_name: source_file_name,
+                    module_name: source_module_name,
+                    source: Source::File(candidate),
+                    display_path: display,
+                });
+            }
+        }
         let standard = source_file_name
             .strip_suffix(TLA_EXTENSION)
             .and_then(tla_syntax::standard_modules::standard_module);

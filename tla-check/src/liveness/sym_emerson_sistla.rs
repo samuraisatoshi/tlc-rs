@@ -357,9 +357,6 @@ impl SymEmersonSistlaTrack {
             }
         }
         main_plan.finalize_init_activity();
-        for p in [mc_plan.as_mut(), wp_plan.as_mut()].into_iter().flatten() {
-            p.finalize_init_activity();
-        }
         while let Some((orbit_idx, g_idx, cur_fp, cur_state)) = queue.pop_front() {
             if concrete_by_fp.len() > MAX_LIFTED_STATES {
                 return fail(format!(

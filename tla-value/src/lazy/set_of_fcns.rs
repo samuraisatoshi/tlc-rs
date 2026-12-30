@@ -10,38 +10,10 @@ use crate::error::{catch_throwable, fail, rethrow, VResult};
 use crate::fcn_rcd::FcnRcd;
 use crate::kind;
 use crate::lazy::odometer::Odometer;
+use crate::lazy::set_of_fcns_space::{space_state_of, SpaceState};
 use crate::lazy::{expand, shown, LazyCache, LazySet, ENUM_BOUND};
 use crate::shared::SharedList;
 use crate::value::Value;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SpaceState {
-    Empty,
-    EmptyDomain,
-    NonEmpty,
-}
-
-fn set_emptiness(val: &Value) -> VResult<Option<bool>> {
-    match val {
-        Value::Set(set) => Ok(Some(set.raw_len() == 0)),
-        Value::Interval(intv) => Ok(Some(intv.low > intv.high)),
-        Value::Subset(sub) => {
-            if sub.set.kind() != kind::SETPREDVALUE {
-                sub.set.is_finite()?;
-            }
-            Ok(Some(false))
-        }
-        Value::SetOfFcns(fcns) => Ok(fcns
-            .space_state()?
-            .map(|st| matches!(st, SpaceState::Empty))),
-        _ => match val.is_finite() {
-            Ok(false) => Ok(Some(false)),
-            Ok(true) => Ok(Some(val.is_empty()?)),
-            Err(_) if val.kind() == kind::SETPREDVALUE => Ok(None),
-            Err(err) => Err(err),
-        },
-    }
-}
 
 #[derive(Debug)]
 pub struct SetOfFcns {
@@ -68,23 +40,8 @@ impl SetOfFcns {
     }
 
     pub(crate) fn space_state_of(domain: &Value, range: &Value) -> VResult<Option<SpaceState>> {
-        let dom = set_emptiness(domain)?;
-        if dom == Some(true) {
-            if range.kind() != kind::SETPREDVALUE {
-                let _ = range.is_finite()?;
-            }
-            return Ok(Some(SpaceState::EmptyDomain));
-        }
-        let ran = set_emptiness(range)?;
-        if ran == Some(true) && dom == Some(false) {
-            return Ok(Some(SpaceState::Empty));
-        }
-        if dom == Some(false) && ran == Some(false) {
-            return Ok(Some(SpaceState::NonEmpty));
-        }
-        Ok(None)
+        space_state_of(domain, range)
     }
-
     pub(crate) fn space_state(&self) -> VResult<Option<SpaceState>> {
         Self::space_state_of(&self.domain, &self.range)
     }

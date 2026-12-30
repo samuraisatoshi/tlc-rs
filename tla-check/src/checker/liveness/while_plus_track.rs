@@ -381,10 +381,6 @@ impl WhilePlusTrack {
         Ok(())
     }
 
-    pub(super) fn finalize_init_activity(&mut self) {
-        self.plan.finalize_init_activity();
-    }
-
     pub(super) fn record_prepared_step(&mut self, step: PreparedLiveStep) {
         self.graph.record_step(CompactStep {
             current_fp: step.current_fp,

@@ -119,14 +119,7 @@ impl EvalPlan {
                 solution.active = solution.init_matched;
             }
         }
-        if let Some(mc) = self.mc_plan.as_mut() {
-            mc.finalize_init_activity();
-        }
-        if let Some(wp) = self.wp_plan.as_mut() {
-            wp.finalize_init_activity();
-        }
     }
-
     pub(super) fn eval_state_bins_bits(
         &self,
         tool: &ToolInner,

@@ -26,6 +26,7 @@ pub(super) fn run(
             LoaderConfig::format_library_path_display(&loader.library_dirs, location);
     }
     let mut spec = Spec::new(loader, &source.root_name);
+    spec.validate_parse_units = true;
     // `SpecProcessor:315-343`: o Toolbox recebe as duas mensagens em volta do front-end.
     if sink::tool() {
         sink::print_message(ec::TLC_SANY_START, &[]);

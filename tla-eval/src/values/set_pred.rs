@@ -35,6 +35,7 @@ pub struct SetPredValue {
     site: Nid,
     tool: Tool,
     converted: AtomicBool,
+    may_have_prime: bool,
     con: Context,
     state: State,
     pstate: Option<State>,
@@ -50,6 +51,11 @@ impl SetPredValue {
         }
     }
 
+    #[inline]
+    pub fn may_have_prime(&self) -> bool {
+        self.may_have_prime
+    }
+
     /// `new SetPredValue(vars, inVal, pred, tool, con, s0, s1, control)`: copia os estados.
     pub fn new(
         tool: &Tool,
@@ -62,6 +68,10 @@ impl SetPredValue {
         s1: Option<&State>,
         control: i32,
     ) -> Value {
+        let may_have_prime = con.has_symbolic()
+            || crate::context::value_may_have_prime(&in_val)
+            || (!site.is_null() && tool.sema.node(site).lvl.level >= tla_sema::ast::ACTION_LEVEL)
+            || (!pred.is_null() && tool.sema.node(pred).lvl.level >= tla_sema::ast::ACTION_LEVEL);
         Value::ext(SetPredValue {
             vars,
             in_val: Spin::new(in_val),
@@ -69,6 +79,7 @@ impl SetPredValue {
             site,
             tool: tool.clone(),
             converted: AtomicBool::new(false),
+            may_have_prime,
             con,
             state: s0.copy(),
             pstate: s1.map(State::copy),

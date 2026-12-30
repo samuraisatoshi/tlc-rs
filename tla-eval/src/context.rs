@@ -17,18 +17,28 @@ struct Link {
 }
 
 #[inline]
+pub(crate) fn value_may_have_prime(val: &tla_value::Value) -> bool {
+    let tla_value::Value::Ext(_) = val else {
+        return false;
+    };
+    if let Some(lazy) = crate::values::LazyValue::of(val) {
+        lazy.may_have_prime()
+    } else if let Some(sp) = crate::values::SetPredValue::of(val) {
+        sp.may_have_prime()
+    } else if let Some(fl) = crate::values::FcnLambdaValue::of(val) {
+        fl.may_have_prime()
+    } else if let Some(ol) = crate::values::OpLambdaValue::of(val) {
+        ol.may_have_prime()
+    } else {
+        false
+    }
+}
+
+#[inline]
 fn obj_is_symbolic(obj: &Obj) -> bool {
     match obj {
         Obj::Node(_) => true,
-        Obj::Value(val @ tla_value::Value::Ext(_)) => match crate::values::LazyValue::of(val) {
-            Some(lazy) => lazy.may_have_prime(),
-            None => {
-                crate::values::OpLambdaValue::of(val).is_some()
-                    || crate::values::SetPredValue::of(val).is_some()
-                    || crate::values::FcnLambdaValue::of(val).is_some()
-            }
-        },
-        _ => false,
+        Obj::Value(val) => value_may_have_prime(val),
     }
 }
 
@@ -202,6 +212,30 @@ impl Context {
         let symbolic = self.has_symbolic() || obj_is_symbolic(&value);
         let next = std::mem::take(self);
         self.0 = Some(alloc_link(Some(name), Some(value), next, mask, symbolic));
+    }
+
+    #[inline]
+    pub fn push_preserving_symbolic(&mut self, name: Nid, value: Obj) {
+        let mask = self.mask() | bit(name);
+        let symbolic = self.has_symbolic();
+        let next = std::mem::take(self);
+        self.0 = Some(alloc_link(Some(name), Some(value), next, mask, symbolic));
+    }
+
+    #[inline]
+    pub fn mark_symbolic(&mut self) {
+        if self.has_symbolic() {
+            return;
+        }
+        if let Some(arc) = &mut self.0 {
+            if let Some(link) = link_mut(arc) {
+                link.symbolic = true;
+                return;
+            }
+        }
+        let mask = self.mask();
+        let next = std::mem::take(self);
+        self.0 = Some(alloc_link(None, None, next, mask, true));
     }
 
     #[inline]

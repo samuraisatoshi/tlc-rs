@@ -38,25 +38,30 @@ impl From<crate::errors::AbortException> for Thrown {
 /// De onde a análise lê arquivos e como escreve os caminhos nas mensagens.
 #[derive(Debug, Clone)]
 pub struct LoaderConfig {
-    /// A pasta da especificação (`ToolIO.getUserDir()`): onde se procura cada módulo primeiro.
     pub user_dir: PathBuf,
-    /// Como o caminho de um módulo padrão aparece em "Parsing file ..." (o SANY o extrai do jar
-    /// para a pasta temporária).
+    pub library_dirs: Vec<PathBuf>,
     pub standard_dir_display: String,
-    /// `resolver.getFullPath()`: a lista de pastas de biblioteca, nas mensagens de arquivo
-    /// ausente.
     pub library_path_display: String,
 }
 
 impl LoaderConfig {
-    /// A configuração do jar pinado como o oráculo a mede: caminhos do jar e da pasta temporária
-    /// trocados pelos marcadores `<JAR>` e `<TMP>`.
     pub fn oracle(user_dir: PathBuf) -> LoaderConfig {
         LoaderConfig {
             user_dir,
+            library_dirs: Vec::new(),
             standard_dir_display: "<TMP>".to_string(),
             library_path_display: "jar:file:<JAR>!/tla2sany/StandardModules/".to_string(),
         }
+    }
+
+    pub fn format_library_path_display(library_dirs: &[PathBuf], standard_dir: &str) -> String {
+        let mut parts: Vec<String> = library_dirs
+            .iter()
+            .map(|dir| dir.display().to_string())
+            .collect();
+        parts.push(format!("{standard_dir}/"));
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        parts.join(sep)
     }
 }
 

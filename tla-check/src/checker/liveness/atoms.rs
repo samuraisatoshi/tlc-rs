@@ -127,12 +127,16 @@ pub(super) enum CompiledAction {
 #[derive(Clone)]
 pub(super) struct TableauPlan {
     pub(super) leaf_ids: Vec<usize>,
-    pub(super) nodes: Vec<Vec<(usize, bool)>>,
+    pub(super) init_cnt: usize,
+    pub(super) nodes: Vec<Vec<(usize, bool, usize)>>,
 }
 
 #[derive(Clone)]
 pub(super) struct SolutionPlan {
     pub(super) state_bin: Vec<CompiledState>,
+    pub(super) check_state_len: usize,
     pub(super) actions: Vec<CompiledAction>,
     pub(super) tableau: Option<TableauPlan>,
+    pub(super) active: bool,
+    pub(super) init_matched: bool,
 }

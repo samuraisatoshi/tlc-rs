@@ -184,4 +184,11 @@ impl super::Liveness {
         }
         Ok(())
     }
+
+    pub(crate) fn finalize_init_activity(&mut self) {
+        if self.sym_es.is_some() {
+            return;
+        }
+        self.plan.finalize_init_activity();
+    }
 }

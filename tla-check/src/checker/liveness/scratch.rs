@@ -183,6 +183,11 @@ impl EvalPlan {
         let mut per_solution_actions = Vec::with_capacity(sol_count);
         let mut per_solution_consistent = Vec::with_capacity(sol_count);
         for solution in &self.solutions {
+            if !solution.active {
+                per_solution_actions.push(Vec::new());
+                per_solution_consistent.push(Vec::new());
+                continue;
+            }
             let has_actions = !solution.actions.is_empty();
             let mut action_vec = if has_actions {
                 Vec::with_capacity(slots_len)

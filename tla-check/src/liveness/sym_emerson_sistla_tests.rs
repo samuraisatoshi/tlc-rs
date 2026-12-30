@@ -67,3 +67,52 @@ fn sym_group_satisfies_group_axioms_on_non_abelian_s3() {
     }
     assert!(found_non_comm);
 }
+
+#[test]
+fn orbit_buckets_separate_distinct_orbits_on_sym_fp_collision() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+    use tla_eval::state::StateMut;
+
+    let _gate = tla_intern::exclusive();
+    tla_intern::reset();
+    model::init();
+    let a = mv("a");
+    let b = mv("b");
+    model::set_values();
+
+    let mut swap = MVPerm::new();
+    swap.put(&a, &b).expect("put");
+    swap.put(&b, &a).expect("put");
+    let group = SymGroup::from_perms(&[swap]);
+
+    let mut buckets: HashMap<u64, Vec<usize>> = HashMap::new();
+    let mut reps: Vec<Arc<StateMut>> = Vec::new();
+    let s_aa = Arc::new(StateMut::from_values(vec![
+        Value::Model(a),
+        Value::Model(a),
+    ]));
+    let s_ab = Arc::new(StateMut::from_values(vec![
+        Value::Model(a),
+        Value::Model(b),
+    ]));
+    let s_ba = Arc::new(StateMut::from_values(vec![
+        Value::Model(b),
+        Value::Model(a),
+    ]));
+
+    let collided_fp = 42u64;
+    let (idx0, perm0) =
+        super::resolve_orbit(&group, &mut buckets, &mut reps, collided_fp, &s_aa).expect("s_aa");
+    let (idx1, perm1) =
+        super::resolve_orbit(&group, &mut buckets, &mut reps, collided_fp, &s_ab).expect("s_ab");
+    let (idx2, perm2) =
+        super::resolve_orbit(&group, &mut buckets, &mut reps, collided_fp, &s_ba).expect("s_ba");
+
+    assert_eq!((idx0, perm0), (0, 0));
+    assert_eq!((idx1, perm1), (1, 0));
+    assert_eq!(idx2, 1);
+    assert_ne!(perm2, 0);
+    assert_eq!(reps.len(), 2);
+    assert_eq!(buckets.get(&collided_fp).map(Vec::len), Some(2));
+}

@@ -10,11 +10,11 @@ use crate::error::{catch_throwable, fail, rethrow, VResult};
 use crate::fcn_rcd::FcnRcd;
 use crate::kind;
 use crate::lazy::odometer::Odometer;
+use crate::lazy::set_of_fcns_space::{space_state_of, SpaceState};
 use crate::lazy::{expand, shown, LazyCache, LazySet, ENUM_BOUND};
 use crate::shared::SharedList;
 use crate::value::Value;
 
-/// `SetOfFcnsValue`.
 #[derive(Debug)]
 pub struct SetOfFcns {
     pub domain: Value,
@@ -39,8 +39,19 @@ impl SetOfFcns {
         }
     }
 
-    /// O número de funções, ou `None` se estoura um `int`; o laço de `size()` e do `toString`.
+    pub(crate) fn space_state_of(domain: &Value, range: &Value) -> VResult<Option<SpaceState>> {
+        space_state_of(domain, range)
+    }
+    pub(crate) fn space_state(&self) -> VResult<Option<SpaceState>> {
+        Self::space_state_of(&self.domain, &self.range)
+    }
+
     fn product(&self) -> VResult<Option<i64>> {
+        match self.space_state()? {
+            Some(SpaceState::EmptyDomain) => return Ok(Some(1)),
+            Some(SpaceState::Empty) => return Ok(Some(0)),
+            _ => {}
+        }
         let dsz = self.domain.size()?;
         let rsz = i64::from(self.range.size()?);
         let mut sz: i64 = 1;
@@ -56,6 +67,11 @@ impl SetOfFcns {
     pub(crate) fn fast_size_if_materializable(&self) -> VResult<Option<usize>> {
         if let Some(ready) = self.cache.ready() {
             return Ok(Some(ready.normalized_elems()?.len()));
+        }
+        match self.space_state()? {
+            Some(SpaceState::EmptyDomain) => return Ok(Some(1)),
+            Some(SpaceState::Empty) => return Ok(Some(0)),
+            _ => {}
         }
         let bound = crate::set_enum::set_bound();
         let dsz = match &self.domain {
@@ -246,6 +262,12 @@ impl LazySet for SetOfFcns {
     }
 
     fn is_finite(&self, _me: &Value) -> VResult<bool> {
+        if matches!(
+            self.space_state()?,
+            Some(SpaceState::Empty | SpaceState::EmptyDomain)
+        ) {
+            return Ok(true);
+        }
         Ok(self.domain.is_finite()? && self.range.is_finite()?)
     }
 
@@ -329,7 +351,22 @@ impl LazySet for SetOfFcns {
 
     fn equals(&self, me: &Value, other: &Value) -> VResult<bool> {
         if let Value::SetOfFcns(other) = other {
-            return Ok(self.domain.equals(&other.domain)? && self.range.equals(&other.range)?);
+            match (self.space_state()?, other.space_state()?) {
+                (Some(SpaceState::Empty), Some(SpaceState::Empty))
+                | (Some(SpaceState::EmptyDomain), Some(SpaceState::EmptyDomain)) => {
+                    return Ok(true)
+                }
+                (Some(SpaceState::Empty), Some(_))
+                | (Some(_), Some(SpaceState::Empty))
+                | (Some(SpaceState::EmptyDomain), Some(_))
+                | (Some(_), Some(SpaceState::EmptyDomain)) => return Ok(false),
+                (Some(SpaceState::NonEmpty), Some(SpaceState::NonEmpty)) => {
+                    return Ok(
+                        self.domain.equals(&other.domain)? && self.range.equals(&other.range)?
+                    );
+                }
+                _ => {}
+            }
         }
         if let Some(self_len) = self.fast_size_if_materializable()? {
             match other {
@@ -390,6 +427,21 @@ struct FcnsElements {
 
 impl FcnsElements {
     fn new(domain: &Value, range: &Value) -> VResult<FcnsElements> {
+        match SetOfFcns::space_state_of(domain, range)? {
+            Some(SpaceState::EmptyDomain) => {
+                return Ok(FcnsElements {
+                    dom: Arc::new(SharedList::sealed(Vec::new())),
+                    odometer: Odometer::new(0),
+                });
+            }
+            Some(SpaceState::Empty) => {
+                return Ok(FcnsElements {
+                    dom: Arc::new(SharedList::sealed(Vec::new())),
+                    odometer: Odometer::empty(),
+                });
+            }
+            _ => {}
+        }
         let Some(Value::Set(dom_set)) = domain.to_set_enum()? else {
             return fail(format!(
                 "Attempted to enumerate a set of the form [D -> R],but the domain D:\n{}\ncannot be enumerated.",

@@ -471,7 +471,7 @@ impl ToolInner {
                     Obj::Node(_) => LazyValue::new(&self.handle(), body, c1.clone(), true),
                 }
             };
-            c1.push(op_def, Obj::Value(rhs));
+            c1.push_preserving_symbolic(op_def, Obj::Value(rhs));
         }
         Ok(())
     }

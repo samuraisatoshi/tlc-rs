@@ -46,6 +46,9 @@ impl ToolInner {
         if self.sema.kind(pred) == LET_IN_KIND {
             return self.process_config_spec(self.sema.let_in_body(pred), c, subs);
         }
+        if self.sema.kind(pred) == LABEL_KIND {
+            return self.process_config_spec(self.sema.label_body(pred), c, subs);
+        }
         if self.sema.kind(pred) == OP_APPL_KIND {
             let appl = self.sema.op_appl(pred).clone();
             let args = &appl.operands;
@@ -158,7 +161,29 @@ impl ToolInner {
         Ok(())
     }
 
-    fn is_square_action(&self, node: Nid) -> bool {
+    fn is_square_action(&self, mut node: Nid) -> bool {
+        if self.ext_mode() {
+            let mut depth = 0usize;
+            while depth < 32 {
+                depth += 1;
+                match self.sema.kind(node) {
+                    tla_sema::ast::LABEL_KIND => node = self.sema.label_body(node),
+                    tla_sema::ast::LET_IN_KIND => {
+                        let tla_sema::graph::Data::LetIn(li) = &self.sema.node(node).data else {
+                            break;
+                        };
+                        node = li.body;
+                    }
+                    OP_APPL_KIND
+                        if op_code(&self.sema.name(self.sema.op_appl(node).operator))
+                            == OPCODE_NOP =>
+                    {
+                        node = self.sema.op_appl(node).operands[0];
+                    }
+                    _ => break,
+                }
+            }
+        }
         self.sema.kind(node) == OP_APPL_KIND
             && op_code(&self.sema.name(self.sema.op_appl(node).operator)) == OPCODE_SA
     }
@@ -270,6 +295,15 @@ impl ToolInner {
                 subs,
             );
         }
+        if self.sema.kind(pred) == LABEL_KIND {
+            return self.process_config_props(
+                name,
+                config_name,
+                self.sema.label_body(pred),
+                c,
+                subs,
+            );
+        }
         if self.sema.kind(pred) == OP_APPL_KIND {
             let appl = self.sema.op_appl(pred).clone();
             let args = &appl.operands;
@@ -345,10 +379,25 @@ impl ToolInner {
         name: &str,
         config_name: &str,
         pred: Nid,
-        box_arg: Nid,
+        mut box_arg: Nid,
         c: &Context,
         subs: &[Nid],
     ) -> VResult<()> {
+        for _ in 0..32 {
+            match self.sema.kind(box_arg) {
+                LABEL_KIND => box_arg = self.sema.label_body(box_arg),
+                OP_APPL_KIND => {
+                    let appl = self.sema.op_appl(box_arg);
+                    let code = op_code(&self.sema.name(appl.operator));
+                    if (code == OPCODE_NOP || code == OPCODE_BOX) && appl.operands.len() == 1 {
+                        box_arg = appl.operands[0];
+                    } else {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
         let mut name = name.to_string();
         if self.is_square_action(box_arg) {
             let appl = self.sema.op_appl(box_arg);

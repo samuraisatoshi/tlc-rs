@@ -213,6 +213,25 @@ impl ToolInner {
             }
             return Ok(());
         }
+        match &self.sema.node(expr).data {
+            Data::Label(label) => {
+                return self.process_unchanged(action, label.body, acts, c, s0, s1, nss);
+            }
+            Data::LetIn(let_in) => {
+                let mut c1 = c.clone();
+                for &op_def in &let_in.op_defs {
+                    if self.sema.kind(op_def) == tla_sema::ast::USER_DEFINED_OP_KIND
+                        && self.sema.arity(op_def) == 0
+                    {
+                        let body = self.sema.op_def(op_def).body;
+                        let val = self.get_val(body, &c1, true);
+                        c1.push(op_def, val);
+                    }
+                }
+                return self.process_unchanged(action, let_in.body, acts, &c1, s0, s1, nss);
+            }
+            _ => {}
+        }
         if matches!(self.sema.node(expr).data, Data::OpAppl(_)) {
             let appl = self.sema.op_appl(expr);
             let args = &appl.operands;

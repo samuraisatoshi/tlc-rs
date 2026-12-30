@@ -28,6 +28,39 @@ pub fn from_action_with_ext(
     ast_to_live(tool, action.pred, &con, ext_mode, true, ext_mode)
 }
 
+pub(crate) fn is_spec_root_ref(tool: &ToolInner, mut node: Nid, con: &Context) -> bool {
+    let spec_name = tla_eval::lock::lock(&tool.spec).config.spec.clone();
+    if spec_name.is_empty() {
+        return false;
+    }
+    let Some(Obj::Node(spec_def)) = tool.defn_named(&spec_name) else {
+        return false;
+    };
+    if !tool.sema.is_op_def(spec_def) {
+        return false;
+    }
+    for _ in 0..32 {
+        match &tool.sema.node(node).data {
+            Data::Label(lb) => node = lb.body,
+            Data::OpAppl(appl) => {
+                if op_code(&tool.sema.name(appl.operator)) == OPCODE_NOP && appl.operands.len() == 1
+                {
+                    node = appl.operands[0];
+                } else if appl.operands.is_empty() {
+                    return matches!(
+                        tool.lookup(appl.operator, con, false),
+                        Obj::Node(def) if def == spec_def
+                    );
+                } else {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
 fn ast_to_live(
     tool: &ToolInner,
     node: Nid,
@@ -39,6 +72,7 @@ fn ast_to_live(
     match &tool.sema.node(node).data {
         Data::OpAppl(_) => ast_to_live_appl(tool, node, con, ext_mode, allow_arrow, allow_te),
         Data::LetIn(let_in) => ast_to_live(tool, let_in.body, con, ext_mode, allow_arrow, allow_te),
+        Data::Label(label) => ast_to_live(tool, label.body, con, ext_mode, allow_arrow, allow_te),
         Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
             let mut con1 = con.clone();
             for sub in &subst.substs {
@@ -121,6 +155,9 @@ fn ast_to_live_appl(
             temporal_or_level(tool, node, con, LiveExpr::Neg(Box::new(body)))
         }
         OPCODE_IMPLIES => {
+            if ext_mode && allow_te && is_spec_root_ref(tool, args[0], con) {
+                return ast_to_live(tool, args[1], con, ext_mode, allow_arrow, true);
+            }
             let left = ast_to_live(tool, args[0], con, ext_mode, false, false)?;
             let right = ast_to_live(tool, args[1], con, ext_mode, allow_arrow, false)?;
             let result = LiveExpr::Disj(vec![LiveExpr::Neg(Box::new(left)), right]);
@@ -228,7 +265,7 @@ fn expand_user_operator(
         allow_te,
     )?;
     let level = result.level();
-    if level > 2 {
+    if level > 2 || matches!(result, LiveExpr::Bool(_)) {
         return Ok(Some(result));
     }
     Ok(Some(ast_to_live_level(tool, node, con, level)?))

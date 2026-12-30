@@ -95,7 +95,14 @@ impl ToolInner {
                 self.set_tool_object(expr, Obj::Value(val));
             }
             DECIMAL_KIND => {
-                return fail_code(ec::TLC_CANT_HANDLE_REAL_NUMBERS, self.node_text(expr));
+                if !self.ext_mode() {
+                    return fail_code(ec::TLC_CANT_HANDLE_REAL_NUMBERS, self.node_text(expr));
+                }
+                let Data::Decimal(decimal) = &self.sema.node(expr).data else {
+                    unreachable!("DecimalNode")
+                };
+                let val = crate::modules::RealValue::from_decimal_image(&decimal.image)?;
+                self.set_tool_object(expr, Obj::Value(val));
             }
             STRING_KIND => {
                 let Data::Str { value } = &self.sema.node(expr).data else {

@@ -139,7 +139,6 @@ By default, `StageSeparationOk.cfg` passes with exit `0` (`4` distinct states, `
 Verified scenario: [`examples/10-beyond-tlc/2a-droneship-telemetry-contract/`](../examples/10-beyond-tlc/2a-droneship-telemetry-contract/).
 Classic TLC `1.8.0` rejects `-+->` with exit `255`.
 While-plus requires guarantee `G` to hold across every prefix while assumption `A` remains true, including the transition where `A` breaks.
-
 ```tla
 ContractOk  == [](imuDrift <= MaxDrift) -+-> [](lateralErr <= PadRadius)
 ContractBug == [](imuDrift <= MaxDrift) -+-> [](lateralErr < PadRadius - 1)
@@ -148,8 +147,8 @@ ContractBug == [](imuDrift <= MaxDrift) -+-> [](lateralErr < PadRadius - 1)
 In `DroneshipContract.tla`, `SensorDegrade` violates `imuDrift <= MaxDrift` before `LateralExcursion` breaches `PadRadius`.
 By default, `DroneshipContractOk.cfg` passes with exit `0` (`5` distinct states, `17 ms`).
 `DroneshipContractBug.cfg` detects the premature lateral breach with exit `13` (`17 ms`).
+Per *Specifying Systems* §10.7 and §16.2.4, `M -+-> E` tests safety closure `C(M)`, so `FALSE -+-> <>P` holds trivially.
 **Scope limit**: Applies to finite-state checking only.
-
 ### `2C` — Sound `SYMMETRY` Liveness (Default ON)
 
 Verified scenario: [`examples/10-beyond-tlc/2c-gpu-cluster-symmetry/`](../examples/10-beyond-tlc/2c-gpu-cluster-symmetry/).
@@ -191,6 +190,7 @@ RefinesAtomicSettlement ==
 
 By default, the native CDCL witness engine checks `TwoPhaseSettlementOk.cfg` in `18 ms` (`56` distinct states, exit `0`).
 `TwoPhaseSettlementBug.cfg` drops `tmPrepared = Banks` from `TMCommit` and fails with exit `13` (`18 ms`).
+Positive-polarity implication `Spec => (\EE h : ...)` works when the left operand matches the configured `SPECIFICATION` root.
 **Scope limit**: Certified finite-domain safety witnesses (`<= 512` tuples, `<= 500k` SAT vars); refuses liveness inside `\EE`, `VIEW`, and `-dfid`.
 
 ### `2E` — Static Pre-Proof Spec Auditor (Default `warn` / `--tlcrs-audit-strict`)
@@ -261,10 +261,14 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 ---
 
 ## 7. Verification Commands
+## 7. Verification Commands
 
-1. Run your specification with zero flags for unified `v0.9.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
-2. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
-3. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
+1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.
+2. Pass `-tool` or `-nowarning` to suppress non-fatal `stderr` lines (`tlc-rs engine:` and audit warnings) for machine consumers.
+3. Run your specification with zero flags for unified `v0.9.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
+4. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
+5. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
+6. Note that `RealTime` and monotonic data types are not implemented in `tlc-rs`.
 
 ```sh
 python3 examples/10-beyond-tlc/verify-beyond-tlc.py

@@ -10,6 +10,7 @@ mod artifacts;
 mod checkpoint;
 mod environment;
 pub mod ext;
+pub mod library;
 mod numbers;
 mod numeric;
 mod pool;
@@ -17,7 +18,6 @@ mod requests;
 mod simulate;
 mod spec_te;
 mod tlcrs;
-
 use environment::fill_priority;
 #[cfg(test)]
 use numbers::{parse_int, parse_long};
@@ -109,9 +109,9 @@ pub struct RunOptions {
     pub priority: Option<crate::priority::Level>,
     pub llm_ux: crate::llm::Requested,
     pub ext: ext::Requested,
+    pub library_dirs: Vec<std::path::PathBuf>,
     pub hashed: Vec<(String, String)>,
 }
-
 /// O resultado da leitura. Um só valor por processo: a diferença de tamanho entre as variantes não
 /// custa nada.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,6 +225,7 @@ pub fn parse_in(args: &[String], lookup: &dyn Fn(&str) -> Option<String>) -> Par
         priority: None,
         llm_ux: crate::llm::Requested::default(),
         ext: ext::Requested::default(),
+        library_dirs: Vec::new(),
         hashed: Vec::new(),
     };
     match reader.read() {
@@ -289,6 +290,7 @@ struct Reader<'a> {
     priority: Option<crate::priority::Level>,
     llm_ux: crate::llm::Requested,
     ext: ext::Requested,
+    library_dirs: Vec<std::path::PathBuf>,
     hashed: Vec<(String, String)>,
 }
 
@@ -320,7 +322,8 @@ impl Reader<'_> {
                 message,
             };
         }
-        // O conjunto de threads (card CD-TLARS-092): a opção, o ambiente ou um quarto dos núcleos.
+        self.library_dirs
+            .extend(library::collect_env_library_dirs(lookup));
         let (pool, pool_explicit) = match self.resolve_pool(lookup) {
             Ok(pair) => pair,
             Err(message) => {
@@ -371,11 +374,11 @@ impl Reader<'_> {
             priority: self.priority,
             llm_ux: self.llm_ux,
             ext: self.ext,
+            library_dirs: self.library_dirs,
             hashed: self.hashed,
         })
     }
 
-    /// O argumento seguinte, se houver (consome-o).
     fn value(&mut self) -> Option<String> {
         let value = self.args.get(self.index).cloned();
         if value.is_some() {
@@ -388,11 +391,14 @@ impl Reader<'_> {
         if option.starts_with("--tlcrs-") {
             return self.tlcrs(option);
         }
+        if let Some(res) = library::parse_library_option(option, || self.value()) {
+            self.library_dirs.extend(res.map_err(Stop::Usage)?);
+            return Ok(());
+        }
         match option {
             "-simulate" => {
                 self.simulate = true;
                 self.hashed.push(("-simulate".to_string(), "1".to_string()));
-                // Os argumentos `num=` e `file=` só entram se houver mais um argumento depois.
                 let takes_arguments = self.index + 1 < self.args.len()
                     && (self.args[self.index].contains("file=")
                         || self.args[self.index].contains("num="));
@@ -510,27 +516,7 @@ impl Reader<'_> {
         }
         Ok(())
     }
-
-    /// Uma opção que o jar não conhece, ou o nome do módulo.
-    fn positional(&mut self, argument: &str) -> Result<(), Stop> {
-        if argument.starts_with('-') {
-            return usage(format!("Error: unrecognized option: {argument}"));
-        }
-        if let Some(first) = &self.main_file {
-            return usage(format!(
-                "Error: more than one input files: {first} and {argument}"
-            ));
-        }
-        self.main_file = Some(
-            argument
-                .strip_suffix(".tla")
-                .unwrap_or(argument)
-                .to_string(),
-        );
-        Ok(())
-    }
 }
-
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

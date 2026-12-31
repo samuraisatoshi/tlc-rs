@@ -22,6 +22,9 @@ pub(super) struct OntologyPayload {
     pub(super) gaps: Vec<OntGap>,
     pub(super) lean_module: String,
     pub(super) lean_obligation_count: usize,
+    pub(super) lean_discharged_count: usize,
+    pub(super) lean_pending_count: usize,
+    pub(super) lean_translated_formulas: usize,
     pub(super) stdout_text: String,
     pub(super) stderr_text: String,
 }
@@ -52,6 +55,9 @@ pub(super) fn error_payload(
         gaps: Vec::new(),
         lean_module: String::new(),
         lean_obligation_count: 0,
+        lean_discharged_count: 0,
+        lean_pending_count: 0,
+        lean_translated_formulas: 0,
         stdout_text,
         stderr_text,
     }
@@ -95,16 +101,19 @@ pub(super) fn render_ontology_tsv(
     );
     let _ = writeln!(
         tsv,
-        "HOW_MUCH\ttriples={}\tgaps={}\trefinements={}\tlean_obligations={}",
+        "HOW_MUCH\ttriples={}\tgaps={}\trefinements={}\tlean_obligations={}\tlean_discharged={}\tlean_pending={}\tlean_translated={}",
         payload.triple_count,
         payload.gaps.len(),
         payload.refinements.len(),
-        payload.lean_obligation_count
+        payload.lean_obligation_count,
+        payload.lean_discharged_count,
+        payload.lean_pending_count,
+        payload.lean_translated_formulas
     );
     let _ = writeln!(tsv, "HOW\t{}", clean_field(how));
     let _ = writeln!(
         tsv,
-        "ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-ontology\tbounds=proof=no,lean_skeletons_only"
+        "ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-ontology\tbounds=proof=no,lean_semantic_subset"
     );
     for gap in &payload.gaps {
         let _ = writeln!(
@@ -216,7 +225,7 @@ pub(super) fn render_ontology_json(
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"ontology\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"--tlcrs-ontology\"],\"bounds\":[\"proof=no\",\"lean_skeletons_only\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"triple_count\":{},\"gap_count\":{},\"gaps\":[{gaps_json}],\"lean_module\":\"{}\",\"lean_obligation_count\":{},\"refinements\":[{refs_json}],\"blast_radius\":[{blast_json}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{},\"actions\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
+        "{{\"schema\":\"tlcrs.trace.v1\",\"verdict\":\"{}\",\"exit\":{},\"proof\":false,\"stage\":\"ontology\",\"assurance\":{{\"tier\":\"syntactic_heuristic\",\"flags\":[\"--tlcrs-ontology\"],\"bounds\":[\"proof=no\",\"lean_semantic_subset\"]}},\"spec\":\"{}\",\"cfg\":\"{}\",\"why\":\"{}\",\"how\":\"{}\",\"triple_count\":{},\"gap_count\":{},\"gaps\":[{gaps_json}],\"lean_module\":\"{}\",\"lean_obligation_count\":{},\"lean_discharged_count\":{},\"lean_pending_count\":{},\"lean_translated_formulas\":{},\"refinements\":[{refs_json}],\"blast_radius\":[{blast_json}],\"metrics\":{{\"elapsed_ms\":{elapsed_ms},\"variables\":{},\"constants\":{},\"invariants\":{},\"properties\":{},\"actions\":{}}},\"total_steps\":0,\"steps\":[]}}\n",
         json_escape(payload.verdict),
         payload.exit,
         json_escape(&clean_field(&payload.spec_display)),
@@ -227,6 +236,9 @@ pub(super) fn render_ontology_json(
         payload.gaps.len(),
         json_escape(&clean_field(&payload.lean_module)),
         payload.lean_obligation_count,
+        payload.lean_discharged_count,
+        payload.lean_pending_count,
+        payload.lean_translated_formulas,
         payload.variables.len(),
         payload.constants.len(),
         payload.invariants.len(),

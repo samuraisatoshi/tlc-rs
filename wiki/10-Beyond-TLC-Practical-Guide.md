@@ -132,7 +132,7 @@ SafeLock == (phase = "ascent") => [][AllowedStep]_vars
 In TLA+, `P => [][A]_v` evaluates precondition `P` at the initial state.
 By default, `StageSeparationOk.cfg` passes with exit `0` (`4` distinct states, `16 ms`).
 `StageSeparationBug.cfg` adds `UncommandedValveVent` after touchdown and fails with exit `13` (`19 ms`).
-**Scope limit**: Precondition `P` in `P => [][A]_v` requires temporal level `<= 1`.
+**Scope limit**: Under `--tlcrs-ext` (`1C+`), precondition `P` accepts state, action, temporal, and `[]`-wrapped formulas via action-aware tableau checking.
 
 ### `2A` — While-Plus `-+->` Assume-Guarantee (Default ON)
 
@@ -148,6 +148,7 @@ In `DroneshipContract.tla`, `SensorDegrade` violates `imuDrift <= MaxDrift` befo
 By default, `DroneshipContractOk.cfg` passes with exit `0` (`5` distinct states, `17 ms`).
 `DroneshipContractBug.cfg` detects the premature lateral breach with exit `13` (`17 ms`).
 Per *Specifying Systems* §10.7 and §16.2.4, `M -+-> E` tests safety closure `C(M)`, so `FALSE -+-> <>P` holds trivially.
+Track `2A+` also verifies hypothesis implications `H => (E -+-> G)` and modular Abadi-Lamport safety discharge while rejecting circular liveness dependencies.
 **Scope limit**: Applies to finite-state checking only.
 ### `2C` — Sound `SYMMETRY` Liveness (Default ON)
 
@@ -224,7 +225,7 @@ tlc-rs --tlcrs-ontology --tlcrs-llm=stdout \
 
 `FlightControlImpl.cfg` exits `0` (`ONTOLOGY_OK`, `33 ms`) and `lean FlightControl.lean` exits `0`.
 `FlightControlGap.cfg` flags unmapped `rawSensorDrift` with exit `6` (`ONTOLOGY_GAPS`, `19 ms`).
-**Scope limit**: Structural Lean 4 skeletons (`proof=no`), not full semantic TLA+-to-Lean translation.
+**Scope limit**: Typed scalar subset (`Int`, `Bool`, `String`) with sound Fourier-Motzkin and congruence auto-discharge (`proof=no`, zero `sorry`); compound values stay `Opaque` in the abstract skeleton.
 
 ---
 
@@ -251,16 +252,18 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 | `1C` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`4` st) | `Caught: exit 13` | Precondition `P` requires level `<= 1` |
 | `2A` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite-state checking only |
 | `2B` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`3` st) | `Caught: exit 12` | Closure capped at `100,000` states; `interp` |
-| `2C` | Exact Finite-State MC | `exit 0` (`warn 2279`) | `Pass: exit 0` (`1` st) | `Caught: exit 13` | Lifted concrete graph capped at `2,000,000` states |
+| `2C` | Exact Finite-State MC | `exit 0` (`warn 2279`) | `Pass: exit 0` (`1` st) | `Caught: exit 13` | On-the-fly coset quotient (`2C+`, `CHOOSE` fallback) + `2,000,000` lifted |
 | `2D` | Exact Finite-State MC | Baseline | Automatic (`0` flags) | `n/a` (transparent) | Identical fingerprints (`1.99x–2.73x`) |
 | `2E` | Syntactic Heuristic (`proof=no`) | `exit 0` (no audit) | `Pass: exit 0` (`def_warn=0`) | `Caught: exit 5` (`QUALITY_WEAK`) | Heuristics only; not semantic proof |
-| `3A` | Bounded Safety Witness | `exit 255` | `Pass: exit 0` (`56` st) | `Caught: exit 13` | `<= 512` tuples; no liveness `\EE`, `VIEW`, `-dfid` |
+| `3A` | Bounded Temporal Witness | `exit 255` | `Pass: exit 0` (`56` st) | `Caught: exit 13` | `<= 512` tuples; liveness (`<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`), CEGIS, sound `VIEW`; no lossy `VIEW`/`-dfid` |
 | `3B` | Exact Finite-State MC (`Q`) | `exit 75` | `Pass: exit 0` (`5` st) | `Caught: exit 12` | Exact `Q` to `10^96`; no irrationals or dense time |
-| `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Structural Lean 4 skeletons only (`proof=no`) |
+| `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Typed scalar Lean 4 subset with tactic proofs (`proof=no`) |
+| `4D` | Certified Inductive / SAT | `exit 0` (no inductive mode) | `Pass: exit 0` (`proof=yes`) | `Caught: exit 12` (`CTI`) | Scalar `LIA`-FM and `LRAT`/`DRAT`; opaque fails closed (`exit 7`) |
+| `4E` | Temporal `\EE` + `2C+` Quotient | `exit 255` / `warn 2279` | `Pass: exit 0` | `Caught: exit 13` | `3a_liveness_witness`, `2c_on_the_fly_quotient`, `bounded_temporal_witness` |
+| `4F` | Hybrid Symbolic + `flat-jit` `\cdot` | `exit 75` / N/A | `Pass: exit 0` | `Caught: exit 12` | `BMC`/`k`-ind/`IC3-PDR`/`DBM` (`depth<=64`), `2B+` `\cdot` (`depth<=4`), `1A+` nested |
 
 ---
 
-## 7. Verification Commands
 ## 7. Verification Commands
 
 1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.

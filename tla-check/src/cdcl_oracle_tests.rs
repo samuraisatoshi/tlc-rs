@@ -161,7 +161,7 @@ fn cdcl_enforces_conflict_budget_and_activity_rescale() {
         budget_result,
         SatVerdict::Unknown("conflict budget exceeded".to_string())
     );
-    let mut state = CdclState::new(3, 100, 10);
+    let mut state = CdclState::new(3, 100, 10, 1);
     state.var_inc = 6e99;
     state.bump_var(0);
     state.bump_var(0);
@@ -243,4 +243,82 @@ fn cdcl_matches_bruteforce_oracle_on_500_mixed_formulas_with_restarts() {
             }
         }
     }
+}
+
+#[test]
+fn cdcl_certified_emits_verified_lrat_and_drat_on_pigeonhole_and_fuzz() {
+    use crate::proof_cert::{verify_drat, verify_lrat};
+
+    let oracle = CdclOracle;
+    for (p, h) in [(3, 2), (4, 3), (5, 4)] {
+        let clauses = pigeonhole_clauses(p, h);
+        match oracle.solve_certified(&clauses) {
+            CertifiedSatVerdict::Unsat(cert) => {
+                assert_eq!(verify_lrat(&clauses, &cert.steps), Ok(()));
+                assert_eq!(verify_drat(&clauses, &cert.steps), Ok(()));
+            }
+            other => panic!("expected certified Unsat for PHP({p},{h}), got {other:?}"),
+        }
+    }
+
+    let dup_unsat = vec![
+        Clause(vec![Literal::pos(1), Literal::pos(1), Literal::pos(2)]),
+        Clause(vec![Literal::neg(1), Literal::neg(1)]),
+        Clause(vec![Literal::neg(2), Literal::neg(2)]),
+    ];
+    match oracle.solve_certified(&dup_unsat) {
+        CertifiedSatVerdict::Unsat(cert) => {
+            assert_eq!(verify_lrat(&dup_unsat, &cert.steps), Ok(()));
+            assert_eq!(verify_drat(&dup_unsat, &cert.steps), Ok(()));
+        }
+        other => panic!("expected certified Unsat for dup_unsat, got {other:?}"),
+    }
+
+    let mut rng = 0xD00D_F00D_CAFE_5432u64;
+    let mut unsat_count = 0usize;
+    for case_idx in 0..220usize {
+        let n = 4 + (case_idx % 6) as u32;
+        let m = (n as usize) * 3 + (case_idx % 12);
+        let mut clauses = Vec::with_capacity(m);
+        for _ in 0..m {
+            let width = 1 + (xorshift64(&mut rng) % 4) as usize;
+            let mut lits = Vec::with_capacity(width);
+            for _ in 0..width {
+                let var = 1 + (xorshift64(&mut rng) % n as u64) as u32;
+                let positive = (xorshift64(&mut rng) & 1) == 1;
+                lits.push(if positive {
+                    Literal::pos(var)
+                } else {
+                    Literal::neg(var)
+                });
+            }
+            clauses.push(Clause(lits));
+        }
+        let expected_sat = bruteforce_sat(n, &clauses);
+        for restart_base in [100usize, 2usize] {
+            match solve_certified_with_config(&clauses, DEFAULT_MAX_CONFLICTS, restart_base) {
+                CertifiedSatVerdict::Sat(model) => {
+                    assert!(expected_sat, "case {case_idx} rb={restart_base}");
+                    assert!(eval_clauses(&clauses, &model));
+                }
+                CertifiedSatVerdict::Unsat(cert) => {
+                    assert!(!expected_sat, "case {case_idx} rb={restart_base}");
+                    if let Err(err) = verify_lrat(&clauses, &cert.steps) {
+                        panic!("case {case_idx} rb={restart_base} LRAT failed: {err}");
+                    }
+                    if let Err(err) = verify_drat(&clauses, &cert.steps) {
+                        panic!("case {case_idx} rb={restart_base} DRAT failed: {err}");
+                    }
+                    unsat_count += 1;
+                }
+                CertifiedSatVerdict::Unknown(reason) => {
+                    panic!("case {case_idx} rb={restart_base}: Unknown({reason})");
+                }
+            }
+        }
+    }
+    assert!(
+        unsat_count > 50,
+        "expected >= 50 UNSAT certs, got {unsat_count}"
+    );
 }

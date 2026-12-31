@@ -6,13 +6,12 @@ use tla_msg::ec;
 use tla_value::{VResult, ValueError};
 
 use super::pem::{
-    add_to_bin, classify_expr_with_ext, Classification, PossibleErrorModel, MAX_EVEN_ACTIONS,
+    add_to_bin, classify_expr_with_mode, ActionClassifyMode, Classification, PossibleErrorModel,
+    MAX_EVEN_ACTIONS,
 };
 use super::tb_graph::TBGraph;
 use super::LiveExpr;
 
-/// `OrderOfSolution`: um tableau (ou nenhum), as promessas da cláusula e os modelos de
-/// erro possíveis, cujos índices endereçam os bins de estado e de ação da solução.
 #[derive(Debug, Clone)]
 pub struct OrderOfSolution {
     tableau: Option<TBGraph>,
@@ -20,13 +19,11 @@ pub struct OrderOfSolution {
     pems: Vec<PossibleErrorModel>,
     check_state: Vec<LiveExpr>,
     check_action: Vec<LiveExpr>,
-    /// Os bits de estado do comportamento: primeiro as predicações dos PEMs, na ordem dos
-    /// índices deles, e depois as folhas do tableau que ainda não estão ali.
     state_bin: Vec<LiveExpr>,
 }
 
 impl OrderOfSolution {
-    pub(crate) fn from_bins(check_state: Vec<LiveExpr>, check_action: Vec<LiveExpr>) -> Self {
+    pub fn from_bins(check_state: Vec<LiveExpr>, check_action: Vec<LiveExpr>) -> Self {
         let state_bin = check_state.clone();
         Self {
             tableau: None,
@@ -62,13 +59,13 @@ impl OrderOfSolution {
         &self.check_action
     }
 
-    /// O bin de estado do comportamento: os índices dos PEMs continuam válidos no começo.
     pub fn state_bin(&self) -> &[LiveExpr] {
         &self.state_bin
     }
 
     pub fn has_empty_pem_and_box_free_promises(&self) -> bool {
         !self.promises.iter().any(contains_box)
+            && !self.tableau.as_ref().is_some_and(TBGraph::has_action_preds)
             && self.pems.iter().all(PossibleErrorModel::is_empty)
     }
 }
@@ -84,7 +81,6 @@ fn contains_box(expr: &LiveExpr) -> bool {
     }
 }
 
-/// O `OSExprPem` temporário: as quatro listas que viram PEM e tableau.
 #[derive(Debug, Default)]
 struct Classified {
     ea_action: Vec<LiveExpr>,
@@ -96,13 +92,21 @@ struct Classified {
 }
 
 impl Classified {
-    fn push(&mut self, expr: &LiveExpr, ext_mode: bool) -> VResult<()> {
-        match classify_expr_with_ext(expr, ext_mode)? {
+    fn push_mode(&mut self, expr: &LiveExpr, mode: ActionClassifyMode) -> VResult<()> {
+        match classify_expr_with_mode(expr, mode)? {
             Classification::EAAction(inner) => self.ea_action.push(inner),
             Classification::AEState(inner) => self.ae_state.push(inner),
             Classification::AEAction(inner) => self.ae_action.push(inner),
             Classification::AlwaysAction(inner) => self.always_action.push(inner),
-            Classification::EvenAction(inner) => self.even_action.push(inner),
+            Classification::EvenAction(inner) => {
+                if mode == ActionClassifyMode::ExtFastPath
+                    && self.even_action.len() >= MAX_EVEN_ACTIONS
+                {
+                    self.tfs.push(LiveExpr::Even(Box::new(inner)));
+                } else {
+                    self.even_action.push(inner);
+                }
+            }
             Classification::Temporal(inner) => self.tfs.push(inner),
         }
         Ok(())
@@ -117,20 +121,36 @@ impl Classified {
     }
 }
 
-/// `processLiveness`: recebe a conjunção `parseLiveness` (fairness ∧ ¬checagens),
-/// simplifica em DNF, classifica cada disjunto e agrupa pelo tableau.
 pub fn process_liveness(temporal: &LiveExpr) -> VResult<Vec<OrderOfSolution>> {
-    process_liveness_with_ext(temporal, false)
+    process_liveness_with_mode(temporal, ActionClassifyMode::Classic)
 }
 
 pub fn process_liveness_with_ext(
     temporal: &LiveExpr,
     ext_mode: bool,
 ) -> VResult<Vec<OrderOfSolution>> {
-    // `lexpr.tagExpr(1)` antes da DNF: os clones passam a carregar a identidade da ocorrência.
+    let mode = if ext_mode {
+        ActionClassifyMode::ExtFastPath
+    } else {
+        ActionClassifyMode::Classic
+    };
+    process_liveness_with_mode(temporal, mode)
+}
+
+pub fn process_liveness_with_mode(
+    temporal: &LiveExpr,
+    mode: ActionClassifyMode,
+) -> VResult<Vec<OrderOfSolution>> {
     let mut tagged = temporal.clone();
     let mut next_tag = 1;
     tagged.tag_expr(&mut next_tag);
+    process_tagged_liveness_with_mode(&tagged, mode)
+}
+
+pub fn process_tagged_liveness_with_mode(
+    tagged: &LiveExpr,
+    mode: ActionClassifyMode,
+) -> VResult<Vec<OrderOfSolution>> {
     let dnf = tagged.to_nnf().simplify().to_dnf();
     if matches!(dnf, LiveExpr::Bool(false)) {
         return Ok(Vec::new());
@@ -146,10 +166,10 @@ pub fn process_liveness_with_ext(
         match &flat {
             LiveExpr::Conj(parts) => {
                 for part in parts {
-                    classified.push(part, ext_mode)?;
+                    classified.push_mode(part, mode)?;
                 }
             }
-            other => classified.push(other, ext_mode)?,
+            other => classified.push_mode(other, mode)?,
         }
         let tf = classified.tf();
         match groups.iter_mut().find(|(candidate, _)| *candidate == tf) {
@@ -218,6 +238,9 @@ fn build_solution(
             if !state_bin.contains(leaf) {
                 state_bin.push(leaf.clone());
             }
+        }
+        for leaf in graph.action_leaves() {
+            add_to_bin(leaf, &mut check_action);
         }
     }
     Ok(OrderOfSolution {

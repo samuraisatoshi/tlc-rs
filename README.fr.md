@@ -43,9 +43,9 @@ Consultez [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) pour la véri
 
 ## Au-delà de Java TLC `1.8.0` (`10 / 10` Capacités Auparavant Absentes)
 
-Le binaire unifié `tlc-rs v0.9.1` active les volets `1A`–`3B` par défaut sans option. Passez `=off` pour la parité classique `TLC 1.8.0`.
+Le binaire unifié `tlc-rs v0.10.0` active les volets `1A`–`3B` par défaut sans option. Passez `=off` pour la parité classique `TLC 1.8.0`.
 
-| Volet | Capacité | Java TLC `1.8.0` (Avant) | `tlc-rs v0.9.1` Défaut / Option | Problème Résolu |
+| Volet | Capacité | Java TLC `1.8.0` (Avant) | `tlc-rs v0.10.0` Défaut / Option | Problème Résolu |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Réordonnancement def-use des conjonctions | `exit 75` (rejette `x'` non assigné) | Défaut ON (`exit 0`) | Écrire des formules naturelles sans réordonner les lignes. |
 | `1B` | Vérificateur de machine-closure d'équité | `exit 0` (aucun contrôle) | Défaut ON (`exit 13`) | Détecter les preuves de vivacité faussement vertes. |
@@ -79,7 +79,7 @@ Consultez [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AN
 
 ---
 
-## Binaire de Release (`v0.9.1` Unifié)
+## Binaire de Release (`v0.10.0` Unifié)
 
 Un seul binaire `tlc-rs` embarque les adaptateurs vérifiés tandis que les crates domaine restent à `0` dépendance externe :
 
@@ -116,7 +116,7 @@ Consultez [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Har
 | Guide pratique Beyond-TLC et limites déclarées | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, passage à l'échelle et parité Java TLC | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Architecture, référence CLI et posture de sécurité | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| Notes de version `v0.9.1` et limites déclarées | [`RELEASE-NOTES-v0.9.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.9.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| Notes de version `v0.10.0` et limites déclarées | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Flux de contribution et règles de parité | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

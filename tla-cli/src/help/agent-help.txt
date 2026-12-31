@@ -79,7 +79,7 @@ A caller that truncates the output can lose the success line; the exit code alon
 2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet; nothing was checked; the reason is on standard error
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
-5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no)
+5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no) or strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no)
 6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
 11   deadlock reached
@@ -452,6 +452,14 @@ Off by default. Runs the static pre-proof audit before BFS and liveness checking
 Refuses to run weak specs with exit code 5 (QUALITY_WEAK, proof=no) and no Finished verdict.
 Combine with --tlcrs-check-machine-closure to block non-machine-closed liveness specs.
 
+@topic --tlcrs-check-vacuity
+--tlcrs-check-vacuity[=warn|strict|off]   (or TLCRS_CHECK_VACUITY=warn, strict, or off)
+Off by default in Phase 1. Checks semantic vacuity across exhaustive BFS runs (refuses -recover, -simulate, and -dfid with exit code 2).
+Detects three finding codes: VACUOUS_INVARIANT_ANTECEDENT, VACUOUS_LEADSTO_ANTECEDENT, and VACUOUS_FAIRNESS_NEVER_ENABLED.
+In warn mode, prints Warning: [CODE] lines to stderr and keeps exit code 0.
+In strict mode, prints Error: [CODE] lines, suppresses No error has been found, and exits 5 (VACUITY_DETECTED, proof=no).
+Does not report vacuity when BFS stops early, hits a limit, or finds a model error.
+
 @topic --tlcrs-translate
 --tlcrs-translate[=on|off]   (or TLCRS_TRANSLATE=1 or 0)
 Off by default. Translates any PlusCal algorithm in <Spec>.tla atomically before SANY and TLC model checking run.
@@ -486,7 +494,7 @@ Enables static def-use conjunct reordering in next-state actions (for example, x
 Enables extended temporal action equations (<><<A>>_v and P => [][A]_v) and while-plus (F -+-> G) in PROPERTY checks.
 Enables action composition (\cdot) and bounded ENABLED Next^+ /\ P closure.
 Enables sound SYMMETRY liveness (Emerson-Sistla) and OrdinalSymmetry(D) canonicalization.
-Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
+Enables temporal existential (\EE) refinement witness checking in PROPERTY checks via native CdclOracle with verified LRAT/DRAT proof certificates and exact subset verification (refuses VIEW, -dfid, negative \EE, non-injective subscripts, and safety assumptions).
 Enables exact Reals rational arithmetic via the built-in arbitrary-precision BigRational adapter with zero IEEE 754 rounding drift.
 With --tlcrs-ext=off, output, errors, and exit codes match TLC 1.8.0.
 
@@ -500,7 +508,7 @@ Checks that every reachable state has a fair continuation under fairness and tem
 Off by default as standalone preflight. Runs static ontology extraction, refinement gap analysis, blast-radius reporting, and Lean 4 obligation export (proof=no).
 Does not run state-space exploration. Cannot be combined with explicit --tlcrs-audit.
 Returns exit code 0 (ONTOLOGY_OK), 6 (ONTOLOGY_GAPS), 150 on TLA+ syntax or semantic errors, and 151 on configuration errors.
-Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write Lean 4 skeleton obligations.
+Use --tlcrs-ontology-turtle <file> to write RDF Turtle triples and --tlcrs-ontology-lean <file> to write semantic Lean 4 obligations.
 Combine with --tlcrs-llm for ASD-STE100 5W2H output, --tlcrs-explain for Developer Coach output, or --tlcrs-trace-json for RFC 8259 JSON.
 Uses the built-in oxrdf/oxttl adapter.
 
@@ -511,9 +519,37 @@ Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is al
 Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
 
 @topic --tlcrs-ontology-lean
-Writes deterministic Lean 4 skeleton obligations for the extracted specification ontology to <file>.
+Writes deterministic Lean 4 obligations and typed semantic definitions with sound tactic proofs for supported scalar fragments to <file>.
 Runs composably during BFS (single parse) unless explicit --tlcrs-ontology is also set.
 Refused when combined with --tlcrs-ontology=off or explicit --tlcrs-audit.
+
+@topic --tlcrs-inductive
+--tlcrs-inductive[=on|off]   (or TLCRS_INDUCTIVE=1 or 0)
+Off by default. Checks inductive invariance (Init => Inv and Inv /\ Next => Inv') for scalar obligations without running state-space exploration.
+Cannot be combined with explicit --tlcrs-audit or --tlcrs-ontology.
+Returns exit code 0 (INDUCTIVE_PROVED, proof=yes), 12 (INDUCTIVE_REFUTED with verified CTI, proof=no), 7 (INDUCTIVE_INCONCLUSIVE, proof=no), 2 (REFUSED), 150 (parse/sema error), or 151 (config error).
+Use --tlcrs-inductive-smt <file> to export deterministic SMT-LIB2 obligations and --tlcrs-proof-cert <file> to write LRAT, DRAT, or JSON proof certificates.
+
+@topic --tlcrs-inductive-smt
+--tlcrs-inductive-smt <file>
+Writes deterministic SMT-LIB2 inductive obligations to <file>.
+Implies --tlcrs-inductive. Refused with --tlcrs-inductive=off, explicit --tlcrs-audit, or --tlcrs-ontology.
+
+@topic --tlcrs-proof-cert
+--tlcrs-proof-cert <file>
+Writes independently verified proof certificates to <file> (.lrat, .drat, .smt2, or JSON bundle tlcrs.proof_cert.v1).
+Works with --tlcrs-inductive and with default-on --tlcrs-ext temporal existential (\EE) refinement checks.
+Refused when combined with --tlcrs-ext=off without --tlcrs-inductive.
+
+@topic --tlcrs-engine
+--tlcrs-engine=symbolic
+Off by default. Runs the hybrid symbolic engine (clock-zone DBM, BMC, k-induction, and IC3-PDR) for scalar invariants and timed clocks without explicit BFS.
+Exits 0 (SYMBOLIC_PROVED, proof=yes), 12 (SYMBOLIC_REFUTED, proof=no with verified concrete trace), 7 (SYMBOLIC_INCONCLUSIVE, proof=no), or 2 (REFUSED).
+Refused when combined with --tlcrs-inductive, --tlcrs-audit, or --tlcrs-ontology.
+
+@topic --tlcrs-symbolic-depth
+--tlcrs-symbolic-depth=<N>   (or TLCRS_SYMBOLIC_DEPTH=<N>)
+Maximum unroll depth for BMC and k-induction under --tlcrs-engine=symbolic. Integer in 1..=64 (default 8).
 
 @topic cfg-guide
 WHO=llm-agent
@@ -527,7 +563,7 @@ SYMMETRY Sym|model-value perms or OrdinalSymmetry(D)|add --tlcrs-ext for sound l
 CONSTRAINT P|bound infinite counters/queues|required for finite exhaustive BFS
 ACTION_CONSTRAINT A|filter transitions|disables flat-engine auto path
 POSTCONDITION Q|check TLCGet("stats") post-BFS|exit 10 on fail
-VIEW V|state projection for fingerprinting|refused with \EE (3A)
+VIEW V|state projection for fingerprinting|sound var/tuple projection allowed with \EE (3A); lossy VIEW refused
 INVARIANT TypeOK|domain+safety assertion|pair with -coverage 1
 PROPERTY P|temporal/action/while-plus/\EE|use -lncheck final for liveness
 CHECK_DEADLOCK FALSE|clean halt or PlusCal Done|keep TRUE for concurrent protocols
@@ -556,21 +592,26 @@ WHAT=BEYOND_TLC_ROUTER
 SCORE=10/10
 DEFAULT=UNIFIED_ALL_ON
 ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
-1A|primed conjunct order (exit 75)|default ON (--tlcrs-ext=off)|0|top-level; cycles keep order
+1A|primed conjunct order (exit 75)|default ON (--tlcrs-ext=off)|0|top-level + flat-jit nested (\/, IF, \E)
 1B|unclosed fairness (false-green)|default ON (auto-skips -dfid/-sim)|13|finite graphs only
 1C|<><<A>>_v or P=>[][A]_v (exit 255)|default ON (--tlcrs-ext=off)|0|P level <= 1
 2A|while-plus -+-> (exit 255)|default ON (--tlcrs-ext=off)|0/13|finite-state only
-2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|100000 mid states; interp
-2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|2000000 concrete states
+2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|flat-jit depth<=4 + interp 100000 mid states
+2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|coset quotient + 2000000 lifted; CHOOSE fallback
 2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
 2E|Inv==TRUE / orphan vars|default warn stderr; --tlcrs-audit|0/5|heuristic; proof=no
-3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; no VIEW/-dfid
+3A|temporal \EE refinement (exit 255)|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; liveness+CEGIS+VIEW; LRAT/DRAT
 3B|Reals / (exit 75) or >i128|default ON (BigRational built in)|0|exact Q + Infinity to 10^96
-3C|term drift / Lean 4 skeleton|--tlcrs-ontology / --tlcrs-ontology-*|0/6|skeletons; proof=no
+3C|term drift / Lean 4 semantic|--tlcrs-ontology / --tlcrs-ontology-*|0/6|scalar subset; proof=no
+4D|inductive / SMT2 / LRAT-DRAT|--tlcrs-inductive / --tlcrs-proof-cert|0/7/12|scalar LIA-FM + LRAT/DRAT
+4E|\EE liveness + VIEW + 2C+ quotient|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; sound VIEW; LRAT/DRAT
+4F|BMC/k-ind/IC3-PDR/DBM + flat \cdot|--tlcrs-engine=symbolic|0/7/12|depth<=64; scalar LIA + clock DBM
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
+@alias TLCRS_INDUCTIVE --tlcrs-inductive
+@alias TLCRS_SYMBOLIC_DEPTH --tlcrs-symbolic-depth
 @alias TLCRS_AUDIT --tlcrs-audit
 @alias TLCRS_AUDIT_STRICT --tlcrs-audit-strict
 @alias TLCRS_CHECK_MACHINE_CLOSURE --tlcrs-check-machine-closure

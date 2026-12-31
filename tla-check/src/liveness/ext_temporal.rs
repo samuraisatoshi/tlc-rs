@@ -129,7 +129,7 @@ impl<'a, V: ProductView> ExtProductView<'a, V> {
     }
 }
 
-fn non_empty_cycle<V: ProductView>(
+pub(super) fn non_empty_cycle<V: ProductView>(
     view: &V,
     component: &[usize],
     start: usize,

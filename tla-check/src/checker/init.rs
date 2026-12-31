@@ -244,6 +244,9 @@ impl InitFunctor<'_> {
                 return Err(ValueError::stop());
             }
         }
+        if let Some(vacuity) = &self.checker.vacuity {
+            vacuity.observe(&tool, &state);
+        }
         Ok(())
     }
 

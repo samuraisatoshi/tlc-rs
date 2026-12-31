@@ -45,6 +45,11 @@ def find_lean():
     found = shutil.which("lean")
     if found:
         return found
+    home = os.environ.get("HOME")
+    if home:
+        elan = pathlib.Path(home) / ".elan" / "bin" / "lean"
+        if elan.is_file():
+            return str(elan)
     fallback = pathlib.Path("/opt/homebrew/bin/lean")
     return str(fallback) if fallback.is_file() else None
 

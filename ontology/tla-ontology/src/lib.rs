@@ -292,6 +292,7 @@ mod tests {
             }],
             blast_radius: Vec::new(),
             triples: Vec::new(),
+            lean_semantics: None,
         };
         let lean = OxrdfExporter.export_lean4(&graph).unwrap();
         assert_eq!(lean.obligation_count, 4);

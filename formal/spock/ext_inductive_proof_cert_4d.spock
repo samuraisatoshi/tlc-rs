@@ -1,0 +1,176 @@
+const BUG_UNVERIFIED_UNSAT: Bool;
+const BUG_UNVERIFIED_CTI: Bool;
+const BUG_PARTIAL_PROVED: Bool;
+
+struct State {
+    num_invs: Int,
+    opaque_init: Bool,
+    opaque_step: Bool,
+    dropped_premises: Bool,
+    init_unsat: Bool,
+    step_unsat: Bool,
+    cert_verified: Bool,
+    cti_verified: Bool,
+    init_proved: Bool,
+    init_refuted: Bool,
+    step_proved: Bool,
+    step_refuted: Bool,
+    overall_proved: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            num_invs: 1,
+            opaque_init: false,
+            opaque_step: false,
+            dropped_premises: false,
+            init_unsat: false,
+            step_unsat: false,
+            cert_verified: false,
+            cti_verified: false,
+            init_proved: false,
+            init_refuted: false,
+            step_proved: false,
+            step_refuted: false,
+            overall_proved: false,
+        }
+    }
+
+    action evaluate(
+        self,
+        num_invs: Int,
+        opaque_init: Bool,
+        opaque_step: Bool,
+        dropped: Bool,
+        init_unsat: Bool,
+        step_unsat: Bool,
+        cert_ok: Bool,
+        cti_ok: Bool,
+    ) -> State {
+        let init_p = !opaque_init && init_unsat && (BUG_UNVERIFIED_UNSAT || cert_ok);
+        let init_r = !opaque_init && !init_unsat && !dropped && (BUG_UNVERIFIED_CTI || cti_ok);
+        let step_p = !opaque_step && step_unsat && (BUG_UNVERIFIED_UNSAT || cert_ok);
+        let step_r = !opaque_step && !step_unsat && !dropped && (BUG_UNVERIFIED_CTI || cti_ok);
+        let ov_p = num_invs >= 1 && !init_r && !step_r && init_p && (BUG_PARTIAL_PROVED || step_p);
+        State {
+            num_invs: num_invs,
+            opaque_init: opaque_init,
+            opaque_step: opaque_step,
+            dropped_premises: dropped,
+            init_unsat: init_unsat,
+            step_unsat: step_unsat,
+            cert_verified: cert_ok,
+            cti_verified: cti_ok,
+            init_proved: init_p,
+            init_refuted: init_r,
+            step_proved: step_p,
+            step_refuted: step_r,
+            overall_proved: ov_p,
+        }
+    }
+
+    action next(self) -> State {
+        any ni in {0, 1} {
+            any oi in {false, true} {
+                any os in {false, true} {
+                    any dr in {false, true} {
+                        any iu in {false, true} {
+                            any su in {false, true} {
+                                any cv in {false, true} {
+                                    any tv in {false, true} {
+                                        self.evaluate(ni, oi, os, dr, iu, su, cv, tv)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_no_unverified_unsat(self) -> Bool {
+        (!self.init_proved || (self.init_unsat && self.cert_verified))
+            && (!self.step_proved || (self.step_unsat && self.cert_verified))
+    }
+
+    fn inv_no_false_refutation(self) -> Bool {
+        (!self.init_refuted || (self.cti_verified && !self.dropped_premises && !self.opaque_init))
+            && (!self.step_refuted || (self.cti_verified && !self.dropped_premises && !self.opaque_step))
+    }
+
+    fn inv_complete_inductive(self) -> Bool {
+        !self.overall_proved
+            || (self.num_invs >= 1 && self.init_proved && self.step_proved && self.cert_verified)
+    }
+
+    fn inv_fail_closed_opaque(self) -> Bool {
+        (!self.opaque_init || (!self.init_proved && !self.init_refuted))
+            && (!self.opaque_step || (!self.step_proved && !self.step_refuted))
+    }
+}
+
+model bug_unverified_unsat {
+    const BUG_UNVERIFIED_UNSAT = true;
+    const BUG_UNVERIFIED_CTI = false;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unverified_unsat,
+        State::inv_no_false_refutation,
+        State::inv_complete_inductive,
+        State::inv_fail_closed_opaque,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_unverified_unsat);
+}
+
+model bug_unverified_cti {
+    const BUG_UNVERIFIED_UNSAT = false;
+    const BUG_UNVERIFIED_CTI = true;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unverified_unsat,
+        State::inv_no_false_refutation,
+        State::inv_complete_inductive,
+        State::inv_fail_closed_opaque,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_false_refutation);
+}
+
+model bug_partial_proved {
+    const BUG_UNVERIFIED_UNSAT = false;
+    const BUG_UNVERIFIED_CTI = false;
+    const BUG_PARTIAL_PROVED = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unverified_unsat,
+        State::inv_no_false_refutation,
+        State::inv_complete_inductive,
+        State::inv_fail_closed_opaque,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_complete_inductive);
+}
+
+model ok_inductive_proof_cert_4d {
+    const BUG_UNVERIFIED_UNSAT = false;
+    const BUG_UNVERIFIED_CTI = false;
+    const BUG_PARTIAL_PROVED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unverified_unsat,
+        State::inv_no_false_refutation,
+        State::inv_complete_inductive,
+        State::inv_fail_closed_opaque,
+    ];
+    deadlock = false;
+    expect = ok;
+}

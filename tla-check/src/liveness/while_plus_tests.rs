@@ -358,6 +358,7 @@ fn while_plus_matches_brute_force_prefix_oracle() {
             let ob = WhilePlusObligation {
                 branch: 0,
                 prop: compiled,
+                hypothesis: None,
                 init_guards: init_guards.clone(),
                 suffix_guards: suffix_guards.clone(),
                 always_suffix: *suffix,
@@ -393,6 +394,7 @@ fn one_step_longer_passes_when_m_breaks_after_e_and_fails_on_same_step() {
     let ob = WhilePlusObligation {
         branch: 0,
         prop: compiled,
+        hypothesis: None,
         init_guards: vec![],
         suffix_guards: vec![],
         always_suffix: false,

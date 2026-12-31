@@ -129,6 +129,21 @@ impl LiveWorker {
         final_check: bool,
     ) -> Option<Counterexample> {
         let solution = &self.solutions[index];
+        if solution.tableau().is_some_and(TBGraph::has_action_preds) {
+            let tableau = solution.tableau().expect("tableau");
+            let view = build_ext_be_product(
+                behavior,
+                tableau,
+                solution.state_bin(),
+                solution.check_action(),
+            );
+            for pem in solution.pems() {
+                if let Some(cex) = check_ext_pem(index, solution, &view, pem, final_check) {
+                    return Some(cex);
+                }
+            }
+            return None;
+        }
         let graph = match solution.tableau() {
             Some(tableau) => product(behavior, tableau, solution.state_bin()),
             None => from_behavior(behavior),
@@ -136,7 +151,12 @@ impl LiveWorker {
         for pem in solution.pems() {
             if !pem.always_action.is_empty() || !pem.even_action.is_empty() {
                 let found = if let Some(tableau) = solution.tableau() {
-                    let view = build_ext_be_product(behavior, tableau, solution.state_bin());
+                    let view = build_ext_be_product(
+                        behavior,
+                        tableau,
+                        solution.state_bin(),
+                        solution.check_action(),
+                    );
                     check_ext_pem(index, solution, &view, pem, final_check)
                 } else {
                     let view = BEGraphView::new(behavior);

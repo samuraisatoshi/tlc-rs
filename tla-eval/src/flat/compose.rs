@@ -69,11 +69,21 @@ impl Cx<'_> {
     }
 
     fn is_sink_place(&self, dst: &Place) -> bool {
-        let Some((_, base)) = self.sink else {
+        if dst.region != Region::Scratch {
             return false;
-        };
-        let end = base + self.layout.slots() as u32;
-        dst.region == Region::Scratch && dst.base >= base && dst.base < end
+        }
+        let slots = self.layout.slots() as u32;
+        if let Some((_, base)) = self.sink {
+            if dst.base >= base && dst.base < base + slots {
+                return true;
+            }
+        }
+        if let Some(base) = self.cdot_dst_base() {
+            if dst.base >= base && dst.base < base + slots {
+                return true;
+            }
+        }
+        false
     }
 
     fn is_rvalue_subset_scratch(&self, dst: &Place) -> bool {

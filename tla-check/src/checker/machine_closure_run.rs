@@ -59,8 +59,13 @@ impl Checker {
             }
             MachineClosureResult::Violated(violation) => {
                 super::telemetry_reg::record_temporal_violation("machine_closure");
+                let cause = violation
+                    .diagnosis
+                    .as_ref()
+                    .map(|d| format!("; cause={}", d.summary_text()))
+                    .unwrap_or_default();
                 let msg = format!(
-                    "Machine closure violated: reachable state has no fair continuation (reachable={}, fair_reachable={}).",
+                    "Machine closure violated: reachable state has no fair continuation (reachable={}, fair_reachable={}{cause}).",
                     violation.reachable_count, violation.fair_reachable_count
                 );
                 sink::print_error(ec::GENERAL, &[msg]);

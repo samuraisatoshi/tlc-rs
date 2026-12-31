@@ -22,20 +22,28 @@ pub(crate) fn check_compact_solution(
     final_check: bool,
     late: Option<&mut dyn LateStates>,
 ) -> Option<Counterexample> {
-    let has_ext = solution
-        .pems()
-        .iter()
-        .any(|pem| !pem.always_action.is_empty() || !pem.even_action.is_empty());
+    let tab_actions = solution.tableau().is_some_and(TBGraph::has_action_preds);
+    let has_ext = tab_actions
+        || solution
+            .pems()
+            .iter()
+            .any(|pem| !pem.always_action.is_empty() || !pem.even_action.is_empty());
     if let Some(tableau) = solution.tableau() {
         let state_bin = solution.state_bin();
         if has_ext {
-            let ext_product = build_ext_compact_product(behavior, index, tableau, state_bin);
+            let ext_product = build_ext_compact_product(
+                behavior,
+                index,
+                tableau,
+                state_bin,
+                solution.check_action(),
+            );
             let ext_view = CompactProductView::new(behavior, index, &ext_product);
             let has_classic = solution
                 .pems()
                 .iter()
                 .any(|pem| pem.always_action.is_empty() && pem.even_action.is_empty());
-            if !has_classic {
+            if tab_actions || !has_classic {
                 return check_view_pems(index, solution, &ext_view, final_check);
             }
             let mut late = late;
@@ -83,6 +91,7 @@ fn check_view_pems_with_ext<V: ProductView, E: ProductView>(
     ext_view: Option<&E>,
     final_check: bool,
 ) -> Option<Counterexample> {
+    let tab_actions = solution.tableau().is_some_and(TBGraph::has_action_preds);
     for pem in solution.pems() {
         if !pem.always_action.is_empty() || !pem.even_action.is_empty() {
             let found = match ext_view {
@@ -104,7 +113,7 @@ fn check_view_pems_with_ext<V: ProductView, E: ProductView>(
             continue;
         };
         let prefix = prefix_to(view, start);
-        let (path, stuttering, cycle_position) = behavior_path_view(
+        let (mut path, mut stuttering, cycle_position) = behavior_path_view(
             view,
             &component,
             start,
@@ -113,6 +122,23 @@ fn check_view_pems_with_ext<V: ProductView, E: ProductView>(
             solution.promises(),
             solution.tableau(),
         );
+        if tab_actions && stuttering {
+            let ea_mask = CheckMask::from_indices(&pem.ea_action);
+            let has_self = (0..view.link_count(start)).any(|pos| {
+                view.link_target(start, pos) == start && view.link_passes_mask(start, pos, &ea_mask)
+            });
+            if !has_self {
+                let cycle_start = view.state_fp(view.node_state(start));
+                let cycle = super::ext_temporal::non_empty_cycle(view, &component, start, &ea_mask);
+                for &node in cycle.iter().skip(1).take(cycle.len().saturating_sub(2)) {
+                    let value = view.state_fp(view.node_state(node));
+                    if path.last() != Some(&value) {
+                        path.push(value);
+                    }
+                }
+                stuttering = path.last() == Some(&cycle_start);
+            }
+        }
         return Some(Counterexample {
             solution: index,
             component: component.clone(),

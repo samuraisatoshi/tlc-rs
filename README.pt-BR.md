@@ -43,9 +43,9 @@ Veja [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) para verificação
 
 ## Além do Java TLC `1.8.0` (`10 / 10` Capacidades Antes Inexistentes)
 
-O binário unificado `tlc-rs v0.9.1` ativa as trilhas `1A`–`3B` por padrão sem flags. Passe `=off` para paridade clássica `TLC 1.8.0`.
+O binário unificado `tlc-rs v0.10.0` ativa as trilhas `1A`–`3B` por padrão sem flags. Passe `=off` para paridade clássica `TLC 1.8.0`.
 
-| Trilha | Capacidade | Java TLC `1.8.0` (Antes) | `tlc-rs v0.9.1` Padrão / Flag | Problema Resolvido |
+| Trilha | Capacidade | Java TLC `1.8.0` (Antes) | `tlc-rs v0.10.0` Padrão / Flag | Problema Resolvido |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Reordenação def-use de conjunções | `exit 75` (rejeita `x'` não atribuído) | Padrão ON (`exit 0`) | Escreva matemática natural sem reordenar linhas manualmente. |
 | `1B` | Linter de machine-closure de fairness | `exit 0` (sem verificação) | Padrão ON (`exit 13`) | Detecta provas de liveness falso-positivas. |
@@ -79,7 +79,7 @@ Veja [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQU
 
 ---
 
-## Binário da Release (`v0.9.1` Unificado)
+## Binário da Release (`v0.10.0` Unificado)
 
 Um único binário `tlc-rs` reúne os adaptadores verificados mantendo os crates de domínio com `0` dependências externas:
 
@@ -116,7 +116,7 @@ Veja [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harness.
 | Guia prático Beyond-TLC e limites declarados | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, escalabilidade e paridade Java TLC | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Arquitetura, referência CLI e postura de segurança | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| Notas da release `v0.9.1` e limites declarados | [`RELEASE-NOTES-v0.9.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.9.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| Notas da release `v0.10.0` e limites declarados | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Fluxo de contribuição e réguas de paridade | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

@@ -16,6 +16,7 @@ pub struct MachineClosureViolation {
     pub dead_state: usize,
     pub reachable_count: usize,
     pub fair_reachable_count: usize,
+    pub diagnosis: Option<super::machine_closure_diag::CausalClosureDiagnosis>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +57,7 @@ pub fn check_machine_closure_with_budget(
             dead_state: init,
             reachable_count,
             fair_reachable_count: 0,
+            diagnosis: None,
         });
     }
     assert_eq!(
@@ -70,8 +72,13 @@ pub fn check_machine_closure_with_budget(
 
     for (sol_idx, solution) in solutions.iter().enumerate() {
         if let Some(tableau) = solution.tableau() {
-            let product =
-                ExactTableauProduct::build(behavior, sol_idx, tableau, solution.state_bin());
+            let product = ExactTableauProduct::build(
+                behavior,
+                sol_idx,
+                tableau,
+                solution.state_bin(),
+                solution.check_action(),
+            );
             let good_prod = compute_solution_good_nodes(&product, solution);
             let width = tableau.len();
             tableau_branches.push(TableauBranch {
@@ -268,6 +275,7 @@ fn check_joint_tableau(
         dead_state,
         reachable_count,
         fair_reachable_count,
+        diagnosis: None,
     })
 }
 
@@ -355,5 +363,6 @@ fn find_shortest_dead_state(
         dead_state,
         reachable_count,
         fair_reachable_count,
+        diagnosis: None,
     })
 }

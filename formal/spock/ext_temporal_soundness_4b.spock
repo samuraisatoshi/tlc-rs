@@ -1,0 +1,160 @@
+const BUG_SKIP_ACTION_EDGE: Bool;
+const BUG_ALLOW_CIRCULAR_LIVENESS: Bool;
+const BUG_SKIP_MINIMALITY: Bool;
+
+struct State {
+    core_has_1: Bool,
+    core_has_2: Bool,
+    core_has_3: Bool,
+    action_ok: Bool,
+    edge_accepted: Bool,
+    has_liveness_cycle: Bool,
+    ag_accepted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            core_has_1: true,
+            core_has_2: true,
+            core_has_3: false,
+            action_ok: true,
+            edge_accepted: true,
+            has_liveness_cycle: false,
+            ag_accepted: true,
+        }
+    }
+
+    action check_edge(self, ok: Bool) -> State {
+        let accepted = if BUG_SKIP_ACTION_EDGE { true } else { ok };
+        State {
+            core_has_1: self.core_has_1,
+            core_has_2: self.core_has_2,
+            core_has_3: self.core_has_3,
+            action_ok: ok,
+            edge_accepted: accepted,
+            has_liveness_cycle: self.has_liveness_cycle,
+            ag_accepted: self.ag_accepted,
+        }
+    }
+
+    action check_ag(self, circular_live: Bool) -> State {
+        let accepted = if BUG_ALLOW_CIRCULAR_LIVENESS {
+            true
+        } else {
+            !circular_live
+        };
+        State {
+            core_has_1: self.core_has_1,
+            core_has_2: self.core_has_2,
+            core_has_3: self.core_has_3,
+            action_ok: self.action_ok,
+            edge_accepted: self.edge_accepted,
+            has_liveness_cycle: circular_live,
+            ag_accepted: accepted,
+        }
+    }
+
+    action diagnose_core(self, include_extra: Bool) -> State {
+        let keep_3 = if BUG_SKIP_MINIMALITY {
+            include_extra
+        } else {
+            false
+        };
+        State {
+            core_has_1: true,
+            core_has_2: true,
+            core_has_3: keep_3,
+            action_ok: self.action_ok,
+            edge_accepted: self.edge_accepted,
+            has_liveness_cycle: self.has_liveness_cycle,
+            ag_accepted: self.ag_accepted,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any ok in {false, true} {
+                self.check_edge(ok)
+            },
+            any circ in {false, true} {
+                self.check_ag(circ)
+            },
+            any extra in {false, true} {
+                self.diagnose_core(extra)
+            },
+        }
+    }
+
+    fn inv_action_tableau_edge_sound(self) -> Bool {
+        !self.edge_accepted || self.action_ok
+    }
+
+    fn inv_modular_liveness_cycle_rejected(self) -> Bool {
+        !self.has_liveness_cycle || !self.ag_accepted
+    }
+
+    fn inv_causal_core_minimal_and_unsat(self) -> Bool {
+        self.core_has_1 && self.core_has_2 && !self.core_has_3
+    }
+}
+
+model bug_action_tableau_edge_skip {
+    const BUG_SKIP_ACTION_EDGE = true;
+    const BUG_ALLOW_CIRCULAR_LIVENESS = false;
+    const BUG_SKIP_MINIMALITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_action_tableau_edge_sound,
+        State::inv_modular_liveness_cycle_rejected,
+        State::inv_causal_core_minimal_and_unsat,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_action_tableau_edge_sound);
+}
+
+model bug_circular_liveness_ag {
+    const BUG_SKIP_ACTION_EDGE = false;
+    const BUG_ALLOW_CIRCULAR_LIVENESS = true;
+    const BUG_SKIP_MINIMALITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_action_tableau_edge_sound,
+        State::inv_modular_liveness_cycle_rejected,
+        State::inv_causal_core_minimal_and_unsat,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_modular_liveness_cycle_rejected);
+}
+
+model bug_non_minimal_closure_core {
+    const BUG_SKIP_ACTION_EDGE = false;
+    const BUG_ALLOW_CIRCULAR_LIVENESS = false;
+    const BUG_SKIP_MINIMALITY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_action_tableau_edge_sound,
+        State::inv_modular_liveness_cycle_rejected,
+        State::inv_causal_core_minimal_and_unsat,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_causal_core_minimal_and_unsat);
+}
+
+model fixed_temporal_soundness_4b {
+    const BUG_SKIP_ACTION_EDGE = false;
+    const BUG_ALLOW_CIRCULAR_LIVENESS = false;
+    const BUG_SKIP_MINIMALITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_action_tableau_edge_sound,
+        State::inv_modular_liveness_cycle_rejected,
+        State::inv_causal_core_minimal_and_unsat,
+    ];
+    deadlock = false;
+    expect = ok;
+}

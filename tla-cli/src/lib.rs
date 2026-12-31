@@ -10,6 +10,7 @@ mod banner;
 mod diskspace;
 mod help;
 mod history;
+pub mod inductive_cmd;
 mod limits;
 pub mod live;
 pub mod llm;
@@ -23,6 +24,7 @@ mod refusal;
 mod request;
 pub mod sany_cmd;
 pub mod subcmd;
+pub mod symbolic_cmd;
 mod watchdog;
 mod workers;
 
@@ -42,6 +44,7 @@ pub use adapters::install_default_adapters;
 pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TRACE};
 
 pub use audit_cmd::EXIT_AUDIT_WEAK;
+pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
 
@@ -93,6 +96,12 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.ontology_enabled() {
                 return ontology_cmd::run_ontology(&options);
+            }
+            if options.ext.inductive_enabled() {
+                return inductive_cmd::run_inductive(&options);
+            }
+            if options.ext.symbolic_enabled() {
+                return symbolic_cmd::run_symbolic(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {
@@ -309,6 +318,22 @@ fn execute(
     // `UniqueString.internTbl.recover(fromChkpt)`: a primeira leitura da retomada, antes da linha
     // de início (o jar a faz no começo de `TLC.process`). Um diretório ausente sai como o aviso de
     // exceção inesperada do jar, com o código geral.
+    if matches!(
+        options.ext.vacuity,
+        Some(tla_check::VacuityMode::Warn | tla_check::VacuityMode::Strict)
+    ) && options.recover.is_some()
+    {
+        sink::eprintln(
+            "Error: --tlcrs-check-vacuity requires exhaustive BFS (do not combine with -recover, -simulate, or -dfid).",
+        );
+        if let Some(watchdog) = watchdog {
+            watchdog.finish();
+        }
+        let fin = finish_with(EXIT_REFUSED, "refused", None);
+        llm::emit(options, &collector, &recorder, started, 0, 1, fin);
+        history::wiring::finish(recorder, fin);
+        return EXIT_REFUSED;
+    }
     if let Some(from) = &options.recover {
         match tla_check::probe_recover(from) {
             tla_check::RecoverProbe::Ready => {}
@@ -409,6 +434,13 @@ fn finish_of(outcome: Outcome, started: Instant) -> (i32, history::recorder::Fin
             (exit, finish_with(exit, "verdict", None))
         }
         Outcome::Exited(exit) => (exit, finish_with(exit, "replay", None)),
+        Outcome::Vacuity => {
+            banner::print_finished(started.elapsed().as_millis());
+            (
+                EXIT_AUDIT_WEAK,
+                finish_with(EXIT_AUDIT_WEAK, "vacuity", None),
+            )
+        }
         Outcome::Refused(message) => {
             for line in message.lines() {
                 sink::eprintln(line);

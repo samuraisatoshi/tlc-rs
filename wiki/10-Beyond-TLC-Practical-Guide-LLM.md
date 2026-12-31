@@ -19,22 +19,25 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 | Track | Spec Problem | Unified `tlc-rs` Mode / Flag | Expected Exit / Output | Declared Bound |
 | :--- | :--- | :--- | :--- | :--- |
 | `1A` | Primed conjunct order rejected (`exit 75`) | Default ON (`--tlcrs-ext=off` disables) | `0` (reordered conjuncts) | Top-level conjuncts; cycles keep source order |
-| `1B` | Unclosed fairness passes vacuously | Default ON (`--tlcrs-check-machine-closure=off` disables) | `13` (unclosed spec detected) | Finite explored state graphs only |
-| `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`VALID`) | Precondition `P` requires level `<= 1` |
-| `2A` | While-plus `-+->` rejected (`exit 255`) | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | Finite-state checking only |
+| `1B` | Unclosed fairness passes vacuously | Default ON (`--tlcrs-check-machine-closure=off` disables) | `13` (unclosed spec + causal MUS) | Finite explored state graphs (`<= 32` conjuncts for MUS) |
+| `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`VALID`) | General `P` (state, action, temporal, `[]`-wrapped) via action-aware tableau |
+| `2A` | While-plus `-+->` or `H => (E -+-> G)` rejected (`exit 255`) | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | Finite-state; circular liveness AG rejected |
 | `2B` | `\cdot` or `ENABLED Next^+` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (composed macro-steps) | `100,000` intermediate states; `interp` |
-| `2C` | `SYMMETRY` liveness warns `2279` | Default ON (`--tlcrs-ext=off` disables) | `13` (`0` warning `2279`) | `2,000,000` lifted concrete states |
+| `2C` | `SYMMETRY` liveness warns `2279` | Default ON (`--tlcrs-ext=off` disables) | `13` (`0` warning `2279`) | On-the-fly coset quotient (`2C+`, `CHOOSE` fallback) + `2,000,000` lifted |
 | `2D` | High RAM or runtime on discrete domains | Automatic (no flag) | Identical verdict and fingerprint | Exact compaction (`1.99x–2.73x`) |
 | `2E` | Trivial invariants or orphan variables | Default `warn` on `stderr` (`--tlcrs-audit-strict` CI gate) | `0` warn / `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
-| `3A` | Temporal `\EE` refinement rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`56` states) / `13` broken | `<= 512` tuples; refuses `VIEW` and `-dfid` |
+| `3A` | Temporal `\EE` safety/liveness rejected | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken | `<= 512` tuples; `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS, sound `VIEW` |
 | `3B` | `Reals` `/` rejected or `i128` overflow | Default ON (`--tlcrs-ext=off` disables) | `0` (exact `Q` to `10^96`) | Exact `Q` and `Infinity` to `10^96` |
-| `3C` | Term drift or Lean 4 skeleton export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Lean 4 skeletons only (`proof=no`) |
+| `3C` | Term drift or semantic Lean 4 export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Typed scalar subset with sound tactic discharge (`proof=no`, zero `sorry`) |
+| `4D` | Inductive invariance or proof certs | `tlc-rs --tlcrs-inductive` / `--tlcrs-proof-cert` | `0` proved / `12` `CTI` / `7` inconclusive | Scalar `LIA`-FM and `LRAT`/`DRAT` (`3A+` emits `LRAT`/`DRAT`) |
+| `4E` | `\EE` liveness, `VIEW`, or `2C+` quotient | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken / refused lossy `VIEW` | Bounds: `3a_liveness_witness`, `2c_on_the_fly_quotient`, tier `bounded_temporal_witness` |
+| `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM, `2B+` `flat-jit` `\cdot`, nested `1A+` | `tlc-rs --tlcrs-engine=symbolic` / default ON | `0` proved / `12` refuted / `7` inconclusive | Depth `<= 64`; scalar LIA + clock DBM; `flat-jit` `\cdot` depth `<= 4` |
 
 ## 3. Mandatory Agent Boundaries
 
 1. Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` and `TLCRS_ENGINE=interp` when checking classic Java TLC `1.8.0` parity.
 2. Do not claim `proof=yes` for `--tlcrs-audit` (`2E`) or `--tlcrs-ontology` (`3C`).
-3. Do not pass `VIEW` or `-dfid` together with temporal `\EE` (`3A`).
+3. Do not pass lossy `VIEW` expressions or `-dfid` together with temporal `\EE` (`3A`). Var/tuple `VIEW` projections covering all referenced variables are allowed.
 4. Run exact `Reals` rationals (`3B`) and ontology/Lean 4 export (`3C`) directly in the unified `tlc-rs` binary.
 5. Pass `--tlcrs-audit-strict` in CI to fail weak specs with `exit 5`.
 6. Treat `100,000` (`2B`), `2,000,000` (`2C`), and `512` tuples (`3A`) as hard declared limits.

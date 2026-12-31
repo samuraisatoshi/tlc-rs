@@ -367,7 +367,7 @@ mod tests {
         let state = leaked(settings);
         state.trip(Kind::Output, 5, 6);
         let started = Instant::now() - Duration::from_secs(9);
-        let (config, _) = config(settings, started, 99);
+        let (config, _hard) = config(settings, started, 99);
         let watchdog = start(state, config).expect("relógio ligado");
         std::thread::sleep(Duration::from_millis(80));
         watchdog.finish();

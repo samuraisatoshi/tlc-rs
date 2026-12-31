@@ -1,0 +1,182 @@
+const BUG_SKIP_BASE: Bool;
+const BUG_UNVERIFIED_TRACE: Bool;
+const BUG_FLAT_CDOT_CLASSIC: Bool;
+
+struct State {
+    opaque_spec: Bool,
+    base_ok: Bool,
+    step_ok: Bool,
+    cert_verified: Bool,
+    pdr_fixed: Bool,
+    dbm_closed: Bool,
+    dbm_safe: Bool,
+    bmc_trace_found: Bool,
+    bmc_trace_verified: Bool,
+    ext_mode: Bool,
+    flat_cdot_used: Bool,
+    verdict_proved: Bool,
+    verdict_refuted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            opaque_spec: false,
+            base_ok: false,
+            step_ok: false,
+            cert_verified: false,
+            pdr_fixed: false,
+            dbm_closed: false,
+            dbm_safe: false,
+            bmc_trace_found: false,
+            bmc_trace_verified: false,
+            ext_mode: false,
+            flat_cdot_used: false,
+            verdict_proved: false,
+            verdict_refuted: false,
+        }
+    }
+
+    action step(
+        self,
+        op: Bool,
+        bo: Bool,
+        so: Bool,
+        cv: Bool,
+        pf: Bool,
+        dc: Bool,
+        ds: Bool,
+        tf: Bool,
+        tv: Bool,
+        em: Bool,
+    ) -> State {
+        let fc = BUG_FLAT_CDOT_CLASSIC || em;
+        let ref_v = !op && tf && (BUG_UNVERIFIED_TRACE || tv);
+        let prov_v = !op && !ref_v && cv && (((BUG_SKIP_BASE || bo) && so) || pf || (dc && ds));
+        State {
+            opaque_spec: op,
+            base_ok: bo,
+            step_ok: so,
+            cert_verified: cv,
+            pdr_fixed: pf,
+            dbm_closed: dc,
+            dbm_safe: ds,
+            bmc_trace_found: tf,
+            bmc_trace_verified: tv,
+            ext_mode: em,
+            flat_cdot_used: fc,
+            verdict_proved: prov_v,
+            verdict_refuted: ref_v,
+        }
+    }
+
+    action next(self) -> State {
+        any op in {false, true} {
+            any bo in {false, true} {
+                any so in {false, true} {
+                    any cv in {false, true} {
+                        any pf in {false, true} {
+                            any dc in {false, true} {
+                                any ds in {false, true} {
+                                    any tf in {false, true} {
+                                        any tv in {false, true} {
+                                            any em in {false, true} {
+                                                self.step(op, bo, so, cv, pf, dc, ds, tf, tv, em)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_no_unsound_proved(self) -> Bool {
+        !self.verdict_proved
+            || (!self.opaque_spec
+                && self.cert_verified
+                && ((self.base_ok && self.step_ok)
+                    || self.pdr_fixed
+                    || (self.dbm_closed && self.dbm_safe)))
+    }
+
+    fn inv_no_false_refuted(self) -> Bool {
+        !self.verdict_refuted
+            || (!self.opaque_spec && self.bmc_trace_found && self.bmc_trace_verified)
+    }
+
+    fn inv_fail_closed_opaque(self) -> Bool {
+        !self.opaque_spec || (!self.verdict_proved && !self.verdict_refuted)
+    }
+
+    fn inv_flat_cdot_safe(self) -> Bool {
+        !self.flat_cdot_used || self.ext_mode
+    }
+}
+
+model bug_skip_base {
+    const BUG_SKIP_BASE = true;
+    const BUG_UNVERIFIED_TRACE = false;
+    const BUG_FLAT_CDOT_CLASSIC = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_proved,
+        State::inv_no_false_refuted,
+        State::inv_fail_closed_opaque,
+        State::inv_flat_cdot_safe,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_unsound_proved);
+}
+
+model bug_unverified_trace {
+    const BUG_SKIP_BASE = false;
+    const BUG_UNVERIFIED_TRACE = true;
+    const BUG_FLAT_CDOT_CLASSIC = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_proved,
+        State::inv_no_false_refuted,
+        State::inv_fail_closed_opaque,
+        State::inv_flat_cdot_safe,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_false_refuted);
+}
+
+model bug_flat_cdot_classic {
+    const BUG_SKIP_BASE = false;
+    const BUG_UNVERIFIED_TRACE = false;
+    const BUG_FLAT_CDOT_CLASSIC = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_proved,
+        State::inv_no_false_refuted,
+        State::inv_fail_closed_opaque,
+        State::inv_flat_cdot_safe,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_flat_cdot_safe);
+}
+
+model ok_wave4f_symbolic_engine {
+    const BUG_SKIP_BASE = false;
+    const BUG_UNVERIFIED_TRACE = false;
+    const BUG_FLAT_CDOT_CLASSIC = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_proved,
+        State::inv_no_false_refuted,
+        State::inv_fail_closed_opaque,
+        State::inv_flat_cdot_safe,
+    ];
+    deadlock = false;
+    expect = ok;
+}

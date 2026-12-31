@@ -1,4 +1,9 @@
-use crate::witness_port::{Clause, Literal, SatVerdict, WitnessOraclePort};
+use crate::cdcl_lrat::{
+    build_empty_hints, build_learnt_hints, decode_clause_lits, finalize_cert, luby,
+    preprocess_clauses, verify_model, Level0Reason, PreprocessResult,
+};
+use crate::proof_cert::{ProofStep, SatProofCert};
+use crate::witness_port::{CertifiedSatVerdict, Clause, Literal, SatVerdict, WitnessOraclePort};
 
 pub struct CdclOracle;
 
@@ -10,116 +15,106 @@ const RESTART_BASE: usize = 100;
 
 impl WitnessOraclePort for CdclOracle {
     fn solve(&self, clauses: &[Clause]) -> SatVerdict {
-        solve_with_config(clauses, DEFAULT_MAX_CONFLICTS, RESTART_BASE)
+        match self.solve_certified(clauses) {
+            CertifiedSatVerdict::Sat(model) => SatVerdict::Sat(model),
+            CertifiedSatVerdict::Unsat(_) => SatVerdict::Unsat,
+            CertifiedSatVerdict::Unknown(msg) => SatVerdict::Unknown(msg),
+        }
+    }
+
+    fn solve_certified(&self, clauses: &[Clause]) -> CertifiedSatVerdict {
+        solve_certified_with_config(clauses, DEFAULT_MAX_CONFLICTS, RESTART_BASE)
     }
 }
 
+#[cfg(test)]
 pub(crate) fn solve_with_config(
     clauses: &[Clause],
     max_conflicts: usize,
     restart_base: usize,
 ) -> SatVerdict {
-    if clauses.is_empty() {
-        return SatVerdict::Sat(Vec::new());
+    match solve_certified_with_config(clauses, max_conflicts, restart_base) {
+        CertifiedSatVerdict::Sat(model) => SatVerdict::Sat(model),
+        CertifiedSatVerdict::Unsat(_) => SatVerdict::Unsat,
+        CertifiedSatVerdict::Unknown(msg) => SatVerdict::Unknown(msg),
     }
-    let mut vars = Vec::new();
-    let mut has_empty = false;
-    for clause in clauses {
-        if clause.0.is_empty() {
-            has_empty = true;
-        }
-        for lit in &clause.0 {
-            if lit.var == 0 {
-                return SatVerdict::Unknown("literal variable index must be >= 1".to_string());
+}
+
+pub(crate) fn solve_certified_with_config(
+    clauses: &[Clause],
+    max_conflicts: usize,
+    restart_base: usize,
+) -> CertifiedSatVerdict {
+    let (vars, units, multi, early_empty) = match preprocess_clauses(clauses) {
+        PreprocessResult::Early(verdict) => return verdict,
+        PreprocessResult::Ready {
+            vars,
+            units,
+            multi,
+            early_empty,
+        } => (vars, units, multi, early_empty),
+    };
+    let mut state = CdclState::new(
+        vars.len(),
+        max_conflicts,
+        restart_base.max(1),
+        (clauses.len() as u64) + 1,
+    );
+    if let Some(orig_cid) = early_empty {
+        state.push_empty_step(vec![orig_cid]);
+        return finalize_cert(clauses, state.build_cert(clauses));
+    }
+    for (orig_cid, lit) in units {
+        match state.lit_value(lit) {
+            Some(true) => {}
+            Some(false) => {
+                let hints = build_empty_hints(
+                    &[lit >> 1],
+                    orig_cid,
+                    &state.level0_reason,
+                    &state.trail_pos,
+                );
+                state.push_empty_step(hints);
+                return finalize_cert(clauses, state.build_cert(clauses));
             }
-            vars.push(lit.var);
+            None => state.enqueue_level0(lit, orig_cid, Vec::new()),
         }
     }
-    if has_empty {
-        return SatVerdict::Unsat;
-    }
-    vars.sort_unstable();
-    vars.dedup();
-    if vars.is_empty() {
-        return SatVerdict::Sat(Vec::new());
-    }
-    let mut state = CdclState::new(vars.len(), max_conflicts, restart_base.max(1));
-    for clause in clauses {
-        let mut lits = Vec::with_capacity(clause.0.len());
-        for lit in &clause.0 {
-            let idx = vars.binary_search(&lit.var).expect("collected var");
-            let code = (idx << 1) | usize::from(!lit.positive);
-            lits.push(code);
-        }
-        lits.sort_unstable();
-        lits.dedup();
-        let tautology = lits
-            .windows(2)
-            .any(|pair| (pair[0] & !1) == (pair[1] & !1) && pair[0] != pair[1]);
-        if tautology {
-            continue;
-        }
-        match lits.len() {
-            0 => return SatVerdict::Unsat,
-            1 => {
-                if !state.enqueue(lits[0], None) {
-                    return SatVerdict::Unsat;
-                }
-            }
-            _ => state.add_clause(lits),
-        }
+    for (orig_cid, lits) in multi {
+        state.add_clause(lits, orig_cid);
     }
     match state.solve(&vars) {
-        SatVerdict::Sat(model) => {
+        SolveResult::Sat(model) => {
             if verify_model(clauses, &model) {
-                SatVerdict::Sat(model)
+                CertifiedSatVerdict::Sat(model)
             } else {
-                SatVerdict::Unknown("internal model verification failed".to_string())
+                CertifiedSatVerdict::Unknown("internal model verification failed".to_string())
             }
         }
-        other => other,
+        SolveResult::Unsat => finalize_cert(clauses, state.build_cert(clauses)),
+        SolveResult::Unknown(msg) => CertifiedSatVerdict::Unknown(msg),
     }
 }
 
-fn verify_model(clauses: &[Clause], model: &[Literal]) -> bool {
-    clauses.iter().all(|clause| {
-        clause.0.iter().any(|lit| {
-            model
-                .binary_search_by_key(&lit.var, |entry| entry.var)
-                .ok()
-                .map(|idx| model[idx].positive == lit.positive)
-                .unwrap_or(false)
-        })
-    })
-}
-
-fn luby(mut x: usize) -> usize {
-    let mut size = 1usize;
-    let mut seq = 0usize;
-    let target = x.saturating_add(1);
-    while size < target {
-        seq += 1;
-        size = size.saturating_mul(2).saturating_add(1);
-    }
-    while size.saturating_sub(1) != x {
-        size = (size.saturating_sub(1)) >> 1;
-        if size == 0 {
-            return 1;
-        }
-        seq = seq.saturating_sub(1);
-        x %= size;
-    }
-    1usize.checked_shl(seq as u32).unwrap_or(usize::MAX)
+enum SolveResult {
+    Sat(Vec<Literal>),
+    Unsat,
+    Unknown(String),
 }
 
 struct CdclState {
     num_vars: usize,
     clauses: Vec<Vec<usize>>,
+    clause_ids: Vec<u64>,
+    next_id: u64,
+    steps: Vec<ProofStep>,
     watches: Vec<Vec<usize>>,
     assigns: Vec<Option<bool>>,
     saved_phase: Vec<bool>,
     levels: Vec<usize>,
     reasons: Vec<Option<usize>>,
+    level0_reason: Vec<Option<Level0Reason>>,
+    trail_pos: Vec<Option<usize>>,
     trail: Vec<usize>,
     trail_lim: Vec<usize>,
     qhead: usize,
@@ -132,15 +127,20 @@ struct CdclState {
 }
 
 impl CdclState {
-    fn new(num_vars: usize, max_conflicts: usize, restart_base: usize) -> Self {
+    fn new(num_vars: usize, max_conflicts: usize, restart_base: usize, next_id: u64) -> Self {
         Self {
             num_vars,
             clauses: Vec::new(),
+            clause_ids: Vec::new(),
+            next_id,
+            steps: Vec::new(),
             watches: vec![Vec::new(); num_vars * 2],
             assigns: vec![None; num_vars],
             saved_phase: vec![false; num_vars],
             levels: vec![0; num_vars],
             reasons: vec![None; num_vars],
+            level0_reason: vec![None; num_vars],
+            trail_pos: vec![None; num_vars],
             trail: Vec::with_capacity(num_vars),
             trail_lim: Vec::new(),
             qhead: 0,
@@ -150,6 +150,29 @@ impl CdclState {
             conflicts: 0,
             max_conflicts,
             restart_base,
+        }
+    }
+
+    fn alloc_id(&mut self) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
+    fn push_empty_step(&mut self, hints: Vec<u64>) {
+        let id = self.alloc_id();
+        self.steps.push(ProofStep {
+            id,
+            clause: Vec::new(),
+            hints,
+        });
+    }
+
+    fn build_cert(&self, clauses: &[Clause]) -> SatProofCert {
+        SatProofCert {
+            label: "cdcl".to_string(),
+            cnf: clauses.to_vec(),
+            steps: self.steps.clone(),
         }
     }
 
@@ -163,13 +186,31 @@ impl CdclState {
         self.assigns[var].map(|val| if is_neg { !val } else { val })
     }
 
-    fn add_clause(&mut self, lits: Vec<usize>) {
+    fn add_clause(&mut self, lits: Vec<usize>, cid: u64) {
         let idx = self.clauses.len();
         let w0 = lits[0];
         let w1 = lits[1];
         self.clauses.push(lits);
+        self.clause_ids.push(cid);
         self.watches[w0].push(idx);
         self.watches[w1].push(idx);
+    }
+
+    fn enqueue_level0(&mut self, lit: usize, cid: u64, dep_vars: Vec<usize>) {
+        let var = lit >> 1;
+        if self.assigns[var].is_some() {
+            return;
+        }
+        let pos = self.trail.len();
+        self.assigns[var] = Some((lit & 1) == 0);
+        self.levels[var] = 0;
+        self.reasons[var] = None;
+        self.level0_reason[var] = Some(Level0Reason {
+            cid,
+            vars: dep_vars,
+        });
+        self.trail_pos[var] = Some(pos);
+        self.trail.push(lit);
     }
 
     fn enqueue(&mut self, lit: usize, reason: Option<usize>) -> bool {
@@ -178,10 +219,23 @@ impl CdclState {
             Some(false) => false,
             None => {
                 let var = lit >> 1;
-                let val = (lit & 1) == 0;
-                self.assigns[var] = Some(val);
-                self.levels[var] = self.decision_level();
+                let lvl = self.decision_level();
+                let pos = self.trail.len();
+                self.assigns[var] = Some((lit & 1) == 0);
+                self.levels[var] = lvl;
                 self.reasons[var] = reason;
+                if lvl == 0 {
+                    if let Some(cidx) = reason {
+                        let cid = self.clause_ids[cidx];
+                        let deps: Vec<usize> = self.clauses[cidx]
+                            .iter()
+                            .map(|&l| l >> 1)
+                            .filter(|&v| v != var)
+                            .collect();
+                        self.level0_reason[var] = Some(Level0Reason { cid, vars: deps });
+                        self.trail_pos[var] = Some(pos);
+                    }
+                }
                 self.trail.push(lit);
                 true
             }
@@ -190,9 +244,8 @@ impl CdclState {
 
     fn propagate(&mut self) -> Option<usize> {
         while self.qhead < self.trail.len() {
-            let p = self.trail[self.qhead];
+            let false_lit = self.trail[self.qhead] ^ 1;
             self.qhead += 1;
-            let false_lit = p ^ 1;
             let mut ws = std::mem::take(&mut self.watches[false_lit]);
             let mut i = 0;
             let mut conflict = None;
@@ -248,21 +301,31 @@ impl CdclState {
         }
     }
 
-    fn analyze(&mut self, conflict: usize) -> (Vec<usize>, usize) {
+    fn analyze(&mut self, conflict: usize) -> (Vec<usize>, usize, Vec<u64>) {
         let mut learnt = vec![0usize];
         let mut path_c = 0usize;
         let mut p_var: Option<usize> = None;
         let mut index = self.trail.len();
         let mut cidx = conflict;
         let cur_level = self.decision_level();
+        let mut resolved_cids = Vec::new();
+        let mut level0_seeds = Vec::new();
+        let conflict_cid = self.clause_ids[conflict];
         let uip_lit = loop {
             let clause = self.clauses[cidx].clone();
+            if cidx != conflict {
+                resolved_cids.push(self.clause_ids[cidx]);
+            }
             for q in clause {
                 let q_var = q >> 1;
                 if p_var == Some(q_var) {
                     continue;
                 }
-                if !self.seen[q_var] && self.levels[q_var] > 0 {
+                if self.levels[q_var] == 0 {
+                    level0_seeds.push(q_var);
+                    continue;
+                }
+                if !self.seen[q_var] {
                     self.seen[q_var] = true;
                     self.bump_var(q_var);
                     if self.levels[q_var] >= cur_level {
@@ -274,8 +337,7 @@ impl CdclState {
             }
             loop {
                 index -= 1;
-                let lit = self.trail[index];
-                if self.seen[lit >> 1] {
+                if self.seen[self.trail[index] >> 1] {
                     break;
                 }
             }
@@ -309,7 +371,14 @@ impl CdclState {
             max_lvl
         };
         self.var_inc /= VAR_DECAY;
-        (learnt, bt_level)
+        let hints = build_learnt_hints(
+            &level0_seeds,
+            &resolved_cids,
+            conflict_cid,
+            &self.level0_reason,
+            &self.trail_pos,
+        );
+        (learnt, bt_level, hints)
     }
 
     fn backtrack(&mut self, target_level: usize) {
@@ -346,28 +415,55 @@ impl CdclState {
         best.map(|(var, _)| var)
     }
 
-    fn solve(&mut self, vars: &[u32]) -> SatVerdict {
+    fn solve(&mut self, vars: &[u32]) -> SolveResult {
         let mut restart_count = 0usize;
         let mut next_restart = self.restart_base.saturating_mul(luby(restart_count));
         loop {
             if let Some(conflict) = self.propagate() {
                 self.conflicts += 1;
                 if self.decision_level() == 0 {
-                    return SatVerdict::Unsat;
+                    let conflict_vars: Vec<usize> =
+                        self.clauses[conflict].iter().map(|&l| l >> 1).collect();
+                    let hints = build_empty_hints(
+                        &conflict_vars,
+                        self.clause_ids[conflict],
+                        &self.level0_reason,
+                        &self.trail_pos,
+                    );
+                    self.push_empty_step(hints);
+                    return SolveResult::Unsat;
                 }
                 if self.conflicts >= self.max_conflicts {
-                    return SatVerdict::Unknown("conflict budget exceeded".to_string());
+                    return SolveResult::Unknown("conflict budget exceeded".to_string());
                 }
-                let (learnt, bt_level) = self.analyze(conflict);
+                let (learnt, bt_level, hints) = self.analyze(conflict);
+                let learnt_id = self.alloc_id();
+                self.steps.push(ProofStep {
+                    id: learnt_id,
+                    clause: decode_clause_lits(&learnt, vars),
+                    hints,
+                });
                 self.backtrack(bt_level);
                 if learnt.len() == 1 {
-                    if !self.enqueue(learnt[0], None) {
-                        return SatVerdict::Unsat;
+                    let lit = learnt[0];
+                    match self.lit_value(lit) {
+                        Some(true) => {}
+                        Some(false) => {
+                            let eh = build_empty_hints(
+                                &[lit >> 1],
+                                learnt_id,
+                                &self.level0_reason,
+                                &self.trail_pos,
+                            );
+                            self.push_empty_step(eh);
+                            return SolveResult::Unsat;
+                        }
+                        None => self.enqueue_level0(lit, learnt_id, Vec::new()),
                     }
                 } else {
                     let w0 = learnt[0];
                     let new_idx = self.clauses.len();
-                    self.add_clause(learnt);
+                    self.add_clause(learnt, learnt_id);
                     self.enqueue(w0, Some(new_idx));
                 }
             } else {
@@ -381,21 +477,19 @@ impl CdclState {
                 match self.pick_branch_var() {
                     Some(var) => {
                         self.trail_lim.push(self.trail.len());
-                        let lit = (var << 1) | usize::from(!self.saved_phase[var]);
-                        self.enqueue(lit, None);
+                        self.enqueue((var << 1) | usize::from(!self.saved_phase[var]), None);
                     }
                     None => {
                         let model = (0..self.num_vars)
                             .map(|var| {
-                                let ext_var = vars[var];
                                 if self.assigns[var].unwrap_or(false) {
-                                    Literal::pos(ext_var)
+                                    Literal::pos(vars[var])
                                 } else {
-                                    Literal::neg(ext_var)
+                                    Literal::neg(vars[var])
                                 }
                             })
                             .collect();
-                        return SatVerdict::Sat(model);
+                        return SolveResult::Sat(model);
                     }
                 }
             }

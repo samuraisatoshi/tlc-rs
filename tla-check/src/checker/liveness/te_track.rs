@@ -34,12 +34,7 @@ impl TemporalExistsTrack {
         if obligations.is_empty() {
             return Ok(None);
         }
-        if !lock(&tool.spec).config.view.is_empty() {
-            return fail_params(
-                tla_msg::ec::TLC_LIVE_CANNOT_HANDLE_FORMULA,
-                &["VIEW is not supported with \\EE temporal witnesses".to_string()],
-            );
-        }
+        super::te_live_eval::check_view_soundness(tool, &obligations)?;
         let temps = lock(&tool.spec).temporals.clone();
         for (action, _) in &temps {
             let con = tool.action_context(action, false);
@@ -247,7 +242,7 @@ fn filter_graph_by_fair(graph: &WitnessGraph, fair_fps: Option<&HashSet<u64>>) -
     }
 }
 
-fn state_with_hidden(base: &StateMut, hidden_vars: &[Nid], tuple: &[Value]) -> State {
+pub(super) fn state_with_hidden(base: &StateMut, hidden_vars: &[Nid], tuple: &[Value]) -> State {
     let mut fun = StateFun::empty();
     let names = vars::var_names();
     for (slot, tok) in names.into_iter().enumerate() {
@@ -324,28 +319,83 @@ fn check_single_obligation(
         edge_ok,
     };
 
-    match solve_witness_problem(&CdclOracle, graph, &tables).map_err(ValueError::fail)? {
-        WitnessOutcome::MappingVerified(mapping) => {
-            reverify_mapping_in_eval(tool, ob, graph, concrete, &tuples, &mapping, &reach)?;
+    if ob.live_obligations.is_empty() {
+        return match solve_witness_problem(&CdclOracle, graph, &tables).map_err(ValueError::fail)? {
+            WitnessOutcome::MappingVerified(mapping) => {
+                reverify_mapping_in_eval(tool, ob, graph, concrete, &tuples, &mapping, &reach)?;
+                crate::engine::record_refinement_witness();
+                Ok(None)
+            }
+            WitnessOutcome::HistoryVerified => {
+                crate::engine::record_refinement_witness();
+                Ok(None)
+            }
+            WitnessOutcome::Refuted { prefix, .. } => {
+                let last = prefix.len().saturating_sub(1);
+                let path: Vec<u64> = prefix.iter().map(|&idx| graph.node_fps[idx]).collect();
+                let cycle_start = path.get(last).copied().unwrap_or(0);
+                let cex_states: Vec<Arc<StateMut>> = prefix
+                    .iter()
+                    .map(|&idx| Arc::clone(&concrete[idx]))
+                    .collect();
+                Ok(Some(Counterexample {
+                    solution: 0,
+                    component: prefix.clone(),
+                    states: prefix.clone(),
+                    path,
+                    cycle_start,
+                    stuttering: true,
+                    cycle_position: prefix.len(),
+                    concrete_states: Some(cex_states),
+                    property_name: Some(ob.property_name.clone()),
+                }))
+            }
+        };
+    }
+
+    crate::engine::mark_ee_liveness_used();
+    let live = super::te_live_eval::build_live_tables(
+        tool, ob, graph, concrete, &tuples, &tables, &reach,
+    )?;
+    let spec_fair =
+        super::te_live_eval::extract_spec_fair_tables(tool, graph, concrete, d, &reach)?;
+    match crate::liveness::te_liveness::solve_liveness_witness_problem_with_fair(
+        &CdclOracle,
+        graph,
+        &tables,
+        &live,
+        &spec_fair,
+    )
+    .map_err(ValueError::fail)?
+    {
+        crate::liveness::te_liveness::LivenessWitnessOutcome::MappingVerified(mapping) => {
+            super::te_live_eval::reverify_liveness_mapping(
+                tool, ob, graph, concrete, &tuples, &tables, &live, &spec_fair, &mapping, &reach,
+            )?;
+            crate::engine::record_refinement_witness();
             Ok(None)
         }
-        WitnessOutcome::HistoryVerified => Ok(None),
-        WitnessOutcome::Refuted { prefix, .. } => {
-            let last = prefix.len().saturating_sub(1);
-            let path: Vec<u64> = prefix.iter().map(|&idx| graph.node_fps[idx]).collect();
-            let cycle_start = path.get(last).copied().unwrap_or(0);
-            let cex_states: Vec<Arc<StateMut>> = prefix
+        crate::liveness::te_liveness::LivenessWitnessOutcome::HistoryVerified => {
+            crate::engine::record_refinement_witness();
+            Ok(None)
+        }
+        crate::liveness::te_liveness::LivenessWitnessOutcome::Refuted { lasso } => {
+            let trace = lasso.flat_trace();
+            let path: Vec<u64> = trace.iter().map(|&idx| graph.node_fps[idx]).collect();
+            let cycle_start = graph.node_fps[lasso.cycle[0]];
+            let cycle_position = lasso.stem.len();
+            let cex_states: Vec<Arc<StateMut>> = trace
                 .iter()
                 .map(|&idx| Arc::clone(&concrete[idx]))
                 .collect();
             Ok(Some(Counterexample {
                 solution: 0,
-                component: prefix.clone(),
-                states: prefix.clone(),
+                component: lasso.cycle.clone(),
+                states: trace,
                 path,
                 cycle_start,
-                stuttering: true,
-                cycle_position: prefix.len(),
+                stuttering: lasso.cycle.len() == 1,
+                cycle_position,
                 concrete_states: Some(cex_states),
                 property_name: Some(ob.property_name.clone()),
             }))
@@ -353,7 +403,7 @@ fn check_single_obligation(
     }
 }
 
-fn reverify_mapping_in_eval(
+pub(super) fn reverify_mapping_in_eval(
     tool: &ToolInner,
     ob: &TeObligation,
     graph: &WitnessGraph,

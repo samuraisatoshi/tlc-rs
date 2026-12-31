@@ -1,0 +1,289 @@
+const BUG_VACUITY_ON_PARTIAL: Bool;
+const BUG_CLAIMS_PROOF_ON_VACUOUS: Bool;
+const BUG_SILENT_DROP_UNWITNESSED: Bool;
+const BUG_CLASSIC_EMITS_VACUITY: Bool;
+
+struct State {
+    phase: Int,
+    mode: Int,
+    bounded_mode: Bool,
+    search_complete: Bool,
+    has_model_error: Bool,
+    probe_count: Int,
+    witnessed_count: Int,
+    vacuity_reported: Bool,
+    exit_code: Int,
+    claimed_proof: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            mode: 0,
+            bounded_mode: false,
+            search_complete: false,
+            has_model_error: false,
+            probe_count: 0,
+            witnessed_count: 0,
+            vacuity_reported: false,
+            exit_code: 0,
+            claimed_proof: false,
+        }
+    }
+
+    action configure(self, mode: Int, bounded_mode: Bool, probe_count: Int) -> State {
+        require self.phase == 0;
+        require mode >= 0 && mode <= 2;
+        require probe_count >= 0 && probe_count <= 2;
+        State {
+            phase: 1,
+            mode,
+            bounded_mode,
+            search_complete: false,
+            has_model_error: false,
+            probe_count,
+            witnessed_count: 0,
+            vacuity_reported: false,
+            exit_code: 0,
+            claimed_proof: false,
+        }
+    }
+
+    action refuse_bounded(self) -> State {
+        require self.phase == 1 && self.mode != 0 && self.bounded_mode;
+        State {
+            phase: 3,
+            mode: self.mode,
+            bounded_mode: true,
+            search_complete: false,
+            has_model_error: false,
+            probe_count: self.probe_count,
+            witnessed_count: 0,
+            vacuity_reported: false,
+            exit_code: 2,
+            claimed_proof: false,
+        }
+    }
+
+    action start_search(self) -> State {
+        require self.phase == 1 && (self.mode == 0 || !self.bounded_mode);
+        State {
+            phase: 2,
+            mode: self.mode,
+            bounded_mode: self.bounded_mode,
+            search_complete: false,
+            has_model_error: false,
+            probe_count: self.probe_count,
+            witnessed_count: 0,
+            vacuity_reported: false,
+            exit_code: 0,
+            claimed_proof: false,
+        }
+    }
+
+    action observe_witness(self) -> State {
+        require self.phase == 2 && self.witnessed_count < self.probe_count;
+        State {
+            phase: 2,
+            mode: self.mode,
+            bounded_mode: self.bounded_mode,
+            search_complete: false,
+            has_model_error: false,
+            probe_count: self.probe_count,
+            witnessed_count: self.witnessed_count + 1,
+            vacuity_reported: false,
+            exit_code: 0,
+            claimed_proof: false,
+        }
+    }
+
+    action finish_search(self, complete: Bool, has_error: Bool) -> State {
+        require self.phase == 2;
+        let has_unwitnessed = self.witnessed_count < self.probe_count;
+        let can_check = complete && !has_error;
+        let report_classic_bug = BUG_CLASSIC_EMITS_VACUITY && self.mode == 0 && can_check && has_unwitnessed;
+        let report_partial_bug = BUG_VACUITY_ON_PARTIAL && self.mode != 0 && !can_check && has_unwitnessed;
+        let report_real = self.mode != 0 && can_check && has_unwitnessed && !BUG_SILENT_DROP_UNWITNESSED;
+        let reported = report_real || report_partial_bug || report_classic_bug;
+        let code = if has_error {
+            12
+        } else if !complete {
+            4
+        } else if self.mode == 2 && has_unwitnessed && !BUG_SILENT_DROP_UNWITNESSED {
+            5
+        } else {
+            0
+        };
+        let proof = if !complete || has_error {
+            false
+        } else if self.mode == 2 && has_unwitnessed {
+            BUG_CLAIMS_PROOF_ON_VACUOUS
+        } else {
+            true
+        };
+        State {
+            phase: 3,
+            mode: self.mode,
+            bounded_mode: self.bounded_mode,
+            search_complete: complete,
+            has_model_error: has_error,
+            probe_count: self.probe_count,
+            witnessed_count: self.witnessed_count,
+            vacuity_reported: reported,
+            exit_code: code,
+            claimed_proof: proof,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any mode in 0..=2 {
+                any bounded_mode in {false, true} {
+                    any probe_count in 0..=2 {
+                        self.configure(mode, bounded_mode, probe_count)
+                    }
+                }
+            },
+            self.refuse_bounded(),
+            self.start_search(),
+            self.observe_witness(),
+            any complete in {false, true} {
+                any has_error in {false, true} {
+                    self.finish_search(complete, has_error)
+                }
+            },
+        }
+    }
+
+    fn inv_classic_off_never_reports_vacuity(self) -> Bool {
+        self.mode != 0 || !self.vacuity_reported
+    }
+
+    fn inv_bounded_mode_refuses_vacuity(self) -> Bool {
+        !(self.phase == 3 && self.mode != 0 && self.bounded_mode)
+            || (self.exit_code == 2 && !self.claimed_proof && !self.vacuity_reported)
+    }
+
+    fn inv_partial_or_error_never_reports_vacuity(self) -> Bool {
+        !(self.phase == 3 && (!self.search_complete || self.has_model_error))
+            || !self.vacuity_reported
+    }
+
+    fn inv_strict_vacuous_exits_5_no_proof(self) -> Bool {
+        !(self.phase == 3
+            && self.mode == 2
+            && self.search_complete
+            && !self.has_model_error
+            && self.witnessed_count < self.probe_count)
+            || (self.exit_code == 5 && !self.claimed_proof)
+    }
+
+    fn inv_strict_unwitnessed_never_silently_passes(self) -> Bool {
+        !(self.phase == 3
+            && self.mode == 2
+            && self.search_complete
+            && !self.has_model_error
+            && self.witnessed_count < self.probe_count)
+            || self.vacuity_reported
+    }
+
+    fn inv_witnessed_monotonic_bounded(self) -> Bool {
+        self.witnessed_count >= 0 && self.witnessed_count <= self.probe_count
+    }
+}
+
+model bug_vacuity_on_partial {
+    const BUG_VACUITY_ON_PARTIAL = true;
+    const BUG_CLAIMS_PROOF_ON_VACUOUS = false;
+    const BUG_SILENT_DROP_UNWITNESSED = false;
+    const BUG_CLASSIC_EMITS_VACUITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_classic_off_never_reports_vacuity,
+        State::inv_bounded_mode_refuses_vacuity,
+        State::inv_partial_or_error_never_reports_vacuity,
+        State::inv_strict_vacuous_exits_5_no_proof,
+        State::inv_strict_unwitnessed_never_silently_passes,
+        State::inv_witnessed_monotonic_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_partial_or_error_never_reports_vacuity);
+}
+
+model bug_claims_proof_on_vacuous {
+    const BUG_VACUITY_ON_PARTIAL = false;
+    const BUG_CLAIMS_PROOF_ON_VACUOUS = true;
+    const BUG_SILENT_DROP_UNWITNESSED = false;
+    const BUG_CLASSIC_EMITS_VACUITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_classic_off_never_reports_vacuity,
+        State::inv_bounded_mode_refuses_vacuity,
+        State::inv_partial_or_error_never_reports_vacuity,
+        State::inv_strict_vacuous_exits_5_no_proof,
+        State::inv_strict_unwitnessed_never_silently_passes,
+        State::inv_witnessed_monotonic_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_strict_vacuous_exits_5_no_proof);
+}
+
+model bug_silent_drop_unwitnessed {
+    const BUG_VACUITY_ON_PARTIAL = false;
+    const BUG_CLAIMS_PROOF_ON_VACUOUS = false;
+    const BUG_SILENT_DROP_UNWITNESSED = true;
+    const BUG_CLASSIC_EMITS_VACUITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_classic_off_never_reports_vacuity,
+        State::inv_bounded_mode_refuses_vacuity,
+        State::inv_partial_or_error_never_reports_vacuity,
+        State::inv_strict_vacuous_exits_5_no_proof,
+        State::inv_strict_unwitnessed_never_silently_passes,
+        State::inv_witnessed_monotonic_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_strict_vacuous_exits_5_no_proof);
+}
+
+model bug_classic_emits_vacuity {
+    const BUG_VACUITY_ON_PARTIAL = false;
+    const BUG_CLAIMS_PROOF_ON_VACUOUS = false;
+    const BUG_SILENT_DROP_UNWITNESSED = false;
+    const BUG_CLASSIC_EMITS_VACUITY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_classic_off_never_reports_vacuity,
+        State::inv_bounded_mode_refuses_vacuity,
+        State::inv_partial_or_error_never_reports_vacuity,
+        State::inv_strict_vacuous_exits_5_no_proof,
+        State::inv_strict_unwitnessed_never_silently_passes,
+        State::inv_witnessed_monotonic_bounded,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_classic_off_never_reports_vacuity);
+}
+
+model fixed_ext_semantic_vacuity {
+    const BUG_VACUITY_ON_PARTIAL = false;
+    const BUG_CLAIMS_PROOF_ON_VACUOUS = false;
+    const BUG_SILENT_DROP_UNWITNESSED = false;
+    const BUG_CLASSIC_EMITS_VACUITY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_classic_off_never_reports_vacuity,
+        State::inv_bounded_mode_refuses_vacuity,
+        State::inv_partial_or_error_never_reports_vacuity,
+        State::inv_strict_vacuous_exits_5_no_proof,
+        State::inv_strict_unwitnessed_never_silently_passes,
+        State::inv_witnessed_monotonic_bounded,
+    ];
+    deadlock = false;
+    expect = ok;
+}

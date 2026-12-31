@@ -1,0 +1,87 @@
+const CHECK_SPEC_VARS: Bool;
+const CHECK_NONEMPTY_VIEW: Bool;
+
+struct State {
+    checked: Bool,
+    view_nonempty: Bool,
+    covers_ee: Bool,
+    covers_spec: Bool,
+    refused: Bool,
+    false_green: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            checked: false,
+            view_nonempty: false,
+            covers_ee: false,
+            covers_spec: false,
+            refused: false,
+            false_green: false,
+        }
+    }
+
+    action step(self, non_empty: Bool, c_ee: Bool, c_spec: Bool) -> State {
+        let req_ok = c_ee && (!CHECK_SPEC_VARS || c_spec) && (!CHECK_NONEMPTY_VIEW || non_empty);
+        let really_sound = non_empty && c_ee && c_spec;
+        let refused = !req_ok;
+        let false_green = req_ok && !really_sound;
+        State {
+            checked: true,
+            view_nonempty: non_empty,
+            covers_ee: c_ee,
+            covers_spec: c_spec,
+            refused: refused,
+            false_green: false_green,
+        }
+    }
+
+    action next(self) -> State {
+        any ne in {false, true} {
+            any ce in {false, true} {
+                any cs in {false, true} {
+                    self.step(ne, ce, cs)
+                }
+            }
+        }
+    }
+
+    fn inv_no_false_green(self) -> Bool {
+        !self.false_green
+    }
+
+    fn inv_refuses_dropped_or_lossy(self) -> Bool {
+        !self.checked || (self.view_nonempty && self.covers_ee && self.covers_spec) || self.refused
+    }
+}
+
+model bug_drop_next_var {
+    const CHECK_SPEC_VARS = false;
+    const CHECK_NONEMPTY_VIEW = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_false_green, State::inv_refuses_dropped_or_lossy];
+    deadlock = false;
+    expect = invariant(State::inv_no_false_green);
+}
+
+model bug_lossy_empty_view {
+    const CHECK_SPEC_VARS = true;
+    const CHECK_NONEMPTY_VIEW = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_false_green, State::inv_refuses_dropped_or_lossy];
+    deadlock = false;
+    expect = invariant(State::inv_no_false_green);
+}
+
+model ok_ee_view_soundness {
+    const CHECK_SPEC_VARS = true;
+    const CHECK_NONEMPTY_VIEW = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_false_green, State::inv_refuses_dropped_or_lossy];
+    deadlock = false;
+    expect = ok;
+}

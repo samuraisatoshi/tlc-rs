@@ -1,7 +1,7 @@
 ---
 title: CLI, Exit Codes, Extensions, and Help Seals
 project: tlc-rs
-version: v0.10.0
+version: v0.10.1
 updated: 2026-12-30
 ---
 

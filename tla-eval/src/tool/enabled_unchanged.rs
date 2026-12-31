@@ -38,11 +38,7 @@ impl ToolInner {
                     if plan.all_zero_arg_pure {
                         let s1_state = State::Fun(s1.clone());
                         let mut c1 = c.clone();
-                        let let_may_reorder = self.ext_mode()
-                            && (c1.has_symbolic()
-                                || self
-                                    .info(pred)
-                                    .is_none_or(super::node_info::NodeInfo::conj_may_reorder));
+                        let let_may_reorder = self.pred_may_reorder(pred, &c1, true, true);
                         if plan.prefix_len > 0 && !let_may_reorder {
                             if strict != 0 {
                                 self.bind_let_mask(

@@ -1,7 +1,7 @@
 ---
 title: Declared Limits, Refusals, and Corpus Exclusions
 project: tlc-rs
-version: v0.10.0
+version: v0.10.1
 updated: 2026-12-30
 ---
 
@@ -112,7 +112,7 @@ Multi-worker measurements (not a declared limit):
 
 This page claims jar parity for counterexamples at `-workers 1` only.
 
-## 6. Beyond-TLC and Wave 4 (`4A`–`4F`) Declared Bounds (`v0.10.0`)
+## 6. Beyond-TLC and Wave 4 (`4A`–`4F`) Declared Bounds (`v0.10.1`)
 
 | Track | Declared Bound / Fail-Closed Rule | Notes |
 | :---: | :--- | :--- |

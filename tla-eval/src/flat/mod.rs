@@ -16,6 +16,7 @@ mod expr;
 mod fcnconst;
 mod filter;
 mod fold;
+mod fold_runtime;
 mod logic;
 mod loops;
 mod mult;

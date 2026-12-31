@@ -16,6 +16,7 @@ mod compiled;
 mod compiled_build;
 mod conjunct_reorder;
 mod conjunct_reorder_analyze;
+mod conjunct_reorder_cache;
 mod conjunct_reorder_guard;
 mod conjunct_reorder_partial;
 mod conjunct_reorder_safe_guard;
@@ -176,7 +177,10 @@ pub struct ToolInner {
     /// O que não muda depois do processamento, por nó (card CD-TLARS-030).
     resolved: OnceLock<resolved::Resolved>,
     ext_mode: AtomicBool,
+    tool_id: u64,
 }
+
+static NEXT_TOOL_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl std::fmt::Debug for ToolInner {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -185,12 +189,12 @@ impl std::fmt::Debug for ToolInner {
 }
 
 impl ToolInner {
-    /// Um avaliador sem definições, sobre o grafo semântico já analisado.
     pub fn new(sema: Sema, fp64: Arc<Fp64>) -> Tool {
         let node_count = sema.node_count();
         let opcodes = (0..node_count)
             .map(|_| AtomicI32::new(OPCODE_UNSET))
             .collect();
+        let tool_id = NEXT_TOOL_ID.fetch_add(1, Ordering::Relaxed);
         Arc::new_cyclic(|me| ToolInner {
             me: me.clone(),
             sema: Arc::new(sema),
@@ -203,12 +207,10 @@ impl ToolInner {
             names: Spin::new(DenseMap::with_capacity(node_count)),
             resolved: OnceLock::new(),
             ext_mode: AtomicBool::new(false),
+            tool_id,
         })
     }
 
-    /// Uma cópia do avaliador para uma thread de busca: compartilha o grafo semântico imutável, mas
-    /// tem a sua própria contagem de referência (`Arc<ToolInner>`) e cópias independentes dos
-    /// valores constantes da tabela congelada.
     pub fn worker_copy(&self) -> Tool {
         let node_count = self.sema.node_count();
         let opcodes = self
@@ -232,11 +234,17 @@ impl ToolInner {
             names: Spin::new(DenseMap::with_capacity(node_count)),
             resolved,
             ext_mode: AtomicBool::new(self.ext_mode()),
+            tool_id: self.tool_id,
         })
     }
 
     pub fn set_ext_mode(&self, enabled: bool) {
         self.ext_mode.store(enabled, Ordering::Relaxed);
+    }
+
+    #[inline]
+    pub(crate) fn tool_id(&self) -> u64 {
+        self.tool_id
     }
 
     #[inline]

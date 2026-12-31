@@ -216,7 +216,15 @@ Prop == L :: [](x < 1)
 ";
     let lbl_case = CaseDir::new("labeled-box", lbl_tla, cfg);
     let (code, stdout, stderr) = lbl_case.run(&[], None);
-    assert_eq!(code, Some(12), "stdout:\n{stdout}\nstderr:\n{stderr}");
+    assert_eq!(code, Some(75), "stdout:\n{stdout}\nstderr:\n{stderr}");
+    assert!(
+        stdout.contains("Implied-temporal checking"),
+        "stdout:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("Invariant Prop is violated"),
+        "stdout:\n{stdout}"
+    );
 
     let false_tla = "\
 ---- MODULE Spec ----

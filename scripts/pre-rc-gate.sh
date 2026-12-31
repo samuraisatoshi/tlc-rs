@@ -7,6 +7,7 @@ cd "$ROOT"
 SKIP_GH=0
 SKIP_EXAMPLES=0
 SKIP_SPOCK=0
+SKIP_PERF=0
 EXAMPLES_TIMEOUT=60
 EXAMPLES_JOBS=4
 EXAMPLES_LIMIT=0
@@ -25,6 +26,10 @@ while [[ $# -gt 0 ]]; do
       SKIP_SPOCK=1
       shift
       ;;
+    --skip-perf)
+      SKIP_PERF=1
+      shift
+      ;;
     --examples-timeout)
       EXAMPLES_TIMEOUT="$2"
       shift 2
@@ -38,7 +43,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     *)
-      echo "usage: $0 [--skip-gh] [--skip-examples] [--skip-spock] [--examples-timeout N] [--examples-jobs N] [--examples-limit N]" >&2
+      echo "usage: $0 [--skip-gh] [--skip-examples] [--skip-spock] [--skip-perf] [--examples-timeout N] [--examples-jobs N] [--examples-limit N]" >&2
       exit 2
       ;;
   esac
@@ -50,7 +55,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== Gate 1/6: Open Issues Triage ==="
+echo "=== Gate 1/8: Open Issues Triage ==="
 if [[ "$SKIP_GH" -eq 1 ]]; then
   echo "SKIP: --skip-gh"
 else
@@ -60,13 +65,18 @@ import json
 import sys
 
 issues = json.load(open(sys.argv[1], encoding="utf-8"))
-blocked_labels = {"p0", "blocker", "critical-regression"}
+blocked_labels = {"p0", "blocker", "critical-regression", "soundness"}
 print(f"Open issues: {len(issues)}")
 blockers = []
 for issue in issues:
     labels = [lbl["name"] for lbl in issue.get("labels", [])]
-    print(f"  #{issue['number']}: {issue['title']} [{', '.join(labels)}]")
-    if any(lbl.lower() in blocked_labels for lbl in labels):
+    title = issue.get("title", "")
+    print(f"  #{issue['number']}: {title} [{', '.join(labels)}]")
+    if (
+        any(lbl.lower() in blocked_labels for lbl in labels)
+        or title.startswith("Soundness:")
+        or title.startswith("Regression:")
+    ):
         blockers.append(issue["number"])
 if blockers:
     print(f"FAIL: blocking open issues: {blockers}", file=sys.stderr)
@@ -74,10 +84,38 @@ if blockers:
 PY
 fi
 
-echo "=== Gate 2/6: Deterministic Governance and RefCell Re-entrancy Audit ==="
+echo "=== Gate 2/8: Deterministic Governance and RefCell Re-entrancy Audit ==="
 python3 scripts/governance-check.py
 
-echo "=== Gate 3/6: Tier 1 Core + JIT + Ext + Ontology Gates ==="
+echo "=== Gate 2b/8: Doc Version Freshness Check ==="
+python3 - <<'PY'
+import pathlib, sys, tomllib
+
+cargo = tomllib.loads(pathlib.Path("tla-cli/Cargo.toml").read_text(encoding="utf-8"))
+ver = cargo["package"]["version"]
+expected = f"v{ver}"
+docs = [
+    "README.md",
+    "README.pt-BR.md",
+    "README.es.md",
+    "README.fr.md",
+    "wiki/10-Beyond-TLC-Practical-Guide.md",
+    "obsidian-vault/01-Architecture/CLI-REFERENCE.md",
+    "obsidian-vault/02-Verification/DECLARED-LIMITS.md",
+    "obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md",
+]
+stale = []
+for rel in docs:
+    text = pathlib.Path(rel).read_text(encoding="utf-8")
+    if expected not in text:
+        stale.append(rel)
+if stale:
+    print(f"FAIL: docs missing {expected}: {stale}", file=sys.stderr)
+    sys.exit(1)
+print(f"DOC_VERSION_FRESHNESS_OK ({expected}, {len(docs)} docs)")
+PY
+
+echo "=== Gate 3/8: Tier 1 Core + JIT + Ext + Ontology Gates ==="
 if command -v rustup >/dev/null 2>&1 && rustup toolchain list | grep -q '^1\.97\.1'; then
   CARGO_CI=(cargo +1.97.1)
 else
@@ -93,7 +131,7 @@ else
   echo "NOTE: cargo-deny not installed; skipping local cargo-deny check"
 fi
 
-echo "=== Gate 4/6: Formal Verification (Spock) ==="
+echo "=== Gate 4/8: Formal Verification (Spock) ==="
 if [[ "$SKIP_SPOCK" -eq 1 ]]; then
   echo "SKIP: --skip-spock"
 elif command -v spock >/dev/null 2>&1; then
@@ -103,7 +141,7 @@ else
   exit 1
 fi
 
-echo "=== Gate 5/6: Oracle (Tier 2) 7 Differential Rulers ==="
+echo "=== Gate 5/8: Oracle (Tier 2) Differential Rulers ==="
 cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask eval-check
 ./target/release/xtask check-check
@@ -116,7 +154,45 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/critical-check"
 python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs ./target/release/tlc-rs
 
-echo "=== Gate 6/6: Official tlaplus/Examples Parity vs TLC 1.8.0 ==="
+echo "=== Gate 4b/8: Formal TLA+ Dogfood Specs (formal/tla/*.cfg) ==="
+python3 - <<'PY'
+import pathlib, re, subprocess, sys
+
+tlcrs = pathlib.Path("target/release/tlc-rs")
+cfgs = sorted(pathlib.Path("formal/tla").glob("*.cfg"))
+ok_cnt = 0
+bug_cnt = 0
+failures = []
+for cfg in cfgs:
+    stem = cfg.stem
+    m = re.match(r"^(.*?)(Ok|Bug.*)$", stem)
+    if not m:
+        failures.append(f"{cfg}: unrecognized cfg suffix")
+        continue
+    tla = cfg.parent / f"{m.group(1)}.tla"
+    kind = m.group(2)
+    r = subprocess.run(
+        [str(tlcrs), "-workers", "1", "-cleanup", "-config", str(cfg), str(tla)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if kind == "Ok":
+        ok_cnt += 1
+        if r.returncode != 0:
+            failures.append(f"{cfg}: expected 0, got {r.returncode}")
+    else:
+        bug_cnt += 1
+        if r.returncode == 0:
+            failures.append(f"{cfg}: expected non-zero, got 0")
+if failures:
+    for f in failures:
+        print(f"FAIL: {f}", file=sys.stderr)
+    sys.exit(1)
+print(f"FORMAL_TLA_OK {ok_cnt + bug_cnt}/{len(cfgs)} (ok={ok_cnt}, bug={bug_cnt})")
+PY
+
+echo "=== Gate 6/8: Official tlaplus/Examples Parity vs TLC 1.8.0 ==="
 if [[ "$SKIP_EXAMPLES" -eq 1 ]]; then
   echo "SKIP: --skip-examples"
 else
@@ -125,6 +201,45 @@ else
     --jobs "$EXAMPLES_JOBS" \
     --limit "$EXAMPLES_LIMIT" \
     --out "$WORK_DIR/examples-results.json"
+fi
+
+echo "=== Gate 6b/8: Default vs Classic Performance Guard ==="
+if [[ "$SKIP_PERF" -eq 1 ]]; then
+  echo "SKIP: --skip-perf"
+else
+  python3 - <<'PY'
+import pathlib, re, subprocess, sys, time
+
+tlcrs = "./target/release/tlc-rs"
+models = [
+    ("MCNanoSmall", "benchmark/tlaplus-examples/specifications/NanoBlockchain/MCNano.tla", "benchmark/tlaplus-examples/specifications/NanoBlockchain/MCNanoSmall.cfg"),
+    ("TLCSailfish1", "benchmark/tlaplus-examples/specifications/dag-consensus/TLCSailfish1.tla", "benchmark/tlaplus-examples/specifications/dag-consensus/TLCSailfish1.cfg"),
+]
+classic_flags = ["--tlcrs-ext=off", "--tlcrs-check-machine-closure=off", "--tlcrs-audit=off"]
+state_re = re.compile(r"(\d+)\s+distinct states found")
+
+for name, tla, cfg in models:
+    if not pathlib.Path(tla).exists() or not pathlib.Path(cfg).exists():
+        print(f"SKIP: {name} corpus missing")
+        continue
+    def run_once(extra):
+        t0 = time.monotonic()
+        r = subprocess.run([tlcrs, "-workers", "4", "-cleanup", *extra, "-config", cfg, tla], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        dt = time.monotonic() - t0
+        matches = state_re.findall(r.stdout)
+        return r.returncode, dt, (int(matches[-1]) if matches else None)
+    dc, dt, ds = run_once([])
+    cc, ct, cs = run_once(classic_flags)
+    if dc != cc or ds != cs:
+        print(f"FAIL: {name} mismatch default=({dc},{ds}) classic=({cc},{cs})", file=sys.stderr, flush=True)
+        sys.exit(1)
+    cap = max(1.35 * ct, ct + 1.0)
+    ratio = dt / ct if ct > 0 else 1.0
+    print(f"PERF_GUARD {name}: default={dt:.2f}s classic={ct:.2f}s ratio={ratio:.2f}x states={ds}", flush=True)
+    if dt > cap:
+        print(f"FAIL: {name} default {dt:.2f}s exceeds cap {cap:.2f}s", file=sys.stderr)
+        sys.exit(1)
+PY
 fi
 
 echo "PRE_RC_GATE_OK"

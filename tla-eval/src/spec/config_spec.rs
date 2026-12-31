@@ -295,15 +295,6 @@ impl ToolInner {
                 subs,
             );
         }
-        if self.sema.kind(pred) == LABEL_KIND {
-            return self.process_config_props(
-                name,
-                config_name,
-                self.sema.label_body(pred),
-                c,
-                subs,
-            );
-        }
         if self.sema.kind(pred) == OP_APPL_KIND {
             let appl = self.sema.op_appl(pred).clone();
             let args = &appl.operands;
@@ -311,6 +302,39 @@ impl ToolInner {
                 return self.process_config_props_name(appl.operator, config_name, c, subs);
             }
             let opcode = op_code(&self.sema.name(appl.operator));
+            if opcode == 0 && subs.is_empty() {
+                if let Obj::Node(def) = self.lookup(appl.operator, c, false) {
+                    if self.sema.is_op_def(def)
+                        && !self.sema.op_def(def).in_recursive
+                        && usize::try_from(self.sema.arity(def)) == Ok(args.len())
+                    {
+                        let body = self.sema.op_def(def).body;
+                        let c1 = self.get_op_context(def, args, c, false);
+                        if self.get_level_bound(body, &c1) <= 1 {
+                            let op_name = self.sema.name(appl.operator).to_string();
+                            return self.process_config_props(
+                                &op_name,
+                                config_name,
+                                body,
+                                &c1,
+                                subs,
+                            );
+                        }
+                    }
+                }
+            }
+            if opcode == OPCODE_BF {
+                let empty_state =
+                    crate::state::State::Mut(std::sync::Arc::new(crate::state::StateMut::empty()));
+                let contexts = catch_throwable(|| {
+                    self.contexts(pred, c, &empty_state, None, eval_control::CLEAR)
+                });
+                if let Ok(mut en) = contexts {
+                    if let Ok(None) = en.next_context() {
+                        return fail_params(ec::TLC_LIVE_FORMULA_TAUTOLOGY, &[]);
+                    }
+                }
+            }
             if opcode == OPCODE_CL || opcode == OPCODE_LAND {
                 for conj in args {
                     self.process_config_props(&self.node_text(*conj), config_name, *conj, c, subs)?;

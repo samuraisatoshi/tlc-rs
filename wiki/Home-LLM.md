@@ -21,13 +21,13 @@ HOW_MUCH=chapters=10,sample_pages=9,deps=0
 | Install standalone `tlc-rs` binary only | [`01-Install-tlc-rs-LLM`](./01-Install-tlc-rs-LLM) | `brew tap samuraisatoshi/tap && brew trust samuraisatoshi/tap && brew install tlc-rs` |
 | Install add-ons or plugins for specific harness(es) | [`02-Install-Addons-By-Harness-LLM`](./02-Install-Addons-By-Harness-LLM) | `tlc-rs-plugin install <harness>` |
 | Configure global defaults or project MCP confinement | [`03-Configuration-Global-And-Project-LLM`](./03-Configuration-Global-And-Project-LLM) | `tlc-rs --tlcrs-mcp --tlcrs-mcp-root <ABS_DIR> --tlcrs-mcp-mode readonly` |
-| Execute SANY, PlusCal, TLC, `5W2H`, or Mermaid trace | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | `tlc-rs --tlcrs-llm <Spec.tla>` |
+| Run SANY, PlusCal, BFS, vacuity (`4A`), inductive (`4D`), or symbolic (`4F`) | [`04-Quick-Guide-LLM`](./04-Quick-Guide-LLM) | `tlc-rs --tlcrs-llm <Spec.tla>` |
 | Route branches, Pull Requests, RCs, or release promotions | [`05-Release-Governance-LLM`](./05-Release-Governance-LLM) | `feat/*` -> `next` -> `rc/vX.Y.Z` -> `main` |
 | Audit Java TLC 2.19 parity, `.cfg` directives, or TLA+ model-checking benchmarks | [`06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM`](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM) | `./examples/verify-oracle.sh` |
 | Learn or teach TLA+ / PlusCal via 9 step-by-step developer samples | [`07-Guided-Samples-For-Developers-LLM`](./07-Guided-Samples-For-Developers-LLM) | `Sample-01..09-*-LLM` |
 | Plan FuzzTLA parity or fixed performance measurements | [`08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM`](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM) | `checkers = ["tlc", "generic"]` |
 | Inspect the v0.3.0 component map or blast radius | [`09-Domain-Map-And-Blast-Radius-LLM`](./09-Domain-Map-And-Blast-Radius-LLM) | `09-Domain-Map-And-Blast-Radius.html` |
-| Map formal-spec problems to Beyond-TLC defaults, flags, and limits | [`10-Beyond-TLC-Practical-Guide-LLM`](./10-Beyond-TLC-Practical-Guide-LLM) | `tlc-rs` (default ON), `--tlcrs-audit-strict`, `--tlcrs-ontology` |
+| Map formal-spec problems to Beyond-TLC & Wave 4 (`4A`–`4F`) flags and limits | [`10-Beyond-TLC-Practical-Guide-LLM`](./10-Beyond-TLC-Practical-Guide-LLM) | `--tlcrs-check-vacuity`, `--tlcrs-ontology-lean`, `--tlcrs-inductive`, `--tlcrs-engine=symbolic` |
 
 ## 3. Mandatory Agent Invariants
 

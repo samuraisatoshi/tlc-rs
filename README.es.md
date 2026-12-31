@@ -3,9 +3,9 @@
 Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr.md)
 
 `tlc-rs` es un verificador de modelos en Rust unificado y sin JVM para **TLA+** y **PlusCal** (`0` crates externos en los crates de dominio `tla-intern`..`tla-pcal` y `xtask`).  
-Desde `v0.9.0`, un único binario `tlc-rs` activa `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure` y `--tlcrs-audit=warn` por defecto sin flags.  
+Desde `v0.10.0`, un único binario `tlc-rs` activa `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure` y `--tlcrs-audit=warn` por defecto sin flags.  
 Pasa `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` con `TLCRS_ENGINE=interp` para preservar `100%` la paridad clásica con **Java TLC `1.8.0`** (`rev 8650790`).  
-Incluye **`10 / 10` capacidades Beyond-TLC** y un servidor MCP STDIO nativo de `7` herramientas.
+Incluye **`10 / 10` capacidades Beyond-TLC**, las **`6` pistas de la Wave 4 (`4A`–`4F`)** y un servidor MCP STDIO nativo de `7` herramientas.
 
 ---
 
@@ -23,17 +23,20 @@ curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/ins
 
 Descarga los archivos precompilados y `SHA256SUMS.txt` desde [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest).
 
-Verifica una especificación en tres comandos:
+Verifica una especificación en cuatro comandos:
 
 ```sh
 # 1. Validación estática de sintaxis y .cfg (< 5 ms)
 tlc-rs --tlcrs-sany -config MySpec.cfg MySpec.tla
 
-# 2. Verificación unificada exhaustiva (Auto flat-jit + Beyond-TLC + aviso de auditoría)
-tlc-rs -workers auto -coverage 1 --tlcrs-mermaid=trace.mmd -config MySpec.cfg MySpec.tla
+# 2. Verificación unificada exhaustiva (Auto flat-jit + Beyond-TLC + vacuidad)
+tlc-rs -workers auto -coverage 1 --tlcrs-check-vacuity=strict --tlcrs-mermaid=trace.mmd -config MySpec.cfg MySpec.tla
 
-# 3. Gate estricto de CI o paridad clásica Java TLC 1.8.0
-tlc-rs --tlcrs-audit-strict --tlcrs-llm -config MySpec.cfg MySpec.tla
+# 3. Verificación inductiva / simbólica (sin BFS)
+tlc-rs --tlcrs-inductive --tlcrs-proof-cert cert.lrat -config MySpec.cfg MySpec.tla
+tlc-rs --tlcrs-engine=symbolic --tlcrs-symbolic-depth=8 -config MySpec.cfg MySpec.tla
+
+# 4. Paridad clásica Java TLC 1.8.0
 TLCRS_ENGINE=interp tlc-rs --tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off -config MySpec.cfg MySpec.tla
 ```
 
@@ -41,23 +44,29 @@ Consulta [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) para verificac
 
 ---
 
-## Más Allá de Java TLC `1.8.0` (`10 / 10` Capacidades Antes Inexistentes)
+## Más Allá de Java TLC `1.8.0` (`10 / 10` + Wave 4 `4A`–`4F`)
 
-El binario unificado `tlc-rs v0.10.0` activa las pistas `1A`–`3B` por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
+El binario unificado `tlc-rs v0.10.0` activa las pistas `1A`–`3B` (más `4B`, `4E` y `2B+`/`1A+`) por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
 
 | Pista | Capacidad | Java TLC `1.8.0` (Antes) | `tlc-rs v0.10.0` Defecto / Flag | Problema Resuelto |
 | :---: | :--- | :--- | :--- | :--- |
-| `1A` | Reordenamiento def-use de conjunciones | `exit 75` (rechaza `x'` no asignado) | Defecto ON (`exit 0`) | Escribe matemática natural sin reordenar líneas a mano. |
-| `1B` | Linter de machine-closure de fairness | `exit 0` (sin verificación) | Defecto ON (`exit 13`) | Detecta pruebas de liveness falsamente verdes. |
-| `1C` | Ecuaciones temporales de acción (`<><<A>>_v`, `P => [][A]_v`) | `exit 255` (rechaza forma) | Defecto ON (`exit 0`) | Verifica hitos de SLA y bloqueos de fase. |
-| `2A` | While-plus assume-guarantee (`-+->`) | `exit 255` (rechaza `-+->`) | Defecto ON (`exit 0` / `13`) | Verifica contratos composicionales entre servicios. |
-| `2B` | Composición de acciones (`\cdot`) y `ENABLED Next^+` | `exit 75` (rechaza `\cdot`) | Defecto ON (`exit 0`) | Modela sagas multipaso y macro-pasos con claridad. |
-| `2C` | Liveness sound bajo `SYMMETRY` y `OrdinalSymmetry` | `exit 0` (advierte `2279` inseguro) | Defecto ON (`exit 13`, `0` aviso) | Detecta inanición en clústeres sin desactivar simetría. |
+| `1A` | Reordenamiento def-use (`1A+` anidado en `flat-jit`) | `exit 75` (rechaza `x'` no asignado) | Defecto ON (`exit 0`) | Escribe matemática natural, incluso en `\/`, `IF`, `\E`. |
+| `1B` | Linter de machine-closure (`1B+` MUS causal) | `exit 0` (sin verificación) | Defecto ON (`exit 13`) | Detecta liveness falsamente verde con núcleo mínimo. |
+| `1C` | Ecuaciones temporales de acción (`<><<A>>_v`, `P => [][A]_v`) | `exit 255` (rechaza forma) | Defecto ON (`exit 0`) | Verifica hitos SLA y bloqueos para `P` general (`1C+`). |
+| `2A` | While-plus assume-guarantee (`-+->`, `2A+`) | `exit 255` (rechaza `-+->`) | Defecto ON (`exit 0` / `13`) | Verifica contratos composicionales; rechaza liveness circular. |
+| `2B` | Composición de acciones (`\cdot`, `2B+` `flat-jit`) | `exit 75` (rechaza `\cdot`) | Defecto ON (`exit 0`) | Ejecuta sagas multipaso en `flat-jit` (`depth <= 4`). |
+| `2C` | Liveness sound bajo `SYMMETRY` (`2C+` cociente) | `exit 0` (advierte `2279` inseguro) | Defecto ON (`exit 13`, `0` aviso) | Detecta inanición on-the-fly sin desactivar simetría. |
 | `2D` | Compactación discreta exacta de dominios | Baseline (sin compactación dispersa) | Automático (`tla-layout` + `jit/`) | Ganancia de `1.99x–2.73x` con fingerprints idénticos. |
 | `2E` | Auditor estático pre-prueba | `exit 0` (sin auditoría) | Defecto `warn` / `--tlcrs-audit-strict` (`exit 5`, `proof=no`) | Detecta `Inv == TRUE`, variables huérfanas y specs débiles. |
-| `3A` | Testigos temporales `\EE` de refinamiento | `exit 255` (rechaza `\EE`) | Defecto ON (`exit 0` / `13`) | Prueba que `TwoPhase` implementa `TCommit` con CDCL nativo. |
+| `3A` | Testigos temporales `\EE` (safety y liveness) | `exit 255` (rechaza `\EE`) | Defecto ON (`exit 0` / `13`) | Prueba `TwoPhase` sobre `TCommit` con certs `LRAT`/`DRAT`. |
 | `3B` | Racionales exactos `Reals` hasta `10^96` | `exit 75` (rechaza `/` en `Reals`) | Defecto ON (`exit 0`) | Libros contables e impuestos sin error de redondeo. |
-| `3C` | Alineación de ontología y exportación Lean 4 | `exit 0` (sin ontología/exportación) | `tlc-rs --tlcrs-ontology` (`exit 0` / `6`, `proof=no`) | Detecta deriva terminológica y genera esqueletos Lean 4. |
+| `3C` | Alineación de ontología y Lean 4 semántico | `exit 0` (sin ontología/exportación) | `tlc-rs --tlcrs-ontology` (`exit 0` / `6`, `proof=no`) | Detecta deriva terminológica y genera Lean 4 sin `sorry` (`4C`). |
+| `4A` | Verificador semántico de vacuidad (`2E+`) | `exit 0` (vacuidad silenciosa) | `--tlcrs-check-vacuity[=warn\|strict\|off]` (`exit 5`) | Detecta antecedentes y fairness nunca activados. |
+| `4B` | Solidez temporal (`1B+`, `1C+`, `2A+`) | `exit 0` / `255` | Defecto ON (`--tlcrs-ext=off` desactiva) | Núcleo MUS causal, `P` general y descarga Abadi-Lamport. |
+| `4C` | Traducción semántica TLA+ a Lean 4 (`3C+`) | N/A | `--tlcrs-ontology-lean` (`proof=no`) | Escalares tipados con tácticas Fourier-Motzkin (`0` `sorry`). |
+| `4D` | Verificador inductivo, SMT-LIB2 y certs `LRAT`/`DRAT` | N/A | `--tlcrs-inductive` / `--tlcrs-proof-cert` (`exit 0/7/12`) | Comprueba `Init => Inv` y `Inv /\ Next => Inv'` sin BFS. |
+| `4E` | Liveness `\EE`, CEGIS, `VIEW` sound y cociente `2C+` | `exit 255` / `warn 2279` | Defecto ON (`--tlcrs-ext=off` desactiva) | Verifica `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF` con `VIEW` sound. |
+| `4F` | Motor híbrido `BMC`/k-ind/`IC3-PDR`/clock `DBM` | N/A | `--tlcrs-engine=symbolic` (`exit 0/7/12`) | Prueba invariantes escalares y relojes sin BFS explícito. |
 
 Lee [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) para ejemplos de ingeniería y modos de fallo.  
 Lee [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) para límites declarados y reproducción local.
@@ -70,7 +79,7 @@ Medido contra **Java TLC `1.8.0`** en `tlaplus/Examples` y modelos dispersos (Ap
 
 | Campaña | Alcance | Resultado vs Java TLC `1.8.0` | Informe |
 | :--- | :--- | :--- | :--- |
-| **Binario Unificado (`v0.9.0`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `1.50x` agg / `9.91x` med (`284.55s` vs `427.52s`). Unificado (cero flags): `240/245`, `1.07x` agg / `8.88x` med (`400.14s`). | [`V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md`](obsidian-vault/03-Performance/V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md) |
+| **Binario Unificado (`v0.10.0`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `1.94x` agg / `12.02x` med (`214.25s` vs `415.01s`). Unificado (cero flags): `242/245`, `1.38x` agg / `10.98x` med (`301.66s`). | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) |
 | **Corpus Oficial Completo (`v0.5.0`)** | `124` modelos no nulos (`-workers 1`, límite `20s`) | `tlc-rs`: `2.36x` agregado / `24.67x` mediana (`84.08s` vs `198.19s`). Subconjunto Lamport (`45/45`): `5.97x` agregado. | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Suite Pesada Oficial (`v0.5.0`)** | `18` modelos completados (`-workers 4`) | `flat-jit`: `2.18x` agregado / `6.47x` mediana (`22.99x` en `7` modelos `flat-jit`). Peak RSS mediano: `117.4 MiB` (**`25.6x` menos**) vs `229.7 MiB` (`flat-jit`, `13.1x` menos) vs `3,001.9 MiB` (`TLC 1.8.0`). | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Compactación Wave `2D`** | `SparseEpochNet` y `SparsePortRouter` (`-workers 1`) | `1.99x–2.02x` (`flat-interp`) y `2.06x–2.73x` (`flat-jit`) vs `interp`, con `0` fallbacks y conteos idénticos. | [`V070-DISCRETE-COMPACTION-BENCH.md`](obsidian-vault/03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) |
@@ -85,10 +94,10 @@ Un único binario `tlc-rs` reúne los adaptadores verificados manteniendo los cr
 
 | Capa | Crates | Dependencias | Propósito |
 | :--- | :--- | :---: | :--- |
-| **Dominio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | Motor clásico TLC/SANY/PlusCal, `5W2H`, Mermaid y servidor MCP de `7` herramientas. |
-| **Adaptador JIT** | `jit/` | Aislado | Evaluador Cranelift `flat-jit` y backend opcional macOS Metal (`Auto` defecto). |
+| **Dominio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | TLC/SANY/PlusCal, vacuidad (`4A`), motor inductivo/simbólico (`4D`/`4F`), verificadores `LRAT`/`DRAT`, `5W2H`, Mermaid y servidor MCP de `7` herramientas. |
+| **Adaptador JIT** | `jit/` | Aislado | Cranelift `flat-jit` (`2B+` `\cdot`, `1A+` anidado) y backend opcional macOS Metal (`Auto` defecto). |
 | **Adaptador `Reals`** | `ext/` | Aislado | Aritmética racional exacta `Reals` hasta `10^96` (`3B`, defecto ON). |
-| **Adaptador Ontología** | `ontology/` | Aislado | Exportación RDF Turtle (`oxrdf`/`oxttl`) y esqueletos Lean 4 (`3C`, `--tlcrs-ontology`). |
+| **Adaptador Ontología** | `ontology/` | Aislado | Exportación RDF Turtle (`oxrdf`/`oxttl`) y traducción semántica Lean 4 escalar (`3C`/`4C`, `--tlcrs-ontology`). |
 
 ---
 

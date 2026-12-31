@@ -272,10 +272,6 @@ impl ToolInner {
         c1
     }
 
-    /// O contexto em que o predicado de uma ação se avalia: o contexto dela com as substituições
-    /// dos `INSTANCE` por onde a fórmula passou, da mais externa à mais interna. Cada ponto de
-    /// entrada pede o contexto de novo, com valores preguiçosos novos e a sua própria marca de
-    /// cache (`false` ao gerar estados, `true` ao avaliar), como o `SubstInNode` faz.
     pub fn apply_substs(
         &self,
         substs: &[tla_sema::graph::Subst],

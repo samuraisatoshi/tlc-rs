@@ -3,7 +3,7 @@
 Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr.md)
 
 `tlc-rs` es un verificador de modelos en Rust unificado y sin JVM para **TLA+** y **PlusCal** (`0` crates externos en los crates de dominio `tla-intern`..`tla-pcal` y `xtask`).  
-Desde `v0.10.0`, un único binario `tlc-rs` activa `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure` y `--tlcrs-audit=warn` por defecto sin flags.  
+Desde `v0.10.1`, un único binario `tlc-rs` activa `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure` y `--tlcrs-audit=warn` por defecto sin flags.  
 Pasa `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` con `TLCRS_ENGINE=interp` para preservar `100%` la paridad clásica con **Java TLC `1.8.0`** (`rev 8650790`).  
 Incluye **`10 / 10` capacidades Beyond-TLC**, las **`6` pistas de la Wave 4 (`4A`–`4F`)** y un servidor MCP STDIO nativo de `7` herramientas.
 
@@ -46,9 +46,9 @@ Consulta [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) para verificac
 
 ## Más Allá de Java TLC `1.8.0` (`10 / 10` + Wave 4 `4A`–`4F`)
 
-El binario unificado `tlc-rs v0.10.0` activa las pistas `1A`–`3B` (más `4B`, `4E` y `2B+`/`1A+`) por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
+El binario unificado `tlc-rs v0.10.1` activa las pistas `1A`–`3B` (más `4B`, `4E` y `2B+`/`1A+`) por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
 
-| Pista | Capacidad | Java TLC `1.8.0` (Antes) | `tlc-rs v0.10.0` Defecto / Flag | Problema Resuelto |
+| Pista | Capacidad | Java TLC `1.8.0` (Antes) | `tlc-rs v0.10.1` Defecto / Flag | Problema Resuelto |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Reordenamiento def-use (`1A+` anidado en `flat-jit`) | `exit 75` (rechaza `x'` no asignado) | Defecto ON (`exit 0`) | Escribe matemática natural, incluso en `\/`, `IF`, `\E`. |
 | `1B` | Linter de machine-closure (`1B+` MUS causal) | `exit 0` (sin verificación) | Defecto ON (`exit 13`) | Detecta liveness falsamente verde con núcleo mínimo. |
@@ -79,7 +79,7 @@ Medido contra **Java TLC `1.8.0`** en `tlaplus/Examples` y modelos dispersos (Ap
 
 | Campaña | Alcance | Resultado vs Java TLC `1.8.0` | Informe |
 | :--- | :--- | :--- | :--- |
-| **Binario Unificado (`v0.10.0`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `1.94x` agg / `12.02x` med (`214.25s` vs `415.01s`). Unificado (cero flags): `242/245`, `1.38x` agg / `10.98x` med (`301.66s`). | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) |
+| **Binario Unificado (`v0.10.1`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `1.94x` agg / `12.02x` med (`214.25s` vs `415.01s`). Unificado (cero flags): `242/245`, `1.38x` agg / `10.98x` med (`301.66s`). | [`RELEASE-NOTES-v0.10.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.1.md) |
 | **Corpus Oficial Completo (`v0.5.0`)** | `124` modelos no nulos (`-workers 1`, límite `20s`) | `tlc-rs`: `2.36x` agregado / `24.67x` mediana (`84.08s` vs `198.19s`). Subconjunto Lamport (`45/45`): `5.97x` agregado. | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Suite Pesada Oficial (`v0.5.0`)** | `18` modelos completados (`-workers 4`) | `flat-jit`: `2.18x` agregado / `6.47x` mediana (`22.99x` en `7` modelos `flat-jit`). Peak RSS mediano: `117.4 MiB` (**`25.6x` menos**) vs `229.7 MiB` (`flat-jit`, `13.1x` menos) vs `3,001.9 MiB` (`TLC 1.8.0`). | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Compactación Wave `2D`** | `SparseEpochNet` y `SparsePortRouter` (`-workers 1`) | `1.99x–2.02x` (`flat-interp`) y `2.06x–2.73x` (`flat-jit`) vs `interp`, con `0` fallbacks y conteos idénticos. | [`V070-DISCRETE-COMPACTION-BENCH.md`](obsidian-vault/03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) |
@@ -88,7 +88,7 @@ Consulta [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND
 
 ---
 
-## Binario de Release (`v0.10.0` Unificado)
+## Binario de Release (`v0.10.1` Unificado)
 
 Un único binario `tlc-rs` reúne los adaptadores verificados manteniendo los crates de dominio con `0` dependencias externas:
 
@@ -125,7 +125,7 @@ Consulta [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harn
 | Guía práctica Beyond-TLC y límites declarados | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, escalabilidad y paridad Java TLC | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Arquitectura, referencia CLI y postura de seguridad | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| Notas de la release `v0.10.0` y límites declarados | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| Notas de la release `v0.10.1` y límites declarados | [`RELEASE-NOTES-v0.10.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Flujo de contribución y reglas de paridad | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

@@ -14,6 +14,19 @@ struct Link {
     next: Context,
     mask: u64,
     symbolic: bool,
+    sym_hash: u64,
+}
+
+#[inline]
+fn mix_sym(base: u64, name: u32, tag: u64) -> u64 {
+    let mut x = base
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add(u64::from(name).wrapping_mul(0xBF58_476D_1CE4_E5B9))
+        ^ tag.wrapping_add(0x94D0_49BB_1331_11EB);
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x ^= x >> 27;
+    x
 }
 
 #[inline]
@@ -31,6 +44,38 @@ pub(crate) fn value_may_have_prime(val: &tla_value::Value) -> bool {
         ol.may_have_prime()
     } else {
         false
+    }
+}
+
+#[inline]
+pub(crate) fn value_sym_tag(val: &tla_value::Value) -> Option<u64> {
+    let tla_value::Value::Ext(_) = val else {
+        return None;
+    };
+    if let Some(lazy) = crate::values::LazyValue::of(val) {
+        return lazy
+            .may_have_prime()
+            .then(|| mix_sym(lazy.con.sym_hash(), lazy.expr.0, 2));
+    }
+    if let Some(sp) = crate::values::SetPredValue::of(val) {
+        return sp
+            .may_have_prime()
+            .then(|| mix_sym(sp.pred_context().sym_hash(), sp.pred_node().0, 3));
+    }
+    if let Some(fl) = crate::values::FcnLambdaValue::of(val) {
+        return fl.may_have_prime().then(|| mix_sym(0, fl.body.0, 4));
+    }
+    if let Some(ol) = crate::values::OpLambdaValue::of(val) {
+        return ol.may_have_prime().then(|| mix_sym(0, ol.op_def.0, 5));
+    }
+    None
+}
+
+#[inline]
+fn obj_sym_tag(obj: &Obj) -> Option<u64> {
+    match obj {
+        Obj::Node(nid) => Some(mix_sym(0, nid.0, 1)),
+        Obj::Value(val) => value_sym_tag(val),
     }
 }
 
@@ -61,6 +106,7 @@ fn alloc_link(
     next: Context,
     mask: u64,
     symbolic: bool,
+    sym_hash: u64,
 ) -> Arc<Link> {
     let reused = LINK_POOL
         .try_with(|cell| cell.try_borrow_mut().ok().and_then(|mut pool| pool.pop()))
@@ -73,6 +119,7 @@ fn alloc_link(
             link.next = next;
             link.mask = mask;
             link.symbolic = symbolic;
+            link.sym_hash = sym_hash;
             return arc;
         }
     }
@@ -82,6 +129,7 @@ fn alloc_link(
         next,
         mask,
         symbolic,
+        sym_hash,
     })
 }
 
@@ -117,6 +165,7 @@ impl Drop for Context {
             link.name = None;
             link.mask = 0;
             link.symbolic = false;
+            link.sym_hash = 0;
             drop(old_val);
             recycle_link(arc);
             cur = next;
@@ -137,6 +186,7 @@ impl Context {
                 link.next.unshared_copy(),
                 link.mask,
                 link.symbolic,
+                link.sym_hash,
             )
         }))
     }
@@ -149,15 +199,21 @@ impl Context {
         let mut cur = self;
         while let Some(link) = &cur.0 {
             if !matches!(link.name, Some(name) if exclude.contains(&name)) {
-                items.push((link.name, link.value.clone()));
+                let link_sym = link.symbolic && link.sym_hash != link.next.sym_hash();
+                items.push((link.name, link.value.clone(), link_sym, link.sym_hash));
             }
             cur = &link.next;
         }
         let mut out = Context::empty();
-        for (name, value) in items.into_iter().rev() {
+        for (name, value, link_sym, orig_hash) in items.into_iter().rev() {
             let mask = out.mask() | name.map_or(0, bit);
-            let symbolic = out.has_symbolic() || value.as_ref().is_some_and(obj_is_symbolic);
-            out = Context(Some(alloc_link(name, value, out, mask, symbolic)));
+            let symbolic = out.has_symbolic() || link_sym;
+            let sym_hash = if link_sym {
+                mix_sym(out.sym_hash(), name.map_or(0, |n| n.0), orig_hash)
+            } else {
+                out.sym_hash()
+            };
+            out = Context(Some(alloc_link(name, value, out, mask, symbolic, sym_hash)));
         }
         out
     }
@@ -191,57 +247,87 @@ impl Context {
             base.clone(),
             base.mask(),
             base.has_symbolic(),
+            base.sym_hash(),
         )))
     }
 
     #[inline]
     pub fn cons(&self, name: Nid, value: Obj) -> Context {
-        let symbolic = self.has_symbolic() || obj_is_symbolic(&value);
+        let sym_tag = obj_sym_tag(&value);
+        let symbolic = self.has_symbolic() || sym_tag.is_some();
+        let sym_hash = match sym_tag {
+            Some(tag) => mix_sym(self.sym_hash(), name.0, tag),
+            None => self.sym_hash(),
+        };
         Context(Some(alloc_link(
             Some(name),
             Some(value),
             self.clone(),
             self.mask() | bit(name),
             symbolic,
+            sym_hash,
         )))
     }
 
     #[inline]
     pub fn push(&mut self, name: Nid, value: Obj) {
+        let sym_tag = obj_sym_tag(&value);
+        self.push_with_symbolic(name, value, sym_tag);
+    }
+
+    #[inline]
+    pub fn push_with_symbolic(&mut self, name: Nid, value: Obj, sym_tag: Option<u64>) {
         let mask = self.mask() | bit(name);
-        let symbolic = self.has_symbolic() || obj_is_symbolic(&value);
+        let symbolic = self.has_symbolic() || sym_tag.is_some();
+        let sym_hash = match sym_tag {
+            Some(tag) => mix_sym(self.sym_hash(), name.0, tag),
+            None => self.sym_hash(),
+        };
         let next = std::mem::take(self);
-        self.0 = Some(alloc_link(Some(name), Some(value), next, mask, symbolic));
+        self.0 = Some(alloc_link(
+            Some(name),
+            Some(value),
+            next,
+            mask,
+            symbolic,
+            sym_hash,
+        ));
     }
 
     #[inline]
     pub fn push_preserving_symbolic(&mut self, name: Nid, value: Obj) {
-        let mask = self.mask() | bit(name);
-        let symbolic = self.has_symbolic();
-        let next = std::mem::take(self);
-        self.0 = Some(alloc_link(Some(name), Some(value), next, mask, symbolic));
+        self.push_with_symbolic(name, value, None);
     }
 
     #[inline]
     pub fn mark_symbolic(&mut self) {
-        if self.has_symbolic() {
-            return;
-        }
+        self.mark_symbolic_tag(0xA11A_5000_0000_0001);
+    }
+
+    #[inline]
+    pub fn mark_symbolic_tag(&mut self, tag: u64) {
+        let new_hash = mix_sym(self.sym_hash(), 0, tag);
         if let Some(arc) = &mut self.0 {
             if let Some(link) = link_mut(arc) {
                 link.symbolic = true;
+                link.sym_hash = new_hash;
                 return;
             }
         }
         let mask = self.mask();
         let next = std::mem::take(self);
-        self.0 = Some(alloc_link(None, None, next, mask, true));
+        self.0 = Some(alloc_link(None, None, next, mask, true, new_hash));
     }
 
     #[inline]
     pub fn rebind_top(&mut self, name: Nid, value: Obj, base: &Context) {
         let new_mask = base.mask() | bit(name);
-        let new_symbolic = base.has_symbolic() || obj_is_symbolic(&value);
+        let sym_tag = obj_sym_tag(&value);
+        let new_symbolic = base.has_symbolic() || sym_tag.is_some();
+        let new_hash = match sym_tag {
+            Some(tag) => mix_sym(base.sym_hash(), name.0, tag),
+            None => base.sym_hash(),
+        };
         if let Some(arc) = &mut self.0 {
             if let Some(link) = link_mut(arc) {
                 link.name = Some(name);
@@ -251,6 +337,7 @@ impl Context {
                 }
                 link.mask = new_mask;
                 link.symbolic = new_symbolic;
+                link.sym_hash = new_hash;
                 drop(old_val);
                 return;
             }
@@ -282,6 +369,7 @@ impl Context {
         let old_val = link.value.replace(value);
         if depth == 0 {
             link.symbolic = link.next.has_symbolic();
+            link.sym_hash = link.next.sym_hash();
         }
         drop(old_val);
         Ok(())
@@ -290,6 +378,11 @@ impl Context {
     #[inline]
     pub fn has_symbolic(&self) -> bool {
         self.0.as_ref().is_some_and(|link| link.symbolic)
+    }
+
+    #[inline]
+    pub fn sym_hash(&self) -> u64 {
+        self.0.as_ref().map_or(0, |link| link.sym_hash)
     }
 
     #[inline]

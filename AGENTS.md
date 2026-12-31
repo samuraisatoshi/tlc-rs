@@ -84,3 +84,8 @@
 12. Run `scripts/pre-rc-gate.sh`, `scripts/beyond-tlc-scorecard.py`, and `gh issue list --state open` before proposing a Release Candidate.
 13. Verify the unified `tlc-rs` release binary (`flat-jit`, `BigRational`, ontology, default closure, audit) before cutting `rc/vX.Y.Z`.
 14. Do not propose a Release Candidate while any `P0` issue, parity regression, or Spock failure remains open.
+15. Run every `formal/tla/*.cfg` dogfood specification inside `scripts/pre-rc-gate.sh` (`*Ok*.cfg` exit `0`, `*Bug*.cfg` non-zero).
+16. Run the default-versus-classic A/B performance guard (`TLCSailfish1`, `MCNanoSmall`) after evaluator or extension edits.
+17. Test coupled dropped `VIEW` variables and multi-variable liveness pass/fail pairs before closing any Beyond-TLC track.
+18. Isolate each `examples-parity.py` timeout individually with `--tlcrs-ext=off` and `--tlcrs-check-machine-closure=off` before release.
+19. Verify versioned release docs (`README*.md`, `wiki/`, `obsidian-vault/`) match `Cargo.toml` before creating any release tag.

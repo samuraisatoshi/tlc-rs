@@ -1,7 +1,7 @@
 ---
 title: Technical Documentation Index
 project: tlc-rs
-version: v0.10.0-next
+version: v0.10.1-next
 updated: 2026-12-30
 ---
 
@@ -31,7 +31,7 @@ All documents in this vault follow ASD-STE100 Simplified Technical English.
 | **Official Examples** | [`03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) | `tlaplus/Examples` parity and runtime comparison |
 | **Discrete Compaction** | [`03-Performance/V070-DISCRETE-COMPACTION-BENCH.md`](03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) | Exact discrete compaction A/B throughput and RSS report |
 | **Unified Binary** | [`03-Performance/V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md`](03-Performance/V090-UNIFIED-SINGLE-BINARY-BENCHMARK.md) | `v0.9.0` single-binary A/B benchmark across adapters |
-| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Current `v0.9.1` release and `v0.10.0-next` Wave 4 status |
+| **Operations** | [`04-Operations/PROJECT-STATUS.md`](04-Operations/PROJECT-STATUS.md) | Current `v0.9.1` release and `v0.10.1-next` Wave 4 status |
 | **Release Notes** | [`04-Operations/RELEASE-NOTES-v0.9.0.md`](04-Operations/RELEASE-NOTES-v0.9.0.md) | `v0.9.0` unified binary release notes |
 | **Release Notes** | [`04-Operations/RELEASE-NOTES-v0.9.1.md`](04-Operations/RELEASE-NOTES-v0.9.1.md) | `v0.9.1` stabilization release notes |
 | **Security** | [`04-Operations/SECURITY-POSTURE.md`](04-Operations/SECURITY-POSTURE.md) | Supply-chain rules, isolated `unsafe` audit, MCP confinement, and SAST baseline |

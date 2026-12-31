@@ -175,7 +175,7 @@ fn ee_sound_view_passes_and_unsound_view_fails_closed() {
     let (code, out, err) = run_tlc(&dir, "SoundX", sound_x, cfg, &["--tlcrs-ext"]);
     assert_eq!(code, Some(0), "stdout={out}\nstderr={err}");
 
-    let sound_xy = "---- MODULE SoundXY ----\nEXTENDS Naturals\nVARIABLES x, y, z\nV == <<x, y>>\nvars == <<x, y, z>>\nInit == x = 0 /\\ y = 0 /\\ z = 0\nNext == x' = 1 - x /\\ y' = x /\\ z' = (z + 1) % 3\nSpec == Init /\\ [][Next]_vars /\\ WF_vars(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = x']_h /\\ []<>(h = 1)\n====\n";
+    let sound_xy = "---- MODULE SoundXY ----\nEXTENDS Naturals\nVARIABLES x, y, z\nV == <<x, y, z>>\nvars == <<x, y, z>>\nInit == x = 0 /\\ y = 0 /\\ z = 0\nNext == x' = 1 - x /\\ y' = x /\\ z' = (z + 1) % 3\nSpec == Init /\\ [][Next]_vars /\\ WF_vars(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = x']_h /\\ []<>(h = 1)\n====\n";
     let (code, out, err) = run_tlc(&dir, "SoundXY", sound_xy, cfg, &["--tlcrs-ext"]);
     assert_eq!(code, Some(0), "stdout={out}\nstderr={err}");
 
@@ -239,4 +239,61 @@ fn sym_quotient_on_s4_matches_unsymmetrized_and_falls_back_on_choose() {
     );
     assert_eq!(cc, Some(0), "choose stdout={oc}\nstderr={ec}");
     assert!(!oc.contains("2c_on_the_fly_quotient"), "{oc}");
+}
+
+#[test]
+fn ee_liveness_extended_regression_suite() {
+    let dir = TempDir::new("ee_live_ext");
+    let cfg = "SPECIFICATION Spec\nPROPERTY Prop\nCHECK_DEADLOCK FALSE\n";
+    let cases = [
+        (
+            "BranchReachOk",
+            "---- MODULE BranchReachOk ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == (x = 0 /\\ x' \\in {1, 2}) \\/ (x \\in {1, 2} /\\ x' = 3) \\/ (x = 3 /\\ x' = 3)\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][(x' = 3 => h' = 1) /\\ (x' # 3 => h' = h)]_<<x, h>> /\\ <>(h = 1)\n====\n",
+            Some(0),
+        ),
+        (
+            "BranchReachBad",
+            "---- MODULE BranchReachBad ----\nEXTENDS Naturals\nVARIABLE x\nInit == x = 0\nNext == (x = 0 /\\ x' \\in {1, 2}) \\/ (x = 1 /\\ x' = 3) \\/ (x \\in {2, 3} /\\ x' = x)\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][(x' = 3 => h' = 1) /\\ (x' # 3 => h' = h)]_<<x, h>> /\\ <>(h = 1)\n====\n",
+            Some(13),
+        ),
+        (
+            "StutterFairOk",
+            "---- MODULE StutterFairOk ----\nEXTENDS Naturals\nVARIABLE x\nStep == x = 0 /\\ x' = 1\nInit == x = 0\nNext == Step \\/ UNCHANGED x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Step)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = x']_h /\\ []<>(h = 1)\n====\n",
+            Some(0),
+        ),
+        (
+            "StutterFairBad",
+            "---- MODULE StutterFairBad ----\nEXTENDS Naturals\nVARIABLE x\nStep == x = 0 /\\ x' = 1\nInit == x = 0\nNext == Step \\/ UNCHANGED x\nSpec == Init /\\ [][Next]_x\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = x']_h /\\ []<>(h = 1)\n====\n",
+            Some(13),
+        ),
+        (
+            "MultiHopLeadstoOk",
+            "---- MODULE MultiHopLeadstoOk ----\nEXTENDS Naturals\nVARIABLE s\nInit == s = 0\nNext == (s = 0 /\\ s' = 1) \\/ (s = 1 /\\ s' = 2) \\/ (s = 2 /\\ s' = 0)\nSpec == Init /\\ [][Next]_s /\\ WF_s(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = IF s' = 2 THEN 1 ELSE 0]_<<s, h>> /\\ ((s = 0) ~> (h = 1))\n====\n",
+            Some(0),
+        ),
+        (
+            "MultiHopLeadstoBad",
+            "---- MODULE MultiHopLeadstoBad ----\nEXTENDS Naturals\nVARIABLE s\nInit == s = 0\nNext == (s = 0 /\\ s' = 1) \\/ (s = 1 /\\ s' = 0) \\/ (s = 2 /\\ s' = 2)\nSpec == Init /\\ [][Next]_s /\\ WF_s(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = IF s' = 2 THEN 1 ELSE 0]_<<s, h>> /\\ ((s = 0) ~> (h = 1))\n====\n",
+            Some(13),
+        ),
+        (
+            "MultiActSfOk",
+            "---- MODULE MultiActSfOk ----\nEXTENDS Naturals\nVARIABLES a, b\nA1 == a = 0 /\\ a' = 1 /\\ b' = b\nA2 == a = 1 /\\ b = 0 /\\ b' = 1 /\\ a' = 0\nInit == a = 0 /\\ b = 0\nNext == A1 \\/ A2\nSpec == Init /\\ [][Next]_<<a, b>> /\\ WF_<<a, b>>(A1) /\\ SF_<<a, b>>(A2)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = b']_h /\\ <>(h = 1)\n====\n",
+            Some(0),
+        ),
+        (
+            "MultiActWfBad",
+            "---- MODULE MultiActWfBad ----\nEXTENDS Naturals\nVARIABLES a, b\nA1 == a' = 1 - a /\\ b' = b\nA2 == a = 1 /\\ b = 0 /\\ b' = 1 /\\ a' = 0\nInit == a = 0 /\\ b = 0\nNext == A1 \\/ A2\nSpec == Init /\\ [][Next]_<<a, b>> /\\ WF_<<a, b>>(A1) /\\ WF_<<a, b>>(A2)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = b']_h /\\ <>(h = 1)\n====\n",
+            Some(13),
+        ),
+    ];
+    for (name, tla, want) in cases {
+        let (code, out, err) = run_tlc(&dir, name, tla, cfg, &["--tlcrs-ext"]);
+        assert_eq!(code, want, "{name}: stdout={out}\nstderr={err}");
+    }
+
+    let sym_tla = "---- MODULE EeSymOk ----\nEXTENDS TLC\nCONSTANT Nodes\nVARIABLE owner\nSym == Permutations(Nodes)\nInit == owner \\in Nodes\nNext == \\E n \\in Nodes : owner' = n\nSpec == Init /\\ [][Next]_owner /\\ WF_owner(Next)\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [][h' = 1]_h /\\ <>[](h = 1)\n====\n";
+    let sym_cfg = "CONSTANTS Nodes = {n1, n2}\nSYMMETRY Sym\nSPECIFICATION Spec\nPROPERTY Prop\nCHECK_DEADLOCK FALSE\n";
+    let (code, out, err) = run_tlc(&dir, "EeSymOk", sym_tla, sym_cfg, &["--tlcrs-ext"]);
+    assert_eq!(code, Some(0), "EeSymOk: stdout={out}\nstderr={err}");
 }

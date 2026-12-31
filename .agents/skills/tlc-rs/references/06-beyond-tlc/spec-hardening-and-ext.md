@@ -1,6 +1,6 @@
 # Beyond-TLC & Wave 4 Spec Hardening
 
-# Beyond-TLC & Wave 4 Spec Hardening (`v0.10.0`, ASD-STE100)
+# Beyond-TLC & Wave 4 Spec Hardening (`v0.10.1`, ASD-STE100)
 
 ## Rules
 

@@ -1,8 +1,8 @@
 ---
 title: CLI, Exit Codes, Extensions, and Help Seals
 project: tlc-rs
-version: v0.2.0
-updated: 2026-12-08
+version: v0.10.0
+updated: 2026-12-30
 ---
 
 # CLI Reference and Extensions
@@ -21,6 +21,9 @@ Opt-in limits, priority, and history use `--tlcrs-*` flags (`TLCRS_*` variables)
 | `2` | `EXIT_REFUSED` | Explicit refusal of an unsupported option combination or foreign binary checkpoint |
 | `3` | `EXIT_DEFECT` | Internal implementation defect or tampered `tla-seal` help manifest |
 | `4` | `EXIT_LIMIT` | Execution stopped at a requested `--tlcrs-max-*` resource limit |
+| `5` | `QUALITY_WEAK` / `VACUITY_DETECTED` | Static pre-proof audit (`--tlcrs-audit`) or strict runtime vacuity check (`--tlcrs-check-vacuity=strict`) failed (`proof=no`) |
+| `6` | `ONTOLOGY_GAPS` | Ontology alignment (`--tlcrs-ontology`) found coverage or refinement gaps (`proof=no`) |
+| `7` | `INDUCTIVE_INCONCLUSIVE` / `SYMBOLIC_INCONCLUSIVE` | Inductive (`4D`) or symbolic (`4F`) engine hit an unsupported or opaque formula and failed closed (`proof=no`) |
 | `10` | `EC` | `ASSUME` violation |
 | `11` | `EC` | Deadlock reached |
 | `12` | `EC` | Safety invariant or implied-action violation |
@@ -54,7 +57,21 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-max-memory` | `TLCRS_MAX_MEMORY` | Byte size up to `1 TiB` | Tracks live heap bytes in `Counting` allocator (`tla-cli/src/main.rs:6`); exits `4` |
 | `--tlcrs-max-disk` | `TLCRS_MAX_DISK` | Byte size or `1%..100%` | Caps disk writes by fixed bytes or initial free user disk space; exits `4` |
 | — | `TLCRS_EVAL_NOTICE` | Seconds, `0`, or `off` (`30` default) | Prints a `tlc-rs notice:` line on `stderr` for a long set filter, set map, or quantifier. Names the place, progress, speed, and estimate. Does not stop the run |
-| — | `TLCRS_ENGINE` | `interp`, `auto`, `flat`, or `metal` (`interp` default; `auto` in `tlc-rs-jit`) | Picks the flat engine for breadth-first searches. `auto` falls back to `interp` when the model needs symmetry, `VIEW`, action constraints, or liveness. `metal` is opt-in in `tlc-rs-jit` on macOS aarch64. Writes one `tlc-rs engine:` line on `stderr`. Does not change verdict, counts, or traces |
+| — | `TLCRS_ENGINE` | `auto`, `interp`, `flat`, or `metal` (`auto` default in unified `tlc-rs`) | Picks the flat engine for breadth-first searches. `auto` falls back to `interp` when the model needs symmetry, `VIEW`, action constraints, or liveness. `metal` is opt-in on macOS aarch64. Writes one `tlc-rs engine:` line on `stderr`. Pass `interp` for classic `TLC 1.8.0` parity |
+| `--tlcrs-ext` | `TLCRS_EXT` | `on`, `off`, `1`, `0` (`on` default) | Enables `1A`–`3B`, `4B`, `4E`, `2B+`, and `1A+` extensions. Pass `off` for classic `TLC 1.8.0` parity |
+| `--tlcrs-check-machine-closure` | `TLCRS_CHECK_MACHINE_CLOSURE` | `on`, `off`, `1`, `0` (`on` default) | Checks fairness machine closure (`1B`/`1B+` causal MUS `<= 32` conjuncts); auto-skips `-dfid`, `-simulate`, `-recover` |
+| `--tlcrs-audit` | `TLCRS_AUDIT` | `warn`, `strict`, `off` (`warn` default) | Static pre-proof spec auditor (`2E`, `proof=no`). Strict exits `5` (`QUALITY_WEAK`) |
+| `--tlcrs-audit-strict` | `TLCRS_AUDIT_STRICT` | `on`, `off`, `1`, `0` | Shorthand for `--tlcrs-audit=strict` (`exit 5`, `QUALITY_WEAK`) |
+| `--tlcrs-check-vacuity` | `TLCRS_CHECK_VACUITY` | `warn`, `strict`, `off` (`off` default) | Runtime semantic vacuity check (`4A`). Strict exits `5` (`VACUITY_DETECTED`); refuses `-recover`, `-simulate`, `-dfid` (`exit 2`) |
+| `--tlcrs-ontology` | `TLCRS_ONTOLOGY` | `on`, `off`, `1`, `0` (`off` default) | Standalone ontology alignment (`3C`, `proof=no`, `exit 0/6`); cannot combine with explicit `--tlcrs-audit` |
+| `--tlcrs-ontology-turtle` | — | `<file>` | Exports RDF Turtle ontology graph via isolated `oxrdf`/`oxttl` adapter |
+| `--tlcrs-ontology-lean` | — | `<file>` | Exports typed scalar Lean 4 obligations with Fourier-Motzkin and congruence proofs (`4C`, `0` `sorry`, `proof=no`) |
+| `--tlcrs-inductive` | `TLCRS_INDUCTIVE` | `on`, `off`, `1`, `0` (`off` default) | Checks `Init => Inv` and `Inv /\ Next => Inv'` without BFS (`4D`, `exit 0/7/12`) |
+| `--tlcrs-inductive-smt` | — | `<file>` | Exports deterministic SMT-LIB2 inductive obligations (`4D`); implies `--tlcrs-inductive` |
+| `--tlcrs-proof-cert` | — | `<file>` | Writes verified `.lrat`, `.drat`, `.smt2`, or `tlcrs.proof_cert.v1` JSON certificate (`4D` / `3A`) |
+| `--tlcrs-engine=symbolic` | — | `symbolic` | Hybrid `DBM`/`BMC`/`k`-ind/`IC3-PDR` engine without explicit BFS (`4F`, `exit 0/7/12`) |
+| `--tlcrs-symbolic-depth` | `TLCRS_SYMBOLIC_DEPTH` | `<1..=64>` (`8` default) | Maximum unroll depth for `BMC` and *k*-induction under `--tlcrs-engine=symbolic` |
+| `-I` / `--lib` / `-DTLA-Library=` | `TLA_LIBRARY` | `<dir>` / `<pathlist>` | Adds external TLA+ module search directories (for example CommunityModules or `TLAPS`) |
 | `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
 | `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |
 | `--tlcrs-home` | `TLCRS_HOME` | Directory path | Overrides the managed run-history root directory |

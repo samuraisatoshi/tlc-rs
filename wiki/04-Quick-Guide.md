@@ -133,6 +133,17 @@ SPEC_DATA	<any untrusted Print/PrintT/Assert text emitted by the specification>
 | :--- | :--- | :--- | :--- |
 | `--tlcrs-sany` | — | `[-config <Cfg>] [-nowarning] <Spec>` | Validate TLA+ syntax, `.cfg`, and `ACTION_READS` / `ACTION_WRITES` / `INDEPENDENT_PAIRS` (`proof=no`). |
 | `--tlcrs-audit-strict` | `TLCRS_AUDIT_STRICT` | `on`, `off`, `1`, `0` | Run static pre-proof audit before BFS and refuse weak specs (`exit 5`, `QUALITY_WEAK`). |
+| `--tlcrs-ext` | `TLCRS_EXT` | `on`, `off`, `1`, `0` | Default `on` in unified `tlc-rs` (`1A`–`3B`, `4B`, `4E`, `2B+`/`1A+`). Pass `off` for `TLC 1.8.0` parity. |
+| `--tlcrs-check-machine-closure` | `TLCRS_CHECK_MACHINE_CLOSURE` | `on`, `off`, `1`, `0` | Default `on` when `WF_`/`SF_` declared (`1B`/`1B+` causal MUS). Auto-skips `-dfid`, `-simulate`, `-recover`. |
+| `--tlcrs-audit` | `TLCRS_AUDIT` | `warn`, `strict`, `off` | Default `warn`. Runs static pre-proof spec audit (`2E`, `proof=no`). |
+| `--tlcrs-check-vacuity` | `TLCRS_CHECK_VACUITY` | `warn`, `strict`, `off` | Runtime semantic vacuity check (`4A`). Strict exits `5` (`VACUITY_DETECTED`, `proof=no`). |
+| `--tlcrs-ontology` | `TLCRS_ONTOLOGY` | `on`, `off`, `1`, `0` | Standalone ontology alignment (`3C`, `proof=no`, `exit 0/6`). Pairs with `--tlcrs-ontology-turtle` / `--tlcrs-ontology-lean` (`4C`). |
+| `--tlcrs-inductive` | `TLCRS_INDUCTIVE` | `on`, `off`, `1`, `0` | Check `Init => Inv` and `Inv /\ Next => Inv'` without BFS (`4D`, `exit 0/7/12`). |
+| `--tlcrs-inductive-smt` | — | `<file>` | Export deterministic SMT-LIB2 inductive obligations (`4D`). Implies `--tlcrs-inductive`. |
+| `--tlcrs-proof-cert` | — | `<file>` | Write verified `.lrat`, `.drat`, `.smt2`, or `tlcrs.proof_cert.v1` JSON certificate (`4D` / `3A`). |
+| `--tlcrs-engine=symbolic` | — | `symbolic` | Hybrid `DBM`/`BMC`/`k`-ind/`IC3-PDR` verification without explicit BFS (`4F`, `exit 0/7/12`). |
+| `--tlcrs-symbolic-depth` | `TLCRS_SYMBOLIC_DEPTH` | `<1..=64>` (`8` default) | Maximum unroll depth for `BMC` and *k*-induction under `--tlcrs-engine=symbolic`. |
+| `-I` / `--lib` / `-DTLA-Library=` | `TLA_LIBRARY` | `<dir>` / `<pathlist>` | Add external module search paths (for example CommunityModules or `TLAPS`). |
 | `--tlcrs-dump-mermaid-max` | `TLCRS_DUMP_MERMAID_MAX` | `<1..100000>` (`200` default) | Cap distinct node count in `--tlcrs-dump-mermaid` while full BFS completes. |
 | `--tlcrs-pcal` | — | `[--check \| --stdout \| --report-labels] <Spec>` | Translate PlusCal in-place, print to stdout, or verify CRC-32 sync (`--check`). |
 | `--tlcrs-translate` | `TLCRS_TRANSLATE` | `on`, `off`, `1`, `0` | Translate PlusCal automatically before SANY and TLC model checking start. |
@@ -189,11 +200,12 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 
 | Exit Code | `WHAT` Code (`--tlcrs-llm` / `trace.verdict`) | Meaning & Required Action |
 | :---: | :--- | :--- |
-| **`0`** | `VALID_EXHAUSTIVE` | Exhaustive check passed. Claim formal proof ONLY if `proof=yes`, `queue=0`, and `dead_count=0`. |
+| **`0`** | `VALID_EXHAUSTIVE` / `INDUCTIVE_PROVED` / `SYMBOLIC_PROVED` | Exhaustive check or inductive/symbolic proof passed. Claim formal proof ONLY if `proof=yes`. |
 | **`0`** | `DFID_BOUNDED_VALID` / `SIMULATION_COMPLETED` | Bounded `-dfid` or random `-simulate` passed (`proof=no`: non-exhaustive). |
 | **`0`** | `SANY_VALID` / `PCAL_TRANSLATED` / `PCAL_SYNCED` / `AUDIT_PASS` / `ONTOLOGY_OK` | Static preflight, PlusCal, audit, or ontology check succeeded (`proof=no`). |
-| **`5`** | `QUALITY_WEAK` | Static pre-proof audit (`--tlcrs-audit`) found quality issues (`proof=no`). |
+| **`5`** | `QUALITY_WEAK` / `VACUITY_DETECTED` | Static pre-proof audit (`--tlcrs-audit`) or strict runtime vacuity check (`--tlcrs-check-vacuity=strict`) failed (`proof=no`). |
 | **`6`** | `ONTOLOGY_GAPS` | Ontology alignment (`--tlcrs-ontology`) found coverage or refinement gaps (`proof=no`). |
+| **`7`** | `INDUCTIVE_INCONCLUSIVE` / `SYMBOLIC_INCONCLUSIVE` | Inductive (`4D`) or symbolic (`4F`) engine hit an unsupported/opaque formula and failed closed (`proof=no`). |
 | **`1`** | `USAGE_OR_IO_ERROR` / `PCAL_DRIFT` | Invalid CLI flag, missing file, or PlusCal `--check` checksum drift. |
 | **`1`** | `TRACE_REPLAY_FAILED` | A liveness counterexample state did not replay (`TLC_FAILED_TO_RECOVER_NEXT` or `_INIT`). |
 | **`2`** | `REFUSED_UNSUPPORTED` | Unsupported flag combination refused explicitly on `stderr` (nothing checked). |
@@ -201,7 +213,7 @@ Start the confined STDIO MCP server with `tlc-rs --tlcrs-mcp [--tlcrs-mcp-root <
 | **`4`** | `LIMIT_STOPPED` / `PAUSED_CHECKPOINT` / `CLIENT_STOPPED` | Stopped by `--tlcrs-max-*`, `pause` (checkpoint written), or `stop` (`proof=no`). |
 | **`10`** | `ASSUME_VIOLATED` | `ASSUME` statement evaluated to `FALSE`. |
 | **`11`** | `DEADLOCK_REACHED` | Reachable state has zero enabled next actions. |
-| **`12`** | `INVARIANT_VIOLATED` | Safety `INVARIANT` or implied-action `PROPERTY` failed (minimal BFS trace emitted). |
+| **`12`** | `INVARIANT_VIOLATED` / `INDUCTIVE_REFUTED` / `SYMBOLIC_REFUTED` | Safety `INVARIANT`, implied-action `PROPERTY`, or inductive/symbolic check failed (minimal trace or verified CTI emitted). |
 | **`13`** | `TEMPORAL_VIOLATED` | Liveness `PROPERTY` failed (`lasso_start_step` marks cycle stem). |
 | **`14`** | `ASSERT_FAILED` | `TLC!Assert` evaluated to `FALSE`. |
 | **`75..77`** | `EVALUATION_ERROR` | Runtime evaluation fault in `NEXT` (`75`), `INVARIANT` (`76`), or `PROPERTY` (`77`). |

@@ -1,3 +1,5 @@
+# Chapter 10 — Beyond-TLC Practical Guide (LLM Edition)
+
 # Chapter 10 — Beyond-TLC Practical Guide (`10-Beyond-TLC-Practical-Guide-LLM`)
 
 > **Human Edition**: [`10-Beyond-TLC-Practical-Guide`](./10-Beyond-TLC-Practical-Guide)
@@ -7,40 +9,43 @@
 ```text
 WHO=llm-agent
 WHAT=BEYOND_TLC_CAPABILITY_ROUTER
-WHEN=using-default-beyond-tlc-capabilities-or-classic-parity
+WHEN=using-default-beyond-tlc-wave4-capabilities-or-classic-parity
 WHERE=wiki/10-Beyond-TLC-Practical-Guide.md,obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md
 WHY=map-formal-spec-problems-to-defaults-flags-and-bounds
 HOW=run-unified-tlc-rs-with-zero-flags-or-disable-with-off
-HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
+HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 ```
 
-## 2. Symptom-to-Mode Dispatch Table (`v0.9.0` Unified Binary)
+## 2. Symptom-to-Mode Dispatch Table (`v0.10.0` Unified Binary)
 
 | Track | Spec Problem | Unified `tlc-rs` Mode / Flag | Expected Exit / Output | Declared Bound |
 | :--- | :--- | :--- | :--- | :--- |
-| `1A` | Primed conjunct order rejected (`exit 75`) | Default ON (`--tlcrs-ext=off` disables) | `0` (reordered conjuncts) | Top-level conjuncts; cycles keep source order |
+| `1A` | Primed conjunct order rejected (`exit 75`) | Default ON (`--tlcrs-ext=off` disables) | `0` (reordered conjuncts) | Top-level + nested `\/`, `IF`, `\E` in `flat-jit` (`1A+`); cycles keep order |
 | `1B` | Unclosed fairness passes vacuously | Default ON (`--tlcrs-check-machine-closure=off` disables) | `13` (unclosed spec + causal MUS) | Finite explored state graphs (`<= 32` conjuncts for MUS) |
 | `1C` | `<><<A>>_v` or `P => [][A]_v` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (`VALID`) | General `P` (state, action, temporal, `[]`-wrapped) via action-aware tableau |
 | `2A` | While-plus `-+->` or `H => (E -+-> G)` rejected (`exit 255`) | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | Finite-state; circular liveness AG rejected |
-| `2B` | `\cdot` or `ENABLED Next^+` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (composed macro-steps) | `100,000` intermediate states; `interp` |
+| `2B` | `\cdot` or `ENABLED Next^+` rejected | Default ON (`--tlcrs-ext=off` disables) | `0` (composed macro-steps) | `flat-jit` `depth <= 4` (`2B+`) + `interp` fallback (`100,000` mid states) |
 | `2C` | `SYMMETRY` liveness warns `2279` | Default ON (`--tlcrs-ext=off` disables) | `13` (`0` warning `2279`) | On-the-fly coset quotient (`2C+`, `CHOOSE` fallback) + `2,000,000` lifted |
 | `2D` | High RAM or runtime on discrete domains | Automatic (no flag) | Identical verdict and fingerprint | Exact compaction (`1.99x–2.73x`) |
 | `2E` | Trivial invariants or orphan variables | Default `warn` on `stderr` (`--tlcrs-audit-strict` CI gate) | `0` warn / `5` (`QUALITY_WEAK`) | Heuristics only (`proof=no`) |
 | `3A` | Temporal `\EE` safety/liveness rejected | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken | `<= 512` tuples; `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS, sound `VIEW` |
 | `3B` | `Reals` `/` rejected or `i128` overflow | Default ON (`--tlcrs-ext=off` disables) | `0` (exact `Q` to `10^96`) | Exact `Q` and `Infinity` to `10^96` |
 | `3C` | Term drift or semantic Lean 4 export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Typed scalar subset with sound tactic discharge (`proof=no`, zero `sorry`) |
+| `4A` | Vacuous antecedents or never-enabled fairness | `tlc-rs --tlcrs-check-vacuity[=warn\|strict\|off]` | `0` warn / `5` (`VACUITY_DETECTED`) | Exhaustive BFS only (`proof=no`) |
+| `4B` | Unexplained closure failure or circular AG | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` violated | `1B+` MUS (`<= 32`), `1C+` general `P`, `2A+` Abadi-Lamport |
+| `4C` | Verified Lean 4 obligations without `sorry` | `tlc-rs --tlcrs-ontology-lean <file>` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Scalar FM/congruence (`0` `sorry`, `proof=no`) |
 | `4D` | Inductive invariance or proof certs | `tlc-rs --tlcrs-inductive` / `--tlcrs-proof-cert` | `0` proved / `12` `CTI` / `7` inconclusive | Scalar `LIA`-FM and `LRAT`/`DRAT` (`3A+` emits `LRAT`/`DRAT`) |
 | `4E` | `\EE` liveness, `VIEW`, or `2C+` quotient | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken / refused lossy `VIEW` | Bounds: `3a_liveness_witness`, `2c_on_the_fly_quotient`, tier `bounded_temporal_witness` |
-| `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM, `2B+` `flat-jit` `\cdot`, nested `1A+` | `tlc-rs --tlcrs-engine=symbolic` / default ON | `0` proved / `12` refuted / `7` inconclusive | Depth `<= 64`; scalar LIA + clock DBM; `flat-jit` `\cdot` depth `<= 4` |
+| `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM, `2B+` `flat-jit` `\cdot`, nested `1A+` | `tlc-rs --tlcrs-engine=symbolic` / default ON | `0` proved / `12` refuted / `7` inconclusive | Depth `<= 64`; `<= 8` clocks / `<= 2,048` zones; `flat-jit` `\cdot` depth `<= 4` |
 
 ## 3. Mandatory Agent Boundaries
 
 1. Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` and `TLCRS_ENGINE=interp` when checking classic Java TLC `1.8.0` parity.
-2. Do not claim `proof=yes` for `--tlcrs-audit` (`2E`) or `--tlcrs-ontology` (`3C`).
-3. Do not pass lossy `VIEW` expressions or `-dfid` together with temporal `\EE` (`3A`). Var/tuple `VIEW` projections covering all referenced variables are allowed.
-4. Run exact `Reals` rationals (`3B`) and ontology/Lean 4 export (`3C`) directly in the unified `tlc-rs` binary.
-5. Pass `--tlcrs-audit-strict` in CI to fail weak specs with `exit 5`.
-6. Treat `100,000` (`2B`), `2,000,000` (`2C`), and `512` tuples (`3A`) as hard declared limits.
+2. Do not claim `proof=yes` for `--tlcrs-audit` (`2E`), `--tlcrs-check-vacuity` (`4A`), `--tlcrs-ontology` (`3C`/`4C`), or `exit 7` (`4D`/`4F`).
+3. Do not pass lossy `VIEW` expressions or `-dfid` together with temporal `\EE` (`3A`/`4E`). Var/tuple `VIEW` projections covering all referenced variables are allowed.
+4. Run `--tlcrs-check-vacuity=strict` in CI to fail vacuous models with `exit 5` (`VACUITY_DETECTED`, `proof=no`).
+5. Fail closed on opaque formulas under `--tlcrs-inductive` (`4D`) or `--tlcrs-engine=symbolic` (`4F`): expect `exit 7` (`proof=no`).
+6. Treat `100,000` (`2B` interp), `4` (`2B+` `flat-jit`), `2,000,000` (`2C`), `512` tuples (`3A`), and `depth <= 64` (`4F`) as hard declared limits.
 
 ## 4. Verification Reproduction
 
@@ -51,3 +56,4 @@ python3 scripts/beyond-tlc-scorecard.py \
   --tlc-rs target/release/tlc-rs \
   --md obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md
 ```
+

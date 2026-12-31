@@ -1,8 +1,8 @@
 ---
 title: Declared Limits, Refusals, and Corpus Exclusions
 project: tlc-rs
-version: v0.2.0
-updated: 2026-12-20
+version: v0.10.0
+updated: 2026-12-30
 ---
 
 # Declared Limits and Exclusions
@@ -111,3 +111,19 @@ Multi-worker measurements (not a declared limit):
 | `NQ/MC`, `NQ/MCa`, `-workers 2 -fp 0` | `6` states, `3` of `3` runs equal | `7` states, `3` of `3` runs equal |
 
 This page claims jar parity for counterexamples at `-workers 1` only.
+
+## 6. Beyond-TLC and Wave 4 (`4A`–`4F`) Declared Bounds (`v0.10.0`)
+
+| Track | Declared Bound / Fail-Closed Rule | Notes |
+| :---: | :--- | :--- |
+| `1A` / `1A+` | Top-level conjuncts plus nested `\/`, `IF`, `\E` in `flat-jit` | Cycles and side-effect calls keep source order. |
+| `1B` / `1B+` | Finite explored state graphs; causal MUS `<= 32` conjuncts | Auto-skips default-on checks for `-dfid`, `-simulate`, `-recover`, and safety-only Metal runs. |
+| `2B` / `2B+` | `flat-jit` `\cdot` depth `<= 4`; `interp` fallback `<= 100,000` mid states | Unsupported shapes fall back cleanly to `interp`. |
+| `2C` / `2C+` | Lifted concrete graph `<= 2,000,000` states | On-the-fly coset quotient; falls back cleanly on `CHOOSE`. |
+| `3A` / `4E` | Finite-domain `\EE` witnesses `<= 512` tuples, `<= 500k` SAT vars | Supports liveness (`<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`), CEGIS, and sound var/tuple `VIEW`; refuses lossy `VIEW` and `-dfid`. |
+| `3B` | Exact `Reals` rationals (`Q`) and `Infinity` up to `10^96` | Does not cover irrationals or dense continuous time. |
+| `2E` / `3C` / `4C` | Static stages (`proof=no`) | `4C` emits typed scalar `Int`/`Bool`/`String` Lean 4 proofs (`0` `sorry`); compound values remain `Opaque`. |
+| `4A` | Exhaustive BFS only (`--tlcrs-check-vacuity`) | Refuses `-recover`, `-simulate`, and `-dfid` with exit `2`. Strict mode exits `5` (`VACUITY_DETECTED`). |
+| `4D` | Scalar `LIA`-FM inductive checks + `LRAT`/`DRAT` proof certificates | Opaque obligations fail closed with exit `7` (`INDUCTIVE_INCONCLUSIVE`, `proof=no`). |
+| `4F` | Clock-zone `DBM` (`<= 8` clocks, `<= 2,048` zones), unroll depth `<= 64` | Opaque formulas fail closed with exit `7` (`SYMBOLIC_INCONCLUSIVE`, `proof=no`). |
+| `symmetry/LongMC` | Classic `-fp` nondeterminism (`2 / 131` polynomials) | Both Java TLC `1.8.0` and `tlc-rs` classic exit `13` on `-fp 80` and `-fp 86` and exit `0` on the other `129` polynomials (`131 / 131` exact parity). |

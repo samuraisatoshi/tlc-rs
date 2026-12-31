@@ -1,14 +1,14 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.9.0
-updated: 2026-12-28
+version: v0.10.0
+updated: 2026-12-30
 ---
 
 # Operating Premises and Equivalence Guarantees
 
 `tlc-rs` enforces parity against the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tlc18-8650790`, `rev 8650790`).
-Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity in the unified `v0.9.0` binary.
+Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity in the unified `v0.10.0` binary.
 Speed optimizations do not alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
 
 ## 1. Reference Oracle Pin
@@ -80,7 +80,7 @@ Use this table to arbitrate every divergence (`tlc-rs != TLC 1.8.0`).
 | `pcal-ast-raw` | Golden (`corpus/pcal-test-model`) | `89 / 89` | `AST.toString()` byte-for-byte comparison |
 | `pcal-gen` | Golden (`corpus/pcal-test-model`) | `88 / 88` | Generated TLA+ `BEGIN TRANSLATION` module byte-for-byte |
 | `pcal-crc` | Golden (`corpus/pcal-examples`) | `10 / 10` | `pcal.Validator` warning windows in SANY output |
-| `help-check` | Binary vs `golden/help-seals.tsv` | `341 / 341` | Sealed LLM help topics, aliases, and `--help-llm` queries |
+| `help-check` | Binary vs `golden/help-seals.tsv` | `413 / 413` | Sealed LLM help topics, aliases, and `--help-llm` queries |
 | `liveness-check` | Live `TLC 1.8.0` jar (`-lncheck final`, `-fp 0,3,12,46`) | `104 / 104` (`0` diffs, `0` excluded) | Temporal properties, `WF`/`SF` fairness, and lasso traces |
 | `limits-check` | Live `TLC 1.8.0` jar (`xtask/limit-fixtures`) | `18 / 18` (`0` diffs) | Memory, time, output, disk, invalid-option, and signal limits |
 | `robust-check` | Live `TLC 1.8.0` jar (`--specs 27 --concurrent-specs 18`) | `699` cases (`671` equal, `0` diffs, `0` panics) | `29` deterministic mutation recipes plus multi-worker runs |
@@ -150,3 +150,12 @@ See [`BEYOND-TLC-SCORECARD.md`](BEYOND-TLC-SCORECARD.md) for the live head-to-he
 | `3B` | Exact `Reals` rationals | `ext/tla-ext/tests/exact_reals_fuzz.rs`, `tla-cli/tests/ext_reals_cli.rs` | `1,500` `CoreI128Exact` vs `BigRationalAdapter` pairs, `300` chains `> i128::MAX` ($\mathbb{Q}$ only) |
 | `3C` | Ontology alignment & Lean 4 export | `ontology/tla-ontology/tests/ontology_fuzz.rs`, `tla-cli/tests/ontology_cli.rs` | `300`-graph `oxttl` round-trip fuzz + `lean` exit `0` (skeletons, `proof=no`) |
 | `FUZZ` | Front-end mutation fuzz | `tla-sema/tests/parser_sany_fuzz.rs` | `500` mutated TLA+ and `.cfg` inputs (`0` panics) |
+
+### 5.5 Verified `v0.10.0` Wave 4 Campaign Summary
+
+| Suite / Ruler | Measured Result (`v0.10.0`) | Notes |
+| :--- | :--- | :--- |
+| `formal/tla/*.cfg` (`tlc-rs 0.10.0`) | `54 / 54` (`17` `Ok` exit `0`, `37` `Bug` non-zero) | Dogfooded TLA+ specs for checker invariants and Wave 4 |
+| `spock check --no-cache formal/spock/` | `234 / 234` (`0` failed) | Formal state-machine and concurrency models |
+| `verify-beyond-tlc.py` / `beyond-tlc-scorecard.py` | `10 / 10` (`lean exit 0`) | `1A`, `1C`, `2B` ran on `flat-jit` (`0` interpreted states) |
+| `examples-parity.py` (`245` `tlaplus/Examples`, `timeout=60s`, `jobs=4`) | **`0` semantic / verdict / state mismatches** | Classic (`=off`): `244/245` (`1.94x` agg / `12.02x` med, `214.25s` vs `415.01s`). Unified (zero flags): `242/245` (`1.38x` agg / `10.98x` med, `301.66s`). `APbcastFolklore` with `--tlcrs-check-machine-closure=off` finished in `18.02s` vs classic `18.46s`. |

@@ -1,5 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 
+use super::action_mask::ActionMask;
 use super::bt_graph::{CheckBits, CheckMask};
 use super::compact_bits::BitVec;
 use super::compact_graph::CompactBehaviorGraph;
@@ -7,13 +8,13 @@ use super::compact_view::ProductView;
 use super::tb_graph::TBGraph;
 use super::LiveExpr;
 
-struct TableauMasks {
+pub(crate) struct TableauMasks {
     positive: CheckMask,
     negative: CheckMask,
 }
 
 impl TableauMasks {
-    fn compile(tableau: &TBGraph, state_bin: &[LiveExpr]) -> Vec<Self> {
+    pub(crate) fn compile(tableau: &TBGraph, state_bin: &[LiveExpr]) -> Vec<Self> {
         let mut out = Vec::with_capacity(tableau.len());
         for index in 0..tableau.len() {
             let mut pos = Vec::new();
@@ -37,7 +38,12 @@ impl TableauMasks {
         out
     }
 
-    fn matches(&self, behavior: &CompactBehaviorGraph, branch: usize, state: usize) -> bool {
+    pub(crate) fn matches(
+        &self,
+        behavior: &CompactBehaviorGraph,
+        branch: usize,
+        state: usize,
+    ) -> bool {
         behavior.state_matches_mask(branch, state, &self.positive)
             && behavior.state_matches_none_mask(branch, state, &self.negative)
     }
@@ -67,7 +73,11 @@ impl<'a> ExactTableauProduct<'a> {
         branch: usize,
         tableau: &TBGraph,
         state_bin: &[LiveExpr],
+        check_action: &[LiveExpr],
     ) -> Self {
+        let action_masks = tableau
+            .has_action_preds()
+            .then(|| ActionMask::compile(tableau, check_action));
         let mut node_state: Vec<u32> = Vec::new();
         let mut node_tableau: Vec<u32> = Vec::new();
         let mut link_offsets: Vec<usize> = vec![0];
@@ -109,6 +119,11 @@ impl<'a> ExactTableauProduct<'a> {
             let (edge_start, edge_len) = behavior.edge_range(state);
             for pos in 0..edge_len {
                 let edge_idx = edge_start + pos;
+                if let Some(ref amasks) = action_masks {
+                    if !amasks[tab].matches(behavior, branch, edge_idx) {
+                        continue;
+                    }
+                }
                 let next_state = behavior.edge_target(edge_idx);
                 let next_state_u32 = next_state as u32;
                 for next_pos in 0..next_count {

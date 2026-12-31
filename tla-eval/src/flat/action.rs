@@ -16,6 +16,7 @@ impl Cx<'_> {
     pub fn compile_action(&mut self, action: &Action) -> Res<()> {
         self.con = action.con.clone();
         self.assigned = 0;
+        self.cdot = None;
         self.mult = None;
         self.var_flags.fill(None);
         self.active_var = None;
@@ -65,12 +66,37 @@ impl Cx<'_> {
                     let opcode = tool.op_code_of(appl.operator);
                     match opcode {
                         OPCODE_CL | OPCODE_LAND => {
+                            if self.tool.ext_mode() && args.len() > 1 {
+                                let bound = self.bound_var_nids();
+                                if let Some(ordered) = self
+                                    .tool
+                                    .reorder_conjuncts_for_flat(node, &self.con, &bound)
+                                {
+                                    for arg in ordered.into_iter().rev() {
+                                        work.push(Pend {
+                                            node: arg,
+                                            env: env.clone(),
+                                        });
+                                    }
+                                    continue;
+                                }
+                            }
                             for &arg in args.iter().rev() {
                                 work.push(Pend {
                                     node: arg,
                                     env: env.clone(),
                                 });
                             }
+                        }
+                        OPCODE_CDOT if args.len() == 2 => {
+                            if !work.is_empty() {
+                                return Err(
+                                    "action composition with trailing conjuncts falls back"
+                                        .to_string(),
+                                );
+                            }
+                            let lhs_pend = self.push_cdot(args[0], args[1], &env)?;
+                            work.push(lhs_pend);
                         }
                         OPCODE_DL | OPCODE_LOR if !args.is_empty() => {
                             return self.disjoin(args, work, &env)
@@ -176,6 +202,9 @@ impl Cx<'_> {
                 .collect();
             return Err(format!("a path leaves {} unassigned", missing.join(", ")));
         }
+        if self.finish_cdot()? {
+            return Ok(());
+        }
         match self.mult {
             Some(count) => {
                 let var = self.b.reg();
@@ -266,10 +295,12 @@ impl Cx<'_> {
         let saved = self.assigned;
         let kept = self.mult;
         let saved_vf = self.var_flags.clone();
+        let saved_cdot = self.cdot.clone();
         for &branch in branches {
             self.assigned = saved;
             self.mult = kept;
             self.var_flags = saved_vf.clone();
+            self.cdot = saved_cdot.clone();
             let mut next = work.clone();
             next.push(Pend {
                 node: branch,
@@ -281,6 +312,7 @@ impl Cx<'_> {
         self.assigned = saved;
         self.mult = kept;
         self.var_flags = saved_vf;
+        self.cdot = saved_cdot;
         Ok(())
     }
 
@@ -289,11 +321,13 @@ impl Cx<'_> {
         let saved = self.assigned;
         let kept = self.mult;
         let saved_vf = self.var_flags.clone();
+        let saved_cdot = self.cdot.clone();
         let mut arms = Vec::new();
         for &arm in &args[1..] {
             self.assigned = saved;
             self.mult = kept;
             self.var_flags = saved_vf.clone();
+            self.cdot = saved_cdot.clone();
             let mut next = work.clone();
             next.push(Pend {
                 node: arm,
@@ -305,6 +339,7 @@ impl Cx<'_> {
         self.assigned = saved;
         self.mult = kept;
         self.var_flags = saved_vf;
+        self.cdot = saved_cdot;
         let els = arms.pop().unwrap_or_default();
         let then = arms.pop().unwrap_or_default();
         self.push_if(cond, then, els);
@@ -332,10 +367,12 @@ impl Cx<'_> {
         let saved = self.assigned;
         let kept = self.mult;
         let saved_vf = self.var_flags.clone();
+        let saved_cdot = self.cdot.clone();
         self.looped(&bound, sym, env, |cx, inner, _| {
             cx.assigned = saved;
             cx.mult = kept;
             cx.var_flags = saved_vf.clone();
+            cx.cdot = saved_cdot.clone();
             cx.with_subset_var(narrowed, |cx| {
                 cx.with_path_flag(|cx| cx.exists(pairs, at + 1, body, work.clone(), inner))
             })
@@ -343,6 +380,7 @@ impl Cx<'_> {
         self.assigned = saved;
         self.mult = kept;
         self.var_flags = saved_vf;
+        self.cdot = saved_cdot;
         Ok(())
     }
 

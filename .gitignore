@@ -13,3 +13,7 @@ benchmark
 # Artefatos locais de verificação formal (Lean 4 / Lake e drivers Python)
 formal/lean/.lake
 formal/spock/drivers/__pycache__
+
+# Artefatos locais de execução e ferramentas (fora do repositório)
+states/
+obsidian-vault/tool-reference/

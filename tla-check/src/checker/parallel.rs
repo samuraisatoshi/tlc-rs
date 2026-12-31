@@ -95,6 +95,7 @@ impl Checker {
             level_exact,
             busy,
             flat: flat_shared,
+            vacuity_plan: self.vacuity.as_ref().map(|v| v.plan.unshared_copy()),
         });
         if std::env::var_os("TLARS_LOCK_STATS").is_some() {
             tla_value::spin::reset_contended();
@@ -219,6 +220,10 @@ fn worker(
     tla_eval::modules::set_random_seed(shared.seed);
     tla_eval::modules::set_random_worker(true);
     let live_plan = shared.live_plan.as_ref().map(EvalPlan::unshared_copy);
+    let vacuity_plan = shared
+        .vacuity_plan
+        .as_ref()
+        .map(super::vacuity::VacuityPlan::unshared_copy);
     let mut live_scratch = EvalScratch::default();
     let mut live_multiplier = 1usize;
     let mut local = OutDegree::new();
@@ -280,6 +285,7 @@ fn worker(
                 Checks {
                     invariants: &invariants,
                     implied_actions: &implied_actions,
+                    vacuity: vacuity_plan.as_ref(),
                 },
                 item,
                 &mut local,

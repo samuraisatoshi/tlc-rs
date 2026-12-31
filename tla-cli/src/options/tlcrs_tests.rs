@@ -403,3 +403,49 @@ fn ontology_flags_env_outputs_and_mutual_exclusion() {
             if message == "Error: --tlcrs-audit and --tlcrs-ontology cannot be combined."
     ));
 }
+
+#[test]
+fn inductive_and_proof_cert_flags_env_and_mutual_exclusion() {
+    let on =
+        run("--tlcrs-inductive --tlcrs-inductive-smt out.smt2 --tlcrs-proof-cert out.json Ok.tla");
+    assert!(on.ext.inductive_enabled());
+    assert_eq!(on.ext.inductive_smt.as_deref(), Some("out.smt2"));
+    assert_eq!(on.ext.proof_cert.as_deref(), Some("out.json"));
+    assert!(on
+        .hashed
+        .contains(&("--tlcrs-inductive".to_string(), "1".to_string())));
+
+    let auto = run("--tlcrs-inductive-smt=check.smt2 Ok.tla");
+    assert!(auto.ext.inductive_enabled());
+    assert_eq!(auto.ext.inductive_smt.as_deref(), Some("check.smt2"));
+
+    let bfs_cert = run("--tlcrs-proof-cert trace.lrat Ok.tla");
+    assert!(!bfs_cert.ext.inductive_enabled());
+    assert_eq!(bfs_cert.ext.proof_cert.as_deref(), Some("trace.lrat"));
+
+    let Parsed::Run(env_on) = with_environment("Ok.tla", &[("TLCRS_INDUCTIVE", "1")]) else {
+        panic!("expected Run");
+    };
+    assert!(env_on.ext.inductive_enabled());
+
+    assert!(matches!(
+        parse_line("--tlcrs-inductive=off --tlcrs-inductive-smt out.smt2 Ok.tla"),
+        Parsed::Usage { message, .. }
+            if message == "Error: --tlcrs-inductive=off cannot be combined with --tlcrs-inductive-smt."
+    ));
+    assert!(matches!(
+        parse_line("--tlcrs-audit --tlcrs-inductive Ok.tla"),
+        Parsed::Usage { message, .. }
+            if message == "Error: --tlcrs-inductive cannot be combined with --tlcrs-audit or --tlcrs-ontology."
+    ));
+    assert!(matches!(
+        parse_line("--tlcrs-ontology --tlcrs-inductive Ok.tla"),
+        Parsed::Usage { message, .. }
+            if message == "Error: --tlcrs-inductive cannot be combined with --tlcrs-audit or --tlcrs-ontology."
+    ));
+    assert!(matches!(
+        parse_line("--tlcrs-ext=off --tlcrs-proof-cert out.lrat Ok.tla"),
+        Parsed::Usage { message, .. }
+            if message == "Error: --tlcrs-proof-cert requires --tlcrs-ext or --tlcrs-inductive."
+    ));
+}

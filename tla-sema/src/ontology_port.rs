@@ -70,6 +70,7 @@ pub struct SpecOntologyGraph {
     pub refinements: Vec<RefinementEdge>,
     pub blast_radius: Vec<BlastRadiusEntry>,
     pub triples: Vec<OntTriple>,
+    pub lean_semantics: Option<crate::ontology_lean_ir::LeanSpecSemantics>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +78,9 @@ pub struct OntLeanExport {
     pub module_name: String,
     pub body: String,
     pub obligation_count: usize,
+    pub discharged_count: usize,
+    pub pending_count: usize,
+    pub translated_formulas: usize,
 }
 
 pub trait OntologyExporterPort: Send + Sync {

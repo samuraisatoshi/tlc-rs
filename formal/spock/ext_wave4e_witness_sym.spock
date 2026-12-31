@@ -1,0 +1,176 @@
+const BUG_UNSAFE_VIEW: Bool;
+const BUG_FALSE_REFUTE: Bool;
+const BUG_CHOOSE_QUOTIENT: Bool;
+
+struct State {
+    has_view: Bool,
+    view_conflict: Bool,
+    cegis_found: Bool,
+    witness_verified: Bool,
+    lasso_found: Bool,
+    lasso_unsat_cert: Bool,
+    has_non_sym_op: Bool,
+    group_closed: Bool,
+    subgroup_closed: Bool,
+    use_coset: Bool,
+    ee_refused: Bool,
+    ee_verified: Bool,
+    ee_refuted: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            has_view: false,
+            view_conflict: false,
+            cegis_found: false,
+            witness_verified: false,
+            lasso_found: false,
+            lasso_unsat_cert: false,
+            has_non_sym_op: false,
+            group_closed: false,
+            subgroup_closed: false,
+            use_coset: false,
+            ee_refused: false,
+            ee_verified: false,
+            ee_refuted: false,
+        }
+    }
+
+    action step(
+        self,
+        hv: Bool,
+        vc: Bool,
+        cf: Bool,
+        wv: Bool,
+        lf: Bool,
+        lc: Bool,
+        ns: Bool,
+        gc: Bool,
+        sc: Bool,
+    ) -> State {
+        let coset = gc && sc && (BUG_CHOOSE_QUOTIENT || !ns);
+        let refused = hv && vc && !BUG_UNSAFE_VIEW;
+        let verified = !refused && cf && wv;
+        let refuted = !refused && !verified && lf && (BUG_FALSE_REFUTE || lc);
+        State {
+            has_view: hv,
+            view_conflict: vc,
+            cegis_found: cf,
+            witness_verified: wv,
+            lasso_found: lf,
+            lasso_unsat_cert: lc,
+            has_non_sym_op: ns,
+            group_closed: gc,
+            subgroup_closed: sc,
+            use_coset: coset,
+            ee_refused: refused,
+            ee_verified: verified,
+            ee_refuted: refuted,
+        }
+    }
+
+    action next(self) -> State {
+        any hv in {false, true} {
+            any vc in {false, true} {
+                any cf in {false, true} {
+                    any wv in {false, true} {
+                        any lf in {false, true} {
+                            any lc in {false, true} {
+                                any ns in {false, true} {
+                                    any gc in {false, true} {
+                                        any sc in {false, true} {
+                                            self.step(hv, vc, cf, wv, lf, lc, ns, gc, sc)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn inv_no_unsound_cegis(self) -> Bool {
+        !self.ee_verified
+            || (self.cegis_found && self.witness_verified && (!self.has_view || !self.view_conflict))
+    }
+
+    fn inv_view_bisim(self) -> Bool {
+        !(self.has_view && self.view_conflict) || self.ee_refused
+    }
+
+    fn inv_no_false_refutation(self) -> Bool {
+        !self.ee_refuted
+            || (self.lasso_found && self.lasso_unsat_cert && (!self.has_view || !self.view_conflict))
+    }
+
+    fn inv_coset_subgroup(self) -> Bool {
+        !self.use_coset || (self.group_closed && self.subgroup_closed && !self.has_non_sym_op)
+    }
+}
+
+model bug_unsafe_view {
+    const BUG_UNSAFE_VIEW = true;
+    const BUG_FALSE_REFUTE = false;
+    const BUG_CHOOSE_QUOTIENT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_cegis,
+        State::inv_view_bisim,
+        State::inv_no_false_refutation,
+        State::inv_coset_subgroup,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_view_bisim);
+}
+
+model bug_false_refute {
+    const BUG_UNSAFE_VIEW = false;
+    const BUG_FALSE_REFUTE = true;
+    const BUG_CHOOSE_QUOTIENT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_cegis,
+        State::inv_view_bisim,
+        State::inv_no_false_refutation,
+        State::inv_coset_subgroup,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_no_false_refutation);
+}
+
+model bug_choose_quotient {
+    const BUG_UNSAFE_VIEW = false;
+    const BUG_FALSE_REFUTE = false;
+    const BUG_CHOOSE_QUOTIENT = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_cegis,
+        State::inv_view_bisim,
+        State::inv_no_false_refutation,
+        State::inv_coset_subgroup,
+    ];
+    deadlock = false;
+    expect = invariant(State::inv_coset_subgroup);
+}
+
+model ok_wave4e_witness_sym {
+    const BUG_UNSAFE_VIEW = false;
+    const BUG_FALSE_REFUTE = false;
+    const BUG_CHOOSE_QUOTIENT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_unsound_cegis,
+        State::inv_view_bisim,
+        State::inv_no_false_refutation,
+        State::inv_coset_subgroup,
+    ];
+    deadlock = false;
+    expect = ok;
+}

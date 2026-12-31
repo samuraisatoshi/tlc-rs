@@ -1,6 +1,6 @@
 use super::*;
 use crate::cdcl_oracle::CdclOracle;
-use crate::witness_port::{Clause, Literal};
+use crate::witness_port::{Clause, Literal, SatVerdict};
 
 struct NextRng(u64);
 

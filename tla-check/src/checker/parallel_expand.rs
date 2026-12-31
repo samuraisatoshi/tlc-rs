@@ -27,6 +27,7 @@ pub(super) type LiveExpandCtx<'a> = (&'a EvalPlan, &'a mut EvalScratch, &'a mut 
 pub(super) struct Checks<'a> {
     pub invariants: &'a [(Action, String)],
     pub implied_actions: &'a [(Action, String)],
+    pub vacuity: Option<&'a super::vacuity::VacuityPlan>,
 }
 
 pub(super) fn expand(
@@ -47,6 +48,7 @@ pub(super) fn expand(
     let Checks {
         invariants,
         implied_actions,
+        vacuity,
     } = checks;
     let pending_init = match flat.as_deref() {
         Some(worker) => PendingWork::new_flat(worker.width()),
@@ -100,6 +102,7 @@ pub(super) fn expand(
         pending: pending_init,
         collect_live,
         live_successors: Vec::new(),
+        vacuity,
     };
     let flat_count = match flat.as_deref_mut() {
         Some(worker) if adapter.row_live => {
@@ -285,6 +288,7 @@ struct Adapter<'a> {
     pending: PendingWork,
     collect_live: bool,
     live_successors: Vec<(Arc<StateMut>, u64)>,
+    vacuity: Option<&'a super::vacuity::VacuityPlan>,
 }
 
 impl NextStateFunctor for Adapter<'_> {
@@ -380,6 +384,10 @@ impl Adapter<'_> {
                 self.drop_last_pending = true;
             }
             return Err(ValueError::stop());
+        }
+        if let (Some(plan), Some(succ)) = (self.vacuity.filter(|_| unseen), self.last_succ.as_ref())
+        {
+            plan.observe_state(self.tool, succ);
         }
         if self.check_implied(current, pushed)? {
             if pushed {

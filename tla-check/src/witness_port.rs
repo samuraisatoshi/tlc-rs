@@ -30,8 +30,25 @@ pub enum SatVerdict {
     Unknown(String),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CertifiedSatVerdict {
+    Sat(Vec<Literal>),
+    Unsat(crate::proof_cert::SatProofCert),
+    Unknown(String),
+}
+
 pub trait WitnessOraclePort {
     fn solve(&self, clauses: &[Clause]) -> SatVerdict;
+
+    fn solve_certified(&self, clauses: &[Clause]) -> CertifiedSatVerdict {
+        match self.solve(clauses) {
+            SatVerdict::Sat(model) => CertifiedSatVerdict::Sat(model),
+            SatVerdict::Unsat => {
+                CertifiedSatVerdict::Unknown("oracle does not emit proof certificates".to_string())
+            }
+            SatVerdict::Unknown(msg) => CertifiedSatVerdict::Unknown(msg),
+        }
+    }
 }
 
 #[cfg(test)]

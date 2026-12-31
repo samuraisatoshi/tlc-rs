@@ -210,6 +210,11 @@ impl CompactBehaviorGraph {
     }
 
     #[inline]
+    pub(crate) fn edge_count(&self) -> usize {
+        self.edge_targets.len()
+    }
+
+    #[inline]
     pub fn edge_targets_slice(&self, node: usize) -> &[u32] {
         let (start, len) = self.edge_range(node);
         &self.edge_targets[start..start + len]
@@ -268,6 +273,18 @@ impl CompactBehaviorGraph {
         self.branches[branch]
             .action_checks
             .matches_mask(edge_idx, mask)
+    }
+
+    #[inline]
+    pub(crate) fn action_matches_none_mask(
+        &self,
+        branch: usize,
+        edge_idx: usize,
+        mask: &CheckMask,
+    ) -> bool {
+        self.branches[branch]
+            .action_checks
+            .matches_none_mask(edge_idx, mask)
     }
 
     pub(crate) fn for_each_generation_pos(&self, node: usize, mut f: impl FnMut(usize)) {

@@ -26,8 +26,10 @@ struct BlastSets {
 struct RawInstance {
     abstract_spec: String,
     alias: Option<String>,
+    module_id: Nid,
     mapped_symbols: Vec<String>,
     subst_exprs: Vec<Nid>,
+    subst_pairs: Vec<(String, Nid)>,
 }
 
 pub fn extract_spec_ontology(
@@ -41,6 +43,29 @@ pub fn extract_spec_ontology(
     let extendees = collect_extendees(sema, root_mod);
     let instances = collect_instances(sema, root_mod);
     let action_defs = collect_action_defs(sema, root_mod);
+    let raw_refs: Vec<crate::ontology_lean_types::RawRefinementInfo> = instances
+        .iter()
+        .map(|inst| {
+            let abs_vars: Vec<(Nid, String)> = sema
+                .variable_decls(inst.module_id)
+                .into_iter()
+                .map(|vid| (vid, sema.name(vid).to_string()))
+                .collect();
+            let mut abs_ops = BTreeMap::new();
+            for oid in sema.module_op_defs(inst.module_id) {
+                if let Data::OpDef(def) = &sema.node(oid).data {
+                    abs_ops.entry(def.sym.name.to_string()).or_insert(oid);
+                }
+            }
+            crate::ontology_lean_types::RawRefinementInfo {
+                abstract_spec: inst.abstract_spec.clone(),
+                alias: inst.alias.clone(),
+                abs_vars,
+                abs_ops,
+                subst_pairs: inst.subst_pairs.clone(),
+            }
+        })
+        .collect();
 
     let auditor = Auditor::new(sema, root_mod);
     let variables: Vec<String> = auditor.vars.values().cloned().collect();
@@ -206,6 +231,15 @@ pub fn extract_spec_ontology(
         })
         .collect();
 
+    let lean_semantics = crate::ontology_lean_extract::extract_lean_semantics(
+        auditor.sema,
+        root_mod,
+        config,
+        &auditor,
+        &invariants,
+        &raw_refs,
+    );
+
     SpecOntologyGraph {
         module_name,
         variables,
@@ -217,6 +251,7 @@ pub fn extract_spec_ontology(
         refinements,
         blast_radius,
         triples,
+        lean_semantics: Some(lean_semantics),
     }
 }
 
@@ -386,11 +421,15 @@ fn push_instance(sema: &Sema, inst_id: Nid, out: &mut Vec<RawInstance>) {
     let alias = inst.name.as_ref().map(|n| n.to_string());
     let mut mapped = BTreeSet::new();
     let mut subst_exprs = Vec::new();
+    let mut subst_pairs = Vec::new();
     for subst in &inst.substs {
         if !subst.op.is_null() {
             let sym_name = sema.name(subst.op).to_string();
             if !sym_name.is_empty() {
-                mapped.insert(sym_name);
+                mapped.insert(sym_name.clone());
+                if !subst.expr.is_null() {
+                    subst_pairs.push((sym_name, subst.expr));
+                }
             }
         }
         if !subst.expr.is_null() {
@@ -400,8 +439,10 @@ fn push_instance(sema: &Sema, inst_id: Nid, out: &mut Vec<RawInstance>) {
     out.push(RawInstance {
         abstract_spec: abs_name,
         alias,
+        module_id: inst.module,
         mapped_symbols: mapped.into_iter().collect(),
         subst_exprs,
+        subst_pairs,
     });
 }
 

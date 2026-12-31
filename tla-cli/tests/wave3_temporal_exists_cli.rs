@@ -241,7 +241,32 @@ PropBad == \EE h : (h = 0) /\ [](h \in {0, 1} /\ (x = 1 => h = 1)) /\ [][h' = h]
         ])
         .output()
         .unwrap();
-    assert_ne!(view.status.code(), Some(0));
+    assert_eq!(
+        view.status.code(),
+        Some(0),
+        "sound VIEW stdout={}\nstderr={}",
+        String::from_utf8_lossy(&view.stdout),
+        String::from_utf8_lossy(&view.stderr)
+    );
+
+    let bad_view_spec = dir.write(
+        "TeBadView.tla",
+        "---- MODULE TeBadView ----\nEXTENDS Naturals\nVARIABLE x\nV == x % 2\nInit == x = 0\nNext == x' = (x + 1) % 4\nProp == \\EE h : (h = 0) /\\ [](h \\in {0, 1}) /\\ [](x >= 0 => h = 0) /\\ [][h' = h]_h\n====\n",
+    );
+    let bad_view_cfg = dir.write(
+        "TeBadView.cfg",
+        "INIT Init\nNEXT Next\nVIEW V\nPROPERTY Prop\nCHECK_DEADLOCK FALSE\n",
+    );
+    let bad_view = Command::new(bin())
+        .args([
+            "--tlcrs-ext",
+            "-config",
+            bad_view_cfg.to_str().unwrap(),
+            bad_view_spec.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_ne!(bad_view.status.code(), Some(0));
 }
 
 #[test]

@@ -182,7 +182,7 @@ fn audit_and_ontology_emit_syntactic_heuristic_assurance_seal() {
     );
     assert_eq!(o_code, 6, "{o_out}");
     assert!(
-        o_out.contains("ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-ontology\tbounds=proof=no,lean_skeletons_only"),
+        o_out.contains("ASSURANCE\ttier=syntactic_heuristic\tflags=--tlcrs-ontology\tbounds=proof=no,lean_semantic_subset"),
         "{o_out}"
     );
 
@@ -198,7 +198,7 @@ fn audit_and_ontology_emit_syntactic_heuristic_assurance_seal() {
     );
     assert_eq!(oj_code, 6, "{oj_out}");
     assert!(oj_out.contains("\"proof\":false"), "{oj_out}");
-    assert!(oj_out.contains("\"lean_skeletons_only\""), "{oj_out}");
+    assert!(oj_out.contains("\"lean_semantic_subset\""), "{oj_out}");
 
     let _ = fs::remove_dir_all(&dir);
 }

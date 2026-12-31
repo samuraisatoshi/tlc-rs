@@ -255,6 +255,11 @@ fn classify(
             false,
             "A counterexample state did not replay, so the check stopped.",
         ),
+        ("vacuity", _, _) => (
+            "VACUITY_DETECTED",
+            false,
+            "Runtime semantic vacuity check detected unwitnessed obligations.",
+        ),
         ("defect", _, _) => (
             "INTERNAL_DEFECT",
             false,

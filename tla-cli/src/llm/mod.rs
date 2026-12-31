@@ -359,11 +359,14 @@ pub fn emit(
     };
     let mut digest = parse::build(&captured, finish.exit, finish.outcome, finish.limit, &ctx);
     let ext_opts = options.ext.resolve();
-    digest.assurance = assurance::from_run_options(
+    digest.assurance = assurance::from_run_options_extended(
         ext_opts.ext,
         ext_opts.check_machine_closure,
         tla_check::temporal_exists_used(),
+        tla_check::used_ee_liveness(),
+        tla_check::sym_quotient_used(),
         tla_value::exact_num::active_exact_backend_tag(),
+        tla_check::proof_cert_count(),
     );
     let mut stdout_written = false;
 

@@ -289,8 +289,12 @@ pub fn run_ontology(options: &RunOptions) -> i32 {
     }
     let _ = writeln!(
         stdout_text,
-        "Ontology export completed: {} triples, {gap_count} gaps, {} Lean obligations (proof=no).",
-        turtle.triple_count, lean.obligation_count
+        "Ontology export completed: {} triples, {gap_count} gaps, {} Lean obligations ({} discharged, {} pending, {} translated, proof=no).",
+        turtle.triple_count,
+        lean.obligation_count,
+        lean.discharged_count,
+        lean.pending_count,
+        lean.translated_formulas
     );
     let payload = OntologyPayload {
         verdict,
@@ -309,6 +313,9 @@ pub fn run_ontology(options: &RunOptions) -> i32 {
         gaps: turtle.gaps,
         lean_module: lean.module_name,
         lean_obligation_count: lean.obligation_count,
+        lean_discharged_count: lean.discharged_count,
+        lean_pending_count: lean.pending_count,
+        lean_translated_formulas: lean.translated_formulas,
         stdout_text,
         stderr_text: String::new(),
     };

@@ -4,124 +4,22 @@ use std::sync::Arc;
 use tla_eval::state::{State, StateMut};
 use tla_eval::tool::ToolInner;
 use tla_value::error::{fail, VResult};
-use tla_value::{MVPerm, Value};
+use tla_value::MVPerm;
 
 use super::compact_check::check_compact_solution;
 use super::compact_graph::{CompactBehaviorGraph, CompactStep};
 use super::live_check::Counterexample;
-use super::machine_closure::{check_machine_closure, MachineClosureResult};
+use super::machine_closure::MachineClosureResult;
 use super::solution::OrderOfSolution;
-use super::while_plus::{check_while_plus_graph, fair_reachable_fps, WhilePlusObligation};
+pub(crate) use super::sym_quotient::{permute_state, SymGroup, SymPreparedStep};
+use super::while_plus::{check_while_plus_graph_with_mc, fair_reachable_fps, WhilePlusObligation};
 use crate::checker::liveness::{EvalPlan, EvalScratch};
 
-const MAX_LIFTED_STATES: usize = 2_000_000;
-
-#[derive(Debug, Clone)]
-pub(crate) struct SymGroup {
-    pub(crate) perms: Vec<MVPerm>,
-    pub(crate) mul: Vec<Vec<usize>>,
-    pub(crate) inv: Vec<usize>,
-    pub(crate) closed: bool,
-}
-
-impl SymGroup {
-    pub(crate) fn from_perms(input: &[MVPerm]) -> SymGroup {
-        let mut perms = Vec::with_capacity(input.len() + 1);
-        perms.push(MVPerm::new());
-        for p in input {
-            if !p.is_identity() && !perms.contains(p) {
-                perms.push(p.clone());
-            }
-        }
-        let n = perms.len();
-        let mut mul = vec![vec![0usize; n]; n];
-        let mut inv = vec![usize::MAX; n];
-        let mut closed = true;
-        for a in 0..n {
-            for b in 0..n {
-                let composed = perms[a].compose(&perms[b]);
-                if let Some(idx) = perms.iter().position(|p| p == &composed) {
-                    mul[a][b] = idx;
-                    if idx == 0 {
-                        inv[a] = b;
-                    }
-                } else {
-                    closed = false;
-                }
-            }
-            if inv[a] == usize::MAX {
-                closed = false;
-                inv[a] = 0;
-            }
-        }
-        SymGroup {
-            perms,
-            mul,
-            inv,
-            closed,
-        }
-    }
-
-    pub(crate) fn find_mapping(&self, src: &StateMut, dst: &StateMut) -> VResult<Option<usize>> {
-        for (idx, perm) in self.perms.iter().enumerate() {
-            let mapped = permute_state(src, perm)?;
-            if states_equal(&mapped, dst)? {
-                return Ok(Some(idx));
-            }
-        }
-        Ok(None)
-    }
-}
-
-pub(crate) fn permute_state(state: &StateMut, perm: &MVPerm) -> VResult<Arc<StateMut>> {
-    if perm.is_identity() {
-        return Ok(Arc::new(state.unshared_copy()));
-    }
-    let values = state.with_values(|slots| -> VResult<Vec<Value>> {
-        let mut out = Vec::with_capacity(slots.len());
-        for slot in slots {
-            match slot {
-                Some(v) => out.push(v.permute(perm)?),
-                None => out.push(Value::Null),
-            }
-        }
-        Ok(out)
-    })?;
-    Ok(Arc::new(StateMut::from_values(values)))
-}
-
-pub(crate) fn states_equal(a: &StateMut, b: &StateMut) -> VResult<bool> {
-    a.with_values(|sa| {
-        b.with_values(|sb| {
-            if sa.len() != sb.len() {
-                return Ok(false);
-            }
-            for (x, y) in sa.iter().zip(sb.iter()) {
-                match (x, y) {
-                    (None, None) => {}
-                    (Some(vx), Some(vy)) => {
-                        if !vx.equals(vy)? {
-                            return Ok(false);
-                        }
-                    }
-                    _ => return Ok(false),
-                }
-            }
-            Ok(true)
-        })
-    })
-}
-
-pub(crate) struct SymPreparedStep {
-    pub(crate) current: Arc<StateMut>,
-    pub(crate) current_fp: u64,
-    pub(crate) successors: Vec<(Arc<StateMut>, u64)>,
-}
-
+pub(super) const MAX_LIFTED_STATES: usize = 2_000_000;
 const MAX_RAW_STEPS: usize = 2_000_000;
 
 type RawStep = (u64, Arc<StateMut>, Vec<(Arc<StateMut>, u64)>);
-type Aqg = (
+pub(super) type Aqg = (
     Vec<Vec<(usize, usize)>>,
     Vec<(usize, usize)>,
     Vec<Arc<StateMut>>,
@@ -436,6 +334,32 @@ impl SymEmersonSistlaTrack {
         wp_bundle: Option<(&OrderOfSolution, &EvalPlan, &[WhilePlusObligation])>,
         te_track: Option<&crate::checker::liveness::TemporalExistsTrack>,
     ) -> VResult<Option<Counterexample>> {
+        if te_track.is_none() && self.group.closed && self.group.perms.len() > 1 {
+            let mc_sols = mc_bundle.map(|(s, _)| s);
+            let wp_sol = wp_bundle.map(|(s, _, _)| s);
+            let stabilizer = super::sym_quotient::compute_stabilizer(
+                tool,
+                &self.group,
+                solutions,
+                mc_sols,
+                wp_sol,
+            );
+            if stabilizer.subgroup.len() > 1 {
+                let aqg = self.build_aqg()?;
+                if let Some(res) = super::sym_quotient::check_on_the_fly(
+                    tool,
+                    &self.group,
+                    &stabilizer,
+                    &aqg,
+                    solutions,
+                    plan,
+                    mc_bundle,
+                    wp_bundle,
+                )? {
+                    return Ok(res);
+                }
+            }
+        }
         let wp_lift = wp_bundle.map(|(sol, p, _)| (sol, p));
         let lifted = self.lift_graphs(tool, solutions, plan, mc_bundle, wp_lift)?;
         let fair_fps = mc_bundle
@@ -458,8 +382,11 @@ impl SymEmersonSistlaTrack {
                     .map(|idx| fps.contains(&wp_graph.node_fp(idx)))
                     .collect::<Vec<bool>>()
             });
+            let mc_ctx = mc_bundle
+                .zip(lifted.mc_graph.as_ref())
+                .map(|((s, _), g)| (s, g));
             if let Some(mut cex) =
-                check_while_plus_graph(obligations, wp_graph, fair_mask.as_deref())
+                check_while_plus_graph_with_mc(obligations, wp_graph, fair_mask.as_deref(), mc_ctx)
             {
                 attach_concrete(&mut cex, &lifted.concrete_by_fp);
                 return Ok(Some(cex));
@@ -485,6 +412,7 @@ impl SymEmersonSistlaTrack {
         tool: &ToolInner,
         solutions: &[OrderOfSolution],
         plan: &EvalPlan,
+        diag_ctx: Option<(&[(String, super::LiveExpr)], super::ActionClassifyMode)>,
     ) -> VResult<(MachineClosureResult, Option<Vec<Arc<StateMut>>>)> {
         if self.init_states.is_empty() {
             return Ok((MachineClosureResult::Closed, None));
@@ -492,7 +420,7 @@ impl SymEmersonSistlaTrack {
         let empty_plan = EvalPlan::new(&[]);
         let lifted = self.lift_graphs(tool, &[], &empty_plan, Some((solutions, plan)), None)?;
         let mc_graph = lifted.mc_graph.as_ref().expect("mc_graph");
-        let res = check_machine_closure(solutions, mc_graph);
+        let res = super::machine_closure_diag::check_and_diagnose(solutions, mc_graph, diag_ctx);
         let concrete = match &res {
             MachineClosureResult::Violated(v) => v
                 .witness_path

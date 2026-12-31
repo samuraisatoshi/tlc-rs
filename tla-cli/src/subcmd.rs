@@ -112,6 +112,8 @@ fn option_takes_separate_value(opt: &str) -> bool {
             | "--tlcrs-mcp-mode"
             | "--tlcrs-ontology-turtle"
             | "--tlcrs-ontology-lean"
+            | "--tlcrs-inductive-smt"
+            | "--tlcrs-proof-cert"
     )
 }
 

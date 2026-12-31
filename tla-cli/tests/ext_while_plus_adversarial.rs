@@ -414,8 +414,8 @@ fn unsupported_temporal_closures_refused_never_silent_green() {
         ("BoxImpliesBox", "[](a < 2) -+-> []((g = 0) => [](g < 2))"),
         ("BoxDisjBox", "[](a < 2) -+-> []((g < 2) \\/ [](h < 2))"),
         (
-            "TempImpliesArrow",
-            "[](a < 2) => ([](a < 2) -+-> [](g < 2))",
+            "LiveHypImpliesArrow",
+            "<>(a = 2) => ([](a < 2) -+-> [](g < 2))",
         ),
         (
             "LeftNestedArrow",
@@ -491,4 +491,24 @@ fn classic_mode_triple_negation_temporal_implication_parity() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[test]
+fn safety_hypothesis_implies_arrow_checked_soundly() {
+    let dir = temp_dir("safe-hyp");
+    let prop = "[](a < 2) => ([](a < 2) -+-> [](g < 2))";
+    let cases = [
+        ("SafeHypBU", Harness::FailBeforeEnv, false, 13),
+        ("SafeHypBF", Harness::FailBeforeEnv, true, 0),
+        ("SafeHypAU", Harness::FailAfterEnv, false, 0),
+    ];
+    for (name, harness, fair, expected) in cases {
+        let (tla, cfg) = build_spec(name, harness, fair, "", prop);
+        let res = run_ext(&dir, name, &tla, &cfg);
+        assert_eq!(
+            res.code, expected,
+            "case={name} fair={fair}\nstdout:\n{}\nstderr:\n{}",
+            res.stdout, res.stderr
+        );
+    }
 }

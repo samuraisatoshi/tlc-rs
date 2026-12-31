@@ -1,13 +1,13 @@
 use std::collections::{HashSet, VecDeque};
 
-use crate::witness_port::{SatVerdict, WitnessOraclePort};
+use crate::witness_port::{CertifiedSatVerdict, SatVerdict, WitnessOraclePort};
 
 #[path = "temporal_exists_cnf.rs"]
 mod cnf;
 
 #[cfg(test)]
 use cnf::trace_pair_allowed;
-use cnf::{decode_assignment, encode_mapping_cnf_inner, validate_shapes};
+pub(crate) use cnf::{decode_assignment, encode_mapping_cnf_inner, validate_shapes};
 pub use cnf::{encode_mapping_cnf, encode_trace_cnf, reachable_states};
 
 const MAX_SUBSET_STATES: usize = 200_000;
@@ -108,9 +108,13 @@ fn confirm_unsat_prefix(
     tables: &WitnessTables,
 ) -> Result<(), String> {
     let clauses = encode_trace_cnf(prefix, graph, tables)?;
-    match oracle.solve(&clauses) {
-        SatVerdict::Unsat => Ok(()),
-        SatVerdict::Sat(model) => {
+    match oracle.solve_certified(&clauses) {
+        CertifiedSatVerdict::Unsat(mut cert) => {
+            cert.label = format!("3a_trace_prefix_len_{}", prefix.len());
+            crate::engine::record_proof_cert(cert);
+            Ok(())
+        }
+        CertifiedSatVerdict::Sat(model) => {
             if let Some(seq) = decode_assignment(&model, prefix.len(), tables.domain_len) {
                 if verify_trace_witness(prefix, graph, tables, &seq) {
                     return Err("stage 2 refutation contradicted by verified SAT trace".to_string());
@@ -118,7 +122,7 @@ fn confirm_unsat_prefix(
             }
             Err("stage 2 counterexample UNSAT cross-check returned unexpected SAT".to_string())
         }
-        SatVerdict::Unknown(msg) => Err(format!(
+        CertifiedSatVerdict::Unknown(msg) => Err(format!(
             "stage 2 counterexample UNSAT cross-check inconclusive: {msg}"
         )),
     }
@@ -181,19 +185,26 @@ pub fn solve_witness_problem(
     let reach = cnf::reachable_states(graph);
     let (clauses, slot_of) = encode_mapping_cnf_inner(graph, tables, &reach)?;
     let reach_count = slot_of.iter().filter(|s| s.is_some()).count();
-    if let SatVerdict::Sat(model) = oracle.solve(&clauses) {
-        let decoded = decode_assignment(&model, reach_count, d)
-            .ok_or_else(|| "SAT witness model failed decoding".to_string())?;
-        let mut mapping = vec![0usize; graph.node_fps.len()];
-        for (u, slot_opt) in slot_of.iter().enumerate() {
-            if let Some(slot) = *slot_opt {
-                mapping[u] = decoded[slot];
+    match oracle.solve_certified(&clauses) {
+        CertifiedSatVerdict::Sat(model) => {
+            let decoded = decode_assignment(&model, reach_count, d)
+                .ok_or_else(|| "SAT witness model failed decoding".to_string())?;
+            let mut mapping = vec![0usize; graph.node_fps.len()];
+            for (u, slot_opt) in slot_of.iter().enumerate() {
+                if let Some(slot) = *slot_opt {
+                    mapping[u] = decoded[slot];
+                }
             }
+            if !verify_mapping(graph, tables, &mapping) {
+                return Err("SAT witness failed independent verification".to_string());
+            }
+            return Ok(WitnessOutcome::MappingVerified(mapping));
         }
-        if !verify_mapping(graph, tables, &mapping) {
-            return Err("SAT witness failed independent verification".to_string());
+        CertifiedSatVerdict::Unsat(mut cert) => {
+            cert.label = "3a_static_mapping".to_string();
+            crate::engine::record_proof_cert(cert);
         }
-        return Ok(WitnessOutcome::MappingVerified(mapping));
+        CertifiedSatVerdict::Unknown(_) => {}
     }
 
     let words = d.div_ceil(64);

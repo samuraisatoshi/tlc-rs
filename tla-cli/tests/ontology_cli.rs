@@ -45,6 +45,12 @@ fn find_lean() -> Option<PathBuf> {
             }
         }
     }
+    if let Ok(home) = std::env::var("HOME") {
+        let elan = PathBuf::from(home).join(".elan").join("bin").join("lean");
+        if elan.is_file() {
+            return Some(elan);
+        }
+    }
     let fallback = Path::new("/opt/homebrew/bin/lean");
     fallback.is_file().then(|| fallback.to_path_buf())
 }

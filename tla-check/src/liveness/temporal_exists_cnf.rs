@@ -6,7 +6,7 @@ use super::{WitnessGraph, WitnessTables};
 
 const MAX_SAT_VARS: usize = 500_000;
 
-pub(super) fn validate_shapes(graph: &WitnessGraph, tables: &WitnessTables) -> Result<(), String> {
+pub(crate) fn validate_shapes(graph: &WitnessGraph, tables: &WitnessTables) -> Result<(), String> {
     let n = graph.node_fps.len();
     let d = tables.domain_len;
     if graph.edges.len() != n
@@ -130,7 +130,7 @@ pub fn encode_mapping_cnf(
     Ok(clauses)
 }
 
-pub(super) fn encode_mapping_cnf_inner(
+pub(crate) fn encode_mapping_cnf_inner(
     graph: &WitnessGraph,
     tables: &WitnessTables,
     reach: &[bool],
@@ -202,7 +202,7 @@ pub(super) fn encode_mapping_cnf_inner(
     Ok((clauses, slot_of))
 }
 
-pub(super) fn decode_assignment(
+pub(crate) fn decode_assignment(
     model: &[Literal],
     slot_count: usize,
     domain_len: usize,

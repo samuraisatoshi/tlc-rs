@@ -43,9 +43,9 @@ See [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) for manual archive 
 
 ## Beyond Java TLC `1.8.0` (`10 / 10` Previously Unsupported Capabilities)
 
-Unified `tlc-rs v0.9.1` enables tracks `1A`–`3B` by default with zero flags. Pass `=off` flags for classic `TLC 1.8.0` parity.
+Unified `tlc-rs v0.10.0` enables tracks `1A`–`3B` by default with zero flags. Pass `=off` flags for classic `TLC 1.8.0` parity.
 
-| Track | Capability | Java TLC `1.8.0` (Before) | `tlc-rs v0.9.1` Default / Flag | Problem Solved |
+| Track | Capability | Java TLC `1.8.0` (Before) | `tlc-rs v0.10.0` Default / Flag | Problem Solved |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Def-use conjunct reordering | `exit 75` (rejects unassigned `x'`) | Default ON (`exit 0`) | Write natural math order without brittle line rewrites. |
 | `1B` | Fairness machine-closure linter | `exit 0` (no closure check) | Default ON (`exit 13`) | Catch false-green unclosed liveness specs. |
@@ -79,7 +79,7 @@ See [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUI
 
 ---
 
-## Release Binary (Unified `v0.9.1`)
+## Release Binary (Unified `v0.10.0`)
 
 One `tlc-rs` release binary bundles all verified adapters while core domain crates stay at `0` external dependencies:
 
@@ -116,7 +116,7 @@ See [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harness.m
 | Beyond-TLC practical guide and scope limits | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, scaling, and Java TLC parity | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Architecture, CLI reference, and security posture | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| `v0.9.1` release notes and declared limits | [`RELEASE-NOTES-v0.9.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.9.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| `v0.10.0` release notes and declared limits | [`RELEASE-NOTES-v0.10.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.0.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Contributor workflow and parity rulers | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

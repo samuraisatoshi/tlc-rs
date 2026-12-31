@@ -18,6 +18,8 @@ mod conjunct_reorder;
 mod conjunct_reorder_analyze;
 mod conjunct_reorder_cache;
 mod conjunct_reorder_guard;
+#[cfg(test)]
+mod conjunct_reorder_level_tests;
 mod conjunct_reorder_partial;
 mod conjunct_reorder_safe_guard;
 mod conjunct_reorder_sc;
@@ -177,6 +179,7 @@ pub struct ToolInner {
     /// O que não muda depois do processamento, por nó (card CD-TLARS-030).
     resolved: OnceLock<resolved::Resolved>,
     ext_mode: AtomicBool,
+    has_action_override: AtomicBool,
     tool_id: u64,
 }
 
@@ -207,6 +210,7 @@ impl ToolInner {
             names: Spin::new(DenseMap::with_capacity(node_count)),
             resolved: OnceLock::new(),
             ext_mode: AtomicBool::new(false),
+            has_action_override: AtomicBool::new(false),
             tool_id,
         })
     }
@@ -234,6 +238,7 @@ impl ToolInner {
             names: Spin::new(DenseMap::with_capacity(node_count)),
             resolved,
             ext_mode: AtomicBool::new(self.ext_mode()),
+            has_action_override: AtomicBool::new(self.has_action_override()),
             tool_id: self.tool_id,
         })
     }
@@ -250,6 +255,11 @@ impl ToolInner {
     #[inline]
     pub fn ext_mode(&self) -> bool {
         self.ext_mode.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn has_action_override(&self) -> bool {
+        self.has_action_override.load(Ordering::Relaxed)
     }
 
     /// Uma cópia do avaliador compartilhado, para os valores que o guardam.
@@ -287,6 +297,17 @@ impl ToolInner {
 
     /// `setToolObject(toolId, obj)`.
     pub fn set_tool_object(&self, node: Nid, obj: Obj) {
+        if !node.is_null()
+            && self.sema.node(node).lvl.level <= tla_sema::ast::VARIABLE_LEVEL
+            && matches!(
+                &obj,
+                Obj::Node(rhs)
+                    if !rhs.is_null()
+                        && self.sema.node(*rhs).lvl.level >= tla_sema::ast::ACTION_LEVEL
+            )
+        {
+            self.has_action_override.store(true, Ordering::Relaxed);
+        }
         lock(&self.objects).insert(node.0, obj);
     }
 

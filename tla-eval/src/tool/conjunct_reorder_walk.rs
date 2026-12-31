@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use tla_sema::ast::{USER_DEFINED_OP_KIND, VARIABLE_DECL_KIND};
+use tla_sema::ast::{USER_DEFINED_OP_KIND, VARIABLE_DECL_KIND, VARIABLE_LEVEL};
 use tla_sema::graph::{Data, Nid};
 
 use crate::context::Context;
@@ -16,6 +16,13 @@ pub(super) enum VarOrExpr {
 }
 
 impl ToolInner {
+    #[inline]
+    pub(super) fn is_static_non_action(&self, node: Nid, c: &Context) -> bool {
+        !c.has_symbolic()
+            && !self.has_action_override()
+            && self.sema.node(node).lvl.level <= VARIABLE_LEVEL
+    }
+
     pub(super) fn resolved_opcode(&self, op: Nid, c: &Context, cutoff: bool) -> i32 {
         let direct = self.op_code_of(op);
         if direct != 0 {
@@ -55,21 +62,49 @@ impl ToolInner {
         if node == Nid::NULL || depth > MAX_WALK_DEPTH {
             return node == Nid::NULL;
         }
+        if !in_prime && self.is_static_non_action(node, c) {
+            return true;
+        }
+        let mut done = HashSet::new();
+        self.collect_primed_uses_inner(
+            node, c, in_enabled, in_prime, depth, visited, &mut done, uses,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_primed_uses_inner(
+        &self,
+        node: Nid,
+        c: &Context,
+        in_enabled: bool,
+        in_prime: bool,
+        depth: usize,
+        visited: &mut HashSet<Nid>,
+        done: &mut HashSet<Nid>,
+        uses: &mut HashSet<Nid>,
+    ) -> bool {
+        if node == Nid::NULL || depth > MAX_WALK_DEPTH {
+            return node == Nid::NULL;
+        }
+        if !in_prime && self.is_static_non_action(node, c) {
+            return true;
+        }
         let eff_cutoff = in_enabled && in_prime;
         match &self.sema.node(node).data {
             Data::At { .. } => !in_prime,
-            Data::Label(label) => self.collect_primed_uses(
+            Data::Label(label) => self.collect_primed_uses_inner(
                 label.body,
                 c,
                 in_enabled,
                 in_prime,
                 depth + 1,
                 visited,
+                done,
                 uses,
             ),
-            Data::OpArg(op_arg) => {
-                self.collect_op_arg_uses(op_arg.op, c, in_enabled, in_prime, depth, visited, uses)
-            }
+            Data::OpArg(op_arg) => self.collect_op_arg_uses(
+                op_arg.op, c, in_enabled, in_prime, depth, visited, done, uses,
+            ),
             Data::OpAppl(appl) => {
                 let code = self.resolved_opcode(appl.operator, c, eff_cutoff);
                 if code == OPCODE_ENABLED {
@@ -77,36 +112,48 @@ impl ToolInner {
                 }
                 if code == OPCODE_PRIME || code == OPCODE_UNCHANGED {
                     return appl.operands.iter().all(|&arg| {
-                        self.collect_primed_uses(arg, c, in_enabled, true, depth + 1, visited, uses)
+                        self.collect_primed_uses_inner(
+                            arg,
+                            c,
+                            in_enabled,
+                            true,
+                            depth + 1,
+                            visited,
+                            done,
+                            uses,
+                        )
                     });
                 }
                 if (code == OPCODE_AA || code == OPCODE_SA) && appl.operands.len() == 2 {
-                    return self.collect_primed_uses(
+                    return self.collect_primed_uses_inner(
                         appl.operands[0],
                         c,
                         in_enabled,
                         in_prime,
                         depth + 1,
                         visited,
+                        done,
                         uses,
-                    ) && self.collect_primed_uses(
+                    ) && self.collect_primed_uses_inner(
                         appl.operands[1],
                         c,
                         in_enabled,
                         true,
                         depth + 1,
                         visited,
+                        done,
                         uses,
                     );
                 }
                 for &range in &appl.ranges {
-                    if !self.collect_primed_uses(
+                    if !self.collect_primed_uses_inner(
                         range,
                         c,
                         in_enabled,
                         in_prime,
                         depth + 1,
                         visited,
+                        done,
                         uses,
                     ) {
                         return false;
@@ -131,7 +178,7 @@ impl ToolInner {
                                 true
                             }
                             VarOrExpr::Expr(expr, expr_c) => self.walk_visited_uses(
-                                expr, &expr_c, in_enabled, in_prime, depth, visited, uses,
+                                expr, &expr_c, in_enabled, in_prime, depth, visited, done, uses,
                             ),
                         };
                     }
@@ -142,7 +189,7 @@ impl ToolInner {
                             if body != Nid::NULL {
                                 let c1 = self.get_op_context(def, &appl.operands, c, true);
                                 if !self.walk_visited_uses(
-                                    body, &c1, in_enabled, in_prime, depth, visited, uses,
+                                    body, &c1, in_enabled, in_prime, depth, visited, done, uses,
                                 ) {
                                     return false;
                                 }
@@ -154,13 +201,14 @@ impl ToolInner {
                 }
                 let body_c = self.without_bound_symbols(appl, c);
                 appl.operands.iter().all(|&arg| {
-                    self.collect_primed_uses(
+                    self.collect_primed_uses_inner(
                         arg,
                         &body_c,
                         in_enabled,
                         in_prime,
                         depth + 1,
                         visited,
+                        done,
                         uses,
                     )
                 })
@@ -174,45 +222,48 @@ impl ToolInner {
                     let body = self.sema.op_def(def).body;
                     if body != Nid::NULL
                         && !self.walk_visited_uses(
-                            body, &body_c, in_enabled, in_prime, depth, visited, uses,
+                            body, &body_c, in_enabled, in_prime, depth, visited, done, uses,
                         )
                     {
                         return false;
                     }
                 }
-                self.collect_primed_uses(
+                self.collect_primed_uses_inner(
                     let_in.body,
                     &body_c,
                     in_enabled,
                     in_prime,
                     depth + 1,
                     visited,
+                    done,
                     uses,
                 )
             }
             Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
                 let mut con1 = c.clone();
                 for sub in &subst.substs {
-                    if !self.collect_primed_uses(
+                    if !self.collect_primed_uses_inner(
                         sub.expr,
                         c,
                         in_enabled,
                         in_prime,
                         depth + 1,
                         visited,
+                        done,
                         uses,
                     ) {
                         return false;
                     }
                     con1.push(sub.op, self.get_val(sub.expr, c, false));
                 }
-                self.collect_primed_uses(
+                self.collect_primed_uses_inner(
                     subst.body,
                     &con1,
                     in_enabled,
                     in_prime,
                     depth + 1,
                     visited,
+                    done,
                     uses,
                 )
             }
@@ -229,6 +280,7 @@ impl ToolInner {
         in_prime: bool,
         depth: usize,
         visited: &mut HashSet<Nid>,
+        done: &mut HashSet<Nid>,
         uses: &mut HashSet<Nid>,
     ) -> bool {
         let eff_cutoff = in_enabled && in_prime;
@@ -236,8 +288,9 @@ impl ToolInner {
             Obj::Node(def) if self.sema.kind(def) == USER_DEFINED_OP_KIND => {
                 let body = self.op_body(def);
                 if body != Nid::NULL {
-                    return self
-                        .walk_visited_uses(body, c, in_enabled, in_prime, depth, visited, uses);
+                    return self.walk_visited_uses(
+                        body, c, in_enabled, in_prime, depth, visited, done, uses,
+                    );
                 }
             }
             Obj::Node(def) if self.thm_body(def).is_some() => {
@@ -245,13 +298,14 @@ impl ToolInner {
             }
             Obj::Value(val) => {
                 if let Some(lazy) = LazyValue::of(&val) {
-                    return self.collect_primed_uses(
+                    return self.collect_primed_uses_inner(
                         lazy.expr,
                         &lazy.con,
                         in_enabled,
                         in_prime,
                         depth + 1,
                         visited,
+                        done,
                         uses,
                     );
                 }
@@ -270,13 +324,30 @@ impl ToolInner {
         in_prime: bool,
         depth: usize,
         visited: &mut HashSet<Nid>,
+        done: &mut HashSet<Nid>,
         uses: &mut HashSet<Nid>,
     ) -> bool {
+        let memoize = !in_prime && !c.has_symbolic() && !self.has_action_override();
+        if memoize && done.contains(&body) {
+            return true;
+        }
         if !visited.insert(body) {
             return false;
         }
-        let ok = self.collect_primed_uses(body, c, in_enabled, in_prime, depth + 1, visited, uses);
+        let ok = self.collect_primed_uses_inner(
+            body,
+            c,
+            in_enabled,
+            in_prime,
+            depth + 1,
+            visited,
+            done,
+            uses,
+        );
         visited.remove(&body);
+        if ok && memoize {
+            done.insert(body);
+        }
         ok
     }
 

@@ -24,6 +24,7 @@ mod refusal;
 mod request;
 pub mod sany_cmd;
 pub mod subcmd;
+pub mod symbolic_cmd;
 mod watchdog;
 mod workers;
 
@@ -98,6 +99,9 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.inductive_enabled() {
                 return inductive_cmd::run_inductive(&options);
+            }
+            if options.ext.symbolic_enabled() {
+                return symbolic_cmd::run_symbolic(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

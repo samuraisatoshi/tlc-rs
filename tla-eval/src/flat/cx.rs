@@ -47,6 +47,7 @@ pub(super) struct Cx<'a> {
     pub var_flags: Vec<Option<Reg>>,
     pub active_var: Option<usize>,
     pub purity: super::purity::FoldPurity,
+    pub cdot: Option<super::cdot::CdotState>,
 }
 
 impl<'a> Cx<'a> {
@@ -80,6 +81,7 @@ impl<'a> Cx<'a> {
             var_flags: vec![None; var_count],
             active_var: None,
             purity,
+            cdot: None,
         }
     }
 
@@ -107,13 +109,7 @@ impl<'a> Cx<'a> {
     }
 
     pub fn var_place(&self, index: usize, primed: bool) -> Place {
-        let var = &self.layout.vars()[index];
-        let (region, base) = match (primed, self.sink) {
-            (true, Some((_, scratch))) => (Region::Scratch, scratch + var.offset as u32),
-            (true, None) => (Region::Next, var.offset as u32),
-            (false, _) => (Region::State, var.offset as u32),
-        };
-        Place::new(region, base, var.ty.clone())
+        self.cdot_var_place(index, primed)
     }
 
     pub fn var_name(&self, index: usize) -> String {

@@ -16,7 +16,7 @@ Domain crates (`tla-intern` through `tla-pcal`) and `xtask` keep zero external c
 | Branch / Tag | Commit | State |
 | :--- | :--- | :--- |
 | `main` (`v0.9.1`) | `140c07d` | Latest released unified binary |
-| `next` (`v0.10.0-next`) | `b6274eb` | Wave 4 Tracks `4A`, `4B`, `4C`, and `4D` merged |
+| `next` (`v0.10.0-next`) | `0f573d0` | Wave 4 Tracks `4A`, `4B`, `4C`, `4D`, and `4E` merged |
 
 ## 2. Wave 4 Progress on `next`
 
@@ -28,8 +28,8 @@ See [`../01-Architecture/RFC-V010-WAVE4.md`](../01-Architecture/RFC-V010-WAVE4.m
 | `4B` | `#228` | Temporal soundness (`1B+`, `1C+`, `2A+`) | Merged (`15d7321`) |
 | `4C` | `#229` | Semantic TLA+ to Lean 4 translation (`--tlcrs-ontology-lean`) | Merged (`e1799cf`) |
 | `4D` | `#231` | Inductive checker, SMT-LIB2 export, `DRAT`/`LRAT` certificates (`--tlcrs-inductive`, `--tlcrs-proof-cert`) | Merged (`b6274eb`) |
-| `4E` | In PR | `\EE` liveness witnesses, CEGIS synthesis, sound `VIEW`, `2C+` coset-quotient symmetry liveness | Verified (`CD-WAVE4-4E`) |
-| `4F` | Pending | Final Wave 4 integration track | Backlog (`CD-WAVE4-4F`) |
+| `4E` | `#232` | `\EE` liveness witnesses, CEGIS synthesis, sound `VIEW`, `2C+` coset-quotient symmetry liveness | Merged (`0f573d0`) |
+| `4F` | In PR | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM (`--tlcrs-engine=symbolic`), `2B+` `flat-jit` `\cdot`, nested `1A+` reorder | Verified (`CD-WAVE4-4F`) |
 
 ## 3. Verification Gates (`e1799cf`)
 

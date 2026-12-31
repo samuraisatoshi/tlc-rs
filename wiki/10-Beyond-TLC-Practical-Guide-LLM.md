@@ -31,6 +31,7 @@ HOW_MUCH=tracks=10,transparent_opt=1,score=10/10,core_deps=0
 | `3C` | Term drift or semantic Lean 4 export | `tlc-rs --tlcrs-ontology` | `0` (`ONTOLOGY_OK`) / `6` (`ONTOLOGY_GAPS`) | Typed scalar subset with sound tactic discharge (`proof=no`, zero `sorry`) |
 | `4D` | Inductive invariance or proof certs | `tlc-rs --tlcrs-inductive` / `--tlcrs-proof-cert` | `0` proved / `12` `CTI` / `7` inconclusive | Scalar `LIA`-FM and `LRAT`/`DRAT` (`3A+` emits `LRAT`/`DRAT`) |
 | `4E` | `\EE` liveness, `VIEW`, or `2C+` quotient | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken / refused lossy `VIEW` | Bounds: `3a_liveness_witness`, `2c_on_the_fly_quotient`, tier `bounded_temporal_witness` |
+| `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM, `2B+` `flat-jit` `\cdot`, nested `1A+` | `tlc-rs --tlcrs-engine=symbolic` / default ON | `0` proved / `12` refuted / `7` inconclusive | Depth `<= 64`; scalar LIA + clock DBM; `flat-jit` `\cdot` depth `<= 4` |
 
 ## 3. Mandatory Agent Boundaries
 

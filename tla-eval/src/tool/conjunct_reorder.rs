@@ -150,6 +150,21 @@ impl ToolInner {
         self.reorder_conjuncts_with_bound(pred, c, true, &initial_bound)
     }
 
+    pub(crate) fn reorder_conjuncts_for_flat(
+        &self,
+        pred: Nid,
+        c: &Context,
+        bound_nids: &HashSet<Nid>,
+    ) -> Option<Vec<Nid>> {
+        if !self.ext_mode() {
+            return None;
+        }
+        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
+            return None;
+        }
+        self.reorder_conjuncts_with_bound(pred, c, false, bound_nids)
+    }
+
     fn reorder_conjuncts_with_bound(
         &self,
         pred: Nid,

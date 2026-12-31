@@ -210,7 +210,9 @@ pub fn synthesize_cti(
 
 fn solve_int_sample(vars: &[String], rows: &[(BTreeMap<String, i128>, i128)]) -> Option<Vec<i128>> {
     let mut assign: BTreeMap<String, i128> = BTreeMap::new();
-    for _ in 0..=vars.len() {
+    let mut lo: BTreeMap<String, i128> = BTreeMap::new();
+    let mut hi: BTreeMap<String, i128> = BTreeMap::new();
+    for _ in 0..=vars.len().saturating_mul(2) {
         let mut changed = false;
         let mut unsatisfied = false;
         for (coeffs, bound) in rows {
@@ -230,14 +232,25 @@ fn solve_int_sample(vars: &[String], rows: &[(BTreeMap<String, i128>, i128)]) ->
             } else if free.len() == 1 {
                 let (k, c) = &free[0];
                 let rhs = bound.checked_sub(sum)?;
-                if *c > 0 && rhs < 0 {
-                    assign.insert(k.clone(), rhs.div_euclid(*c));
-                    changed = true;
-                } else if *c < 0 && rhs < 0 {
+                if *c > 0 {
+                    let u = rhs.div_euclid(*c);
+                    let cur = hi.entry(k.clone()).or_insert(u);
+                    if u < *cur {
+                        *cur = u;
+                    }
+                } else if *c < 0 {
                     let pos_c = c.checked_neg()?;
-                    let need = rhs.checked_neg()?.checked_add(pos_c - 1)?.div_euclid(pos_c);
-                    assign.insert(k.clone(), need);
-                    changed = true;
+                    let l = rhs.checked_neg()?.checked_add(pos_c - 1)?.div_euclid(pos_c);
+                    let cur = lo.entry(k.clone()).or_insert(l);
+                    if l > *cur {
+                        *cur = l;
+                    }
+                }
+                if let (Some(&l), Some(&h)) = (lo.get(k), hi.get(k)) {
+                    if l == h && !assign.contains_key(k) {
+                        assign.insert(k.clone(), l);
+                        changed = true;
+                    }
                 }
             }
         }
@@ -247,7 +260,17 @@ fn solve_int_sample(vars: &[String], rows: &[(BTreeMap<String, i128>, i128)]) ->
     }
     let mut out = Vec::with_capacity(vars.len());
     for v in vars {
-        out.push(assign.get(v).copied().unwrap_or(0));
+        let val = if let Some(&a) = assign.get(v) {
+            a
+        } else {
+            match (lo.get(v), hi.get(v)) {
+                (Some(&l), Some(&h)) if l <= h => 0.clamp(l, h),
+                (Some(&l), None) => l.max(0),
+                (None, Some(&h)) => h.min(0),
+                _ => 0,
+            }
+        };
+        out.push(val);
     }
     if satisfy_rows_backtrack(vars, &mut out, rows, 0) {
         Some(out)

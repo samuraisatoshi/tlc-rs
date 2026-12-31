@@ -541,6 +541,16 @@ Writes independently verified proof certificates to <file> (.lrat, .drat, .smt2,
 Works with --tlcrs-inductive and with default-on --tlcrs-ext temporal existential (\EE) refinement checks.
 Refused when combined with --tlcrs-ext=off without --tlcrs-inductive.
 
+@topic --tlcrs-engine
+--tlcrs-engine=symbolic
+Off by default. Runs the hybrid symbolic engine (clock-zone DBM, BMC, k-induction, and IC3-PDR) for scalar invariants and timed clocks without explicit BFS.
+Exits 0 (SYMBOLIC_PROVED, proof=yes), 12 (SYMBOLIC_REFUTED, proof=no with verified concrete trace), 7 (SYMBOLIC_INCONCLUSIVE, proof=no), or 2 (REFUSED).
+Refused when combined with --tlcrs-inductive, --tlcrs-audit, or --tlcrs-ontology.
+
+@topic --tlcrs-symbolic-depth
+--tlcrs-symbolic-depth=<N>   (or TLCRS_SYMBOLIC_DEPTH=<N>)
+Maximum unroll depth for BMC and k-induction under --tlcrs-engine=symbolic. Integer in 1..=64 (default 8).
+
 @topic cfg-guide
 WHO=llm-agent
 WHAT=CFG_DIRECTIVE_MATRIX
@@ -582,11 +592,11 @@ WHAT=BEYOND_TLC_ROUTER
 SCORE=10/10
 DEFAULT=UNIFIED_ALL_ON
 ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
-1A|primed conjunct order (exit 75)|default ON (--tlcrs-ext=off)|0|top-level; cycles keep order
+1A|primed conjunct order (exit 75)|default ON (--tlcrs-ext=off)|0|top-level + flat-jit nested (\/, IF, \E)
 1B|unclosed fairness (false-green)|default ON (auto-skips -dfid/-sim)|13|finite graphs only
 1C|<><<A>>_v or P=>[][A]_v (exit 255)|default ON (--tlcrs-ext=off)|0|P level <= 1
 2A|while-plus -+-> (exit 255)|default ON (--tlcrs-ext=off)|0/13|finite-state only
-2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|100000 mid states; interp
+2B|\cdot or ENABLED Next^+ (exit 75)|default ON (--tlcrs-ext=off)|0|flat-jit depth<=4 + interp 100000 mid states
 2C|SYMMETRY liveness warn 2279|default ON (--tlcrs-ext=off)|13|coset quotient + 2000000 lifted; CHOOSE fallback
 2D|high RAM on sparse discrete domains|automatic (tla-layout+jit)|same|exact fp; 1.99x-2.73x
 2E|Inv==TRUE / orphan vars|default warn stderr; --tlcrs-audit|0/5|heuristic; proof=no
@@ -594,11 +604,14 @@ ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
 3B|Reals / (exit 75) or >i128|default ON (BigRational built in)|0|exact Q + Infinity to 10^96
 3C|term drift / Lean 4 semantic|--tlcrs-ontology / --tlcrs-ontology-*|0/6|scalar subset; proof=no
 4D|inductive / SMT2 / LRAT-DRAT|--tlcrs-inductive / --tlcrs-proof-cert|0/7/12|scalar LIA-FM + LRAT/DRAT
+4E|\EE liveness + VIEW + 2C+ quotient|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; sound VIEW; LRAT/DRAT
+4F|BMC/k-ind/IC3-PDR/DBM + flat \cdot|--tlcrs-engine=symbolic|0/7/12|depth<=64; scalar LIA + clock DBM
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_INDUCTIVE --tlcrs-inductive
+@alias TLCRS_SYMBOLIC_DEPTH --tlcrs-symbolic-depth
 @alias TLCRS_AUDIT --tlcrs-audit
 @alias TLCRS_AUDIT_STRICT --tlcrs-audit-strict
 @alias TLCRS_CHECK_MACHINE_CLOSURE --tlcrs-check-machine-closure

@@ -22,6 +22,7 @@ mod report;
 mod run;
 pub mod simulator;
 pub mod store;
+pub mod symbolic;
 pub mod threads;
 pub mod witness_port;
 mod writer;

@@ -24,7 +24,6 @@ fn is_always_uncompiled_opcode(opcode: i32) -> bool {
             | OPCODE_DOMAIN
             | OPCODE_AA
             | OPCODE_SA
-            | OPCODE_CDOT
             | OPCODE_SF
             | OPCODE_WF
             | OPCODE_TE
@@ -105,7 +104,9 @@ impl<'a> Prechecker<'a> {
             }
             Data::OpAppl(appl) => {
                 let opcode = self.tool.op_code_of(appl.operator);
-                if is_always_uncompiled_opcode(opcode) {
+                if is_always_uncompiled_opcode(opcode)
+                    || (opcode == OPCODE_CDOT && !self.tool.ext_mode())
+                {
                     self.refusals.push(format!(
                         "{owner}: the operator with code {opcode} is not compiled yet"
                     ));

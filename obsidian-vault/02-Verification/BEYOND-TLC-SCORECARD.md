@@ -31,11 +31,11 @@ This report contains zero local user paths and zero JVM dependencies for `tlc-rs
 
 | ID | Declared Boundary |
 | :--- | :--- |
-| `1A` | Top-level conjuncts; cycles and side effects keep source order |
+| `1A` | Top-level conjuncts + nested `\/`, `IF`, `\E` in `flat-jit` (`1A+`); cycles and side effects keep source order |
 | `1B` | Finite explored state graphs; causal MUS diagnostics cap at `32` conjuncts (`1B+`) |
 | `1C` | General `P` (state, action, temporal, `[]`-wrapped) under `--tlcrs-ext` (`1C+`) |
 | `2A` | Finite-state checking; Abadi-Lamport safety discharge rejects circular liveness (`2A+`) |
-| `2B` | Closure capped at `100,000` intermediate states; runs on `interp` |
+| `2B` | `flat-jit` `\cdot` composition (`2B+`, depth `<= 4`) + `interp` fallback capped at `100,000` intermediate states |
 | `2C` | On-the-fly coset-quotient liveness (`2C+`, stabilizer `H <= G`, `CHOOSE` fallback) + `2,000,000` lifted states |
 | `2E` | Syntactic heuristics (`proof=no`), not semantic proof |
 | `3A` | Certified finite-domain safety and liveness witnesses (`<= 512` tuples, `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS) with `LRAT`/`DRAT` proofs (`4D`/`4E`); sound var/tuple `VIEW` allowed; refuses lossy `VIEW` and `-dfid` |

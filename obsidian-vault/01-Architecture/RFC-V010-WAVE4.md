@@ -132,7 +132,7 @@ Track `4D` adds `--tlcrs-inductive`, `--tlcrs-inductive-smt`, and `--tlcrs-proof
 | `4C` | `formal/tla/OntologyLean4C.tla`, `formal/spock/ext_ontology_lean_4c.spock` | Lean 4.37.1 kernel typecheck (`lean`) | Generated Lean 4 module exits `0` with empty `stderr`, zero `sorry`, and sound auto-discharge |
 | `4D` | `formal/tla/InductiveProofCert4D.tla`, `formal/spock/ext_inductive_proof_cert_4d.spock` | Independent `DRAT`/`LRAT` verifier and Z3 `4.16.0` | Every `UNSAT` decision carries a verified proof certificate; zero Z3 disagreements |
 | `4E` | `formal/tla/Wave4EWitnessSym.tla`, `formal/spock/ext_wave4e_witness_sym.spock` | Brute-force lasso witness enumerator (`160` randomized cases) | `100%` agreement on `\EE` safety/liveness, sound `VIEW`, and `2C+` coset quotient |
-| `4F` | `formal/tla/`, `formal/spock/` | Explicit BFS cross-check on bounded depths | `0` verdict mismatches across BFS, `BMC`, and *k*-induction |
+| `4F` | `formal/tla/Wave4FSymbolicEngine.tla`, `formal/spock/ext_wave4f_symbolic_engine.spock` | Explicit BFS cross-check on bounded depths + `flat-jit` vs `interp` | `0` verdict mismatches across BFS, `BMC`, *k*-induction, `IC3-PDR`, `DBM`, and `flat-jit` `\cdot` |
 
 ## 8. Phased Execution and Release Gates
 

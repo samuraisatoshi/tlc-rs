@@ -18,6 +18,9 @@ pub const OPTION_INDUCTIVE: &str = "--tlcrs-inductive";
 pub const VARIABLE_INDUCTIVE: &str = "TLCRS_INDUCTIVE";
 pub const OPTION_INDUCTIVE_SMT: &str = "--tlcrs-inductive-smt";
 pub const OPTION_PROOF_CERT: &str = "--tlcrs-proof-cert";
+pub const OPTION_ENGINE: &str = "--tlcrs-engine";
+pub const OPTION_SYMBOLIC_DEPTH: &str = "--tlcrs-symbolic-depth";
+pub const VARIABLE_SYMBOLIC_DEPTH: &str = "TLCRS_SYMBOLIC_DEPTH";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuditMode {
@@ -39,6 +42,8 @@ pub struct Requested {
     pub inductive: Option<bool>,
     pub inductive_smt: Option<String>,
     pub proof_cert: Option<String>,
+    pub symbolic_engine: Option<bool>,
+    pub symbolic_depth: Option<usize>,
 }
 
 impl Requested {
@@ -118,6 +123,31 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_engine(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        let text = value
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("Error: expect 'symbolic' for {name} option."))?;
+        match text.to_ascii_lowercase().as_str() {
+            "symbolic" => {
+                self.symbolic_engine = Some(true);
+                Ok(())
+            }
+            other => Err(format!(
+                "Error: invalid value '{other}' for {name} (expected symbolic)."
+            )),
+        }
+    }
+
+    pub fn apply_symbolic_depth(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        let text = value
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("Error: expect an integer depth (1..=64) for {name}."))?;
+        self.symbolic_depth = Some(parse_symbolic_depth(text, name)?);
+        Ok(())
+    }
+
     pub fn audit_enabled(&self) -> bool {
         self.audit == Some(AuditMode::Preflight)
     }
@@ -140,6 +170,15 @@ impl Requested {
 
     pub fn inductive_enabled(&self) -> bool {
         self.inductive == Some(true) || (self.inductive.is_none() && self.inductive_smt.is_some())
+    }
+
+    pub fn symbolic_enabled(&self) -> bool {
+        self.symbolic_engine == Some(true)
+    }
+
+    pub fn symbolic_max_depth(&self) -> usize {
+        self.symbolic_depth
+            .unwrap_or(tla_check::symbolic::DEFAULT_SYMBOLIC_DEPTH)
     }
 
     pub fn fill_env(
@@ -182,6 +221,11 @@ impl Requested {
                 self.inductive = Some(parse_bool(&text, VARIABLE_INDUCTIVE)?);
             }
         }
+        if self.symbolic_depth.is_none() {
+            if let Some(text) = lookup(VARIABLE_SYMBOLIC_DEPTH).filter(|t| !t.trim().is_empty()) {
+                self.symbolic_depth = Some(parse_symbolic_depth(&text, VARIABLE_SYMBOLIC_DEPTH)?);
+            }
+        }
         self.validate_combinations()?;
         self.push_hashed(hashed);
         Ok(())
@@ -219,6 +263,18 @@ impl Requested {
         {
             return Err(
                 "Error: --tlcrs-inductive cannot be combined with --tlcrs-audit or --tlcrs-ontology."
+                    .to_string(),
+            );
+        }
+        if self.symbolic_enabled()
+            && (self.inductive_enabled()
+                || self.audit_enabled()
+                || self.audit_strict_enabled()
+                || self.ontology_enabled()
+                || has_ontology_out)
+        {
+            return Err(
+                "Error: --tlcrs-engine=symbolic cannot be combined with --tlcrs-inductive, --tlcrs-audit, or --tlcrs-ontology."
                     .to_string(),
             );
         }
@@ -260,6 +316,12 @@ impl Requested {
         if self.inductive_enabled() {
             hashed.push((OPTION_INDUCTIVE.to_string(), "1".to_string()));
         }
+        if self.symbolic_enabled() {
+            hashed.push((OPTION_ENGINE.to_string(), "symbolic".to_string()));
+        }
+        if let Some(depth) = self.symbolic_depth {
+            hashed.push((OPTION_SYMBOLIC_DEPTH.to_string(), depth.to_string()));
+        }
     }
 
     pub fn resolve(&self) -> ExtOptions {
@@ -285,6 +347,20 @@ fn parse_path(value: Option<&str>, name: &str) -> Result<String, String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .ok_or_else(|| format!("Error: expect a file path for {name} option."))
+}
+
+fn parse_symbolic_depth(text: &str, name: &str) -> Result<usize, String> {
+    let val: usize = text
+        .trim()
+        .parse()
+        .map_err(|_| format!("Error: invalid value '{text}' for {name} (expected 1..=64)."))?;
+    if (1..=64).contains(&val) {
+        Ok(val)
+    } else {
+        Err(format!(
+            "Error: invalid value '{val}' for {name} (expected 1..=64)."
+        ))
+    }
 }
 
 pub fn parse_audit_mode(text: &str, name: &str) -> Result<AuditMode, String> {

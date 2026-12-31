@@ -260,6 +260,7 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 | `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Typed scalar Lean 4 subset with tactic proofs (`proof=no`) |
 | `4D` | Certified Inductive / SAT | `exit 0` (no inductive mode) | `Pass: exit 0` (`proof=yes`) | `Caught: exit 12` (`CTI`) | Scalar `LIA`-FM and `LRAT`/`DRAT`; opaque fails closed (`exit 7`) |
 | `4E` | Temporal `\EE` + `2C+` Quotient | `exit 255` / `warn 2279` | `Pass: exit 0` | `Caught: exit 13` | `3a_liveness_witness`, `2c_on_the_fly_quotient`, `bounded_temporal_witness` |
+| `4F` | Hybrid Symbolic + `flat-jit` `\cdot` | `exit 75` / N/A | `Pass: exit 0` | `Caught: exit 12` | `BMC`/`k`-ind/`IC3-PDR`/`DBM` (`depth<=64`), `2B+` `\cdot` (`depth<=4`), `1A+` nested |
 
 ---
 

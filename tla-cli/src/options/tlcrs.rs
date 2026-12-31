@@ -169,6 +169,20 @@ impl Reader<'_> {
                 .apply_proof_cert(val.as_deref(), super::ext::OPTION_PROOF_CERT)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_ENGINE {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_engine(val.as_deref(), super::ext::OPTION_ENGINE)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_SYMBOLIC_DEPTH {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_symbolic_depth(val.as_deref(), super::ext::OPTION_SYMBOLIC_DEPTH)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

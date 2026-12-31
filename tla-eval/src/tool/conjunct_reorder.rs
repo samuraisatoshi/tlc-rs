@@ -55,21 +55,30 @@ impl ToolInner {
     }
 
     pub(super) fn static_conj_may_reorder(&self, pred: Nid) -> bool {
-        let empty = Context::empty();
+        self.static_conj_may_reorder_in_ctx(pred, &Context::empty(), false, true)
+    }
+
+    pub(super) fn static_conj_may_reorder_in_ctx(
+        &self,
+        pred: Nid,
+        c: &Context,
+        cutoff: bool,
+        bail_value: bool,
+    ) -> bool {
         let mut flat = Vec::new();
-        let root_code = self.conj_opcode(pred, &empty, false);
+        let root_code = self.conj_opcode(pred, c, cutoff);
         if root_code == OPCODE_CL {
             flat.extend_from_slice(&self.sema.op_appl(pred).operands);
         } else {
-            self.flatten_land_conjuncts(pred, &empty, false, &mut flat);
+            self.flatten_land_conjuncts(pred, c, cutoff, &mut flat);
         }
         if flat.len() <= 1 {
             return false;
         }
         let mut deps = Vec::with_capacity(flat.len());
         for &node in &flat {
-            let Some(dep) = self.collect_conjunct_deps(node, &empty, false) else {
-                return true;
+            let Some(dep) = self.collect_conjunct_deps(node, c, cutoff) else {
+                return bail_value;
             };
             deps.push(dep);
         }
@@ -94,13 +103,22 @@ impl ToolInner {
     }
 
     pub(super) fn static_let_may_reorder(&self, let_node: Nid) -> bool {
+        self.static_let_may_reorder_in_ctx(let_node, &Context::empty(), false, true)
+    }
+
+    pub(super) fn static_let_may_reorder_in_ctx(
+        &self,
+        let_node: Nid,
+        c: &Context,
+        cutoff: bool,
+        bail_value: bool,
+    ) -> bool {
         let Data::LetIn(let_in) = &self.sema.node(let_node).data else {
             return true;
         };
-        if self.static_conj_may_reorder(let_in.body) {
+        if self.static_conj_may_reorder_in_ctx(let_in.body, c, cutoff, bail_value) {
             return true;
         }
-        let empty = Context::empty();
         for &def in &let_in.op_defs {
             if self.sema.kind(def) != tla_sema::ast::USER_DEFINED_OP_KIND {
                 continue;
@@ -111,7 +129,7 @@ impl ToolInner {
             }
             let mut uses = HashSet::new();
             let mut visited = HashSet::new();
-            if !self.collect_primed_uses(body, &empty, false, false, 0, &mut visited, &mut uses)
+            if !self.collect_primed_uses(body, c, cutoff, false, 0, &mut visited, &mut uses)
                 || !uses.is_empty()
             {
                 return true;
@@ -121,10 +139,7 @@ impl ToolInner {
     }
 
     pub(super) fn reorder_conjuncts(&self, pred: Nid, c: &Context, s1: &State) -> Option<Vec<Nid>> {
-        if !self.ext_mode() {
-            return None;
-        }
-        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
+        if !self.pred_may_reorder(pred, c, false, false) {
             return None;
         }
         let initial_bound = self.bound_state_vars(s1);
@@ -137,10 +152,7 @@ impl ToolInner {
         c: &Context,
         s1: &StateFun,
     ) -> Option<Vec<Nid>> {
-        if !self.ext_mode() {
-            return None;
-        }
-        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
+        if !self.pred_may_reorder(pred, c, true, false) {
             return None;
         }
         let mut initial_bound = HashSet::new();
@@ -156,10 +168,7 @@ impl ToolInner {
         c: &Context,
         bound_nids: &HashSet<Nid>,
     ) -> Option<Vec<Nid>> {
-        if !self.ext_mode() {
-            return None;
-        }
-        if !c.has_symbolic() && self.info(pred).is_some_and(|info| !info.conj_may_reorder()) {
+        if !self.pred_may_reorder(pred, c, false, false) {
             return None;
         }
         self.reorder_conjuncts_with_bound(pred, c, false, bound_nids)

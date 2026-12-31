@@ -16,7 +16,7 @@ HOW=run-unified-tlc-rs-with-zero-flags-or-disable-with-off
 HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 ```
 
-## 2. Symptom-to-Mode Dispatch Table (`v0.10.0` Unified Binary)
+## 2. Symptom-to-Mode Dispatch Table (`v0.10.1` Unified Binary)
 
 | Track | Spec Problem | Unified `tlc-rs` Mode / Flag | Expected Exit / Output | Declared Bound |
 | :--- | :--- | :--- | :--- | :--- |

@@ -34,7 +34,7 @@ impl TemporalExistsTrack {
         if obligations.is_empty() {
             return Ok(None);
         }
-        super::te_live_eval::check_view_soundness(tool, &obligations)?;
+        super::te_view::check_view_soundness(tool, &obligations)?;
         let temps = lock(&tool.spec).temporals.clone();
         for (action, _) in &temps {
             let con = tool.action_context(action, false);

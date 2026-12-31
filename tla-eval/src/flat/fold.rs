@@ -1,16 +1,14 @@
 use std::collections::HashSet;
 
-use tla_sema::ast::{CONSTANT_DECL_KIND, CONSTANT_LEVEL, USER_DEFINED_OP_KIND};
-use tla_sema::graph::{Data, Nid};
+use tla_sema::ast::CONSTANT_LEVEL;
+use tla_sema::graph::Nid;
 use tla_value::error::catch_throwable;
 use tla_value::Value;
 
 use super::cx::Cx;
 use super::value::Env;
-use crate::context::Context;
 use crate::obj::Obj;
-use crate::opcode::{eval_control, OPCODE_EXC};
-use crate::tool::ToolInner;
+use crate::opcode::eval_control;
 use crate::values::SetPredValue;
 
 pub(super) const MAX_FOLD_SET_PRED: usize = 4096;
@@ -139,79 +137,7 @@ pub(super) fn is_foldable_value(root: &Value) -> bool {
     true
 }
 
-fn push_op_body(tool: &ToolInner, op: Nid, visited_ops: &mut HashSet<Nid>, work: &mut Vec<Nid>) {
-    if op.is_null() {
-        return;
-    }
-    let kind = tool.sema.kind(op);
-    if kind == USER_DEFINED_OP_KIND && visited_ops.insert(op) {
-        work.push(tool.sema.op_def(op).body);
-    }
-    if kind == USER_DEFINED_OP_KIND || kind == CONSTANT_DECL_KIND {
-        if let Obj::Node(target) = tool.lookup(op, &Context::empty(), false) {
-            if target != op
-                && tool.sema.kind(target) == USER_DEFINED_OP_KIND
-                && visited_ops.insert(target)
-            {
-                work.push(tool.sema.op_def(target).body);
-            }
-        }
-    }
-}
-
-pub(super) fn mentions_runtime(tool: &ToolInner, root: Nid, runtime: &HashSet<Nid>) -> bool {
-    let mut visited_ops = HashSet::new();
-    let mut bound_excepts = HashSet::new();
-    let mut work = vec![root];
-    while let Some(node) = work.pop() {
-        if node.is_null() {
-            continue;
-        }
-        match &tool.sema.node(node).data {
-            Data::Numeral(_) | Data::Decimal(_) | Data::Str { .. } => {}
-            Data::At { except_ref, .. } => {
-                if !bound_excepts.contains(except_ref) {
-                    return true;
-                }
-            }
-            Data::Label(label) => work.push(label.body),
-            Data::LetIn(let_in) => {
-                if !let_in.insts.is_empty() {
-                    return true;
-                }
-                work.push(let_in.body);
-                for &def in &let_in.op_defs {
-                    work.push(tool.sema.op_def(def).body);
-                }
-            }
-            Data::OpArg(arg) => {
-                if runtime.contains(&arg.op) {
-                    return true;
-                }
-                push_op_body(tool, arg.op, &mut visited_ops, &mut work);
-            }
-            Data::SubstIn(subst) | Data::ApSubstIn(subst) => {
-                work.push(subst.body);
-                for item in &subst.substs {
-                    work.push(item.expr);
-                }
-            }
-            Data::OpAppl(appl) => {
-                if runtime.contains(&appl.operator) {
-                    return true;
-                }
-                if tool.op_code_of(appl.operator) == OPCODE_EXC {
-                    bound_excepts.insert(node);
-                }
-                push_op_body(tool, appl.operator, &mut visited_ops, &mut work);
-                work.extend(appl.operands.iter().copied());
-                work.extend(appl.ranges.iter().copied());
-            }
-            _ => return true,
-        }
-    }
-    false
-}
+pub(super) use super::fold_runtime::mentions_runtime;
 
 impl<'a> Cx<'a> {
     pub fn fold(&mut self, node: Nid, env: &Env) -> Option<Value> {
@@ -270,12 +196,16 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use tla_layout::{FiniteType, StateLayout};
+    use tla_sema::ast::{CONSTANT_DECL_KIND, USER_DEFINED_OP_KIND};
+    use tla_sema::graph::Data;
     use tla_value::Fp64;
 
     use super::*;
+    use crate::context::Context;
     use crate::flat::purity::FoldPurity;
     use crate::flat::value::{Place, Sv};
     use crate::spec::{construct, SpecSource};
+    use crate::tool::ToolInner;
     use crate::values::MethodValue;
 
     static SEQ: AtomicU64 = AtomicU64::new(0);

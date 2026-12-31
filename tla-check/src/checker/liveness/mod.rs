@@ -15,6 +15,7 @@ mod te_domain;
 mod te_extract;
 mod te_live_eval;
 mod te_track;
+mod te_view;
 mod while_plus_closure;
 mod while_plus_safety;
 mod while_plus_track;

@@ -1,0 +1,90 @@
+const BUG_IGNORE_ALIAS: Bool;
+const BUG_DROP_SYM_KEY: Bool;
+
+struct State {
+    checked: Bool,
+    has_action_sym: Bool,
+    has_alias: Bool,
+    key_sym: Bool,
+    actual_may_reorder: Bool,
+    cached_may_reorder: Bool,
+    missed_reorder: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            checked: false,
+            has_action_sym: false,
+            has_alias: false,
+            key_sym: false,
+            actual_may_reorder: false,
+            cached_may_reorder: false,
+            missed_reorder: false,
+        }
+    }
+
+    action step(self, action_sym: Bool, alias: Bool, needs_reorder: Bool) -> State {
+        let sym = action_sym || (!BUG_IGNORE_ALIAS && alias);
+        let key_sym = !BUG_DROP_SYM_KEY && sym;
+        let cached = if key_sym {
+            needs_reorder || action_sym || alias
+        } else {
+            if BUG_DROP_SYM_KEY { false } else { needs_reorder && !alias }
+        };
+        let missed = needs_reorder && !cached;
+        State {
+            checked: true,
+            has_action_sym: action_sym,
+            has_alias: alias,
+            key_sym: key_sym,
+            actual_may_reorder: needs_reorder,
+            cached_may_reorder: cached,
+            missed_reorder: missed,
+        }
+    }
+
+    action next(self) -> State {
+        any a in {false, true} {
+            any al in {false, true} {
+                any nr in {false, true} {
+                    self.step(a, al, nr)
+                }
+            }
+        }
+    }
+
+    fn inv_no_missed_reorder(self) -> Bool {
+        !self.missed_reorder
+    }
+}
+
+model bug_ignore_alias {
+    const BUG_IGNORE_ALIAS = true;
+    const BUG_DROP_SYM_KEY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_missed_reorder];
+    deadlock = false;
+    expect = invariant(State::inv_no_missed_reorder);
+}
+
+model bug_drop_sym_key {
+    const BUG_IGNORE_ALIAS = false;
+    const BUG_DROP_SYM_KEY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_missed_reorder];
+    deadlock = false;
+    expect = invariant(State::inv_no_missed_reorder);
+}
+
+model ok_instance_reorder_cache {
+    const BUG_IGNORE_ALIAS = false;
+    const BUG_DROP_SYM_KEY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_no_missed_reorder];
+    deadlock = false;
+    expect = ok;
+}

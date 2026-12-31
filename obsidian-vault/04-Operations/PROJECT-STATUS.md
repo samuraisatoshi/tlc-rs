@@ -1,6 +1,6 @@
 # Project Status and Verification Runbook
 
-# Project Status (`v0.10.0` release preparation)
+# Project Status (`v0.10.1` release preparation)
 
 `tlc-rs` ships one unified binary (`tlc-rs`) that enables `flat-jit`, exact `BigRational` arithmetic, ontology export, machine-closure checks, and static auditing by default.
 Classic TLC `1.8.0` parity stays active when `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` and `TLCRS_ENGINE=interp` are set.
@@ -11,11 +11,11 @@ Domain crates (`tla-intern` through `tla-pcal`) and `xtask` keep zero external c
 | Branch / Tag | Commit | State |
 | :--- | :--- | :--- |
 | `main` (`v0.9.1`) | `140c07d` | Previous released unified binary |
-| `next` (`v0.10.0`) | `27269a5` | All Wave 4 Tracks (`4A`–`4F`) merged |
+| `next` (`v0.10.1`) | `27269a5` | All Wave 4 Tracks (`4A`–`4F`) merged |
 
 ## 2. Wave 4 Progress on `next`
 
-See [`../01-Architecture/RFC-V010-WAVE4.md`](../01-Architecture/RFC-V010-WAVE4.md), [`../02-Verification/BEYOND-TLC-SCORECARD.md`](../02-Verification/BEYOND-TLC-SCORECARD.md), and [`RELEASE-NOTES-v0.10.0.md`](RELEASE-NOTES-v0.10.0.md).
+See [`../01-Architecture/RFC-V010-WAVE4.md`](../01-Architecture/RFC-V010-WAVE4.md), [`../02-Verification/BEYOND-TLC-SCORECARD.md`](../02-Verification/BEYOND-TLC-SCORECARD.md), and [`RELEASE-NOTES-v0.10.1.md`](RELEASE-NOTES-v0.10.1.md).
 
 | Track | PR | Scope | State |
 | :--- | :---: | :--- | :--- |
@@ -26,7 +26,7 @@ See [`../01-Architecture/RFC-V010-WAVE4.md`](../01-Architecture/RFC-V010-WAVE4.m
 | `4E` | `#232` | `\EE` liveness witnesses, CEGIS synthesis, sound `VIEW`, `2C+` coset-quotient symmetry liveness | Merged (`0f573d0`) |
 | `4F` | `#233` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM (`--tlcrs-engine=symbolic`), `2B+` `flat-jit` `\cdot`, nested `1A+` reorder | Merged (`27269a5`) |
 
-## 3. Verification Gates (`v0.10.0`)
+## 3. Verification Gates (`v0.10.1`)
 
 | Gate / Ruler | Measured Result | Notes |
 | :--- | :--- | :--- |

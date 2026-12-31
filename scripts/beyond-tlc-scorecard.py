@@ -153,7 +153,7 @@ def run_case_1a(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (rejects unassigned `x'`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` distinct states ({e_ms} ms)",
-            "scope": "Top-level conjuncts; cycles and side effects keep source order",
+            "scope": "Top-level conjuncts + nested \\/, IF, \\E in `flat-jit` (`1A+`); cycles and side effects keep source order",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} states={states} err={e_err.strip()}",
         }
@@ -195,7 +195,7 @@ def run_case_1b(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (no closure check)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}` (caught unclosed spec, {e_ms} ms)",
-            "scope": "Finite explored state graphs only",
+            "scope": "Finite explored state graphs; causal MUS diagnostics cap at `32` conjuncts (`1B+`)",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} out={e_out.strip()[:200]} err={e_err.strip()}",
         }
@@ -247,7 +247,7 @@ def run_case_1c(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (rejects form)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}` (`VALID`, {e_ms} ms)",
-            "scope": "Precondition `P` requires level `<= 1`",
+            "scope": "General `P` (state, action, temporal, `[]`-wrapped) under `--tlcrs-ext` (`1C+`)",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} err={e_err.strip()}",
         }
@@ -306,7 +306,7 @@ def run_case_2a(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (rejects `-+->`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"ok exit `{e_rc}`, bad exit `{b_rc}` ({e_ms} ms)",
-            "scope": "Finite-state checking only",
+            "scope": "Finite-state checking; Abadi-Lamport safety discharge rejects circular liveness (`2A+`)",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} b_rc={b_rc}",
         }
@@ -350,7 +350,7 @@ def run_case_2b(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (rejects `\\cdot`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"exit `{e_rc}`, `{states}` distinct states ({e_ms} ms)",
-            "scope": "Closure capped at `100,000` intermediate states; runs on `interp`",
+            "scope": "`flat-jit` `\\cdot` composition (`2B+`, depth `<= 4`) + `interp` fallback capped at `100,000` intermediate states",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} states={states} err={e_err.strip()}",
         }
@@ -400,7 +400,7 @@ def run_case_2c(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (warns unsound `2279`)",
             "classic": f"exit `{c_rc}` (warns `2279`)",
             "ext": f"exit `{e_rc}` (`0` warning `2279`, {e_ms} ms)",
-            "scope": "Lifted concrete graph capped at `2,000,000` states",
+            "scope": "On-the-fly coset-quotient liveness (`2C+`, stabilizer `H <= G`, `CHOOSE` fallback) + `2,000,000` lifted states",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} j_warn={warn in j_out} c_warn={warn in c_out} e_warn={warn in e_out}",
         }
@@ -500,7 +500,7 @@ def run_case_3a(jar, tlc_rs):
             "tlc18": f"exit `{j_rc}` (rejects `\\EE`)",
             "classic": f"exit `{c_rc}` (matches TLC 1.8.0)",
             "ext": f"ok exit `{e_rc}` (`{states}` states), bad exit `{b_rc}` ({e_ms} ms)",
-            "scope": "Certified finite-domain safety witnesses (`<= 512` tuples); refuses `VIEW` and `-dfid`",
+            "scope": "Certified finite-domain safety and liveness witnesses (`<= 512` tuples, `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS) with `LRAT`/`DRAT` proofs (`4D`/`4E`); sound var/tuple `VIEW` allowed; refuses lossy `VIEW` and `-dfid`",
             "ok": ok,
             "detail": f"j_rc={j_rc} c_rc={c_rc} e_rc={e_rc} b_rc={b_rc} states={states}",
         }
@@ -623,7 +623,7 @@ def run_case_3c(jar, tlc_rs_ontology):
             "tlc18": f"exit `{j_rc}` (no ontology or Lean export)",
             "classic": "n/a (opt-in flag only)",
             "ext": f"ok exit `{e_rc}`, gap exit `{g_rc}`, {lean_note} ({e_ms} ms)",
-            "scope": "Structural Lean 4 skeleton obligations (`proof=no`), not full translation",
+            "scope": "Typed scalar semantic Lean 4 translation (`Int`, `Bool`, `String`, `4C`) with sound tactic discharge and zero `sorry`; compound values stay `Opaque` (`proof=no`)",
             "ok": ok,
             "detail": f"e_rc={e_rc} g_rc={g_rc} lean={lean_note}",
         }
@@ -636,11 +636,11 @@ def render_markdown(rows):
         "---",
         "title: Beyond-TLC Challenge Head-to-Head Scorecard",
         "project: tlc-rs",
-        "version: v0.9.0",
-        "updated: 2026-12-28",
+        "version: v0.10.0",
+        "updated: 2026-12-30",
         "---",
         "",
-        "# Beyond-TLC Challenge Head-to-Head Scorecard (`v0.9.0`)",
+        "# Beyond-TLC Challenge Head-to-Head Scorecard (`v0.10.0`)",
         "",
         f"Score: **`{passed} / {total}`** tracks verified head-to-head against frozen **Java TLC `1.8.0`** (`oracle-tlc18-8650790`).",
         "Default unified `tlc-rs` runs enable Beyond-TLC features with zero flags.",

@@ -45,7 +45,9 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=7,deps=0
 | Category | Flags & Syntax | Key Notes |
 | :--- | :--- | :--- |
 | **Preflight** | `--tlcrs-sany [-config <Cfg>] [-nowarning] <Spec>` / `--tlcrs-pcal [--check\|--stdout\|--report-labels] <Spec>` / `--tlcrs-translate` (`TLCRS_TRANSLATE=1`) | Zero-JVM PlusCal + SANY (`< 2 ms`); emits `ACTION_READS`, `ACTION_WRITES`, and `INDEPENDENT_PAIRS`. |
-| **Beyond-TLC Defaults** | `--tlcrs-ext` (`TLCRS_EXT`), `--tlcrs-check-machine-closure` (`TLCRS_CHECK_MACHINE_CLOSURE`), `--tlcrs-audit` (`TLCRS_AUDIT`), `--tlcrs-ontology` (`TLCRS_ONTOLOGY`, `--tlcrs-ontology-turtle`, `--tlcrs-ontology-lean`) | Unified `tlc-rs` enables `1A`–`3B` and `--tlcrs-audit=warn` by default. Pass `=off` flags and `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity. |
+| **Beyond-TLC Defaults** | `--tlcrs-ext` (`TLCRS_EXT`), `--tlcrs-check-machine-closure` (`TLCRS_CHECK_MACHINE_CLOSURE`), `--tlcrs-audit` (`TLCRS_AUDIT`), `--tlcrs-ontology` (`TLCRS_ONTOLOGY`, `--tlcrs-ontology-turtle`, `--tlcrs-ontology-lean`) | Unified `tlc-rs v0.10.0` enables `1A`–`3B`, `4B`, `4E`, and `--tlcrs-audit=warn` by default. Pass `=off` flags and `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity. |
+| **Wave 4 Verification** | `--tlcrs-check-vacuity[=warn\|strict\|off]` (`TLCRS_CHECK_VACUITY`), `--tlcrs-inductive[=on\|off]` (`TLCRS_INDUCTIVE`), `--tlcrs-inductive-smt <file>`, `--tlcrs-proof-cert <file>`, `--tlcrs-engine=symbolic`, `--tlcrs-symbolic-depth=<1..=64>` (`TLCRS_SYMBOLIC_DEPTH`) | Vacuity (`4A`, `exit 5` strict), inductive scalar proofs + SMT2 + `LRAT`/`DRAT` certs (`4D`), and hybrid `DBM`/`BMC`/`k`-ind/`IC3-PDR` (`4F`). |
+| **Library Paths** | `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, `TLA_LIBRARY` | Load external modules such as CommunityModules or `TLAPS`. |
 | **Resource Caps** | `--tlcrs-max-time <60s\|10m\|2h>` (`TLCRS_MAX_TIME`), `--tlcrs-max-memory <2GiB>` (`TLCRS_MAX_MEMORY`), `--tlcrs-max-output <10MiB>` (`TLCRS_MAX_OUTPUT`), `--tlcrs-max-disk <1GiB\|10%>` (`TLCRS_MAX_DISK`) | Halts cleanly with partial totals (`exit=4`, `WHAT=LIMIT_STOPPED`, `proof=no`). Inside a long set evaluation, the output adds `Stopped inside: <place>.` and `WHY` names the place. |
 | **Slow Evaluation Notice** | `TLCRS_EVAL_NOTICE=<seconds\|0\|off>` (default `30`) | Writes `tlc-rs notice:` lines on `stderr` for a long set filter, set map, or quantifier. Does not stop the run. Does not change `exit`. |
 | **Evaluation Engine** | `TLCRS_ENGINE=<auto\|interp\|flat\|metal>` (default `auto` in unified `tlc-rs`) | Picks the flat engine for breadth-first searches. `auto` falls back to `interp` for symmetry, `VIEW`, action constraints, or liveness. `metal` is opt-in on macOS aarch64. Pass `interp` for classic parity. |
@@ -75,12 +77,13 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=7,deps=0
 
 | `exit` | Exact `WHAT` / `trace.verdict` | `proof` | Deterministic Agent Next Step |
 | :---: | :--- | :---: | :--- |
-| `0` | `VALID_EXHAUSTIVE` (`dead_count=0`, `queue=0`) | `yes` | Report verified `CONSTANT` bounds and `distinct` state count. |
+| `0` | `VALID_EXHAUSTIVE` (`dead_count=0`, `queue=0`) \| `INDUCTIVE_PROVED` \| `SYMBOLIC_PROVED` | `yes` | Report verified `CONSTANT` bounds, `distinct` count, or inductive/symbolic proof certificate. |
 | `0` | `VALID_EXHAUSTIVE` (`dead_count>0`) | `yes*` | Do not accept vacuous model; fix false guards on `dead_actions` in `WHO`. |
 | `0` | `DFID_BOUNDED_VALID` \| `SIMULATION_COMPLETED` \| `EARLY_EXIT_INCOMPLETE` | `no` | Report bounded/partial check only; run exhaustive BFS for proof. |
 | `0` | `SANY_VALID` \| `PCAL_TRANSLATED` \| `PCAL_SYNCED` \| `AUDIT_PASS` \| `ONTOLOGY_OK` | `no` | Proceed to `tlc-rs --tlcrs-llm` (`tlcrs_check_run`). |
-| `5` | `QUALITY_WEAK` | `no` | Fix static audit findings (`TRIVIAL_INVARIANT`, `UNDER_SAMPLED_CONCURRENCY`, `MISSING_FAILURE_MODES`, `DISCONNECTED_STATE`). |
+| `5` | `QUALITY_WEAK` \| `VACUITY_DETECTED` | `no` | Fix static audit findings (`2E`) or strict vacuity codes (`4A`: `VACUOUS_*_ANTECEDENT`, `VACUOUS_FAIRNESS_NEVER_ENABLED`). |
 | `6` | `ONTOLOGY_GAPS` | `no` | Resolve domain-term coverage or refinement gaps reported by `--tlcrs-ontology`. |
+| `7` | `INDUCTIVE_INCONCLUSIVE` \| `SYMBOLIC_INCONCLUSIVE` | `no` | Formula fell outside scalar/clock fragment (fail-closed). Narrow spec or run exhaustive BFS. |
 | `1` | `USAGE_OR_IO_ERROR` \| `PCAL_DRIFT` | `no` | Fix CLI syntax or run `--tlcrs-pcal` to resync checksums. |
 | `1` | `TRACE_REPLAY_FAILED` | `no` | Report the spec: a liveness counterexample state did not replay. |
 | `2` | `REFUSED_UNSUPPORTED` | `no` | Read `stderr` refusal reason (`--help-llm refused-options`). |
@@ -88,7 +91,7 @@ HOW_MUCH=steps=4,outputs=7,mcp_tools=7,deps=0
 | `4` | `LIMIT_STOPPED` \| `PAUSED_CHECKPOINT` \| `CLIENT_STOPPED` | `no` | Narrow `CONSTANT` bounds or resume from checkpoint via `-recover` / `recover_from`. |
 | `10` | `ASSUME_VIOLATED` | `no` | Fix invalid `CONSTANT` assignment violating `ASSUME`. |
 | `11` | `DEADLOCK_REACHED` | `no` | Fix missing `Next` transition guard at final `STEP_DELTA` or pass `-deadlock`. |
-| `12` | `INVARIANT_VIOLATED` | `no` | Inspect `steps[].before` vs `steps[].changes`, fix `Next` or `INVARIANT`, and re-run. |
+| `12` | `INVARIANT_VIOLATED` \| `INDUCTIVE_REFUTED` \| `SYMBOLIC_REFUTED` | `no` | Inspect `steps[].before` vs `steps[].changes` (or verified CTI trace), fix `Next` or `INVARIANT`, and re-run. |
 | `13` | `TEMPORAL_VIOLATED` | `no` | Inspect `lasso_start_step` cycle and add/fix `WF_vars` or `SF_vars` fairness. |
 | `14` | `ASSERT_FAILED` | `no` | Inspect `Assert` failure location in `span` and fix operator logic. |
 | `75..77` | `EVALUATION_ERROR` | `no` | Fix out-of-domain function application or type mismatch at `span`. |

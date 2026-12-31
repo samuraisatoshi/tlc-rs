@@ -4,9 +4,9 @@
 
 This chapter responds directly to Hillel Wayne's December 2026 article, *"My challenge to everyone making TLA+ model checkers"*.
 Wayne notes that faster TLC clones validate against TLC and inherit all TLC limits.
-Unified `tlc-rs v0.9.0` enables `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure`, and `--tlcrs-audit=warn` by default with zero flags.
+Unified `tlc-rs v0.10.0` enables `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure`, and `--tlcrs-audit=warn` by default with zero flags.
 Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for `100%` classic **Java TLC `1.8.0`** parity.
-`tlc-rs v0.9.0` delivers `10` Beyond-TLC extensions plus transparent exact domain compaction (`2D`) in one binary.
+`tlc-rs v0.10.0` delivers `10` Beyond-TLC extensions, Wave 4 (`4A`–`4F`), and transparent exact domain compaction (`2D`) in one binary.
 
 Every excerpt below comes from a runnable `.tla` and `.cfg` pair in [`examples/10-beyond-tlc/`](../examples/10-beyond-tlc/README.md).
 The mission scenarios model an orbital booster launch, droneship landing, GPU cluster scheduling, instant-payment escrow, and multi-bank settlement.
@@ -52,7 +52,7 @@ By default, `tlc-rs` topologically sorts top-level conjuncts by def-use dependen
 `BoosterPropellantOk.cfg` passes with exit `0` (`6` distinct states, `24 ms`).
 `BoosterPropellantBug.cfg` catches the reserve breach with exit `12` (`16 ms`).
 Pass `--tlcrs-ext=off` to restore the classic `exit 75` error.
-**Scope limit**: Reordering applies only to top-level conjuncts; cycles and side-effect calls keep source order.
+**Scope limit**: Reordering applies to top-level conjuncts plus nested `\/`, `IF`, and `\E` in `flat-jit` (`1A+`); cycles and side-effect calls keep source order.
 
 ### `2B` — Action Composition `\cdot` and `ENABLED Next^+` (Default ON)
 
@@ -69,7 +69,7 @@ ThermalSafety == (thrust > 0) => (chamberTemp <= -150)
 By default, `PreChill \cdot MainIgnite` runs as one atomic macro-step with no unchilled firing state.
 `AtomicBurnOk.cfg` passes with exit `0` (`3` distinct states, `17 ms`).
 `AtomicBurnBug.cfg` catches `HotIgniteBug` violating `ThermalSafety` with exit `12` (`18 ms`).
-**Scope limit**: Intermediate closure stops at `100,000` states and runs on `interp`.
+**Scope limit**: Runs in `flat-jit` up to composition depth `4` (`2B+`); unsupported shapes fall back to `interp` capped at `100,000` intermediate states.
 
 ### `3B` — Exact `Reals` Rationals to `10^96` (Default ON)
 
@@ -192,7 +192,7 @@ RefinesAtomicSettlement ==
 By default, the native CDCL witness engine checks `TwoPhaseSettlementOk.cfg` in `18 ms` (`56` distinct states, exit `0`).
 `TwoPhaseSettlementBug.cfg` drops `tmPrepared = Banks` from `TMCommit` and fails with exit `13` (`18 ms`).
 Positive-polarity implication `Spec => (\EE h : ...)` works when the left operand matches the configured `SPECIFICATION` root.
-**Scope limit**: Certified finite-domain safety witnesses (`<= 512` tuples, `<= 500k` SAT vars); refuses liveness inside `\EE`, `VIEW`, and `-dfid`.
+**Scope limit**: Certified finite-domain safety and liveness witnesses (`4E`: `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS; `<= 512` tuples, `<= 500k` SAT vars); accepts sound var/tuple `VIEW` and refuses lossy `VIEW` and `-dfid`.
 
 ### `2E` — Static Pre-Proof Spec Auditor (Default `warn` / `--tlcrs-audit-strict`)
 
@@ -239,36 +239,64 @@ A/B benchmarks record `1.99x–2.73x` speedup with zero fallbacks.
 
 ---
 
-## 6. Assurance Tiers, Verified Results, and Declared Bounds
+## 6. Theme E — Wave 4 (`4A`–`4F`): Vacuity, Semantic Lean 4, Inductive Proofs, and Symbolic Verification
 
-Do not treat heuristic outputs (`2E` or `3C`) as exhaustive model-checking proofs.
-Each track runs a valid specification (`exit 0`) and a specification with an injected defect (non-zero detection).
-Non-zero exits in the injected-defect column confirm detection (`12` safety, `13` temporal, `5` weak audit, `6` ontology gap).
+`tlc-rs v0.10.0` adds six Wave 4 tracks on top of `1A`–`3C`.
+Run these commands directly with the unified `tlc-rs` binary:
+
+```sh
+# 4A: strict semantic vacuity check (exit 5 on VACUOUS_*_ANTECEDENT or VACUOUS_FAIRNESS_NEVER_ENABLED)
+tlc-rs --tlcrs-check-vacuity=strict -config MySpec.cfg MySpec.tla
+
+# 4C: typed scalar Lean 4 semantic export with Fourier-Motzkin / congruence auto-discharge (0 sorry)
+tlc-rs --tlcrs-ontology --tlcrs-ontology-lean MySpec.lean -config MySpec.cfg MySpec.tla
+
+# 4D: inductive invariance proof without BFS + SMT-LIB2 + verified LRAT/DRAT proof certificate
+tlc-rs --tlcrs-inductive --tlcrs-inductive-smt MySpec.smt2 --tlcrs-proof-cert MySpec.lrat -config MySpec.cfg MySpec.tla
+
+# 4F: hybrid symbolic engine (clock-zone DBM, BMC, k-induction, IC3-PDR; depth 1..=64, default 8)
+tlc-rs --tlcrs-engine=symbolic --tlcrs-symbolic-depth=12 -config MySpec.cfg MySpec.tla
+```
+
+- **`4B` (`1B+`, `1C+`, `2A+`, default ON)**: adds deletion-based causal MUS diagnostics (`<= 32` conjuncts), general `P` in `P => [][A]_v` / `<><<A>>_v`, and modular Abadi-Lamport safety discharge rejecting circular liveness.
+- **`4E` (`3A+`, `2C+`, default ON)**: extends `\EE` witnesses to liveness (`<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`), adds CEGIS synthesis, accepts sound var/tuple `VIEW`, and runs on-the-fly coset-quotient `SYMMETRY` liveness.
+- **`4F` (`2B+`, `1A+`, default ON)**: runs action composition `\cdot` in `flat-jit` (`depth <= 4`) and nested def-use reordering inside `\/`, `IF`, and `\E`.
+
+---
+
+## 7. Assurance Tiers, Verified Results, and Declared Bounds
+
+Do not treat heuristic outputs (`2E` or `3C`/`4C`) as exhaustive model-checking proofs.
+Each Beyond-TLC track runs a valid specification (`exit 0`) and a specification with an injected defect (non-zero detection).
+Non-zero exits in the injected-defect column confirm detection (`12` safety, `13` temporal, `5` weak audit or strict vacuity, `6` ontology gap, `7` fail-closed inconclusive).
 
 | Track | Assurance Tier | Classic TLC `1.8.0` | Valid Spec (Pass) | Injected Defect (Caught) | Declared Scope Boundary |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| `1A` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`6` st) | `Caught: exit 12` | Top-level conjuncts; cycles keep source order |
-| `1B` | Exact Finite-State MC | `exit 0` (silent) | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite explored state graphs only |
-| `1C` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`4` st) | `Caught: exit 13` | Precondition `P` requires level `<= 1` |
-| `2A` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite-state checking only |
-| `2B` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`3` st) | `Caught: exit 12` | Closure capped at `100,000` states; `interp` |
+| `1A` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`6` st) | `Caught: exit 12` | Top-level + `1A+` nested (`\/`, `IF`, `\E`) in `flat-jit`; cycles keep source order |
+| `1B` | Exact Finite-State MC | `exit 0` (silent) | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite explored state graphs; `1B+` causal MUS (`<= 32` conjuncts) |
+| `1C` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`4` st) | `Caught: exit 13` | General `P` via action-aware tableau under `--tlcrs-ext` (`1C+`) |
+| `2A` | Exact Finite-State MC | `exit 255` | `Pass: exit 0` (`5` st) | `Caught: exit 13` | Finite-state; `2A+` rejects circular liveness dependencies |
+| `2B` | Exact Finite-State MC | `exit 75` | `Pass: exit 0` (`3` st) | `Caught: exit 12` | `2B+` `flat-jit` (`depth <= 4`); `interp` fallback capped at `100,000` mid states |
 | `2C` | Exact Finite-State MC | `exit 0` (`warn 2279`) | `Pass: exit 0` (`1` st) | `Caught: exit 13` | On-the-fly coset quotient (`2C+`, `CHOOSE` fallback) + `2,000,000` lifted |
 | `2D` | Exact Finite-State MC | Baseline | Automatic (`0` flags) | `n/a` (transparent) | Identical fingerprints (`1.99x–2.73x`) |
 | `2E` | Syntactic Heuristic (`proof=no`) | `exit 0` (no audit) | `Pass: exit 0` (`def_warn=0`) | `Caught: exit 5` (`QUALITY_WEAK`) | Heuristics only; not semantic proof |
 | `3A` | Bounded Temporal Witness | `exit 255` | `Pass: exit 0` (`56` st) | `Caught: exit 13` | `<= 512` tuples; liveness (`<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`), CEGIS, sound `VIEW`; no lossy `VIEW`/`-dfid` |
 | `3B` | Exact Finite-State MC (`Q`) | `exit 75` | `Pass: exit 0` (`5` st) | `Caught: exit 12` | Exact `Q` to `10^96`; no irrationals or dense time |
 | `3C` | Syntactic Heuristic (`proof=no`) | `exit 0` (no export) | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Typed scalar Lean 4 subset with tactic proofs (`proof=no`) |
+| `4A` | Runtime Semantic Vacuity (`2E+`) | `exit 0` (silent) | `Pass: exit 0` | `Caught: exit 5` (`VACUITY_DETECTED`) | Exhaustive BFS only; refuses `-recover`, `-simulate`, `-dfid` (`exit 2`) |
+| `4B` | Temporal Soundness (`1B+`/`1C+`/`2A+`) | `exit 0` / `255` | `Pass: exit 0` | `Caught: exit 13` | Causal MUS `<= 32` conjuncts; finite-state only |
+| `4C` | Semantic Lean 4 Export (`3C+`) | N/A | `Pass: exit 0` (`lean=0`) | `Caught: exit 6` | Scalar `Int`/`Bool`/`String` (`0` `sorry`); compound values stay `Opaque` (`proof=no`) |
 | `4D` | Certified Inductive / SAT | `exit 0` (no inductive mode) | `Pass: exit 0` (`proof=yes`) | `Caught: exit 12` (`CTI`) | Scalar `LIA`-FM and `LRAT`/`DRAT`; opaque fails closed (`exit 7`) |
-| `4E` | Temporal `\EE` + `2C+` Quotient | `exit 255` / `warn 2279` | `Pass: exit 0` | `Caught: exit 13` | `3a_liveness_witness`, `2c_on_the_fly_quotient`, `bounded_temporal_witness` |
-| `4F` | Hybrid Symbolic + `flat-jit` `\cdot` | `exit 75` / N/A | `Pass: exit 0` | `Caught: exit 12` | `BMC`/`k`-ind/`IC3-PDR`/`DBM` (`depth<=64`), `2B+` `\cdot` (`depth<=4`), `1A+` nested |
+| `4E` | Temporal `\EE` + `2C+` Quotient | `exit 255` / `warn 2279` | `Pass: exit 0` | `Caught: exit 13` | `<= 512` tuples; sound var/tuple `VIEW`; `LRAT`/`DRAT` certs |
+| `4F` | Hybrid Symbolic + `flat-jit` `\cdot` | `exit 75` / N/A | `Pass: exit 0` | `Caught: exit 12` | `BMC`/`k`-ind/`IC3-PDR`/`DBM` (`<= 8` clocks, `<= 2,048` zones, `depth <= 64`); opaque fails closed (`exit 7`) |
 
 ---
 
-## 7. Verification Commands
+## 8. Verification Commands
 
 1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.
 2. Pass `-tool` or `-nowarning` to suppress non-fatal `stderr` lines (`tlc-rs engine:` and audit warnings) for machine consumers.
-3. Run your specification with zero flags for unified `v0.9.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
+3. Run your specification with zero flags for unified `v0.10.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
 4. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
 5. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
 6. Note that `RealTime` and monotonic data types are not implemented in `tlc-rs`.

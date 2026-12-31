@@ -8,13 +8,13 @@
 - [01-Install-tlc-rs-LLM](./01-Install-tlc-rs-LLM.md): Standalone `tlc-rs` binary installation matrix and SHA-256 verification.
 - [02-Install-Addons-By-Harness-LLM](./02-Install-Addons-By-Harness-LLM.md): Selective add-on and plugin installation per AI harness type.
 - [03-Configuration-Global-And-Project-LLM](./03-Configuration-Global-And-Project-LLM.md): Global vs per-project configuration schemas and MCP security confinement.
-- [04-Quick-Guide-LLM](./04-Quick-Guide-LLM.md): Operational playbook for SANY, PlusCal, TLC `5W2H`, and Mermaid statecharts.
+- [04-Quick-Guide-LLM](./04-Quick-Guide-LLM.md): Playbook for SANY, PlusCal, BFS, vacuity (`4A`), inductive/symbolic (`4D`/`4F`), `5W2H`, and Mermaid charts.
 - [05-Release-Governance-LLM](./05-Release-Governance-LLM.md): Linux-inspired `next` -> `rc/vX.Y.Z` -> `main` branch and release governance.
 - [06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM](./06-Java-TLC-Parity-And-Model-Checking-Benchmarks-LLM.md): Differential Java TLC 2.19 (`tla2tools.jar`) parity matrix, `.cfg` directives, and TLA+ model-checking benchmarks (`tlc-rs` vs `tla2tools.jar`).
 - [07-Guided-Samples-For-Developers-LLM](./07-Guided-Samples-For-Developers-LLM.md): Developer-friendly router across nine runnable TLA+ and PlusCal code decompositions.
 - [08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM](./08-FuzzTLA-Differential-Parity-And-Benchmark-Strategy-LLM.md): Differential FuzzTLA parity adapter, campaign triage, and fixed performance measurement contract.
 - [09-Domain-Map-And-Blast-Radius-LLM](./09-Domain-Map-And-Blast-Radius-LLM.md): Interactive v0.3.0 component map and Cargo blast-radius contract.
-- [10-Beyond-TLC-Practical-Guide-LLM](./10-Beyond-TLC-Practical-Guide-LLM.md): Practical guide and problem-to-flag router for all 10 Beyond-TLC capabilities plus exact discrete compaction.
+- [10-Beyond-TLC-Practical-Guide-LLM](./10-Beyond-TLC-Practical-Guide-LLM.md): Router for `10` Beyond-TLC capabilities plus Wave 4 (`4A`–`4F`): vacuity, soundness, Lean 4, inductive/symbolic, and `flat-jit` `\cdot`.
 
 ## Guided Sample Pages (LLM Editions)
 

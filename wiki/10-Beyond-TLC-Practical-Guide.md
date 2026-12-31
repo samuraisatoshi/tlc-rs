@@ -192,7 +192,7 @@ RefinesAtomicSettlement ==
 By default, the native CDCL witness engine checks `TwoPhaseSettlementOk.cfg` in `18 ms` (`56` distinct states, exit `0`).
 `TwoPhaseSettlementBug.cfg` drops `tmPrepared = Banks` from `TMCommit` and fails with exit `13` (`18 ms`).
 Positive-polarity implication `Spec => (\EE h : ...)` works when the left operand matches the configured `SPECIFICATION` root.
-**Scope limit**: Certified finite-domain safety and liveness witnesses (`4E`: `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`, CEGIS; `<= 512` tuples, `<= 500k` SAT vars); accepts sound var/tuple `VIEW` and refuses lossy `VIEW` and `-dfid`.
+**Scope limit**: Supports finite-domain safety and liveness witnesses (`4E`: `<= 512` tuples, `<= 500k` SAT vars). Accepts sound var/tuple `VIEW`; refuses lossy `VIEW` and `-dfid`.
 
 ### `2E` — Static Pre-Proof Spec Auditor (Default `warn` / `--tlcrs-audit-strict`)
 
@@ -258,9 +258,9 @@ tlc-rs --tlcrs-inductive --tlcrs-inductive-smt MySpec.smt2 --tlcrs-proof-cert My
 tlc-rs --tlcrs-engine=symbolic --tlcrs-symbolic-depth=12 -config MySpec.cfg MySpec.tla
 ```
 
-- **`4B` (`1B+`, `1C+`, `2A+`, default ON)**: adds deletion-based causal MUS diagnostics (`<= 32` conjuncts), general `P` in `P => [][A]_v` / `<><<A>>_v`, and modular Abadi-Lamport safety discharge rejecting circular liveness.
-- **`4E` (`3A+`, `2C+`, default ON)**: extends `\EE` witnesses to liveness (`<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF`), adds CEGIS synthesis, accepts sound var/tuple `VIEW`, and runs on-the-fly coset-quotient `SYMMETRY` liveness.
-- **`4F` (`2B+`, `1A+`, default ON)**: runs action composition `\cdot` in `flat-jit` (`depth <= 4`) and nested def-use reordering inside `\/`, `IF`, and `\E`.
+- **`4B` (`1B+`, `1C+`, `2A+`, default ON)**: adds causal MUS diagnostics (`<= 32` conjuncts) and general `P` in `P => [][A]_v`. Modular Abadi-Lamport checks reject circular liveness.
+- **`4E` (`3A+`, `2C+`, default ON)**: adds `\EE` liveness witnesses, CEGIS synthesis, and sound var/tuple `VIEW`. Enables on-the-fly coset-quotient `SYMMETRY` liveness.
+- **`4F` (`2B+`, `1A+`, default ON)**: runs action composition `\cdot` in `flat-jit` (`depth <= 4`). Adds nested def-use reordering inside `\/`, `IF`, and `\E`.
 
 ---
 

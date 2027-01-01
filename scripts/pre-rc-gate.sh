@@ -154,8 +154,8 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/critical-check"
 python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs ./target/release/tlc-rs
 
-echo "=== Gate 5b/8: Wave 5.1 Regression Suite ==="
-"${CARGO_CI[@]}" test -p tla-cli --test wave5_directives_history --test wave5_blueprint_hash --test wave5_witness_waypoints --test wave5_refinement_mcp --test wiki_asd_ste100 --locked
+echo "=== Gate 5b/8: Wave 5.1 & 5.2 Regression Suite ==="
+"${CARGO_CI[@]}" test -p tla-cli --test wave5_directives_history --test wave5_blueprint_hash --test wave5_witness_waypoints --test wave5_refinement_mcp --test wave5_trace_json --test wave5_trace_validate --test wave5_trace_fuzz --test wiki_asd_ste100 --locked
 
 echo "=== Gate 4b/8: Formal TLA+ Dogfood Specs (formal/tla/*.cfg) ==="
 python3 - <<'PY'
@@ -168,7 +168,7 @@ bug_cnt = 0
 failures = []
 for cfg in cfgs:
     stem = cfg.stem
-    m = re.match(r"^(.*?)(Ok|Bug.*)$", stem)
+    m = re.match(r"^(.*?)(Ok.*|Bug.*)$", stem)
     if not m:
         failures.append(f"{cfg}: unrecognized cfg suffix")
         continue
@@ -180,7 +180,7 @@ for cfg in cfgs:
         stderr=subprocess.STDOUT,
         text=True,
     )
-    if kind == "Ok":
+    if kind.startswith("Ok"):
         ok_cnt += 1
         if r.returncode != 0:
             failures.append(f"{cfg}: expected 0, got {r.returncode}")

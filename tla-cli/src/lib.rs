@@ -22,6 +22,7 @@ mod options;
 pub mod pcal_cmd;
 pub mod perfcores;
 mod priority;
+pub mod refinement_cmd;
 mod refusal;
 mod request;
 pub mod sany_cmd;
@@ -49,6 +50,7 @@ pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TR
 pub use audit_cmd::EXIT_AUDIT_WEAK;
 pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
+pub use refinement_cmd::EXIT_REFINEMENT_FAILED;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
 pub use witness_cmd::{EXIT_WITNESS_INCONCLUSIVE, EXIT_WITNESS_UNREACHABLE};
 
@@ -115,6 +117,9 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.witness_enabled() {
                 return witness_cmd::run_witness(&options);
+            }
+            if options.ext.check_refinement_enabled() {
+                return refinement_cmd::run_check_refinement(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

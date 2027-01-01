@@ -25,8 +25,8 @@ pub const VARIABLE_SYMBOLIC_DEPTH: &str = "TLCRS_SYMBOLIC_DEPTH";
 pub mod wave5;
 
 pub use wave5::{
-    OPTION_BLUEPRINT_FULL, OPTION_BLUEPRINT_JSON, OPTION_METRICS_JSON, OPTION_WITNESS,
-    OPTION_WITNESS_FULL, OPTION_WITNESS_MAX_STATES,
+    OPTION_BLUEPRINT_FULL, OPTION_BLUEPRINT_JSON, OPTION_CHECK_REFINEMENT, OPTION_METRICS_JSON,
+    OPTION_WITNESS, OPTION_WITNESS_FULL, OPTION_WITNESS_MAX_STATES,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,6 +184,14 @@ impl Requested {
         self.wave5.apply_witness_max_states(value, name)
     }
 
+    pub fn apply_check_refinement(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        self.wave5.apply_check_refinement(value, name)
+    }
+
     pub fn audit_enabled(&self) -> bool {
         self.audit == Some(AuditMode::Preflight)
     }
@@ -243,6 +251,10 @@ impl Requested {
 
     pub fn witness_max_states(&self) -> Option<usize> {
         self.wave5.witness_max_states()
+    }
+
+    pub fn check_refinement_enabled(&self) -> bool {
+        self.wave5.check_refinement_enabled()
     }
 
     pub fn fill_env(

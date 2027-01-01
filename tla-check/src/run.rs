@@ -121,6 +121,7 @@ pub fn process(request: &ProcessRequest) -> Outcome {
     crate::engine::reset_sym_quotient_used();
     crate::engine::reset_refinement_witnesses();
     crate::engine::reset_proof_certs();
+    crate::engine::reset_vacuity_report();
     let alone = tla_intern::exclusive();
     if alone.is_outermost() {
         tla_intern::reset();

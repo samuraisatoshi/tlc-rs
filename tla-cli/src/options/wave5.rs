@@ -6,6 +6,7 @@ pub const OPTION_METRICS_JSON: &str = "--tlcrs-metrics-json";
 pub const OPTION_WITNESS: &str = "--tlcrs-witness";
 pub const OPTION_WITNESS_FULL: &str = "--tlcrs-witness-full";
 pub const OPTION_WITNESS_MAX_STATES: &str = "--tlcrs-witness-max-states";
+pub const OPTION_CHECK_REFINEMENT: &str = "--tlcrs-check-refinement";
 
 const MAX_WITNESS_WAYPOINTS: usize = 8;
 
@@ -17,6 +18,7 @@ pub struct Wave5Requested {
     pub witness: Option<Vec<String>>,
     pub witness_full: Option<bool>,
     pub witness_max_states: Option<usize>,
+    pub check_refinement: Option<bool>,
 }
 
 impl Wave5Requested {
@@ -103,6 +105,18 @@ impl Wave5Requested {
         Ok(())
     }
 
+    pub fn apply_check_refinement(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        self.check_refinement = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
     pub fn blueprint_enabled(&self) -> bool {
         self.blueprint_json == Some(true) || self.blueprint_full == Some(true)
     }
@@ -131,6 +145,10 @@ impl Wave5Requested {
         self.witness_max_states
     }
 
+    pub fn check_refinement_enabled(&self) -> bool {
+        self.check_refinement == Some(true)
+    }
+
     pub fn validate_combinations(&self, other_standalone_active: bool) -> Result<(), String> {
         if self.blueprint_json == Some(false) && self.blueprint_full == Some(true) {
             return Err(
@@ -148,16 +166,17 @@ impl Wave5Requested {
         }
         let active_modes = usize::from(self.blueprint_enabled())
             + usize::from(self.metrics_json_enabled())
-            + usize::from(self.witness_enabled());
+            + usize::from(self.witness_enabled())
+            + usize::from(self.check_refinement_enabled());
         if active_modes > 1 {
             return Err(
-                "Error: --tlcrs-blueprint-json, --tlcrs-metrics-json, and --tlcrs-witness cannot be combined."
+                "Error: --tlcrs-blueprint-json, --tlcrs-metrics-json, --tlcrs-witness, and --tlcrs-check-refinement cannot be combined."
                     .to_string(),
             );
         }
         if active_modes > 0 && other_standalone_active {
             return Err(
-                "Error: blueprint, metrics, and witness flags cannot be combined with --tlcrs-audit, --tlcrs-ontology, --tlcrs-inductive, or --tlcrs-engine=symbolic."
+                "Error: blueprint, metrics, witness, and refinement flags cannot be combined with --tlcrs-audit, --tlcrs-ontology, --tlcrs-inductive, or --tlcrs-engine=symbolic."
                     .to_string(),
             );
         }

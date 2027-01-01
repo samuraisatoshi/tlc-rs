@@ -25,6 +25,7 @@ impl Checker {
             return false;
         }
         let findings = handle.state.unwitnessed();
+        crate::engine::record_vacuity_report(findings.len());
         if findings.is_empty() {
             return false;
         }

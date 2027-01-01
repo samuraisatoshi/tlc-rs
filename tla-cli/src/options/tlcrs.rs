@@ -225,6 +225,13 @@ impl Reader<'_> {
                 .apply_witness_max_states(val.as_deref(), super::ext::OPTION_WITNESS_MAX_STATES)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_CHECK_REFINEMENT {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_check_refinement(val.as_deref(), super::ext::OPTION_CHECK_REFINEMENT)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

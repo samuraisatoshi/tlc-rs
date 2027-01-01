@@ -7,7 +7,9 @@ mod adapters;
 pub mod allocator;
 pub mod audit_cmd;
 mod banner;
+pub mod blueprint_cmd;
 mod diskspace;
+pub mod evidence_hash;
 mod help;
 mod history;
 pub mod inductive_cmd;
@@ -102,6 +104,12 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.symbolic_enabled() {
                 return symbolic_cmd::run_symbolic(&options);
+            }
+            if options.ext.blueprint_enabled() {
+                return blueprint_cmd::run_blueprint(&options);
+            }
+            if options.ext.metrics_json_enabled() {
+                return blueprint_cmd::run_metrics(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

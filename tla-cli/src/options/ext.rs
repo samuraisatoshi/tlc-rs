@@ -21,6 +21,9 @@ pub const OPTION_PROOF_CERT: &str = "--tlcrs-proof-cert";
 pub const OPTION_ENGINE: &str = "--tlcrs-engine";
 pub const OPTION_SYMBOLIC_DEPTH: &str = "--tlcrs-symbolic-depth";
 pub const VARIABLE_SYMBOLIC_DEPTH: &str = "TLCRS_SYMBOLIC_DEPTH";
+pub const OPTION_BLUEPRINT_JSON: &str = "--tlcrs-blueprint-json";
+pub const OPTION_BLUEPRINT_FULL: &str = "--tlcrs-blueprint-full";
+pub const OPTION_METRICS_JSON: &str = "--tlcrs-metrics-json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuditMode {
@@ -44,6 +47,9 @@ pub struct Requested {
     pub proof_cert: Option<String>,
     pub symbolic_engine: Option<bool>,
     pub symbolic_depth: Option<usize>,
+    pub blueprint_json: Option<bool>,
+    pub blueprint_full: Option<bool>,
+    pub metrics_json: Option<bool>,
 }
 
 impl Requested {
@@ -148,6 +154,30 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_blueprint_json(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.blueprint_json = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_blueprint_full(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.blueprint_full = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_metrics_json(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.metrics_json = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
     pub fn audit_enabled(&self) -> bool {
         self.audit == Some(AuditMode::Preflight)
     }
@@ -179,6 +209,18 @@ impl Requested {
     pub fn symbolic_max_depth(&self) -> usize {
         self.symbolic_depth
             .unwrap_or(tla_check::symbolic::DEFAULT_SYMBOLIC_DEPTH)
+    }
+
+    pub fn blueprint_enabled(&self) -> bool {
+        self.blueprint_json == Some(true) || self.blueprint_full == Some(true)
+    }
+
+    pub fn blueprint_is_full(&self) -> bool {
+        self.blueprint_full == Some(true)
+    }
+
+    pub fn metrics_json_enabled(&self) -> bool {
+        self.metrics_json == Some(true)
     }
 
     pub fn fill_env(
@@ -281,6 +323,31 @@ impl Requested {
         if self.proof_cert.is_some() && !self.inductive_enabled() && self.ext == Some(false) {
             return Err(
                 "Error: --tlcrs-proof-cert requires --tlcrs-ext or --tlcrs-inductive.".to_string(),
+            );
+        }
+        if self.blueprint_json == Some(false) && self.blueprint_full == Some(true) {
+            return Err(
+                "Error: --tlcrs-blueprint-json=off cannot be combined with --tlcrs-blueprint-full."
+                    .to_string(),
+            );
+        }
+        if self.blueprint_enabled() && self.metrics_json_enabled() {
+            return Err(
+                "Error: --tlcrs-blueprint-json and --tlcrs-metrics-json cannot be combined."
+                    .to_string(),
+            );
+        }
+        if (self.blueprint_enabled() || self.metrics_json_enabled())
+            && (self.audit_enabled()
+                || self.audit_strict_enabled()
+                || self.ontology_enabled()
+                || has_ontology_out
+                || self.inductive_enabled()
+                || self.symbolic_enabled())
+        {
+            return Err(
+                "Error: blueprint and metrics flags cannot be combined with --tlcrs-audit, --tlcrs-ontology, --tlcrs-inductive, or --tlcrs-engine=symbolic."
+                    .to_string(),
             );
         }
         Ok(())

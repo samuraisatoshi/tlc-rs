@@ -215,9 +215,14 @@ fn process_unlimited(request: &ProcessRequest) -> Outcome {
             fp64,
             request.options.ext.ext,
             |sema, root_mod, config, has_pcal| {
-                if let Err(err) =
-                    crate::post_parse::run(sema, root_mod, config, has_pcal, &request.options)
-                {
+                if let Err(err) = crate::post_parse::run(
+                    &request.tla,
+                    sema,
+                    root_mod,
+                    config,
+                    has_pcal,
+                    &request.options,
+                ) {
                     post_parse_err = Some(err.clone());
                     return Err(err);
                 }

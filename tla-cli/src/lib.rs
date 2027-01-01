@@ -28,6 +28,7 @@ pub mod sany_cmd;
 pub mod subcmd;
 pub mod symbolic_cmd;
 mod watchdog;
+pub mod witness_cmd;
 mod workers;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -49,6 +50,7 @@ pub use audit_cmd::EXIT_AUDIT_WEAK;
 pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
+pub use witness_cmd::{EXIT_WITNESS_INCONCLUSIVE, EXIT_WITNESS_UNREACHABLE};
 
 /// O nome e a versão do programa: a linha do selo da ajuda e o hash do trabalho os citam.
 pub(crate) const RELEASE: &str = concat!("tlc-rs ", env!("CARGO_PKG_VERSION"));
@@ -110,6 +112,9 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.metrics_json_enabled() {
                 return blueprint_cmd::run_metrics(&options);
+            }
+            if options.ext.witness_enabled() {
+                return witness_cmd::run_witness(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

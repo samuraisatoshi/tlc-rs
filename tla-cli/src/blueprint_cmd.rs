@@ -18,6 +18,7 @@ use crate::sany_cmd::render::{
 #[path = "blueprint_render.rs"]
 mod render;
 
+pub(crate) use render::estimate_tokens;
 use render::{
     render_blueprint_json, render_error_json, render_metrics_json, BlueprintAction, BlueprintData,
     BlueprintDomainTerm, BlueprintError, BlueprintMetrics, BlueprintMitigation, BlueprintVar,

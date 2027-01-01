@@ -25,6 +25,7 @@ pub mod store;
 pub mod symbolic;
 pub mod threads;
 pub mod witness_port;
+pub mod witness_waypoints;
 mod writer;
 
 pub use checker::{CheckOutcome, Checker};

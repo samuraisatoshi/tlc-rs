@@ -81,6 +81,12 @@ AI_TRAILER_RE = re.compile(
 AI_GEN_RE = re.compile(
     r"(?i)(generated\s+(by|with)\s+(" + "|".join(AI_TERMS) + r")\b)"
 )
+FORBIDDEN_EXT_TERMS = (
+    "".join(["pa", "ra", "bok"]),
+    "".join(["ag", "pl"]),
+    "".join(["ma", "ns"]),
+)
+FORBIDDEN_LICENSE_RE = re.compile(r"(?i)\b(" + "|".join(FORBIDDEN_EXT_TERMS) + r")\b")
 
 
 def strip_rust_strings_and_comments(text: str, keep_comments: bool = False) -> str:
@@ -430,6 +436,28 @@ def check_tracked_bidi() -> list[str]:
     return errors
 
 
+def check_license_firewall() -> list[str]:
+    errors = []
+    targets: list[pathlib.Path] = list(rust_source_files())
+    for cargo in sorted(ROOT.rglob("Cargo.toml")):
+        rel = cargo.relative_to(ROOT).as_posix()
+        if rel.startswith(("target/", ".git/")):
+            continue
+        targets.append(cargo)
+    deny_toml = ROOT / "deny.toml"
+    if deny_toml.is_file():
+        targets.append(deny_toml)
+    for path in targets:
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for match in FORBIDDEN_LICENSE_RE.finditer(text):
+            errors.append(
+                f"LICENSE_FIREWALL: forbidden external or AGPL term '{match.group(0)}' in {rel}"
+            )
+            break
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--staged", action="store_true")
@@ -441,6 +469,7 @@ def main() -> int:
     errors.extend(check_unsafe_and_forbid())
     errors.extend(check_refcell_reentrancy())
     errors.extend(check_hexagonal_dag_and_supply_chain())
+    errors.extend(check_license_firewall())
     errors.extend(check_skills())
     errors.extend(check_tracked_bidi())
     errors.extend(check_diff_comments_and_attribution(args.staged, args.base))

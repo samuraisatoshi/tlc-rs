@@ -92,6 +92,16 @@ pub(crate) fn request_of(
         Some(base) if !Path::new(&config).is_absolute() => base.join(&cfg_display),
         _ => PathBuf::from(&cfg_display),
     };
+    let mut ext = options.ext.resolve();
+    if ext.ext
+        && options.ext.vacuity.is_none()
+        && !options.simulate
+        && options.dfid.is_none()
+        && options.recover.is_none()
+        && crate::llm::mitigations::spec_has_mitigates(&tla)
+    {
+        ext.vacuity = tla_check::VacuityMode::Warn;
+    }
     ProcessRequest {
         tla,
         cfg,
@@ -144,7 +154,7 @@ pub(crate) fn request_of(
             dump: options.dump.clone(),
             mermaid_dump,
             engine: EngineChoice::default(),
-            ext: options.ext.resolve(),
+            ext,
             library_dirs: options.library_dirs.clone(),
         },
     }

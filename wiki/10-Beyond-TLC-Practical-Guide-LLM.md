@@ -37,6 +37,10 @@ HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 | `4D` | Inductive invariance or proof certs | `tlc-rs --tlcrs-inductive` / `--tlcrs-proof-cert` | `0` proved / `12` `CTI` / `7` inconclusive | Scalar `LIA`-FM and `LRAT`/`DRAT` (`3A+` emits `LRAT`/`DRAT`) |
 | `4E` | `\EE` liveness, `VIEW`, or `2C+` quotient | Default ON (`--tlcrs-ext=off` disables) | `0` valid / `13` broken / refused lossy `VIEW` | Bounds: `3a_liveness_witness`, `2c_on_the_fly_quotient`, tier `bounded_temporal_witness` |
 | `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/DBM, `2B+` `flat-jit` `\cdot`, nested `1A+` | `tlc-rs --tlcrs-engine=symbolic` / default ON | `0` proved / `12` refuted / `7` inconclusive | Depth `<= 64`; `<= 8` clocks / `<= 2,048` zones; `flat-jit` `\cdot` depth `<= 4` |
+| `5.1-dir` | Native `\* @...` directives and Lamport history soundness | Default ON (`--tlcrs-ext=off` ignores) | `0` valid / `150` violation | Single-line `\* @...` before `====`; no `CHOOSE`, no meta-clauses |
+| `5.1-bp` | Structural summary and transitive `evidence_hash` | `--tlcrs-blueprint-json` / `--tlcrs-blueprint-full` / `--tlcrs-metrics-json` | `0` (`tlcrs.blueprint.v1` / `tlcrs.metrics.v1`) | `<= 400` tokens default; prose comments excluded from hash |
+| `5.1-wit` | Ordered multi-waypoint reachability | `--tlcrs-witness P1,P2` (`--tlcrs-witness-full`, `--tlcrs-witness-max-states`) | `0` found / `7` bounded / `8` unreachable | `1..=8` waypoints; `(State, stage)` product; `STEP_DELTA <= 300` tokens |
+| `5.1-ref` | Refinement gate, `MITIGATION_VERIFIED`, `ONTOLOGY_DOMAIN_DRIFT` | `--tlcrs-check-refinement` | `0` ok / `5` vacuous / `9` failed | Strict mitigation requires `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity=0`, zero constraints |
 
 ## 3. Mandatory Agent Boundaries
 
@@ -46,6 +50,8 @@ HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 4. Run `--tlcrs-check-vacuity=strict` in CI to fail vacuous models with `exit 5` (`VACUITY_DETECTED`, `proof=no`).
 5. Fail closed on opaque formulas under `--tlcrs-inductive` (`4D`) or `--tlcrs-engine=symbolic` (`4F`): expect `exit 7` (`proof=no`).
 6. Treat `100,000` (`2B` interp), `4` (`2B+` `flat-jit`), `2,000,000` (`2C`), `512` tuples (`3A`), and `depth <= 64` (`4F`) as hard declared limits.
+7. Do not claim `WITNESS_UNREACHABLE_EXHAUSTIVE` (`exit 8`) after truncation. Expect `exit 7` (`WITNESS_INCONCLUSIVE_BOUNDED`).
+8. Do not treat `MITIGATION_VERIFIED` as active when `CONSTRAINT`, `ACTION_CONSTRAINT`, or `vacuity_count > 0` holds.
 
 ## 4. Verification Reproduction
 

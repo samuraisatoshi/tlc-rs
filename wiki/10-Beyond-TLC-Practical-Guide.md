@@ -307,3 +307,51 @@ python3 scripts/beyond-tlc-scorecard.py \
   --jar .refs/tla2tools-1.8.0.jar \
   --tlc-rs target/release/tlc-rs
 ```
+
+---
+
+## 9. Wave 5.1 — Blueprint Comprehension, History Soundness, and Refinement Gate
+
+Wave 5.1 adds problem-comprehension tools that help humans and LLM agents inspect a specification before writing code.
+All Wave 5.1 commands stay off by default until you pass their flag.
+Classic **Java TLC `1.8.0`** parity remains intact under `--tlcrs-ext=off`.
+
+### Native Line Directives (`\* @...`) and Lamport History Theorem
+
+Place reserved directives in single-line `\* @...` comments before `====`.
+`tlc-rs` ignores directives inside `(* ... *)` blocks, string literals, and when `--tlcrs-ext=off` is active.
+
+- `\* @role history <var>`: checks the Lamport History Theorem fail-closed.
+  Declares `<var>` in `VARIABLES` and bans it in `CONSTRAINT`, `ACTION_CONSTRAINT`, `VIEW`, `SYMMETRY`, `WF_`, and `SF_`.
+  Requires total updates in `Init` and `Next`, bans reads in original conjuncts, and rejects `CHOOSE`.
+- `\* @domain <Target> <Concept>`: assigns domain vocabulary for blueprint glossaries and drift checks.
+- `\* @seam fault|command <Action>`: classifies actions in blueprint summaries.
+- `\* @mitigates <Property> <Hazard>`: links checked invariants or properties to hazards.
+
+### Blueprint JSON and Transitive `evidence_hash`
+
+`--tlcrs-blueprint-json` emits a deterministic `tlcrs.blueprint.v1` summary capped at `400` tokens by default.
+Pass `--tlcrs-blueprint-full` to disable truncation.
+Pass `--tlcrs-metrics-json` to emit `tlcrs.metrics.v1` counts only.
+The transitive `evidence_hash` hashes sorted `EXTENDS` and `INSTANCE` user modules, normalized `.cfg`, canonical directives, release version, and semantic flags.
+Editing prose comments does not change `evidence_hash`.
+
+### Multi-Waypoint Witness (`--tlcrs-witness`)
+
+`--tlcrs-witness <P1[,P2,...]>` accepts `1` to `8` ordered constant or state-level predicates.
+It searches the `(State, stage)` product state space with exact-state deduplication.
+Default `STEP_DELTA` output stays at `300` tokens maximum; pass `--tlcrs-witness-full` for full traces.
+
+- Exit `0` (`WITNESS_FOUND`): found an ordered witness (`proof=no`).
+- Exit `7` (`WITNESS_INCONCLUSIVE_BOUNDED`): search truncated by `-depth`, `--tlcrs-witness-max-states`, `--tlcrs-max-time`, or constraints.
+- Exit `8` (`WITNESS_UNREACHABLE_EXHAUSTIVE`): complete product space explored (`queue=0`, zero truncation).
+
+### Refinement Gate (`--tlcrs-check-refinement`) and MCP v2 Tools
+
+`--tlcrs-check-refinement` verifies `INSTANCE` refinement (`Impl => Abs`), Lamport history totality, and runtime vacuity count.
+It emits `tlcrs.refinement.v1` JSON with exit `0` (`REFINEMENT_OK`), exit `5` (`REFINEMENT_VACUOUS`), or exit `9` (`REFINEMENT_FAILED`).
+`MITIGATION_VERIFIED` prints only when `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity_count == 0`, and zero constraints are active.
+`ONTOLOGY_DOMAIN_DRIFT` flags dropped or split `@domain` concepts from abstract modules.
+
+The native MCP server exposes `12` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, and `tlcrs_symbolic_check`.
+In `readonly` mode, file exports (`turtle_out`, `lean_out`, `smt_out`, `proof_cert_out`) are rejected.

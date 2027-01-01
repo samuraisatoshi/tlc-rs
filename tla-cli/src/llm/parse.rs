@@ -63,6 +63,7 @@ pub struct Digest {
     pub spec_data: Vec<String>,
     pub engine: Option<EngineFacts>,
     pub assurance: Option<crate::llm::assurance::AssuranceSeal>,
+    pub verified_mitigations: Vec<(String, String)>,
 }
 
 pub fn build(
@@ -233,6 +234,7 @@ pub fn build(
         spec_data,
         engine: EngineFacts::from_stderr(&captured.stderr),
         assurance: None,
+        verified_mitigations: Vec::new(),
     }
 }
 

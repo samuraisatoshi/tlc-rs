@@ -21,6 +21,13 @@ pub const OPTION_PROOF_CERT: &str = "--tlcrs-proof-cert";
 pub const OPTION_ENGINE: &str = "--tlcrs-engine";
 pub const OPTION_SYMBOLIC_DEPTH: &str = "--tlcrs-symbolic-depth";
 pub const VARIABLE_SYMBOLIC_DEPTH: &str = "TLCRS_SYMBOLIC_DEPTH";
+#[path = "wave5.rs"]
+pub mod wave5;
+
+pub use wave5::{
+    OPTION_BLUEPRINT_FULL, OPTION_BLUEPRINT_JSON, OPTION_CHECK_REFINEMENT, OPTION_METRICS_JSON,
+    OPTION_WITNESS, OPTION_WITNESS_FULL, OPTION_WITNESS_MAX_STATES,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuditMode {
@@ -44,6 +51,7 @@ pub struct Requested {
     pub proof_cert: Option<String>,
     pub symbolic_engine: Option<bool>,
     pub symbolic_depth: Option<usize>,
+    pub wave5: wave5::Wave5Requested,
 }
 
 impl Requested {
@@ -148,6 +156,42 @@ impl Requested {
         Ok(())
     }
 
+    pub fn apply_blueprint_json(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.apply_blueprint_json(value, name)
+    }
+
+    pub fn apply_blueprint_full(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.apply_blueprint_full(value, name)
+    }
+
+    pub fn apply_metrics_json(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.apply_metrics_json(value, name)
+    }
+
+    pub fn apply_witness(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.apply_witness(value, name)
+    }
+
+    pub fn apply_witness_full(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.apply_witness_full(value, name)
+    }
+
+    pub fn apply_witness_max_states(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        self.wave5.apply_witness_max_states(value, name)
+    }
+
+    pub fn apply_check_refinement(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        self.wave5.apply_check_refinement(value, name)
+    }
+
     pub fn audit_enabled(&self) -> bool {
         self.audit == Some(AuditMode::Preflight)
     }
@@ -179,6 +223,38 @@ impl Requested {
     pub fn symbolic_max_depth(&self) -> usize {
         self.symbolic_depth
             .unwrap_or(tla_check::symbolic::DEFAULT_SYMBOLIC_DEPTH)
+    }
+
+    pub fn blueprint_enabled(&self) -> bool {
+        self.wave5.blueprint_enabled()
+    }
+
+    pub fn blueprint_is_full(&self) -> bool {
+        self.wave5.blueprint_is_full()
+    }
+
+    pub fn metrics_json_enabled(&self) -> bool {
+        self.wave5.metrics_json_enabled()
+    }
+
+    pub fn witness_enabled(&self) -> bool {
+        self.wave5.witness_enabled()
+    }
+
+    pub fn witness_waypoints(&self) -> &[String] {
+        self.wave5.witness_waypoints()
+    }
+
+    pub fn witness_is_full(&self) -> bool {
+        self.wave5.witness_is_full()
+    }
+
+    pub fn witness_max_states(&self) -> Option<usize> {
+        self.wave5.witness_max_states()
+    }
+
+    pub fn check_refinement_enabled(&self) -> bool {
+        self.wave5.check_refinement_enabled()
     }
 
     pub fn fill_env(
@@ -283,6 +359,13 @@ impl Requested {
                 "Error: --tlcrs-proof-cert requires --tlcrs-ext or --tlcrs-inductive.".to_string(),
             );
         }
+        let other_standalone = self.audit_enabled()
+            || self.audit_strict_enabled()
+            || self.ontology_enabled()
+            || has_ontology_out
+            || self.inductive_enabled()
+            || self.symbolic_enabled();
+        self.wave5.validate_combinations(other_standalone)?;
         Ok(())
     }
 

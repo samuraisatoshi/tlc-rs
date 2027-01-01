@@ -67,6 +67,7 @@ O binário unificado `tlc-rs v0.10.1` ativa as trilhas `1A`–`3B` (mais `4B`, `
 | `4D` | Verificador indutivo, SMT-LIB2 e certs `LRAT`/`DRAT` | N/A | `--tlcrs-inductive` / `--tlcrs-proof-cert` (`exit 0/7/12`) | Checa `Init => Inv` e `Inv /\ Next => Inv'` sem BFS. |
 | `4E` | Liveness `\EE`, CEGIS, `VIEW` sound e quociente `2C+` | `exit 255` / `warn 2279` | Padrão ON (`--tlcrs-ext=off` desliga) | Verifica `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF` com `VIEW` sound. |
 | `4F` | Motor híbrido `BMC`/k-ind/`IC3-PDR`/clock `DBM` | N/A | `--tlcrs-engine=symbolic` (`exit 0/7/12`) | Prova invariantes escalares e relógios sem BFS explícito. |
+| `5.1` | Blueprint JSON, `evidence_hash` transitivo, diretivas `\* @...`, checagem de histórico de Lamport, witness multi-waypoint e gate de refinamento | N/A | `--tlcrs-blueprint-json`, `--tlcrs-metrics-json`, `--tlcrs-witness`, `--tlcrs-check-refinement` (`exit 0/5/7/8/9`) | Compreensão compacta do problema, `MITIGATION_VERIFIED` estrito e `ONTOLOGY_DOMAIN_DRIFT`. |
 
 Leia [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) para exemplos de engenharia e modos de falha.  
 Leia [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) para limites declarados e reprodução local.
@@ -94,7 +95,7 @@ Um único binário `tlc-rs` reúne os adaptadores verificados mantendo os crates
 
 | Camada | Crates | Dependências | Finalidade |
 | :--- | :--- | :---: | :--- |
-| **Domínio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | TLC/SANY/PlusCal, vacuidade (`4A`), motor indutivo/simbólico (`4D`/`4F`), verificadores `LRAT`/`DRAT`, `5W2H`, Mermaid e servidor MCP com `7` ferramentas. |
+| **Domínio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | TLC/SANY/PlusCal, vacuidade (`4A`), motor indutivo/simbólico (`4D`/`4F`), ferramentas Wave 5.1, verificadores `LRAT`/`DRAT`, `5W2H`, Mermaid e servidor MCP com `12` ferramentas. |
 | **Adaptador JIT** | `jit/` | Isolado | Cranelift `flat-jit` (`2B+` `\cdot`, `1A+` aninhado) e backend opcional macOS Metal (`Auto` padrão). |
 | **Adaptador `Reals`** | `ext/` | Isolado | Aritmética racional exata `Reals` até `10^96` (`3B`, padrão ON). |
 | **Adaptador Ontologia** | `ontology/` | Isolado | Exportação RDF Turtle (`oxrdf`/`oxttl`) e tradução semântica Lean 4 escalar (`3C`/`4C`, `--tlcrs-ontology`). |
@@ -103,7 +104,7 @@ Um único binário `tlc-rs` reúne os adaptadores verificados mantendo os crates
 
 ## Integração com Agentes de IA e IDEs
 
-`tlc-rs` embute um servidor MCP STDIO nativo com `7` ferramentas (`--tlcrs-mcp`), saída `ASD-STE100 5W2H` (`--tlcrs-llm`) e JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
+`tlc-rs` embute um servidor MCP STDIO nativo com `12` ferramentas (`--tlcrs-mcp`), saída `ASD-STE100 5W2H` (`--tlcrs-llm`) e JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
 Inclui pacotes `SKILL.md` sob demanda para Claude Code, Antigravity, OpenCode, Hermes, Cursor, Codex e Grok.
 
 ```sh

@@ -183,6 +183,55 @@ impl Reader<'_> {
                 .apply_symbolic_depth(val.as_deref(), super::ext::OPTION_SYMBOLIC_DEPTH)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_BLUEPRINT_JSON {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_blueprint_json(val.as_deref(), super::ext::OPTION_BLUEPRINT_JSON)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_BLUEPRINT_FULL {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_blueprint_full(val.as_deref(), super::ext::OPTION_BLUEPRINT_FULL)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_METRICS_JSON {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_metrics_json(val.as_deref(), super::ext::OPTION_METRICS_JSON)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_WITNESS {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_witness(val.as_deref(), super::ext::OPTION_WITNESS)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_WITNESS_FULL {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_witness_full(val.as_deref(), super::ext::OPTION_WITNESS_FULL)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_WITNESS_MAX_STATES {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .apply_witness_max_states(val.as_deref(), super::ext::OPTION_WITNESS_MAX_STATES)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_CHECK_REFINEMENT {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .apply_check_refinement(val.as_deref(), super::ext::OPTION_CHECK_REFINEMENT)
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

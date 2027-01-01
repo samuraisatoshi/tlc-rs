@@ -154,6 +154,9 @@ cargo build --release --locked -p xtask -p tla-cli
 ./target/release/xtask critical-check --jar .refs/tla2tools-1.8.0.jar --binary ./target/release/tlc-rs --work "$WORK_DIR/critical-check"
 python3 examples/10-beyond-tlc/verify-beyond-tlc.py --jar .refs/tla2tools-1.8.0.jar --tlc-rs ./target/release/tlc-rs
 
+echo "=== Gate 5b/8: Wave 5.1 Regression Suite ==="
+"${CARGO_CI[@]}" test -p tla-cli --test wave5_directives_history --test wave5_blueprint_hash --test wave5_witness_waypoints --test wave5_refinement_mcp --test wiki_asd_ste100 --locked
+
 echo "=== Gate 4b/8: Formal TLA+ Dogfood Specs (formal/tla/*.cfg) ==="
 python3 - <<'PY'
 import pathlib, re, subprocess, sys

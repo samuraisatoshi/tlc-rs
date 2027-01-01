@@ -21,9 +21,11 @@ Opt-in limits, priority, and history use `--tlcrs-*` flags (`TLCRS_*` variables)
 | `2` | `EXIT_REFUSED` | Explicit refusal of an unsupported option combination or foreign binary checkpoint |
 | `3` | `EXIT_DEFECT` | Internal implementation defect or tampered `tla-seal` help manifest |
 | `4` | `EXIT_LIMIT` | Execution stopped at a requested `--tlcrs-max-*` resource limit |
-| `5` | `QUALITY_WEAK` / `VACUITY_DETECTED` | Static pre-proof audit (`--tlcrs-audit`) or strict runtime vacuity check (`--tlcrs-check-vacuity=strict`) failed (`proof=no`) |
+| `5` | `QUALITY_WEAK` / `VACUITY_DETECTED` / `REFINEMENT_VACUOUS` | Static pre-proof audit (`--tlcrs-audit`), strict runtime vacuity check (`--tlcrs-check-vacuity=strict`), or refinement vacuity gate failed (`proof=no`) |
 | `6` | `ONTOLOGY_GAPS` | Ontology alignment (`--tlcrs-ontology`) found coverage or refinement gaps (`proof=no`) |
-| `7` | `INDUCTIVE_INCONCLUSIVE` / `SYMBOLIC_INCONCLUSIVE` | Inductive (`4D`) or symbolic (`4F`) engine hit an unsupported or opaque formula and failed closed (`proof=no`) |
+| `7` | `INDUCTIVE_INCONCLUSIVE` / `SYMBOLIC_INCONCLUSIVE` / `WITNESS_INCONCLUSIVE_BOUNDED` | Inductive (`4D`), symbolic (`4F`), or bounded waypoint witness search stopped before exhaustion (`proof=no`) |
+| `8` | `WITNESS_UNREACHABLE_EXHAUSTIVE` | Complete product state space explored with zero truncation and ordered waypoints unreachable (`queue=0`) |
+| `9` | `REFINEMENT_FAILED` | Refinement gate (`--tlcrs-check-refinement`) failed or lacked refinement targets (`proof=no`) |
 | `10` | `EC` | `ASSUME` violation |
 | `11` | `EC` | Deadlock reached |
 | `12` | `EC` | Safety invariant or implied-action violation |
@@ -71,6 +73,13 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-proof-cert` | — | `<file>` | Writes verified `.lrat`, `.drat`, `.smt2`, or `tlcrs.proof_cert.v1` JSON certificate (`4D` / `3A`) |
 | `--tlcrs-engine=symbolic` | — | `symbolic` | Hybrid `DBM`/`BMC`/`k`-ind/`IC3-PDR` engine without explicit BFS (`4F`, `exit 0/7/12`) |
 | `--tlcrs-symbolic-depth` | `TLCRS_SYMBOLIC_DEPTH` | `<1..=64>` (`8` default) | Maximum unroll depth for `BMC` and *k*-induction under `--tlcrs-engine=symbolic` |
+| `--tlcrs-blueprint-json` | — | `on`, `off`, `1`, `0` | Emits deterministic `tlcrs.blueprint.v1` summary (`<= 400` tokens) with transitive `evidence_hash` |
+| `--tlcrs-blueprint-full` | — | `on`, `off`, `1`, `0` | Emits uncapped `tlcrs.blueprint.v1` JSON without compact truncation |
+| `--tlcrs-metrics-json` | — | `on`, `off`, `1`, `0` | Emits deterministic `tlcrs.metrics.v1` counts and transitive `evidence_hash` |
+| `--tlcrs-witness` | — | `<P1[,P2,...]>` (`1..=8`) | Checks ordered waypoints in `(State, stage)` product space (`exit 0/7/8`, `STEP_DELTA <= 300` tokens) |
+| `--tlcrs-witness-full` | — | `on`, `off`, `1`, `0` | Disables `STEP_DELTA` truncation for `--tlcrs-witness` |
+| `--tlcrs-witness-max-states` | — | Positive integer `N` | Bounds distinct product states explored by `--tlcrs-witness` (`exit 7` on truncation) |
+| `--tlcrs-check-refinement` | — | `on`, `off`, `1`, `0` | Runs refinement gate checking `Impl => Abs`, history totality, vacuity, `MITIGATION_VERIFIED`, and `ONTOLOGY_DOMAIN_DRIFT` (`exit 0/5/9`) |
 | `-I` / `--lib` / `-DTLA-Library=` | `TLA_LIBRARY` | `<dir>` / `<pathlist>` | Adds external TLA+ module search directories (for example CommunityModules or `TLAPS`) |
 | `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
 | `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |
@@ -126,4 +135,4 @@ The cap is never more than `std::thread::available_parallelism`.
 - **Cooperative control (`--tlcrs-runs pause|stop [<run>]`)**: `pause` saves a recovery checkpoint before exiting `4`; `stop` halts cleanly with partial totals.
 - **Engineer UX (`--tlcrs-runs watch` / `--tlcrs-report-html`)**: Renders a live terminal monitor or a standalone HTML delta-timeline report.
 - **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` with `1:1` field parity against `5W2H` (`proof`, `exit`, `violated_property`, `lasso_start_step`, `steps`, and isolated `spec_data`).
-- **Host-Independent MCP & Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` to AI harnesses with `0` runtimes and a `3`-tier progressive skill (`SKILL.md <= 45` lines).
+- **Host-Independent MCP & Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` to AI harnesses with `0` runtimes, `12` tools (including Wave 4 and Wave 5.1 under `readonly` confinement), and a `3`-tier progressive skill (`SKILL.md <= 45` lines).

@@ -40,6 +40,7 @@ TOPICS
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
   beyond-TLC extensions (on by default; =off for classic TLC 1.8.0):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
   ontology alignment and Lean 4 export (built-in oxrdf/oxttl):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
+  wave 5.1 comprehension (off by default):   --tlcrs-blueprint-json, --tlcrs-blueprint-full, --tlcrs-metrics-json, --tlcrs-witness, --tlcrs-witness-full, --tlcrs-witness-max-states, --tlcrs-check-refinement
   evaluation engine (auto/flat-jit by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
 
 OPTIONS TLC 1.8.0 HAS AND THIS PROGRAM ALSO RUNS
@@ -79,8 +80,11 @@ A caller that truncates the output can lose the success line; the exit code alon
 2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet; nothing was checked; the reason is on standard error
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
-5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no) or strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no)
+5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no), strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no), or refinement check found vacuous obligations (REFINEMENT_VACUOUS, proof=no)
 6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
+7    inconclusive bounded check (INDUCTIVE_INCONCLUSIVE, SYMBOLIC_INCONCLUSIVE, WITNESS_INCONCLUSIVE_BOUNDED; proof=no)
+8    multi-waypoint witness unreachable exhaustively (WITNESS_UNREACHABLE_EXHAUSTIVE, queue=0, zero truncation)
+9    refinement check failed (REFINEMENT_FAILED, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
 11   deadlock reached
 12   an invariant is violated
@@ -92,7 +96,7 @@ A caller that truncates the output can lose the success line; the exit code alon
 150  the specification could not be parsed
 151  the configuration file could not be parsed
 255  any other error
-Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5 and 6 are tlc-rs only and no TLC code uses them.
+Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5, 6, 7, 8 and 9 are tlc-rs only and no TLC code uses them.
 
 @topic output
 Standard output carries everything TLC writes: the banner, progress, "Error: ..." messages, the counterexample trace, the totals and the last "Finished in ..." line.
@@ -551,6 +555,26 @@ Refused when combined with --tlcrs-inductive, --tlcrs-audit, or --tlcrs-ontology
 --tlcrs-symbolic-depth=<N>   (or TLCRS_SYMBOLIC_DEPTH=<N>)
 Maximum unroll depth for BMC and k-induction under --tlcrs-engine=symbolic. Integer in 1..=64 (default 8).
 
+@topic --tlcrs-blueprint-json
+--tlcrs-blueprint-json[=on|off], --tlcrs-blueprint-full[=on|off], --tlcrs-metrics-json[=on|off]
+Off by default. Emits a deterministic tlcrs.blueprint.v1 structural summary (<= 400 tokens by default) or tlcrs.metrics.v1 JSON without running BFS.
+Computes transitive evidence_hash (sha256) over sorted EXTENDS and INSTANCE user modules, normalized .cfg, canonical line directives, release version, and semantic flags. Prose comments are excluded.
+Validates reserved line directives when --tlcrs-ext is on: \* @role history <var>, \* @domain <Target> <Concept>, \* @seam fault|command <Action>, and \* @mitigates <Property> <Hazard>.
+Enforces the Lamport History Theorem fail-closed: declared var, zero meta-clause use, total Init and Next updates, zero reads in original conjuncts, and no CHOOSE.
+Use --tlcrs-blueprint-full for an uncapped dump. All directives are ignored under --tlcrs-ext=off.
+
+@topic --tlcrs-witness
+--tlcrs-witness <P1[,P2,...]> [--tlcrs-witness-full] [--tlcrs-witness-max-states <N>]
+Off by default. Accepts 1 to 8 ordered constant or state-level waypoint predicates and searches the product state space (State, stage) with exact-state deduplication.
+Returns tlcrs.witness.v1 JSON on stdout with proof=no and default STEP_DELTA capped at 300 tokens (use --tlcrs-witness-full for uncapped traces).
+Exit 0: WITNESS_FOUND (proof=no). Exit 7: WITNESS_INCONCLUSIVE_BOUNDED (truncated by -depth, --tlcrs-witness-max-states, --tlcrs-max-time, or CONSTRAINT/ACTION_CONSTRAINT). Exit 8: WITNESS_UNREACHABLE_EXHAUSTIVE (queue=0, zero truncation).
+
+@topic --tlcrs-check-refinement
+--tlcrs-check-refinement[=on|off]
+Off by default. Runs the refinement gate checking INSTANCE refinement (Impl => Abs), Lamport history totality, runtime vacuity count, strict MITIGATION_VERIFIED status, and ONTOLOGY_DOMAIN_DRIFT (dropped or split @domain concepts).
+MITIGATION_VERIFIED holds only when verdict is VALID_EXHAUSTIVE, proof=yes, vacuity_count == 0, and zero CONSTRAINT or ACTION_CONSTRAINT entries are active.
+Returns tlcrs.refinement.v1 JSON on stdout. Exit 0: REFINEMENT_OK. Exit 5: REFINEMENT_VACUOUS. Exit 9: REFINEMENT_FAILED.
+
 @topic cfg-guide
 WHO=llm-agent
 WHAT=CFG_DIRECTIVE_MATRIX
@@ -609,6 +633,10 @@ ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext
+@alias --tlcrs-blueprint-full --tlcrs-blueprint-json
+@alias --tlcrs-metrics-json --tlcrs-blueprint-json
+@alias --tlcrs-witness-full --tlcrs-witness
+@alias --tlcrs-witness-max-states --tlcrs-witness
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_INDUCTIVE --tlcrs-inductive
 @alias TLCRS_SYMBOLIC_DEPTH --tlcrs-symbolic-depth
@@ -767,6 +795,14 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @synonym params --tlcrs-action-params
 @synonym actor --tlcrs-action-params
 @synonym ontology --tlcrs-ontology
+@synonym blueprint --tlcrs-blueprint-json
+@synonym evidence-hash --tlcrs-blueprint-json
+@synonym metrics --tlcrs-blueprint-json
+@synonym waypoints --tlcrs-witness
+@synonym check-refinement --tlcrs-check-refinement
+@synonym history-var --tlcrs-blueprint-json
+@synonym mitigates --tlcrs-check-refinement
+@synonym domain-drift --tlcrs-check-refinement
 @synonym rdf --tlcrs-ontology-turtle
 @synonym turtle --tlcrs-ontology-turtle
 @synonym lean --tlcrs-ontology-lean

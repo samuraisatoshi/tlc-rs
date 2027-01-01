@@ -77,6 +77,14 @@ pub fn render_5w2h(digest: &Digest) -> String {
             seal.bounds.join(",")
         );
     }
+    for (prop, hazard) in &digest.verified_mitigations {
+        let _ = writeln!(
+            out,
+            "MITIGATION_VERIFIED\t{}\t{}",
+            clean_field(prop),
+            clean_field(hazard)
+        );
+    }
 
     if let Some(lasso) = digest.lasso_step {
         let _ = writeln!(out, "LASSO_START_STEP\t{lasso}");

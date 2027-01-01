@@ -26,7 +26,8 @@ pub mod wave5;
 
 pub use wave5::{
     OPTION_BLUEPRINT_FULL, OPTION_BLUEPRINT_JSON, OPTION_CHECK_REFINEMENT, OPTION_METRICS_JSON,
-    OPTION_WITNESS, OPTION_WITNESS_FULL, OPTION_WITNESS_MAX_STATES,
+    OPTION_TRACE_MAP, OPTION_TRACE_MAP_INIT, OPTION_TRACE_VALIDATE, OPTION_WITNESS,
+    OPTION_WITNESS_FULL, OPTION_WITNESS_MAX_STATES,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,6 +191,21 @@ impl Requested {
         name: &str,
     ) -> Result<(), String> {
         self.wave5.apply_check_refinement(value, name)
+    }
+
+    pub fn apply_trace_validate(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.trace_validate = Some(parse_path(value, name)?);
+        Ok(())
+    }
+
+    pub fn apply_trace_map(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.trace_map = Some(parse_path(value, name)?);
+        Ok(())
+    }
+
+    pub fn apply_trace_map_init(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.wave5.trace_map_init = Some(parse_path(value, name)?);
+        Ok(())
     }
 
     pub fn audit_enabled(&self) -> bool {

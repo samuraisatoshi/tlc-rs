@@ -31,6 +31,7 @@ pub mod symbolic_cmd;
 pub mod trace_json;
 mod trace_json_types;
 pub mod trace_map;
+pub mod trace_validate_cmd;
 mod watchdog;
 pub mod witness_cmd;
 mod workers;
@@ -55,6 +56,7 @@ pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refinement_cmd::EXIT_REFINEMENT_FAILED;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
+pub use trace_validate_cmd::{EXIT_TRACE_INCONCLUSIVE, EXIT_TRACE_INVALID, EXIT_TRACE_REORDERED};
 pub use witness_cmd::{EXIT_WITNESS_INCONCLUSIVE, EXIT_WITNESS_UNREACHABLE};
 
 /// O nome e a versão do programa: a linha do selo da ajuda e o hash do trabalho os citam.
@@ -123,6 +125,12 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.check_refinement_enabled() {
                 return refinement_cmd::run_check_refinement(&options);
+            }
+            if options.ext.wave5.trace_validate_enabled() {
+                return trace_validate_cmd::run_trace_validate(&options);
+            }
+            if options.ext.wave5.trace_map_init_enabled() {
+                return trace_validate_cmd::run_trace_map_init(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

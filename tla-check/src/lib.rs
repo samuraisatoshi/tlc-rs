@@ -24,6 +24,8 @@ pub mod simulator;
 pub mod store;
 pub mod symbolic;
 pub mod threads;
+pub mod trace_validate;
+mod trace_validate_match;
 pub mod witness_port;
 pub mod witness_waypoints;
 mod writer;

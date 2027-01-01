@@ -125,12 +125,13 @@ fn extract_native_tlcrs_v1(
         return Err(TraceJsonError::ExpectedObject { line: 1 });
     };
     let trace_val = top
-        .into_iter()
-        .find(|(k, _)| k == "trace")
-        .map(|(_, v)| v)
+        .iter()
+        .find(|(k, _)| k == "steps")
+        .or_else(|| top.iter().find(|(k, _)| k == "trace"))
+        .map(|(_, v)| v.clone())
         .ok_or_else(|| TraceJsonError::Syntax {
             line: 1,
-            msg: "tlcrs.trace.v1 document missing 'trace' array".to_string(),
+            msg: "tlcrs.trace.v1 document missing 'steps' or 'trace' array".to_string(),
         })?;
     let TraceJsonVal::Arr(steps) = trace_val else {
         return Err(TraceJsonError::Syntax {

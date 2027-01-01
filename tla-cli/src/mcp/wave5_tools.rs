@@ -52,6 +52,10 @@ pub(crate) fn dispatch(
         "tlcrs_check_refinement" => run_refinement(args, policy),
         "tlcrs_inductive_check" => run_inductive(args, policy),
         "tlcrs_symbolic_check" => run_symbolic(args, policy),
+        "tlcrs_trace_validate" => crate::mcp::trace_tools::run_trace_validate_tool(args, policy),
+        "tlcrs_trace_validate_batch" => {
+            crate::mcp::trace_tools::run_trace_validate_batch_tool(args, policy)
+        }
         _ => Err(ToolError::InvalidParams(format!("unknown tool: {name}"))),
     }
 }

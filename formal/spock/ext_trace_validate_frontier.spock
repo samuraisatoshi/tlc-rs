@@ -1,0 +1,151 @@
+const REQUIRE_EXACT_EQ: Bool;
+const GUARD_DROPPED_INV_VAR: Bool;
+const GUARD_ZERO_ACTION: Bool;
+const GUARD_FRONTIER_CAP: Bool;
+const DROPPED_INV_VAR: Bool;
+const ZERO_ACTIONS: Bool;
+const FRONTIER_TRUNCATED: Bool;
+
+struct State {
+    step: Int,
+    frontier_has_good: Bool,
+    decided: Bool,
+    unsound_verdict: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            step: 0,
+            frontier_has_good: true,
+            decided: false,
+            unsound_verdict: false,
+        }
+    }
+
+    action collide_fp(self) -> State {
+        State {
+            step: 1,
+            frontier_has_good: REQUIRE_EXACT_EQ,
+            decided: false,
+            unsound_verdict: false,
+        }
+    }
+
+    action decide(self) -> State {
+        let refused_unsound = DROPPED_INV_VAR && GUARD_DROPPED_INV_VAR;
+        let refused_vacuous = ZERO_ACTIONS && GUARD_ZERO_ACTION;
+        let inconclusive = FRONTIER_TRUNCATED && GUARD_FRONTIER_CAP;
+        let valid_prefix = !refused_unsound && !refused_vacuous && !inconclusive && self.frontier_has_good;
+        let invalid_trace = !refused_unsound && !refused_vacuous && !inconclusive && !self.frontier_has_good;
+        let bad_valid = valid_prefix && (DROPPED_INV_VAR || ZERO_ACTIONS || FRONTIER_TRUNCATED);
+        State {
+            step: 1,
+            frontier_has_good: self.frontier_has_good,
+            decided: true,
+            unsound_verdict: bad_valid || invalid_trace,
+        }
+    }
+
+    action next(self) -> State {
+        if self.step == 0 {
+            self.collide_fp()
+        } else {
+            self.decide()
+        }
+    }
+
+    fn inv_sound_trace_frontier(self) -> Bool {
+        !self.unsound_verdict
+    }
+}
+
+model ok_exact_frontier {
+    const REQUIRE_EXACT_EQ = true;
+    const GUARD_DROPPED_INV_VAR = true;
+    const GUARD_ZERO_ACTION = true;
+    const GUARD_FRONTIER_CAP = true;
+    const DROPPED_INV_VAR = false;
+    const ZERO_ACTIONS = false;
+    const FRONTIER_TRUNCATED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = ok;
+}
+
+model ok_refuse_dropped_inv_var {
+    const REQUIRE_EXACT_EQ = true;
+    const GUARD_DROPPED_INV_VAR = true;
+    const GUARD_ZERO_ACTION = true;
+    const GUARD_FRONTIER_CAP = true;
+    const DROPPED_INV_VAR = true;
+    const ZERO_ACTIONS = false;
+    const FRONTIER_TRUNCATED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = ok;
+}
+
+model bug_fp_collision_drops_state {
+    const REQUIRE_EXACT_EQ = false;
+    const GUARD_DROPPED_INV_VAR = true;
+    const GUARD_ZERO_ACTION = true;
+    const GUARD_FRONTIER_CAP = true;
+    const DROPPED_INV_VAR = false;
+    const ZERO_ACTIONS = false;
+    const FRONTIER_TRUNCATED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = invariant(State::inv_sound_trace_frontier);
+}
+
+model bug_unsound_dropped_inv_var {
+    const REQUIRE_EXACT_EQ = true;
+    const GUARD_DROPPED_INV_VAR = false;
+    const GUARD_ZERO_ACTION = true;
+    const GUARD_FRONTIER_CAP = true;
+    const DROPPED_INV_VAR = true;
+    const ZERO_ACTIONS = false;
+    const FRONTIER_TRUNCATED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = invariant(State::inv_sound_trace_frontier);
+}
+
+model bug_zero_action_vacuous {
+    const REQUIRE_EXACT_EQ = true;
+    const GUARD_DROPPED_INV_VAR = true;
+    const GUARD_ZERO_ACTION = false;
+    const GUARD_FRONTIER_CAP = true;
+    const DROPPED_INV_VAR = false;
+    const ZERO_ACTIONS = true;
+    const FRONTIER_TRUNCATED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = invariant(State::inv_sound_trace_frontier);
+}
+
+model bug_truncated_false_valid {
+    const REQUIRE_EXACT_EQ = true;
+    const GUARD_DROPPED_INV_VAR = true;
+    const GUARD_ZERO_ACTION = true;
+    const GUARD_FRONTIER_CAP = false;
+    const DROPPED_INV_VAR = false;
+    const ZERO_ACTIONS = false;
+    const FRONTIER_TRUNCATED = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_trace_frontier];
+    deadlock = false;
+    expect = invariant(State::inv_sound_trace_frontier);
+}

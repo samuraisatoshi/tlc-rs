@@ -35,3 +35,4 @@ description: >-
 | Render Mermaid `stateDiagram-v2` charts and enforce pre-swarm gates | [statechart-mermaid.md](./references/05-statechart/statechart-mermaid.md) |
 | Use Beyond-TLC, vacuity (`4A`), Lean 4 (`4C`), inductive/certs (`4D`), symbolic (`4F`), or `=off` parity | [spec-hardening-and-ext.md](./references/06-beyond-tlc/spec-hardening-and-ext.md) |
 | Use Wave 5.1 blueprints, directives, waypoints, refinement gates, or MCP v2 tools | [wave5-blueprint-witness-refinement.md](./references/06-beyond-tlc/wave5-blueprint-witness-refinement.md) |
+| Validate runtime JSONL or `tlcrs.trace.v1` traces and MBT batches (Wave 5.2) | [wave5-trace-conformance.md](./references/06-beyond-tlc/wave5-trace-conformance.md) |

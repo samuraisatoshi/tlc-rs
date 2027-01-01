@@ -41,6 +41,8 @@ HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 | `5.1-bp` | Structural summary and transitive `evidence_hash` | `--tlcrs-blueprint-json` / `--tlcrs-blueprint-full` / `--tlcrs-metrics-json` | `0` (`tlcrs.blueprint.v1` / `tlcrs.metrics.v1`) | `<= 400` tokens default; prose comments excluded from hash |
 | `5.1-wit` | Ordered multi-waypoint reachability | `--tlcrs-witness P1,P2` (`--tlcrs-witness-full`, `--tlcrs-witness-max-states`) | `0` found / `7` bounded / `8` unreachable | `1..=8` waypoints; `(State, stage)` product; `STEP_DELTA <= 300` tokens |
 | `5.1-ref` | Refinement gate, `MITIGATION_VERIFIED`, `ONTOLOGY_DOMAIN_DRIFT` | `--tlcrs-check-refinement` | `0` ok / `5` vacuous / `9` failed | Strict mitigation requires `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity=0`, zero constraints |
+| `5.2-tr` | Safety trace replay and map skeleton | `--tlcrs-trace-validate` / `--tlcrs-trace-map` / `--tlcrs-trace-map-init` | `0` ok / `2` refused / `5` vacuous / `7` bounded / `15` invalid / `16` reordered | `proof=no`, frontier `1024`/`10000`, silent `<= 4`, `4096`/step, `100000` total |
+| `5.2-mbt` | Persistent low-latency MBT loop | MCP `tlcrs_trace_validate` / `tlcrs_trace_validate_batch` | JSON (`tlcrs.trace_validate.v1`) | `1..=256` traces per loaded spec, `policy.rs` confinement |
 
 ## 3. Mandatory Agent Boundaries
 
@@ -52,6 +54,8 @@ HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 6. Treat `100,000` (`2B` interp), `4` (`2B+` `flat-jit`), `2,000,000` (`2C`), `512` tuples (`3A`), and `depth <= 64` (`4F`) as hard declared limits.
 7. Do not claim `WITNESS_UNREACHABLE_EXHAUSTIVE` (`exit 8`) after truncation. Expect `exit 7` (`WITNESS_INCONCLUSIVE_BOUNDED`).
 8. Do not treat `MITIGATION_VERIFIED` as active when `CONSTRAINT`, `ACTION_CONSTRAINT`, or `vacuity_count > 0` holds.
+9. Do not claim `proof=yes` for `--tlcrs-trace-validate` (`5.2`). It checks finite safety prefixes only.
+10. Do not drop invariant variables in `dropped_fields` or pass temporal properties to `--tlcrs-trace-validate`. Expect exit `2`.
 
 ## 4. Verification Reproduction
 

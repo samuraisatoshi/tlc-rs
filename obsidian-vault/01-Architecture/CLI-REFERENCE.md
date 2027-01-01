@@ -31,6 +31,8 @@ Opt-in limits, priority, and history use `--tlcrs-*` flags (`TLCRS_*` variables)
 | `12` | `EC` | Safety invariant or implied-action violation |
 | `13` | `EC` | Temporal liveness property violation |
 | `14` | `EC` | `Assert` failure during evaluation |
+| `15` | `TRACE_INVALID` | Trace prefix diverges from spec or violates invariant (`--tlcrs-trace-validate`, `proof=no`) |
+| `16` | `TRACE_REORDERED_LOG` | Trace log sequence decreased (`--tlcrs-trace-validate`, `proof=no`) |
 | `75` | `EC` | Runtime evaluation error in `SPECIFICATION` / `INIT` / `NEXT` |
 | `76` | `EC` | Runtime evaluation error in `INVARIANT` |
 | `77` | `EC` | Runtime evaluation error in `PROPERTY` (liveness) |
@@ -80,6 +82,9 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-witness-full` | — | `on`, `off`, `1`, `0` | Disables `STEP_DELTA` truncation for `--tlcrs-witness` |
 | `--tlcrs-witness-max-states` | — | Positive integer `N` | Bounds distinct product states explored by `--tlcrs-witness` (`exit 7` on truncation) |
 | `--tlcrs-check-refinement` | — | `on`, `off`, `1`, `0` | Runs refinement gate checking `Impl => Abs`, history totality, vacuity, `MITIGATION_VERIFIED`, and `ONTOLOGY_DOMAIN_DRIFT` (`exit 0/5/9`) |
+| `--tlcrs-trace-validate` | — | `<trace.jsonl>` | Validates JSONL or native `tlcrs.trace.v1` safety prefix fail-closed (`proof=no`, `exit 0/2/5/7/15/16`) |
+| `--tlcrs-trace-map` | — | `<map.json>` | Maps fields, actions, and `@domain` concepts (`tlcrs.trace_map.v1`) for `--tlcrs-trace-validate` |
+| `--tlcrs-trace-map-init` | — | `<map.json>` or `-` | Emits starter `tlcrs.trace_map.v1` skeleton from spec variables, actions, and `@domain` directives |
 | `-I` / `--lib` / `-DTLA-Library=` | `TLA_LIBRARY` | `<dir>` / `<pathlist>` | Adds external TLA+ module search directories (for example CommunityModules or `TLAPS`) |
 | `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
 | `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |
@@ -135,4 +140,4 @@ The cap is never more than `std::thread::available_parallelism`.
 - **Cooperative control (`--tlcrs-runs pause|stop [<run>]`)**: `pause` saves a recovery checkpoint before exiting `4`; `stop` halts cleanly with partial totals.
 - **Engineer UX (`--tlcrs-runs watch` / `--tlcrs-report-html`)**: Renders a live terminal monitor or a standalone HTML delta-timeline report.
 - **Deterministic Counterexample JSON (`--tlcrs-trace-json`)**: Emits RFC 8259 `tlcrs.trace.v1` with `1:1` field parity against `5W2H` (`proof`, `exit`, `violated_property`, `lasso_start_step`, `steps`, and isolated `spec_data`).
-- **Host-Independent MCP & Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` to AI harnesses with `0` runtimes, `12` tools (including Wave 4 and Wave 5.1 under `readonly` confinement), and a `3`-tier progressive skill (`SKILL.md <= 45` lines).
+- **Host-Independent MCP & Skill (`--tlcrs-mcp`, `.agents/skills/tlc-rs/`)**: Connects `tlc-rs` to AI harnesses with `0` runtimes, `14` tools (including Wave 4, Wave 5.1, and Wave 5.2 under `readonly` confinement), and a `3`-tier progressive skill (`SKILL.md <= 45` lines).

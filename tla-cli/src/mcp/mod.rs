@@ -6,6 +6,7 @@ pub mod policy;
 pub mod schema;
 pub mod stream;
 pub mod tools;
+mod trace_tools;
 mod wave5_tools;
 
 use std::collections::HashMap;

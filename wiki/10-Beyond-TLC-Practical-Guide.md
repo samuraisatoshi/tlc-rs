@@ -353,5 +353,39 @@ It emits `tlcrs.refinement.v1` JSON with exit `0` (`REFINEMENT_OK`), exit `5` (`
 `MITIGATION_VERIFIED` prints only when `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity_count == 0`, and zero constraints are active.
 `ONTOLOGY_DOMAIN_DRIFT` flags dropped or split `@domain` concepts from abstract modules.
 
-The native MCP server exposes `12` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, and `tlcrs_symbolic_check`.
+The native MCP server exposes `14` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, `tlcrs_symbolic_check`, `tlcrs_trace_validate`, and `tlcrs_trace_validate_batch`.
 In `readonly` mode, file exports (`turtle_out`, `lean_out`, `smt_out`, `proof_cert_out`) are rejected.
+
+---
+
+## 10. Wave 5.2 — Fail-Closed Trace Conformance and MBT Checker
+
+Wave 5.2 validates runtime traces from real programs against a TLA+ safety specification.
+All Wave 5.2 commands stay off by default and always report `proof=no`.
+
+### Bounded Input Parsing and Map Generation
+
+Pass `--tlcrs-trace-validate <trace.jsonl>` with an optional `--tlcrs-trace-map <map.json>` file.
+Omit `--tlcrs-trace-map` to replay native `tlcrs.trace.v1` JSON traces directly.
+Pass `--tlcrs-trace-map-init <map.json>` (or `-`) to generate a starter `tlcrs.trace_map.v1` skeleton.
+The zero-dependency parser enforces line, depth, record, UTF-8, duplicate-key, and exact numeric caps.
+
+### Fail-Closed Guards and Exit Codes
+
+The validator tracks exact-state deduplicated frontiers.
+Default frontier size is `1024` states with a hard cap of `10000`.
+Silent expansion depth stays at `4` maximum with `4096` expansions per step and `100000` total.
+
+- Exit `0` (`TRACE_VALID_PREFIX`): every step matches a valid safety prefix (`proof=no`).
+- Exit `2` (`TRACE_UNSOUND_PROJECTION` or `TRACE_TEMPORAL_UNSUPPORTED`): `dropped_fields` omitted an invariant variable or the spec uses temporal properties.
+- Exit `5` (`TRACE_VACUOUS_COVERAGE`): trace has fewer than `2` records.
+- Exit `7` (`TRACE_INCONCLUSIVE_BOUNDED`): frontier or expansion cap truncated the search.
+- Exit `15` (`TRACE_INVALID`): no valid transition matches the recorded step or an invariant failed.
+- Exit `16` (`TRACE_REORDERED_LOG`): sequence numbers decreased.
+
+### Persistent MCP Batch Mode
+
+Use `tlcrs_trace_validate` for a single confined file or inline JSONL payload.
+Use `tlcrs_trace_validate_batch` to check up to `256` traces against one loaded specification.
+Every file path passes through `policy.rs` confinement checks.
+`ONTOLOGY_DOMAIN_DRIFT` flags any `@domain` concept dropped or split by `map.json`.

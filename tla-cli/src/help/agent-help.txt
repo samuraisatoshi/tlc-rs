@@ -41,6 +41,7 @@ TOPICS
   beyond-TLC extensions (on by default; =off for classic TLC 1.8.0):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
   ontology alignment and Lean 4 export (built-in oxrdf/oxttl):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
   wave 5.1 comprehension (off by default):   --tlcrs-blueprint-json, --tlcrs-blueprint-full, --tlcrs-metrics-json, --tlcrs-witness, --tlcrs-witness-full, --tlcrs-witness-max-states, --tlcrs-check-refinement
+  wave 5.2 trace conformance (off by default):   --tlcrs-trace-validate, --tlcrs-trace-map, --tlcrs-trace-map-init
   evaluation engine (auto/flat-jit by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
 
 OPTIONS TLC 1.8.0 HAS AND THIS PROGRAM ALSO RUNS
@@ -77,12 +78,12 @@ A caller that truncates the output can lose the success line; the exit code alon
 @topic exit-codes
 0    success: no error found (see topic verdict)
 1    command-line usage error: unknown option, missing or invalid value, missing or duplicated module; also --tlcrs-runs when it fails or when a run it was asked to remove was refused; also a liveness counterexample state that does not replay (verdict TRACE_REPLAY_FAILED)
-2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet; nothing was checked; the reason is on standard error
+2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet, or a refused trace validation (TRACE_UNSOUND_PROJECTION, TRACE_TEMPORAL_UNSUPPORTED); nothing was checked; the reason is on standard error
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
-5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no), strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no), or refinement check found vacuous obligations (REFINEMENT_VACUOUS, proof=no)
+5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no), strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no), refinement check found vacuous obligations (REFINEMENT_VACUOUS, proof=no), or trace validation found zero actions (TRACE_VACUOUS_COVERAGE, proof=no)
 6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
-7    inconclusive bounded check (INDUCTIVE_INCONCLUSIVE, SYMBOLIC_INCONCLUSIVE, WITNESS_INCONCLUSIVE_BOUNDED; proof=no)
+7    inconclusive bounded check (INDUCTIVE_INCONCLUSIVE, SYMBOLIC_INCONCLUSIVE, WITNESS_INCONCLUSIVE_BOUNDED, TRACE_INCONCLUSIVE_BOUNDED; proof=no)
 8    multi-waypoint witness unreachable exhaustively (WITNESS_UNREACHABLE_EXHAUSTIVE, queue=0, zero truncation)
 9    refinement check failed (REFINEMENT_FAILED, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
@@ -90,13 +91,15 @@ A caller that truncates the output can lose the success line; the exit code alon
 12   an invariant is violated
 13   a temporal property is violated
 14   an Assert failed
+15   trace validation failed (TRACE_INVALID, proof=no): prefix diverges from spec or violates an invariant
+16   trace log is out of order (TRACE_REORDERED_LOG, proof=no): sequence decreased
 75   failure evaluating the specification (Init, Next or a state)
 76   failure evaluating an invariant
 77   failure evaluating a temporal property
 150  the specification could not be parsed
 151  the configuration file could not be parsed
 255  any other error
-Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5, 6, 7, 8 and 9 are tlc-rs only and no TLC code uses them.
+Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5, 6, 7, 8, 9, 15 and 16 are tlc-rs only and no TLC code uses them.
 
 @topic output
 Standard output carries everything TLC writes: the banner, progress, "Error: ..." messages, the counterexample trace, the totals and the last "Finished in ..." line.
@@ -575,6 +578,16 @@ Off by default. Runs the refinement gate checking INSTANCE refinement (Impl => A
 MITIGATION_VERIFIED holds only when verdict is VALID_EXHAUSTIVE, proof=yes, vacuity_count == 0, and zero CONSTRAINT or ACTION_CONSTRAINT entries are active.
 Returns tlcrs.refinement.v1 JSON on stdout. Exit 0: REFINEMENT_OK. Exit 5: REFINEMENT_VACUOUS. Exit 9: REFINEMENT_FAILED.
 
+@topic --tlcrs-trace-validate
+--tlcrs-trace-validate <trace.jsonl> [--tlcrs-trace-map <map.json>] | --tlcrs-trace-map-init <map.json>
+Off by default. Validates a JSONL or native tlcrs.trace.v1 safety prefix trace against a TLA+ specification fail-closed with proof=no.
+Omitting --tlcrs-trace-map replays native tlcrs.trace.v1 traces directly (supports steps/before/changes/step and trace/state/index).
+Use --tlcrs-trace-map-init <path> (or '-') to emit a starter tlcrs.trace_map.v1 JSON skeleton containing variables, actions, and @domain concepts.
+Bounded parser enforces line, depth, record, UTF-8, duplicate-key, and exact numeric limits with zero external crates.
+Exact-state deduplicated frontier defaults to 1024 states (hard cap 10000), silent depth <= 4, 4096 expansions/step, and 100000 total expansions.
+Exit 0: TRACE_VALID_PREFIX. Exit 2: TRACE_UNSOUND_PROJECTION or TRACE_TEMPORAL_UNSUPPORTED. Exit 5: TRACE_VACUOUS_COVERAGE. Exit 7: TRACE_INCONCLUSIVE_BOUNDED. Exit 15: TRACE_INVALID. Exit 16: TRACE_REORDERED_LOG.
+Persistent MCP exposes tlcrs_trace_validate and tlcrs_trace_validate_batch (up to 256 traces per loaded spec) under policy.rs confinement.
+
 @topic cfg-guide
 WHO=llm-agent
 WHAT=CFG_DIRECTIVE_MATRIX
@@ -637,6 +650,8 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @alias --tlcrs-metrics-json --tlcrs-blueprint-json
 @alias --tlcrs-witness-full --tlcrs-witness
 @alias --tlcrs-witness-max-states --tlcrs-witness
+@alias --tlcrs-trace-map --tlcrs-trace-validate
+@alias --tlcrs-trace-map-init --tlcrs-trace-validate
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_INDUCTIVE --tlcrs-inductive
 @alias TLCRS_SYMBOLIC_DEPTH --tlcrs-symbolic-depth
@@ -803,6 +818,10 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @synonym history-var --tlcrs-blueprint-json
 @synonym mitigates --tlcrs-check-refinement
 @synonym domain-drift --tlcrs-check-refinement
+@synonym trace-validate --tlcrs-trace-validate
+@synonym trace-map --tlcrs-trace-validate
+@synonym trace-map-init --tlcrs-trace-validate
+@synonym mbt --tlcrs-trace-validate
 @synonym rdf --tlcrs-ontology-turtle
 @synonym turtle --tlcrs-ontology-turtle
 @synonym lean --tlcrs-ontology-lean

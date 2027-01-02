@@ -73,6 +73,8 @@ thread_local! {
     static REFINEMENT_WITNESS_COUNT: Cell<usize> = const { Cell::new(0) };
     static USED_EE_LIVENESS: Cell<bool> = const { Cell::new(false) };
     static SYM_QUOTIENT_USED: Cell<bool> = const { Cell::new(false) };
+    static LAST_VACUITY_COUNT: Cell<usize> = const { Cell::new(0) };
+    static LAST_VACUITY_CHECKED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn last_report() -> Option<EngineReport> {
@@ -151,4 +153,22 @@ pub(crate) fn take_proof_certs() -> Vec<SatProofCert> {
 
 pub fn proof_cert_count() -> usize {
     PROOF_CERT_COUNT.with(Cell::get)
+}
+
+pub(crate) fn reset_vacuity_report() {
+    LAST_VACUITY_COUNT.with(|c| c.set(0));
+    LAST_VACUITY_CHECKED.with(|f| f.set(false));
+}
+
+pub(crate) fn record_vacuity_report(count: usize) {
+    LAST_VACUITY_COUNT.with(|c| c.set(count));
+    LAST_VACUITY_CHECKED.with(|f| f.set(true));
+}
+
+pub fn last_vacuity_count() -> usize {
+    LAST_VACUITY_COUNT.with(Cell::get)
+}
+
+pub fn last_vacuity_checked() -> bool {
+    LAST_VACUITY_CHECKED.with(Cell::get)
 }

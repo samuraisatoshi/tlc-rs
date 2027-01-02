@@ -62,7 +62,7 @@ pub fn call_tool_streaming(
         "tlcrs_check_run" => return run_check(args, policy, stream),
         "tlcrs_runs_query" => run_query(args, policy),
         "tlcrs_runs_control" => run_control(args, policy),
-        _ => Err(ToolError::InvalidParams(format!("unknown tool: {name}"))),
+        _ => crate::mcp::wave5_tools::dispatch(name, args, policy),
     }?;
     Ok(ToolCallOutcome::Finished(res.0, res.1))
 }
@@ -223,7 +223,7 @@ fn run_check(
     if translate_pcal {
         cmd_args.push("--tlcrs-translate".to_string());
     }
-    push_check_flags(&mut cmd_args, args);
+    crate::mcp::wave5_tools::push_check_flags(&mut cmd_args, args)?;
     let tmp_prog = if stream.is_some_and(StreamCtx::has_progress_token) {
         Some(make_tmp_guard("prog")?)
     } else {
@@ -429,7 +429,7 @@ fn spawn_async_check(
         cmd.arg("--tlcrs-translate");
     }
     let mut extra = Vec::new();
-    push_check_flags(&mut extra, args);
+    crate::mcp::wave5_tools::push_check_flags(&mut extra, args)?;
     cmd.args(extra);
     if coverage && rec_abs.is_none() {
         cmd.args(["-coverage", "1"]);
@@ -520,21 +520,4 @@ fn run_control(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolEr
         json_escape(stderr.trim_end())
     );
     Ok((body, code != 0))
-}
-
-fn push_check_flags(out: &mut Vec<String>, args: &JVal) {
-    if args.get("action_params").and_then(JVal::as_bool) == Some(true) {
-        out.push("--tlcrs-action-params".to_string());
-    }
-    for (k, f) in [
-        ("ext", "--tlcrs-ext"),
-        ("check_machine_closure", "--tlcrs-check-machine-closure"),
-    ] {
-        if let Some(v) = args.get(k).and_then(JVal::as_bool) {
-            out.push(format!("{f}={}", if v { "on" } else { "off" }));
-        }
-    }
-    if args.get("audit_strict").and_then(JVal::as_bool) == Some(true) {
-        out.push("--tlcrs-audit-strict".to_string());
-    }
 }

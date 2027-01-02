@@ -81,6 +81,21 @@ pub fn render_trace_json(digest: &Digest) -> String {
             json_escape(seal.tier)
         );
     }
+    if !digest.verified_mitigations.is_empty() {
+        let items = digest
+            .verified_mitigations
+            .iter()
+            .map(|(p, h)| {
+                format!(
+                    "{{\"property\": \"{}\", \"hazard\": \"{}\", \"status\": \"MITIGATION_VERIFIED\"}}",
+                    json_escape(p),
+                    json_escape(h)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = writeln!(out, "  \"mitigations_verified\": [{items}],");
+    }
     if digest.run_id == "-" || digest.run_id.is_empty() {
         out.push_str("  \"run_id\": null,\n");
     } else {
@@ -305,6 +320,7 @@ mod tests {
             spec_data: vec!["debug \"injected\"".to_string()],
             engine: None,
             assurance: None,
+            verified_mitigations: Vec::new(),
         };
         let js = render_trace_json(&digest);
         assert!(js.contains("\"schema\": \"tlcrs.trace.v1\""));

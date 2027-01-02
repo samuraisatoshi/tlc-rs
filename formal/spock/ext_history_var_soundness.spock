@@ -1,0 +1,89 @@
+const CHECK_ZERO_READ: Bool;
+const CHECK_TOTAL_ASSIGN: Bool;
+const FORBID_META_CLAUSES: Bool;
+
+struct State {
+    checked: Bool,
+    accepted: Bool,
+    false_green: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            checked: false,
+            accepted: false,
+            false_green: false,
+        }
+    }
+
+    action step(self, zero_read: Bool, total_assign: Bool, meta_clean: Bool) -> State {
+        let req_ok = (!CHECK_ZERO_READ || zero_read)
+            && (!CHECK_TOTAL_ASSIGN || total_assign)
+            && (!FORBID_META_CLAUSES || meta_clean);
+        let really_sound = zero_read && total_assign && meta_clean;
+        State {
+            checked: true,
+            accepted: req_ok,
+            false_green: req_ok && !really_sound,
+        }
+    }
+
+    action next(self) -> State {
+        any zr in {false, true} {
+            any ta in {false, true} {
+                any mc in {false, true} {
+                    self.step(zr, ta, mc)
+                }
+            }
+        }
+    }
+
+    fn inv_sound_history(self) -> Bool {
+        !self.false_green
+    }
+}
+
+model ok_total_history {
+    const CHECK_ZERO_READ = true;
+    const CHECK_TOTAL_ASSIGN = true;
+    const FORBID_META_CLAUSES = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_history];
+    deadlock = false;
+    expect = ok;
+}
+
+model bug_partial_guard_prunes {
+    const CHECK_ZERO_READ = true;
+    const CHECK_TOTAL_ASSIGN = false;
+    const FORBID_META_CLAUSES = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_history];
+    deadlock = false;
+    expect = invariant(State::inv_sound_history);
+}
+
+model bug_orig_reads_history {
+    const CHECK_ZERO_READ = false;
+    const CHECK_TOTAL_ASSIGN = true;
+    const FORBID_META_CLAUSES = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_history];
+    deadlock = false;
+    expect = invariant(State::inv_sound_history);
+}
+
+model bug_history_in_meta_clause {
+    const CHECK_ZERO_READ = true;
+    const CHECK_TOTAL_ASSIGN = true;
+    const FORBID_META_CLAUSES = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_history];
+    deadlock = false;
+    expect = invariant(State::inv_sound_history);
+}

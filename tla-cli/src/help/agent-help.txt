@@ -40,6 +40,9 @@ TOPICS
   impact on the machine (off by default):   --tlcrs-priority and the variable TLCRS_PRIORITY
   beyond-TLC extensions (on by default; =off for classic TLC 1.8.0):   --tlcrs-ext, --tlcrs-check-machine-closure and the variables TLCRS_EXT, TLCRS_CHECK_MACHINE_CLOSURE
   ontology alignment and Lean 4 export (built-in oxrdf/oxttl):   --tlcrs-ontology, --tlcrs-ontology-turtle, --tlcrs-ontology-lean and the variable TLCRS_ONTOLOGY
+  wave 5.1 comprehension (off by default):   --tlcrs-blueprint-json, --tlcrs-blueprint-full, --tlcrs-metrics-json, --tlcrs-witness, --tlcrs-witness-full, --tlcrs-witness-max-states, --tlcrs-check-refinement
+  wave 5.2 trace conformance (off by default):   --tlcrs-trace-validate, --tlcrs-trace-map, --tlcrs-trace-map-init
+  wave 5.3 inductive gap (off by default):   --tlcrs-inductive-gap, --tlcrs-inductive-gap-full, --tlcrs-inductive-gap-max-states
   evaluation engine (auto/flat-jit by default in tlc-rs):   the variable TLCRS_ENGINE (topic engine)
 
 OPTIONS TLC 1.8.0 HAS AND THIS PROGRAM ALSO RUNS
@@ -76,23 +79,29 @@ A caller that truncates the output can lose the success line; the exit code alon
 @topic exit-codes
 0    success: no error found (see topic verdict)
 1    command-line usage error: unknown option, missing or invalid value, missing or duplicated module; also --tlcrs-runs when it fails or when a run it was asked to remove was refused; also a liveness counterexample state that does not replay (verdict TRACE_REPLAY_FAILED)
-2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet; nothing was checked; the reason is on standard error
+2    refused by tlc-rs: a TLC feature that tlc-rs does not reproduce yet, or a refused trace validation (TRACE_UNSOUND_PROJECTION, TRACE_TEMPORAL_UNSUPPORTED); nothing was checked; the reason is on standard error
 3    defect: tlc-rs failed internally, or a help text did not match its seal; the reason is on standard error
 4    stopped by a limit (--tlcrs-max-*): partial totals were printed; the model was NOT fully checked
-5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no) or strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no)
+5    static pre-proof audit (--tlcrs-audit) found quality issues (QUALITY_WEAK, proof=no), strict runtime vacuity check (--tlcrs-check-vacuity=strict) detected unwitnessed obligations (VACUITY_DETECTED, proof=no), refinement check found vacuous obligations (REFINEMENT_VACUOUS, proof=no), or trace validation found zero actions (TRACE_VACUOUS_COVERAGE, proof=no)
 6    ontology alignment (--tlcrs-ontology) found coverage or refinement gaps (ONTOLOGY_GAPS, proof=no)
+7    inconclusive bounded check (INDUCTIVE_INCONCLUSIVE, SYMBOLIC_INCONCLUSIVE, WITNESS_INCONCLUSIVE_BOUNDED, TRACE_INCONCLUSIVE_BOUNDED, UNKNOWN_BOUNDED; proof=no)
+8    multi-waypoint witness unreachable exhaustively (WITNESS_UNREACHABLE_EXHAUSTIVE, queue=0, zero truncation)
+9    refinement check failed (REFINEMENT_FAILED, proof=no)
 10   an ASSUME or POSTCONDITION is false or could not be evaluated
 11   deadlock reached
-12   an invariant is violated
+12   an invariant is violated (or REACHABLE_BUG in --tlcrs-inductive-gap)
 13   a temporal property is violated
 14   an Assert failed
+15   trace validation failed (TRACE_INVALID, proof=no): prefix diverges from spec or violates an invariant
+16   trace log is out of order (TRACE_REORDERED_LOG, proof=no): sequence decreased
+17   inductive CTI unreachable exhaustively (UNREACHABLE_EXHAUSTIVE, proof=no): zero truncation and all guards hold
 75   failure evaluating the specification (Init, Next or a state)
 76   failure evaluating an invariant
 77   failure evaluating a temporal property
 150  the specification could not be parsed
 151  the configuration file could not be parsed
 255  any other error
-Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5 and 6 are tlc-rs only and no TLC code uses them.
+Codes 0, 1, 10-14, 75-77, 150, 151 and 255 are the ones TLC 1.8.0 uses; 2, 3, 4, 5, 6, 7, 8, 9, 15, 16 and 17 are tlc-rs only and no TLC code uses them.
 
 @topic output
 Standard output carries everything TLC writes: the banner, progress, "Error: ..." messages, the counterexample trace, the totals and the last "Finished in ..." line.
@@ -551,6 +560,36 @@ Refused when combined with --tlcrs-inductive, --tlcrs-audit, or --tlcrs-ontology
 --tlcrs-symbolic-depth=<N>   (or TLCRS_SYMBOLIC_DEPTH=<N>)
 Maximum unroll depth for BMC and k-induction under --tlcrs-engine=symbolic. Integer in 1..=64 (default 8).
 
+@topic --tlcrs-blueprint-json
+--tlcrs-blueprint-json[=on|off], --tlcrs-blueprint-full[=on|off], --tlcrs-metrics-json[=on|off]
+Off by default. Emits a deterministic tlcrs.blueprint.v1 structural summary (<= 400 tokens by default) or tlcrs.metrics.v1 JSON without running BFS.
+Computes transitive evidence_hash (sha256) over sorted EXTENDS and INSTANCE user modules, normalized .cfg, canonical line directives, release version, and semantic flags. Prose comments are excluded.
+Validates reserved line directives when --tlcrs-ext is on: \* @role history <var>, \* @domain <Target> <Concept>, \* @seam fault|command <Action>, and \* @mitigates <Property> <Hazard>.
+Enforces the Lamport History Theorem fail-closed: declared var, zero meta-clause use, total Init and Next updates, zero reads in original conjuncts, and no CHOOSE.
+Use --tlcrs-blueprint-full for an uncapped dump. All directives are ignored under --tlcrs-ext=off.
+
+@topic --tlcrs-witness
+--tlcrs-witness <P1[,P2,...]> [--tlcrs-witness-full] [--tlcrs-witness-max-states <N>]
+Off by default. Accepts 1 to 8 ordered constant or state-level waypoint predicates and searches the product state space (State, stage) with exact-state deduplication.
+Returns tlcrs.witness.v1 JSON on stdout with proof=no and default STEP_DELTA capped at 300 tokens (use --tlcrs-witness-full for uncapped traces).
+Exit 0: WITNESS_FOUND (proof=no). Exit 7: WITNESS_INCONCLUSIVE_BOUNDED (truncated by -depth, --tlcrs-witness-max-states, --tlcrs-max-time, or CONSTRAINT/ACTION_CONSTRAINT). Exit 8: WITNESS_UNREACHABLE_EXHAUSTIVE (queue=0, zero truncation).
+
+@topic --tlcrs-check-refinement
+--tlcrs-check-refinement[=on|off]
+Off by default. Runs the refinement gate checking INSTANCE refinement (Impl => Abs), Lamport history totality, runtime vacuity count, strict MITIGATION_VERIFIED status, and ONTOLOGY_DOMAIN_DRIFT (dropped or split @domain concepts).
+MITIGATION_VERIFIED holds only when verdict is VALID_EXHAUSTIVE, proof=yes, vacuity_count == 0, and zero CONSTRAINT or ACTION_CONSTRAINT entries are active.
+Returns tlcrs.refinement.v1 JSON on stdout. Exit 0: REFINEMENT_OK. Exit 5: REFINEMENT_VACUOUS. Exit 9: REFINEMENT_FAILED.
+
+@topic --tlcrs-trace-validate
+--tlcrs-trace-validate <trace.jsonl> [--tlcrs-trace-map <map.json>] | --tlcrs-trace-map-init <map.json>
+Off by default. Validates a JSONL or native tlcrs.trace.v1 safety prefix trace against a TLA+ specification fail-closed with proof=no.
+Omitting --tlcrs-trace-map replays native tlcrs.trace.v1 traces directly (supports steps/before/changes/step and trace/state/index).
+Use --tlcrs-trace-map-init <path> (or '-') to emit a starter tlcrs.trace_map.v1 JSON skeleton containing variables, actions, and @domain concepts.
+Bounded parser enforces line, depth, record, UTF-8, duplicate-key, and exact numeric limits with zero external crates.
+Exact-state deduplicated frontier defaults to 1024 states (hard cap 10000), silent depth <= 4, 4096 expansions/step, and 100000 total expansions.
+Exit 0: TRACE_VALID_PREFIX. Exit 2: TRACE_UNSOUND_PROJECTION or TRACE_TEMPORAL_UNSUPPORTED. Exit 5: TRACE_VACUOUS_COVERAGE. Exit 7: TRACE_INCONCLUSIVE_BOUNDED. Exit 15: TRACE_INVALID. Exit 16: TRACE_REORDERED_LOG.
+Persistent MCP exposes tlcrs_trace_validate and tlcrs_trace_validate_batch (up to 256 traces per loaded spec) under policy.rs confinement.
+
 @topic cfg-guide
 WHO=llm-agent
 WHAT=CFG_DIRECTIVE_MATRIX
@@ -586,6 +625,14 @@ prove=tlc-rs --tlcrs-translate --tlcrs-max-time 60s --tlcrs-llm -coverage 1 <Spe
 audit=tlc-rs --tlcrs-translate --tlcrs-audit --tlcrs-llm <Spec>.tla
 classic=tlc-rs --tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off <Spec>.tla
 
+@topic --tlcrs-inductive-gap
+Classifies 4D and 4F inductive counterexamples to induction (CTI) into INDUCTIVE_PROVED, REACHABLE_BUG, UNREACHABLE_EXHAUSTIVE, or UNKNOWN_BOUNDED.
+Emits tlcrs.inductive_gap.v1 JSON with minimal step_delta (<= 300 tokens by default; pass --tlcrs-inductive-gap-full for full traces).
+UNREACHABLE_EXHAUSTIVE (exit 17, proof=no) requires queue=0, zero truncation, exact 4D domain match, zero CONSTRAINT/ACTION_CONSTRAINT, lossless or absent VIEW, and canonical orbit lookup under SYMMETRY.
+Options: --tlcrs-inductive-gap, --tlcrs-inductive-gap-full, --tlcrs-inductive-gap-max-states <N> (default 50000).
+Exit codes: 0 INDUCTIVE_PROVED (proof=yes), 12 REACHABLE_BUG, 17 UNREACHABLE_EXHAUSTIVE, 7 UNKNOWN_BOUNDED, 2 REFUSED, 150 syntax/sema, 151 config.
+MCP tool: tlcrs_inductive_gap (readonly-safe).
+
 @topic beyond-tlc
 WHO=llm-agent
 WHAT=BEYOND_TLC_ROUTER
@@ -606,9 +653,18 @@ ID|PROBLEM|DEFAULT_OR_FLAG|EXIT|BOUND
 4D|inductive / SMT2 / LRAT-DRAT|--tlcrs-inductive / --tlcrs-proof-cert|0/7/12|scalar LIA-FM + LRAT/DRAT
 4E|\EE liveness + VIEW + 2C+ quotient|default ON (--tlcrs-ext=off)|0/13|<=512 tuples; sound VIEW; LRAT/DRAT
 4F|BMC/k-ind/IC3-PDR/DBM + flat \cdot|--tlcrs-engine=symbolic|0/7/12|depth<=64; scalar LIA + clock DBM
+5.3|inductive CTI gap classifier|--tlcrs-inductive-gap|0/7/12/17|strict guards; step_delta<=300 tok
 GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count=0
 
 @alias TLCRS_EXT --tlcrs-ext
+@alias --tlcrs-blueprint-full --tlcrs-blueprint-json
+@alias --tlcrs-metrics-json --tlcrs-blueprint-json
+@alias --tlcrs-witness-full --tlcrs-witness
+@alias --tlcrs-witness-max-states --tlcrs-witness
+@alias --tlcrs-trace-map --tlcrs-trace-validate
+@alias --tlcrs-trace-map-init --tlcrs-trace-validate
+@alias --tlcrs-inductive-gap-full --tlcrs-inductive-gap
+@alias --tlcrs-inductive-gap-max-states --tlcrs-inductive-gap
 @alias TLCRS_ONTOLOGY --tlcrs-ontology
 @alias TLCRS_INDUCTIVE --tlcrs-inductive
 @alias TLCRS_SYMBOLIC_DEPTH --tlcrs-symbolic-depth
@@ -767,6 +823,20 @@ GATE: valid=VALID_EXHAUSTIVE AND exit=0 AND proof=yes AND queue=0 AND dead_count
 @synonym params --tlcrs-action-params
 @synonym actor --tlcrs-action-params
 @synonym ontology --tlcrs-ontology
+@synonym blueprint --tlcrs-blueprint-json
+@synonym evidence-hash --tlcrs-blueprint-json
+@synonym metrics --tlcrs-blueprint-json
+@synonym waypoints --tlcrs-witness
+@synonym check-refinement --tlcrs-check-refinement
+@synonym history-var --tlcrs-blueprint-json
+@synonym mitigates --tlcrs-check-refinement
+@synonym domain-drift --tlcrs-check-refinement
+@synonym trace-validate --tlcrs-trace-validate
+@synonym trace-map --tlcrs-trace-validate
+@synonym trace-map-init --tlcrs-trace-validate
+@synonym mbt --tlcrs-trace-validate
+@synonym inductive-gap --tlcrs-inductive-gap
+@synonym cti --tlcrs-inductive-gap
 @synonym rdf --tlcrs-ontology-turtle
 @synonym turtle --tlcrs-ontology-turtle
 @synonym lean --tlcrs-ontology-lean

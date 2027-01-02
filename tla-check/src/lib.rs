@@ -24,13 +24,17 @@ pub mod simulator;
 pub mod store;
 pub mod symbolic;
 pub mod threads;
+pub mod trace_validate;
+mod trace_validate_match;
 pub mod witness_port;
+pub mod witness_waypoints;
 mod writer;
 
 pub use checker::{CheckOutcome, Checker};
 pub use engine::{
-    last_report, proof_cert_count, refinement_witness_count, sym_quotient_used,
-    temporal_exists_used, used_ee_liveness, EngineChoice, EngineFactory, EngineKind, EngineReport,
+    last_report, last_vacuity_checked, last_vacuity_count, proof_cert_count,
+    refinement_witness_count, sym_quotient_used, temporal_exists_used, used_ee_liveness,
+    EngineChoice, EngineFactory, EngineKind, EngineReport,
 };
 pub use mermaid_dump::{MermaidCollector, MermaidGraph};
 pub use run::{

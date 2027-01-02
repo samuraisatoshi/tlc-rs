@@ -15,7 +15,9 @@ Go to [`02-Install-Addons-By-Harness`](./02-Install-Addons-By-Harness) if you wa
 | **Option A: Homebrew Tap** | macOS (`arm64`, `x86_64`), Linux (`x86_64`, `aarch64`) | Automated upgrades with `brew upgrade tlc-rs`. |
 | **Option B: 1-Line Remote Installer** | macOS (`arm64`, `x86_64`), Linux (`x86_64`, `aarch64`) | Servers, CI runners, and machines without Homebrew. |
 | **Option C: GitHub Release Archive** | macOS, Linux, Windows (`x86_64-pc-windows-msvc`) | Air-gapped hosts and manual SHA-256 verification. |
-| **Option D: Build from Source (`Cargo`)** | Any Rust `1.85+` target | Custom CPU flags and contributor builds. |
+| **Option D: `cargo-binstall`** | macOS, Linux, Windows (`x86_64-pc-windows-msvc`) | Fast prebuilt binary installs for Rust developers. |
+| **Option E: Conda (`rattler-build`)** | macOS, Linux, Windows (`win-64`) | Local or static Conda channels and `conda-forge` recipes. |
+| **Option F: Build from Source (`Cargo`)** | Any Rust `1.85+` target | Custom CPU flags and contributor builds. |
 
 ---
 
@@ -78,7 +80,39 @@ The remote installer downloads `SHA256SUMS.txt` over TLS 1.2+ and verifies the a
 
 ---
 
-## 5. Option D — Build from Source (`Rust 1.85+`, Zero External Crates)
+## 5. Option D — Install via `cargo-binstall` (`macOS`, `Linux`, `Windows`)
+
+1. Install `tlc-rs` from GitHub Release archives using `cargo-binstall`:
+   ```sh
+   cargo binstall --git https://github.com/samuraisatoshi/tlc-rs.git tla-cli
+   ```
+2. Verify the installed binary:
+   ```sh
+   tlc-rs -h
+   ```
+
+---
+
+## 6. Option E — Package and Install via Conda (`conda`, `mamba`, `pixi`)
+
+`addons/conda/` provides `rattler-build` v1 recipes and a static channel builder.  
+It reuses the five prebuilt GitHub Release binaries.  
+A `conda-forge` submission recipe is also generated from `addons/conda/render-recipe.py`.  
+`conda install -c conda-forge tlc-rs` is not active yet.
+
+1. Download `SHA256SUMS.txt` from the GitHub Release for your tag.
+2. Build a local Conda channel with `addons/conda/build-channel.sh`:
+   ```sh
+   addons/conda/build-channel.sh --tag v0.11.0 --sums SHA256SUMS.txt --out-channel target/conda-channel
+   ```
+3. Install from the local or hosted static channel:
+   ```sh
+   conda install --override-channels -c file:///path/to/conda-channel tlc-rs
+   ```
+
+---
+
+## 7. Option F — Build from Source (`Rust 1.85+`, Zero External Crates)
 
 1. Clone the official repository:
    ```sh
@@ -91,7 +125,7 @@ The remote installer downloads `SHA256SUMS.txt` over TLS 1.2+ and verifies the a
 
 ---
 
-## 6. Post-Install Verification and Uninstall
+## 8. Post-Install Verification and Uninstall
 
 1. Confirm that `tlc-rs` responds cleanly:
    ```sh

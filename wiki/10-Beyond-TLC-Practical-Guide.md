@@ -6,7 +6,7 @@ This chapter responds directly to Hillel Wayne's December 2026 article, *"My cha
 Wayne notes that faster TLC clones validate against TLC and inherit all TLC limits.
 Unified `tlc-rs v0.10.1` enables `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure`, and `--tlcrs-audit=warn` by default with zero flags.
 Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for `100%` classic **Java TLC `1.8.0`** parity.
-`tlc-rs v0.10.1` delivers `10` Beyond-TLC extensions, Wave 4 (`4A`–`4F`), and transparent exact domain compaction (`2D`) in one binary.
+`tlc-rs v0.11.0` delivers `10` Beyond-TLC extensions, Wave 4 (`4A`–`4F`), Wave 5 (`5.1`–`5.3`), and transparent exact domain compaction (`2D`) in one binary.
 
 Every excerpt below comes from a runnable `.tla` and `.cfg` pair in [`examples/10-beyond-tlc/`](../examples/10-beyond-tlc/README.md).
 The mission scenarios model an orbital booster launch, droneship landing, GPU cluster scheduling, instant-payment escrow, and multi-bank settlement.
@@ -296,7 +296,7 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 
 1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.
 2. Pass `-tool` or `-nowarning` to suppress non-fatal `stderr` lines (`tlc-rs engine:` and audit warnings) for machine consumers.
-3. Run your specification with zero flags for unified `v0.10.1` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
+3. Run your specification with zero flags for unified `v0.11.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
 4. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
 5. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
 6. Note that `RealTime` and monotonic data types are not implemented in `tlc-rs`.

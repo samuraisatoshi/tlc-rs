@@ -103,7 +103,7 @@ A `conda-forge` submission recipe is also generated from `addons/conda/render-re
 1. Download `SHA256SUMS.txt` from the GitHub Release for your tag.
 2. Build a local Conda channel with `addons/conda/build-channel.sh`:
    ```sh
-   addons/conda/build-channel.sh --tag v0.10.1 --sums SHA256SUMS.txt --out-channel target/conda-channel
+   addons/conda/build-channel.sh --tag v0.11.0 --sums SHA256SUMS.txt --out-channel target/conda-channel
    ```
 3. Install from the local or hosted static channel:
    ```sh

@@ -26,7 +26,7 @@ It reuses the five prebuilt GitHub Release binaries to protect GitHub Actions qu
 2. Run the recipe renderer:
    ```sh
    python3 addons/conda/render-recipe.py \
-     --tag v0.10.1 \
+     --tag v0.11.0 \
      --sums SHA256SUMS.txt \
      --out-dir target/conda-recipes
    ```
@@ -39,7 +39,7 @@ It reuses the five prebuilt GitHub Release binaries to protect GitHub Actions qu
 2. Run the channel builder:
    ```sh
    addons/conda/build-channel.sh \
-     --tag v0.10.1 \
+     --tag v0.11.0 \
      --sums SHA256SUMS.txt \
      --out-channel target/conda-channel
    ```

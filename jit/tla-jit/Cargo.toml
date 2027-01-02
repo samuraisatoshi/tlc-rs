@@ -1,6 +1,6 @@
 [package]
 name = "tla-jit"
-version = "0.10.1"
+version = "0.11.0"
 edition = "2021"
 publish = false
 description = "Lowering do IR plano do tla-rs para codigo nativo com Cranelift"

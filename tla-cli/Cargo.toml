@@ -1,10 +1,9 @@
 [package]
 name = "tla-cli"
-version = "0.10.1"
+version = "0.11.0"
 edition = "2021"
 publish = false
 license = "MIT"
-homepage = "https://github.com/samuraisatoshi/tlc-rs"
 repository = "https://github.com/samuraisatoshi/tlc-rs"
 description = "O programa de linha de comando tlc-rs: a interface do TLC 2.19 sobre o verificador em Rust"
 

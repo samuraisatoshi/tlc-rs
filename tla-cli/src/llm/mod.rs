@@ -6,6 +6,7 @@ pub mod ext_hints;
 pub mod html;
 pub mod json;
 pub mod mermaid;
+pub mod mitigations;
 pub mod parse;
 pub mod render;
 pub mod trace;
@@ -367,6 +368,27 @@ pub fn emit(
         tla_check::sym_quotient_used(),
         tla_value::exact_num::active_exact_backend_tag(),
         tla_check::proof_cert_count(),
+    );
+    let tla_path = crate::pcal_cmd::resolve_tla_path(&options.main_file);
+    let root_name = tla_path.file_stem().map_or_else(
+        || options.main_file.clone(),
+        |s| s.to_string_lossy().into_owned(),
+    );
+    let cfg_path = match crate::sany_cmd::render::resolve_cfg(
+        &tla_path,
+        &root_name,
+        options.config_file.as_deref(),
+    ) {
+        crate::sany_cmd::render::CfgResolution::Present { path, .. } => Some(path),
+        _ => None,
+    };
+    digest.verified_mitigations = mitigations::verified_mitigations_for_run(
+        &tla_path,
+        cfg_path.as_deref(),
+        ext_opts.ext,
+        &digest,
+        tla_check::last_vacuity_checked(),
+        tla_check::last_vacuity_count(),
     );
     let mut stdout_written = false;
 

@@ -1,2 +1,3 @@
 id	sha256	reason
 RandomElementXandY	nondeterministic	upstream-bug: ASB mode uses unseeded RandomElement(0..1); TLC 1.8.0 throws NPE replaying counterexample while both exit 12 on violation
+symmetry/MC	nondeterministic	upstream-bug: ASB mode omits -fp; classic SYMMETRY liveness in SymmetryLiveness3 exits 13 on fp 80 and 86 and 0 on the other 126 polynomials in both TLC 1.8.0 and classic tlc-rs

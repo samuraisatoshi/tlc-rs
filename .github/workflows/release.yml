@@ -303,6 +303,11 @@ jobs:
           ruby -c homebrew-Formula/tlc-rs.rb
           ruby -c homebrew-Formula/tlc-rs-jit.rb
           ruby -c homebrew-Formula/tlc-rs-addons.rb
+          python3 addons/conda/render-recipe.py \
+            --repo "${REPO}" \
+            --tag "${TAG}" \
+            --sums dist/SHA256SUMS.txt \
+            --out-dir conda-recipes
 
       - name: Attach verified assets to GitHub Release
         shell: bash
@@ -319,6 +324,13 @@ jobs:
         with:
           name: homebrew-tap-formulas
           path: homebrew-Formula/*.rb
+          if-no-files-found: error
+
+      - name: Upload rendered Conda recipes artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: conda-recipes
+          path: conda-recipes/**
           if-no-files-found: error
 
   sync-tap:

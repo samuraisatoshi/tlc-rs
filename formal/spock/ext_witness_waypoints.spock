@@ -1,0 +1,73 @@
+const USE_PRODUCT_SPACE: Bool;
+const TRUNCATED_SEARCH: Bool;
+const GUARD_EXHAUSTIVE: Bool;
+
+struct State {
+    checked: Bool,
+    false_unreachable: Bool,
+    inconclusive: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            checked: false,
+            false_unreachable: false,
+            inconclusive: false,
+        }
+    }
+
+    action run_check(self) -> State {
+        let p2_reachable = !TRUNCATED_SEARCH;
+        let found = !TRUNCATED_SEARCH && USE_PRODUCT_SPACE;
+        let inc = TRUNCATED_SEARCH && GUARD_EXHAUSTIVE;
+        let reported_exhaustive = !found && !inc;
+        let bad = reported_exhaustive && (TRUNCATED_SEARCH || p2_reachable);
+        State {
+            checked: true,
+            false_unreachable: bad,
+            inconclusive: inc,
+        }
+    }
+
+    action next(self) -> State {
+        self.run_check()
+    }
+
+    fn inv_sound_witness(self) -> Bool {
+        !self.false_unreachable
+    }
+}
+
+model ok_product_waypoints {
+    const USE_PRODUCT_SPACE = true;
+    const TRUNCATED_SEARCH = false;
+    const GUARD_EXHAUSTIVE = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_witness];
+    deadlock = false;
+    expect = ok;
+}
+
+model bug_greedy_seq_misses_p2 {
+    const USE_PRODUCT_SPACE = false;
+    const TRUNCATED_SEARCH = false;
+    const GUARD_EXHAUSTIVE = true;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_witness];
+    deadlock = false;
+    expect = invariant(State::inv_sound_witness);
+}
+
+model bug_truncated_false_exhaustive {
+    const USE_PRODUCT_SPACE = true;
+    const TRUNCATED_SEARCH = true;
+    const GUARD_EXHAUSTIVE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_sound_witness];
+    deadlock = false;
+    expect = invariant(State::inv_sound_witness);
+}

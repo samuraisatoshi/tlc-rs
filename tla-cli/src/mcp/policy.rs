@@ -419,3 +419,47 @@ pub fn parse_max_memory(raw: &str) -> Result<&str, ToolError> {
     }
     Ok(trimmed)
 }
+
+pub fn resolve_trace_input_paths(
+    trace_raw: &str,
+    map_raw: Option<&str>,
+    policy: &McpPolicy,
+) -> Result<(PathBuf, Option<PathBuf>), ToolError> {
+    let trace_abs = resolve_checked_path(trace_raw, "trace", policy)?;
+    let map_abs = match map_raw {
+        Some(raw) => Some(resolve_checked_path(raw, "trace_map", policy)?),
+        None => None,
+    };
+    verify_regular_trace_inputs(&trace_abs, map_abs.as_deref(), policy)?;
+    Ok((trace_abs, map_abs))
+}
+
+pub fn verify_regular_trace_inputs(
+    trace_abs: &Path,
+    map_abs: Option<&Path>,
+    policy: &McpPolicy,
+) -> Result<(), ToolError> {
+    require_existing_regular_bounded(trace_abs, "trace", policy)?;
+    if let Some(map_path) = map_abs {
+        require_existing_regular_bounded(map_path, "trace_map", policy)?;
+    }
+    Ok(())
+}
+
+fn require_existing_regular_bounded(
+    path: &Path,
+    field: &str,
+    policy: &McpPolicy,
+) -> Result<(), ToolError> {
+    let target = if let Some(root_canon) = &policy.root {
+        constrain_within_root(path, root_canon, field)?
+    } else {
+        path.to_path_buf()
+    };
+    if fs::symlink_metadata(&target).is_err() {
+        return Err(ToolError::InvalidParams(format!(
+            "file does not exist for '{field}'"
+        )));
+    }
+    ensure_regular_bounded(&target, field)
+}

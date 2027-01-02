@@ -1,14 +1,14 @@
 ---
 title: Operating Premises and Equivalence Guarantees
 project: tlc-rs
-version: v0.10.1
+version: v0.11.0
 updated: 2026-12-30
 ---
 
 # Operating Premises and Equivalence Guarantees
 
 `tlc-rs` enforces parity against the single frozen **Java TLC `v1.8.0`** oracle (`oracle-tlc18-8650790`, `rev 8650790`).
-Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity in the unified `v0.10.1` binary.
+Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for classic `TLC 1.8.0` parity in the unified `v0.11.0` binary.
 Speed optimizations do not alter verdicts, exit codes, state counts, fingerprints, or counterexamples.
 
 ## 1. Reference Oracle Pin

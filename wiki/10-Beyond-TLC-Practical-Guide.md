@@ -6,7 +6,7 @@ This chapter responds directly to Hillel Wayne's December 2026 article, *"My cha
 Wayne notes that faster TLC clones validate against TLC and inherit all TLC limits.
 Unified `tlc-rs v0.10.1` enables `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure`, and `--tlcrs-audit=warn` by default with zero flags.
 Pass `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` with `TLCRS_ENGINE=interp` for `100%` classic **Java TLC `1.8.0`** parity.
-`tlc-rs v0.10.1` delivers `10` Beyond-TLC extensions, Wave 4 (`4A`–`4F`), and transparent exact domain compaction (`2D`) in one binary.
+`tlc-rs v0.11.0` delivers `10` Beyond-TLC extensions, Wave 4 (`4A`–`4F`), Wave 5 (`5.1`–`5.3`), and transparent exact domain compaction (`2D`) in one binary.
 
 Every excerpt below comes from a runnable `.tla` and `.cfg` pair in [`examples/10-beyond-tlc/`](../examples/10-beyond-tlc/README.md).
 The mission scenarios model an orbital booster launch, droneship landing, GPU cluster scheduling, instant-payment escrow, and multi-bank settlement.
@@ -296,7 +296,7 @@ Non-zero exits in the injected-defect column confirm detection (`12` safety, `13
 
 1. Pass `-I <dir>`, `--lib <dir>`, `-DTLA-Library=<pathlist>`, or `TLA_LIBRARY` to load external modules such as CommunityModules or `TLAPS`.
 2. Pass `-tool` or `-nowarning` to suppress non-fatal `stderr` lines (`tlc-rs engine:` and audit warnings) for machine consumers.
-3. Run your specification with zero flags for unified `v0.10.1` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
+3. Run your specification with zero flags for unified `v0.11.0` defaults (`=off` flags restore classic `TLC 1.8.0` parity).
 4. Run `examples/10-beyond-tlc/verify-beyond-tlc.py` to test all `10` real-world pairs locally.
 5. Run `scripts/beyond-tlc-scorecard.py` to regenerate the CI scorecard.
 6. Note that `RealTime` and monotonic data types are not implemented in `tlc-rs`.
@@ -307,3 +307,105 @@ python3 scripts/beyond-tlc-scorecard.py \
   --jar .refs/tla2tools-1.8.0.jar \
   --tlc-rs target/release/tlc-rs
 ```
+
+---
+
+## 9. Wave 5.1 — Blueprint Comprehension, History Soundness, and Refinement Gate
+
+Wave 5.1 adds problem-comprehension tools that help humans and LLM agents inspect a specification before writing code.
+All Wave 5.1 commands stay off by default until you pass their flag.
+Classic **Java TLC `1.8.0`** parity remains intact under `--tlcrs-ext=off`.
+
+### Native Line Directives (`\* @...`) and Lamport History Theorem
+
+Place reserved directives in single-line `\* @...` comments before `====`.
+`tlc-rs` ignores directives inside `(* ... *)` blocks, string literals, and when `--tlcrs-ext=off` is active.
+
+- `\* @role history <var>`: checks the Lamport History Theorem fail-closed.
+  Declares `<var>` in `VARIABLES` and bans it in `CONSTRAINT`, `ACTION_CONSTRAINT`, `VIEW`, `SYMMETRY`, `WF_`, and `SF_`.
+  Requires total updates in `Init` and `Next`, bans reads in original conjuncts, and rejects `CHOOSE`.
+- `\* @domain <Target> <Concept>`: assigns domain vocabulary for blueprint glossaries and drift checks.
+- `\* @seam fault|command <Action>`: classifies actions in blueprint summaries.
+- `\* @mitigates <Property> <Hazard>`: links checked invariants or properties to hazards.
+
+### Blueprint JSON and Transitive `evidence_hash`
+
+`--tlcrs-blueprint-json` emits a deterministic `tlcrs.blueprint.v1` summary capped at `400` tokens by default.
+Pass `--tlcrs-blueprint-full` to disable truncation.
+Pass `--tlcrs-metrics-json` to emit `tlcrs.metrics.v1` counts only.
+The transitive `evidence_hash` hashes sorted `EXTENDS` and `INSTANCE` user modules, normalized `.cfg`, canonical directives, release version, and semantic flags.
+Editing prose comments does not change `evidence_hash`.
+
+### Multi-Waypoint Witness (`--tlcrs-witness`)
+
+`--tlcrs-witness <P1[,P2,...]>` accepts `1` to `8` ordered constant or state-level predicates.
+It searches the `(State, stage)` product state space with exact-state deduplication.
+Default `STEP_DELTA` output stays at `300` tokens maximum; pass `--tlcrs-witness-full` for full traces.
+
+- Exit `0` (`WITNESS_FOUND`): found an ordered witness (`proof=no`).
+- Exit `7` (`WITNESS_INCONCLUSIVE_BOUNDED`): search truncated by `-depth`, `--tlcrs-witness-max-states`, `--tlcrs-max-time`, or constraints.
+- Exit `8` (`WITNESS_UNREACHABLE_EXHAUSTIVE`): complete product space explored (`queue=0`, zero truncation).
+
+### Refinement Gate (`--tlcrs-check-refinement`) and MCP v2 Tools
+
+`--tlcrs-check-refinement` verifies `INSTANCE` refinement (`Impl => Abs`), Lamport history totality, and runtime vacuity count.
+It emits `tlcrs.refinement.v1` JSON with exit `0` (`REFINEMENT_OK`), exit `5` (`REFINEMENT_VACUOUS`), or exit `9` (`REFINEMENT_FAILED`).
+`MITIGATION_VERIFIED` prints only when `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity_count == 0`, and zero constraints are active.
+`ONTOLOGY_DOMAIN_DRIFT` flags dropped or split `@domain` concepts from abstract modules.
+
+The native MCP server exposes `15` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, `tlcrs_symbolic_check`, `tlcrs_trace_validate`, `tlcrs_trace_validate_batch`, and `tlcrs_inductive_gap`.
+In `readonly` mode, file exports (`turtle_out`, `lean_out`, `smt_out`, `proof_cert_out`) are rejected.
+
+---
+
+## 10. Wave 5.2 — Fail-Closed Trace Conformance and MBT Checker
+
+Wave 5.2 validates runtime traces from real programs against a TLA+ safety specification.
+All Wave 5.2 commands stay off by default and always report `proof=no`.
+
+### Bounded Input Parsing and Map Generation
+
+Pass `--tlcrs-trace-validate <trace.jsonl>` with an optional `--tlcrs-trace-map <map.json>` file.
+Omit `--tlcrs-trace-map` to replay native `tlcrs.trace.v1` JSON traces directly.
+Pass `--tlcrs-trace-map-init <map.json>` (or `-`) to generate a starter `tlcrs.trace_map.v1` skeleton.
+The zero-dependency parser enforces line, depth, record, UTF-8, duplicate-key, and exact numeric caps.
+
+### Fail-Closed Guards and Exit Codes
+
+The validator tracks exact-state deduplicated frontiers.
+Default frontier size is `1024` states with a hard cap of `10000`.
+Silent expansion depth stays at `4` maximum with `4096` expansions per step and `100000` total.
+
+- Exit `0` (`TRACE_VALID_PREFIX`): every step matches a valid safety prefix (`proof=no`).
+- Exit `2` (`TRACE_UNSOUND_PROJECTION` or `TRACE_TEMPORAL_UNSUPPORTED`): `dropped_fields` omitted an invariant variable or the spec uses temporal properties.
+- Exit `5` (`TRACE_VACUOUS_COVERAGE`): trace has fewer than `2` records.
+- Exit `7` (`TRACE_INCONCLUSIVE_BOUNDED`): frontier or expansion cap truncated the search.
+- Exit `15` (`TRACE_INVALID`): no valid transition matches the recorded step or an invariant failed.
+- Exit `16` (`TRACE_REORDERED_LOG`): sequence numbers decreased.
+
+### Persistent MCP Batch Mode
+
+Use `tlcrs_trace_validate` for a single confined file or inline JSONL payload.
+Use `tlcrs_trace_validate_batch` to check up to `256` traces against one loaded specification.
+Every file path passes through `policy.rs` confinement checks.
+`ONTOLOGY_DOMAIN_DRIFT` flags any `@domain` concept dropped or split by `map.json`.
+
+---
+
+## 11. Wave 5.3 — Inductive Invariant Gap Workbench
+
+Wave 5.3 classifies counterexamples to induction (CTI) from `4D` and `4F` checks.
+Run `tlc-rs --tlcrs-inductive-gap -config <Spec>.cfg <Spec>.tla` to emit `tlcrs.inductive_gap.v1` JSON.
+Default `step_delta` output stays at `300` tokens maximum.
+Pass `--tlcrs-inductive-gap-full` for uncapped reachability steps.
+Pass `--tlcrs-inductive-gap-max-states <N>` to override the default `50000` state cap.
+
+### Three-Way Verdict and Strict Exhaustiveness Guards
+
+- Exit `0` (`INDUCTIVE_PROVED`): `4D` or `4F` proved the invariant (`proof=yes`).
+- Exit `12` (`REACHABLE_BUG`): BFS reached a state violating the target invariant (`proof=no`).
+- Exit `17` (`UNREACHABLE_EXHAUSTIVE`): BFS finished with `queue=0`, zero truncation, and all guards satisfied (`proof=no`).
+- Exit `7` (`UNKNOWN_BOUNDED`): at least one exhaustiveness guard failed or no CTI was synthesized (`proof=no`).
+
+`UNREACHABLE_EXHAUSTIVE` requires exact `4D` domain match, zero `CONSTRAINT`/`ACTION_CONSTRAINT`, lossless or absent `VIEW`, and canonical orbit lookup under `SYMMETRY`.
+Use MCP tool `tlcrs_inductive_gap` in `readonly` mode for agent triage loops.

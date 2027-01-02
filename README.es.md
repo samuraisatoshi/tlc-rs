@@ -5,7 +5,7 @@ Idiomas: [EN-US](README.md) | [PT-BR](README.pt-BR.md) | **ES** | [FR](README.fr
 `tlc-rs` es un verificador de modelos en Rust unificado y sin JVM para **TLA+** y **PlusCal** (`0` crates externos en los crates de dominio `tla-intern`..`tla-pcal` y `xtask`).  
 Desde `v0.10.1`, un único binario `tlc-rs` activa `Auto` (`flat-jit`), `--tlcrs-ext`, `--tlcrs-check-machine-closure` y `--tlcrs-audit=warn` por defecto sin flags.  
 Pasa `--tlcrs-ext=off --tlcrs-check-machine-closure=off --tlcrs-audit=off` con `TLCRS_ENGINE=interp` para preservar `100%` la paridad clásica con **Java TLC `1.8.0`** (`rev 8650790`).  
-Incluye **`10 / 10` capacidades Beyond-TLC**, las **`6` pistas de la Wave 4 (`4A`–`4F`)** y un servidor MCP STDIO nativo de `7` herramientas.
+Incluye **`10 / 10` capacidades Beyond-TLC**, las **`6` pistas de la Wave 4 (`4A`–`4F`)**, la **Wave 5 (`5.1`–`5.3`)** y un servidor MCP STDIO nativo de `15` herramientas.
 
 ---
 
@@ -19,9 +19,12 @@ brew tap samuraisatoshi/tap && brew install tlc-rs
 
 # Instalador con verificación SHA-256
 curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+
+# cargo-binstall (archivo precompilado del release)
+cargo binstall --git https://github.com/samuraisatoshi/tlc-rs.git tla-cli
 ```
 
-Descarga los archivos precompilados y `SHA256SUMS.txt` desde [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest).
+Descarga los archivos precompilados y `SHA256SUMS.txt` desde [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest), o genera paquetes Conda con [`addons/conda/README.md`](addons/conda/README.md).
 
 Verifica una especificación en cuatro comandos:
 
@@ -46,9 +49,9 @@ Consulta [`wiki/01-Install-tlc-rs.md`](wiki/01-Install-tlc-rs.md) para verificac
 
 ## Más Allá de Java TLC `1.8.0` (`10 / 10` + Wave 4 `4A`–`4F`)
 
-El binario unificado `tlc-rs v0.10.1` activa las pistas `1A`–`3B` (más `4B`, `4E` y `2B+`/`1A+`) por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
+El binario unificado `tlc-rs v0.11.0` activa las pistas `1A`–`3B` (más `4B`, `4E` y `2B+`/`1A+`) por defecto sin flags. Pasa `=off` para paridad clásica `TLC 1.8.0`.
 
-| Pista | Capacidad | Java TLC `1.8.0` (Antes) | `tlc-rs v0.10.1` Defecto / Flag | Problema Resuelto |
+| Pista | Capacidad | Java TLC `1.8.0` (Antes) | `tlc-rs v0.11.0` Defecto / Flag | Problema Resuelto |
 | :---: | :--- | :--- | :--- | :--- |
 | `1A` | Reordenamiento def-use (`1A+` anidado en `flat-jit`) | `exit 75` (rechaza `x'` no asignado) | Defecto ON (`exit 0`) | Escribe matemática natural, incluso en `\/`, `IF`, `\E`. |
 | `1B` | Linter de machine-closure (`1B+` MUS causal) | `exit 0` (sin verificación) | Defecto ON (`exit 13`) | Detecta liveness falsamente verde con núcleo mínimo. |
@@ -67,6 +70,9 @@ El binario unificado `tlc-rs v0.10.1` activa las pistas `1A`–`3B` (más `4B`, 
 | `4D` | Verificador inductivo, SMT-LIB2 y certs `LRAT`/`DRAT` | N/A | `--tlcrs-inductive` / `--tlcrs-proof-cert` (`exit 0/7/12`) | Comprueba `Init => Inv` y `Inv /\ Next => Inv'` sin BFS. |
 | `4E` | Liveness `\EE`, CEGIS, `VIEW` sound y cociente `2C+` | `exit 255` / `warn 2279` | Defecto ON (`--tlcrs-ext=off` desactiva) | Verifica `<>`, `[]<>`, `<>[]`, `~>`, `WF`, `SF` con `VIEW` sound. |
 | `4F` | Motor híbrido `BMC`/k-ind/`IC3-PDR`/clock `DBM` | N/A | `--tlcrs-engine=symbolic` (`exit 0/7/12`) | Prueba invariantes escalares y relojes sin BFS explícito. |
+| `5.1` | Blueprint JSON, `evidence_hash` transitivo, directivas `\* @...`, chequeo de historia de Lamport, testigo multi-waypoint y puerta de refinamiento | N/A | `--tlcrs-blueprint-json`, `--tlcrs-metrics-json`, `--tlcrs-witness`, `--tlcrs-check-refinement` (`exit 0/5/7/8/9`) | Comprensión compacta del problema, `MITIGATION_VERIFIED` estricto y `ONTOLOGY_DOMAIN_DRIFT`. |
+| `5.2` | Conformidad fail-closed de trazas de seguridad, parser JSONL/map acotado, `--tlcrs-trace-map-init` y modo batch MCP persistente | N/A | `--tlcrs-trace-validate`, `--tlcrs-trace-map`, `--tlcrs-trace-map-init` (`exit 0/2/5/7/15/16`) | Reproduce trazas nativas `tlcrs.trace.v1` o logs mapeados multilenguaje (`proof=no`). |
+| `5.3` | Banco CTI inductivo de 3 vías (`INDUCTIVE_PROVED`, `REACHABLE_BUG`, `UNREACHABLE_EXHAUSTIVE`, `UNKNOWN_BOUNDED`) | N/A | `--tlcrs-inductive-gap` (`exit 0/7/12/17`) | Separa fallos alcanzables reales de CTIs espurios con guardas estrictas de `VIEW`, restricciones, dominio y órbita. |
 
 Lee [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) para ejemplos de ingeniería y modos de fallo.  
 Lee [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) para límites declarados y reproducción local.
@@ -79,7 +85,7 @@ Medido contra **Java TLC `1.8.0`** en `tlaplus/Examples` y modelos dispersos (Ap
 
 | Campaña | Alcance | Resultado vs Java TLC `1.8.0` | Informe |
 | :--- | :--- | :--- | :--- |
-| **Binario Unificado (`v0.10.1`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `1.94x` agg / `12.02x` med (`214.25s` vs `415.01s`). Unificado (cero flags): `242/245`, `1.38x` agg / `10.98x` med (`301.66s`). | [`RELEASE-NOTES-v0.10.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.1.md) |
+| **Binario Unificado (`v0.11.0`)** | `245` specs oficiales (`-workers 1`, límite `60s`, `jobs=4`) | **`0` veredictos errados / `0` conteos errados**. Clásico (`=off`): `244/245`, `2.01x` agg / `11.16x` med (`248.79s` vs `501.13s`). Unificado (cero flags): `243/245`, `1.82x` agg / `10.76x` med (`274.88s`). | [`RELEASE-NOTES-v0.11.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.11.0.md) |
 | **Corpus Oficial Completo (`v0.5.0`)** | `124` modelos no nulos (`-workers 1`, límite `20s`) | `tlc-rs`: `2.36x` agregado / `24.67x` mediana (`84.08s` vs `198.19s`). Subconjunto Lamport (`45/45`): `5.97x` agregado. | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Suite Pesada Oficial (`v0.5.0`)** | `18` modelos completados (`-workers 4`) | `flat-jit`: `2.18x` agregado / `6.47x` mediana (`22.99x` en `7` modelos `flat-jit`). Peak RSS mediano: `117.4 MiB` (**`25.6x` menos**) vs `229.7 MiB` (`flat-jit`, `13.1x` menos) vs `3,001.9 MiB` (`TLC 1.8.0`). | [`V050-OFFICIAL-EXAMPLES-BENCHMARK.md`](obsidian-vault/03-Performance/V050-OFFICIAL-EXAMPLES-BENCHMARK.md) |
 | **Compactación Wave `2D`** | `SparseEpochNet` y `SparsePortRouter` (`-workers 1`) | `1.99x–2.02x` (`flat-interp`) y `2.06x–2.73x` (`flat-jit`) vs `interp`, con `0` fallbacks y conteos idénticos. | [`V070-DISCRETE-COMPACTION-BENCH.md`](obsidian-vault/03-Performance/V070-DISCRETE-COMPACTION-BENCH.md) |
@@ -88,13 +94,13 @@ Consulta [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND
 
 ---
 
-## Binario de Release (`v0.10.1` Unificado)
+## Binario de Release (`v0.11.0` Unificado)
 
 Un único binario `tlc-rs` reúne los adaptadores verificados manteniendo los crates de dominio con `0` dependencias externas:
 
 | Capa | Crates | Dependencias | Propósito |
 | :--- | :--- | :---: | :--- |
-| **Dominio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | TLC/SANY/PlusCal, vacuidad (`4A`), motor inductivo/simbólico (`4D`/`4F`), verificadores `LRAT`/`DRAT`, `5W2H`, Mermaid y servidor MCP de `7` herramientas. |
+| **Dominio Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | TLC/SANY/PlusCal, vacuidad (`4A`), motor inductivo/simbólico (`4D`/`4F`), herramientas Wave 5.1/5.2/5.3, verificadores `LRAT`/`DRAT`, `5W2H`, Mermaid y servidor MCP de `15` herramientas. |
 | **Adaptador JIT** | `jit/` | Aislado | Cranelift `flat-jit` (`2B+` `\cdot`, `1A+` anidado) y backend opcional macOS Metal (`Auto` defecto). |
 | **Adaptador `Reals`** | `ext/` | Aislado | Aritmética racional exacta `Reals` hasta `10^96` (`3B`, defecto ON). |
 | **Adaptador Ontología** | `ontology/` | Aislado | Exportación RDF Turtle (`oxrdf`/`oxttl`) y traducción semántica Lean 4 escalar (`3C`/`4C`, `--tlcrs-ontology`). |
@@ -103,7 +109,7 @@ Un único binario `tlc-rs` reúne los adaptadores verificados manteniendo los cr
 
 ## Integración con Agentes de IA e IDEs
 
-`tlc-rs` integra un servidor MCP STDIO nativo de `7` herramientas (`--tlcrs-mcp`), salida `ASD-STE100 5W2H` (`--tlcrs-llm`) y JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
+`tlc-rs` integra un servidor MCP STDIO nativo de `15` herramientas (`--tlcrs-mcp`), salida `ASD-STE100 5W2H` (`--tlcrs-llm`) y JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
 Incluye paquetes `SKILL.md` bajo demanda para Claude Code, Antigravity, OpenCode, Hermes, Cursor, Codex y Grok.
 
 ```sh
@@ -125,7 +131,7 @@ Consulta [`wiki/02-Install-Addons-By-Harness.md`](wiki/02-Install-Addons-By-Harn
 | Guía práctica Beyond-TLC y límites declarados | [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) |
 | Benchmarks, escalabilidad y paridad Java TLC | [`wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md`](wiki/06-Java-TLC-Parity-And-Model-Checking-Benchmarks.md) |
 | Arquitectura, referencia CLI y postura de seguridad | [`ARCHITECTURE.md`](obsidian-vault/01-Architecture/ARCHITECTURE.md) · [`CLI-REFERENCE.md`](obsidian-vault/01-Architecture/CLI-REFERENCE.md) · [`SECURITY-POSTURE.md`](obsidian-vault/04-Operations/SECURITY-POSTURE.md) |
-| Notas de la release `v0.10.1` y límites declarados | [`RELEASE-NOTES-v0.10.1.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.10.1.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
+| Notas de la release `v0.11.0` y límites declarados | [`RELEASE-NOTES-v0.11.0.md`](obsidian-vault/04-Operations/RELEASE-NOTES-v0.11.0.md) · [`DECLARED-LIMITS.md`](obsidian-vault/02-Verification/DECLARED-LIMITS.md) |
 | Flujo de contribución y reglas de paridad | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`PARITY-AND-EQUIVALENCE.md`](obsidian-vault/02-Verification/PARITY-AND-EQUIVALENCE.md) |
 
 ---

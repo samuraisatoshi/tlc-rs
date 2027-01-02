@@ -3,6 +3,9 @@ name = "tla-cli"
 version = "0.10.1"
 edition = "2021"
 publish = false
+license = "MIT"
+homepage = "https://github.com/samuraisatoshi/tlc-rs"
+repository = "https://github.com/samuraisatoshi/tlc-rs"
 description = "O programa de linha de comando tlc-rs: a interface do TLC 2.19 sobre o verificador em Rust"
 
 [lib]
@@ -32,3 +35,11 @@ tla-metal = { path = "../jit/tla-metal" }
 
 [features]
 ir-stats = ["tla-check/ir-stats"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/tlc-rs-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "tlc-rs-v{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

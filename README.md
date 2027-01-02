@@ -19,9 +19,12 @@ brew tap samuraisatoshi/tap && brew install tlc-rs
 
 # SHA-256 verified installer
 curl -fsSL https://github.com/samuraisatoshi/tlc-rs/releases/latest/download/install.sh | sh
+
+# cargo-binstall (prebuilt release archive)
+cargo binstall --git https://github.com/samuraisatoshi/tlc-rs.git tla-cli
 ```
 
-Download prebuilt archives and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest).
+Download prebuilt archives and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/samuraisatoshi/tlc-rs/releases/latest), or build Conda packages with [`addons/conda/README.md`](addons/conda/README.md).
 
 Verify a specification in four commands:
 

@@ -41,6 +41,9 @@ impl ToolInner {
         if node == Nid::NULL || depth > MAX_WALK_DEPTH {
             return false;
         }
+        if self.is_static_non_action(node, c) {
+            return true;
+        }
         match &self.sema.node(node).data {
             Data::Label(label) => {
                 self.analyze_action_conjunct(label.body, c, cutoff, depth + 1, visited, out)

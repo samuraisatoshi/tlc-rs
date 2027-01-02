@@ -43,6 +43,7 @@ HOW_MUCH=tracks=10,wave4=6,transparent_opt=1,score=10/10,core_deps=0
 | `5.1-ref` | Refinement gate, `MITIGATION_VERIFIED`, `ONTOLOGY_DOMAIN_DRIFT` | `--tlcrs-check-refinement` | `0` ok / `5` vacuous / `9` failed | Strict mitigation requires `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity=0`, zero constraints |
 | `5.2-tr` | Safety trace replay and map skeleton | `--tlcrs-trace-validate` / `--tlcrs-trace-map` / `--tlcrs-trace-map-init` | `0` ok / `2` refused / `5` vacuous / `7` bounded / `15` invalid / `16` reordered | `proof=no`, frontier `1024`/`10000`, silent `<= 4`, `4096`/step, `100000` total |
 | `5.2-mbt` | Persistent low-latency MBT loop | MCP `tlcrs_trace_validate` / `tlcrs_trace_validate_batch` | JSON (`tlcrs.trace_validate.v1`) | `1..=256` traces per loaded spec, `policy.rs` confinement |
+| `5.3-gap` | Classify `4D`/`4F` inductive CTI reachability | `--tlcrs-inductive-gap` (`--tlcrs-inductive-gap-full`, `--tlcrs-inductive-gap-max-states`) / MCP `tlcrs_inductive_gap` | `0` proved / `12` bug / `17` unreachable / `7` bounded | `step_delta <= 300` tokens; strict domain/constraint/`VIEW`/orbit guards |
 
 ## 3. Mandatory Agent Boundaries
 

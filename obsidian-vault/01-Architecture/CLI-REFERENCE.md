@@ -85,6 +85,9 @@ Command-line flags override matching environment variables (`tla-cli/src/limits.
 | `--tlcrs-trace-validate` | — | `<trace.jsonl>` | Validates JSONL or native `tlcrs.trace.v1` safety prefix fail-closed (`proof=no`, `exit 0/2/5/7/15/16`) |
 | `--tlcrs-trace-map` | — | `<map.json>` | Maps fields, actions, and `@domain` concepts (`tlcrs.trace_map.v1`) for `--tlcrs-trace-validate` |
 | `--tlcrs-trace-map-init` | — | `<map.json>` or `-` | Emits starter `tlcrs.trace_map.v1` skeleton from spec variables, actions, and `@domain` directives |
+| `--tlcrs-inductive-gap` | — | `on`, `off`, `1`, `0` | Classifies `4D`/`4F` inductive CTIs into `INDUCTIVE_PROVED` (`0`), `REACHABLE_BUG` (`12`), `UNREACHABLE_EXHAUSTIVE` (`17`), or `UNKNOWN_BOUNDED` (`7`) |
+| `--tlcrs-inductive-gap-full` | — | `on`, `off`, `1`, `0` | Disables `300`-token `step_delta` truncation for `--tlcrs-inductive-gap` |
+| `--tlcrs-inductive-gap-max-states` | — | Positive integer `N` (`50000` default) | Bounds distinct BFS states explored by `--tlcrs-inductive-gap` (`exit 7` on truncation) |
 | `-I` / `--lib` / `-DTLA-Library=` | `TLA_LIBRARY` | `<dir>` / `<pathlist>` | Adds external TLA+ module search directories (for example CommunityModules or `TLAPS`) |
 | `--tlcrs-priority` | `TLCRS_PRIORITY` | `normal`, `low`, `background` | Sets QoS (`taskpolicy -c utility` / background on macOS; `nice 10` / `19` on Linux) |
 | `--tlcrs-history` | `TLCRS_HISTORY` | `on`, `off`, `1`, `0` (flag alone = `on`) | Records runs under `<home>/runs/<sha256>/<run-id>/` |

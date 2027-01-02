@@ -72,6 +72,7 @@ Unified `tlc-rs v0.10.1` enables tracks `1A`–`3B` (plus `4B`, `4E`, and `2B+`/
 | `4F` | Hybrid `BMC`/k-induction/`IC3-PDR`/clock `DBM` | N/A | `--tlcrs-engine=symbolic` (`exit 0/7/12`) | Prove scalar invariants and timed clocks without explicit BFS. |
 | `5.1` | Blueprint JSON, transitive `evidence_hash`, native `\* @...` directives, Lamport history check, multi-waypoint witness, refinement gate | N/A | `--tlcrs-blueprint-json`, `--tlcrs-metrics-json`, `--tlcrs-witness`, `--tlcrs-check-refinement` (`exit 0/5/7/8/9`) | Give humans and agents compact problem comprehension, strict `MITIGATION_VERIFIED`, and `ONTOLOGY_DOMAIN_DRIFT`. |
 | `5.2` | Fail-closed safety trace conformance, bounded JSONL/map parser, `--tlcrs-trace-map-init`, and persistent MCP batch mode | N/A | `--tlcrs-trace-validate`, `--tlcrs-trace-map`, `--tlcrs-trace-map-init` (`exit 0/2/5/7/15/16`) | Replay native `tlcrs.trace.v1` or mapped multi-language logs against safety specs (`proof=no`). |
+| `5.3` | 3-way inductive CTI gap workbench (`INDUCTIVE_PROVED`, `REACHABLE_BUG`, `UNREACHABLE_EXHAUSTIVE`, `UNKNOWN_BOUNDED`) | N/A | `--tlcrs-inductive-gap` (`exit 0/7/12/17`) | Separate real reachable bugs from spurious CTIs with strict `VIEW`/constraint/domain/orbit guards. |
 
 Read [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) for engineering examples and failure modes.  
 Read [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) for declared bounds and reproduction commands.
@@ -99,7 +100,7 @@ One `tlc-rs` release binary bundles all verified adapters while core domain crat
 
 | Layer | Crates | Dependencies | Purpose |
 | :--- | :--- | :---: | :--- |
-| **Core Domain** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | Classic TLC/SANY/PlusCal, vacuity (`4A`), inductive/symbolic engine (`4D`/`4F`), Wave 5.1/5.2 comprehension and trace tools, `LRAT`/`DRAT` verifiers, `5W2H`, Mermaid, and `14`-tool MCP server. |
+| **Core Domain** | `tla-intern`..`tla-pcal`, `xtask` | `0` crates | Classic TLC/SANY/PlusCal, vacuity (`4A`), inductive/symbolic engine (`4D`/`4F`), Wave 5.1/5.2/5.3 tools, `LRAT`/`DRAT` verifiers, `5W2H`, Mermaid, and `15`-tool MCP server. |
 | **JIT Adapter** | `jit/` | Isolated | Cranelift `flat-jit` (`2B+` `\cdot`, nested `1A+`) and optional macOS Metal backend (`Auto` default). |
 | **Exact `Reals` Adapter** | `ext/` | Isolated | Arbitrary-precision exact `Reals` rationals up to `10^96` (`3B`, default ON). |
 | **Ontology Adapter** | `ontology/` | Isolated | RDF Turtle (`oxrdf`/`oxttl`) and typed scalar semantic Lean 4 export (`3C`/`4C`, `--tlcrs-ontology`). |
@@ -108,7 +109,7 @@ One `tlc-rs` release binary bundles all verified adapters while core domain crat
 
 ## AI Agent & IDE Integration
 
-`tlc-rs` embeds a native `14`-tool STDIO MCP server (`--tlcrs-mcp`), `ASD-STE100 5W2H` output (`--tlcrs-llm`), and `tlcrs.trace.v1` JSON (`--tlcrs-trace-json`).  
+`tlc-rs` embeds a native `15`-tool STDIO MCP server (`--tlcrs-mcp`), `ASD-STE100 5W2H` output (`--tlcrs-llm`), and `tlcrs.trace.v1` JSON (`--tlcrs-trace-json`).  
 It ships lazy `SKILL.md` bundles for Claude Code, Antigravity, OpenCode, Hermes, Cursor, Codex, and Grok.
 
 ```sh

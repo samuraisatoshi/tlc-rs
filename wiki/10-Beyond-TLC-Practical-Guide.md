@@ -353,7 +353,7 @@ It emits `tlcrs.refinement.v1` JSON with exit `0` (`REFINEMENT_OK`), exit `5` (`
 `MITIGATION_VERIFIED` prints only when `VALID_EXHAUSTIVE`, `proof=yes`, `vacuity_count == 0`, and zero constraints are active.
 `ONTOLOGY_DOMAIN_DRIFT` flags dropped or split `@domain` concepts from abstract modules.
 
-The native MCP server exposes `14` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, `tlcrs_symbolic_check`, `tlcrs_trace_validate`, and `tlcrs_trace_validate_batch`.
+The native MCP server exposes `15` tools, including `tlcrs_blueprint`, `tlcrs_witness`, `tlcrs_check_refinement`, `tlcrs_inductive_check`, `tlcrs_symbolic_check`, `tlcrs_trace_validate`, `tlcrs_trace_validate_batch`, and `tlcrs_inductive_gap`.
 In `readonly` mode, file exports (`turtle_out`, `lean_out`, `smt_out`, `proof_cert_out`) are rejected.
 
 ---
@@ -389,3 +389,23 @@ Use `tlcrs_trace_validate` for a single confined file or inline JSONL payload.
 Use `tlcrs_trace_validate_batch` to check up to `256` traces against one loaded specification.
 Every file path passes through `policy.rs` confinement checks.
 `ONTOLOGY_DOMAIN_DRIFT` flags any `@domain` concept dropped or split by `map.json`.
+
+---
+
+## 11. Wave 5.3 — Inductive Invariant Gap Workbench
+
+Wave 5.3 classifies counterexamples to induction (CTI) from `4D` and `4F` checks.
+Run `tlc-rs --tlcrs-inductive-gap -config <Spec>.cfg <Spec>.tla` to emit `tlcrs.inductive_gap.v1` JSON.
+Default `step_delta` output stays at `300` tokens maximum.
+Pass `--tlcrs-inductive-gap-full` for uncapped reachability steps.
+Pass `--tlcrs-inductive-gap-max-states <N>` to override the default `50000` state cap.
+
+### Three-Way Verdict and Strict Exhaustiveness Guards
+
+- Exit `0` (`INDUCTIVE_PROVED`): `4D` or `4F` proved the invariant (`proof=yes`).
+- Exit `12` (`REACHABLE_BUG`): BFS reached a state violating the target invariant (`proof=no`).
+- Exit `17` (`UNREACHABLE_EXHAUSTIVE`): BFS finished with `queue=0`, zero truncation, and all guards satisfied (`proof=no`).
+- Exit `7` (`UNKNOWN_BOUNDED`): at least one exhaustiveness guard failed or no CTI was synthesized (`proof=no`).
+
+`UNREACHABLE_EXHAUSTIVE` requires exact `4D` domain match, zero `CONSTRAINT`/`ACTION_CONSTRAINT`, lossless or absent `VIEW`, and canonical orbit lookup under `SYMMETRY`.
+Use MCP tool `tlcrs_inductive_gap` in `readonly` mode for agent triage loops.

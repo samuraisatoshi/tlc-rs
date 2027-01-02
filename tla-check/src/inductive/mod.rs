@@ -1,6 +1,8 @@
 pub mod bool_cnf;
 pub mod cert_render;
 pub mod cti;
+pub mod gap;
+mod gap_bfs;
 pub mod lia_cert;
 mod lin_form;
 pub mod smt2;

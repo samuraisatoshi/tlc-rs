@@ -11,8 +11,9 @@ pub mod blueprint_cmd;
 mod diskspace;
 pub mod evidence_hash;
 mod help;
-mod history;
+pub mod history;
 pub mod inductive_cmd;
+pub mod inductive_gap_cmd;
 mod limits;
 pub mod live;
 pub mod llm;
@@ -53,6 +54,7 @@ pub use request::{install_engine, install_metal_engine, ENV_ENGINE, ENV_METAL_TR
 
 pub use audit_cmd::EXIT_AUDIT_WEAK;
 pub use inductive_cmd::EXIT_INDUCTIVE_INCONCLUSIVE;
+pub use inductive_gap_cmd::EXIT_INDUCTIVE_GAP_UNREACHABLE;
 pub use ontology_cmd::EXIT_ONTOLOGY_GAPS;
 pub use refinement_cmd::EXIT_REFINEMENT_FAILED;
 pub use refusal::{EXIT_DEFECT, EXIT_LIMIT, EXIT_REFUSED};
@@ -131,6 +133,9 @@ fn dispatch(args: &[String]) -> i32 {
             }
             if options.ext.wave5.trace_map_init_enabled() {
                 return trace_validate_cmd::run_trace_map_init(&options);
+            }
+            if options.ext.wave5.inductive_gap_enabled() {
+                return inductive_gap_cmd::run_inductive_gap(&options);
             }
             if options.ext.audit_strict_enabled() {
                 if let Some(code) = audit_cmd::run_strict_gate(&options) {

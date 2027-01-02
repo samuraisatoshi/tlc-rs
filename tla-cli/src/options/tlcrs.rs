@@ -253,6 +253,33 @@ impl Reader<'_> {
                 .apply_trace_map_init(val.as_deref(), super::ext::OPTION_TRACE_MAP_INIT)
                 .map_err(Stop::Usage);
         }
+        if name == super::ext::OPTION_INDUCTIVE_GAP {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .wave5
+                .apply_inductive_gap(val.as_deref(), super::ext::OPTION_INDUCTIVE_GAP)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_INDUCTIVE_GAP_FULL {
+            let val = inline.or_else(|| self.optional_bool_value());
+            return self
+                .ext
+                .wave5
+                .apply_inductive_gap_full(val.as_deref(), super::ext::OPTION_INDUCTIVE_GAP_FULL)
+                .map_err(Stop::Usage);
+        }
+        if name == super::ext::OPTION_INDUCTIVE_GAP_MAX_STATES {
+            let val = inline.or_else(|| self.value());
+            return self
+                .ext
+                .wave5
+                .apply_inductive_gap_max_states(
+                    val.as_deref(),
+                    super::ext::OPTION_INDUCTIVE_GAP_MAX_STATES,
+                )
+                .map_err(Stop::Usage);
+        }
         if let Some(kind) = limits::kind_of_option(name) {
             let Some(text) = inline.or_else(|| self.value()) else {
                 return usage(limits::missing_value(kind));

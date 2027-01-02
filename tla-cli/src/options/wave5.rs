@@ -10,6 +10,9 @@ pub const OPTION_CHECK_REFINEMENT: &str = "--tlcrs-check-refinement";
 pub const OPTION_TRACE_VALIDATE: &str = "--tlcrs-trace-validate";
 pub const OPTION_TRACE_MAP: &str = "--tlcrs-trace-map";
 pub const OPTION_TRACE_MAP_INIT: &str = "--tlcrs-trace-map-init";
+pub const OPTION_INDUCTIVE_GAP: &str = "--tlcrs-inductive-gap";
+pub const OPTION_INDUCTIVE_GAP_FULL: &str = "--tlcrs-inductive-gap-full";
+pub const OPTION_INDUCTIVE_GAP_MAX_STATES: &str = "--tlcrs-inductive-gap-max-states";
 
 const MAX_WITNESS_WAYPOINTS: usize = 8;
 
@@ -25,6 +28,9 @@ pub struct Wave5Requested {
     pub trace_validate: Option<String>,
     pub trace_map: Option<String>,
     pub trace_map_init: Option<String>,
+    pub inductive_gap: Option<bool>,
+    pub inductive_gap_full: Option<bool>,
+    pub inductive_gap_max_states: Option<usize>,
 }
 
 impl Wave5Requested {
@@ -163,7 +169,72 @@ impl Wave5Requested {
         self.trace_map_init.is_some()
     }
 
+    pub fn apply_inductive_gap(&mut self, value: Option<&str>, name: &str) -> Result<(), String> {
+        self.inductive_gap = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_inductive_gap_full(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        self.inductive_gap_full = Some(match value {
+            Some(text) => parse_bool(text, name)?,
+            None => true,
+        });
+        Ok(())
+    }
+
+    pub fn apply_inductive_gap_max_states(
+        &mut self,
+        value: Option<&str>,
+        name: &str,
+    ) -> Result<(), String> {
+        let text = value
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("Error: expect a positive integer for {name}."))?;
+        let count: usize = text
+            .parse()
+            .map_err(|_| format!("Error: invalid value '{text}' for {name} (expected >= 1)."))?;
+        if count == 0 {
+            return Err(format!(
+                "Error: invalid value '0' for {name} (expected >= 1)."
+            ));
+        }
+        self.inductive_gap_max_states = Some(count);
+        Ok(())
+    }
+
+    pub fn inductive_gap_enabled(&self) -> bool {
+        self.inductive_gap == Some(true) || self.inductive_gap_full == Some(true)
+    }
+
+    pub fn inductive_gap_is_full(&self) -> bool {
+        self.inductive_gap_full == Some(true)
+    }
+
+    pub fn inductive_gap_max_states(&self) -> Option<usize> {
+        self.inductive_gap_max_states
+    }
+
     pub fn validate_combinations(&self, other_standalone_active: bool) -> Result<(), String> {
+        if self.inductive_gap == Some(false) && self.inductive_gap_full == Some(true) {
+            return Err(
+                "Error: --tlcrs-inductive-gap=off cannot be combined with --tlcrs-inductive-gap-full."
+                    .to_string(),
+            );
+        }
+        if !self.inductive_gap_enabled() && self.inductive_gap_max_states.is_some() {
+            return Err(
+                "Error: --tlcrs-inductive-gap-max-states requires --tlcrs-inductive-gap."
+                    .to_string(),
+            );
+        }
         if self.blueprint_json == Some(false) && self.blueprint_full == Some(true) {
             return Err(
                 "Error: --tlcrs-blueprint-json=off cannot be combined with --tlcrs-blueprint-full."
@@ -186,16 +257,17 @@ impl Wave5Requested {
             + usize::from(self.witness_enabled())
             + usize::from(self.check_refinement_enabled())
             + usize::from(self.trace_validate_enabled())
-            + usize::from(self.trace_map_init_enabled());
+            + usize::from(self.trace_map_init_enabled())
+            + usize::from(self.inductive_gap_enabled());
         if active_modes > 1 {
             return Err(
-                "Error: --tlcrs-blueprint-json, --tlcrs-metrics-json, --tlcrs-witness, --tlcrs-check-refinement, --tlcrs-trace-validate, and --tlcrs-trace-map-init cannot be combined."
+                "Error: --tlcrs-blueprint-json, --tlcrs-metrics-json, --tlcrs-witness, --tlcrs-check-refinement, --tlcrs-trace-validate, --tlcrs-trace-map-init, and --tlcrs-inductive-gap cannot be combined."
                     .to_string(),
             );
         }
         if active_modes > 0 && other_standalone_active {
             return Err(
-                "Error: blueprint, metrics, witness, refinement, and trace validation flags cannot be combined with --tlcrs-audit, --tlcrs-ontology, --tlcrs-inductive, or --tlcrs-engine=symbolic."
+                "Error: wave 5 standalone flags cannot be combined with --tlcrs-audit, --tlcrs-ontology, --tlcrs-inductive, or --tlcrs-engine=symbolic."
                     .to_string(),
             );
         }

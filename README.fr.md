@@ -72,6 +72,7 @@ Le binaire unifié `tlc-rs v0.10.1` active les volets `1A`–`3B` (plus `4B`, `4
 | `4F` | Moteur hybride `BMC`/k-ind/`IC3-PDR`/clock `DBM` | N/A | `--tlcrs-engine=symbolic` (`exit 0/7/12`) | Prouve les invariants scalaires et horloges sans BFS explicite. |
 | `5.1` | Blueprint JSON, `evidence_hash` transitif, directives `\* @...`, contrôle d'historique de Lamport, témoin multi-waypoint et porte de raffinement | N/A | `--tlcrs-blueprint-json`, `--tlcrs-metrics-json`, `--tlcrs-witness`, `--tlcrs-check-refinement` (`exit 0/5/7/8/9`) | Compréhension compacte du problème, `MITIGATION_VERIFIED` strict et `ONTOLOGY_DOMAIN_DRIFT`. |
 | `5.2` | Conformité fail-closed des traces de sûreté, parseur JSONL/map borné, `--tlcrs-trace-map-init` et mode batch MCP persistant | N/A | `--tlcrs-trace-validate`, `--tlcrs-trace-map`, `--tlcrs-trace-map-init` (`exit 0/2/5/7/15/16`) | Rejoue les traces natives `tlcrs.trace.v1` ou journaux mappés multilingues (`proof=no`). |
+| `5.3` | Banc CTI inductif à 3 voies (`INDUCTIVE_PROVED`, `REACHABLE_BUG`, `UNREACHABLE_EXHAUSTIVE`, `UNKNOWN_BOUNDED`) | N/A | `--tlcrs-inductive-gap` (`exit 0/7/12/17`) | Distingue les bugs atteignables des CTI factices avec gardes strictes `VIEW`, contraintes, domaine et orbite. |
 
 Lisez [`wiki/10-Beyond-TLC-Practical-Guide.md`](wiki/10-Beyond-TLC-Practical-Guide.md) pour des exemples d'ingénierie et modes de défaillance.  
 Lisez [`BEYOND-TLC-SCORECARD.md`](obsidian-vault/02-Verification/BEYOND-TLC-SCORECARD.md) pour les limites déclarées et commandes de reproduction.
@@ -99,7 +100,7 @@ Un seul binaire `tlc-rs` embarque les adaptateurs vérifiés tandis que les crat
 
 | Couche | Crates | Dépendances | Rôle |
 | :--- | :--- | :---: | :--- |
-| **Domaine Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crate | TLC/SANY/PlusCal, vacuité (`4A`), moteur inductif/symbolique (`4D`/`4F`), outils Wave 5.1/5.2, vérificateurs `LRAT`/`DRAT`, `5W2H`, Mermaid et serveur MCP de `14` outils. |
+| **Domaine Core** | `tla-intern`..`tla-pcal`, `xtask` | `0` crate | TLC/SANY/PlusCal, vacuité (`4A`), moteur inductif/symbolique (`4D`/`4F`), outils Wave 5.1/5.2/5.3, vérificateurs `LRAT`/`DRAT`, `5W2H`, Mermaid et serveur MCP de `15` outils. |
 | **Adaptateur JIT** | `jit/` | Isolé | Cranelift `flat-jit` (`2B+` `\cdot`, `1A+` imbriqué) et backend optionnel macOS Metal (`Auto` défaut). |
 | **Adaptateur `Reals`** | `ext/` | Isolé | Rationnels exacts `Reals` jusqu'à `10^96` (`3B`, défaut ON). |
 | **Adaptateur Ontologie** | `ontology/` | Isolé | Export RDF Turtle (`oxrdf`/`oxttl`) et traduction sémantique Lean 4 scalaire (`3C`/`4C`, `--tlcrs-ontology`). |
@@ -108,7 +109,7 @@ Un seul binaire `tlc-rs` embarque les adaptateurs vérifiés tandis que les crat
 
 ## Intégration Agents IA & IDEs
 
-`tlc-rs` embarque un serveur MCP STDIO natif de `14` outils (`--tlcrs-mcp`), la sortie `ASD-STE100 5W2H` (`--tlcrs-llm`) et le JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
+`tlc-rs` embarque un serveur MCP STDIO natif de `15` outils (`--tlcrs-mcp`), la sortie `ASD-STE100 5W2H` (`--tlcrs-llm`) et le JSON `tlcrs.trace.v1` (`--tlcrs-trace-json`).  
 Il fournit des paquets `SKILL.md` à la demande pour Claude Code, Antigravity, OpenCode, Hermes, Cursor, Codex et Grok.
 
 ```sh

@@ -1,0 +1,184 @@
+const SKIP_CONSTRAINT_GUARD: Bool;
+const SKIP_VIEW_GUARD: Bool;
+const SKIP_DOMAIN_GUARD: Bool;
+const SKIP_ORBIT_LOOKUP: Bool;
+const IGNORE_TRUNCATION: Bool;
+const DOMAIN_EXACT: Bool;
+const HAS_CONSTRAINT: Bool;
+const LOSSY_VIEW: Bool;
+const SYMMETRY_ACTIVE: Bool;
+const ORBIT_LOOKUP_USED: Bool;
+const TRUNCATED: Bool;
+const QUEUE_EMPTY: Bool;
+const CTI_REACHED: Bool;
+
+struct State {
+    decided: Bool,
+    unsound_unreachable: Bool,
+    unsound_reachable: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            decided: false,
+            unsound_unreachable: false,
+            unsound_reachable: false,
+        }
+    }
+
+    action decide(self) -> State {
+        let constraint_ok = SKIP_CONSTRAINT_GUARD || !HAS_CONSTRAINT;
+        let view_ok = SKIP_VIEW_GUARD || !LOSSY_VIEW;
+        let domain_ok = SKIP_DOMAIN_GUARD || DOMAIN_EXACT;
+        let orbit_ok = SKIP_ORBIT_LOOKUP || (!SYMMETRY_ACTIVE || ORBIT_LOOKUP_USED);
+        let complete_ok = IGNORE_TRUNCATION || (!TRUNCATED && QUEUE_EMPTY);
+        let emit_unreachable = !CTI_REACHED && constraint_ok && view_ok && domain_ok && orbit_ok && complete_ok;
+        let truly_exhaustive = !CTI_REACHED
+            && DOMAIN_EXACT
+            && !HAS_CONSTRAINT
+            && !LOSSY_VIEW
+            && !TRUNCATED
+            && QUEUE_EMPTY
+            && (!SYMMETRY_ACTIVE || ORBIT_LOOKUP_USED);
+        State {
+            decided: true,
+            unsound_unreachable: emit_unreachable && !truly_exhaustive,
+            unsound_reachable: false,
+        }
+    }
+
+    action next(self) -> State {
+        self.decide()
+    }
+
+    fn inv_soundness(self) -> Bool {
+        !self.unsound_unreachable && !self.unsound_reachable
+    }
+}
+
+model fixed_inductive_gap_soundness {
+    const SKIP_CONSTRAINT_GUARD = false;
+    const SKIP_VIEW_GUARD = false;
+    const SKIP_DOMAIN_GUARD = false;
+    const SKIP_ORBIT_LOOKUP = false;
+    const IGNORE_TRUNCATION = false;
+    const DOMAIN_EXACT = true;
+    const HAS_CONSTRAINT = false;
+    const LOSSY_VIEW = false;
+    const SYMMETRY_ACTIVE = true;
+    const ORBIT_LOOKUP_USED = true;
+    const TRUNCATED = false;
+    const QUEUE_EMPTY = true;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = ok;
+}
+
+model bug_constraint_guard {
+    const SKIP_CONSTRAINT_GUARD = true;
+    const SKIP_VIEW_GUARD = false;
+    const SKIP_DOMAIN_GUARD = false;
+    const SKIP_ORBIT_LOOKUP = false;
+    const IGNORE_TRUNCATION = false;
+    const DOMAIN_EXACT = true;
+    const HAS_CONSTRAINT = true;
+    const LOSSY_VIEW = false;
+    const SYMMETRY_ACTIVE = false;
+    const ORBIT_LOOKUP_USED = false;
+    const TRUNCATED = false;
+    const QUEUE_EMPTY = true;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = invariant(State::inv_soundness);
+}
+
+model bug_lossy_view_guard {
+    const SKIP_CONSTRAINT_GUARD = false;
+    const SKIP_VIEW_GUARD = true;
+    const SKIP_DOMAIN_GUARD = false;
+    const SKIP_ORBIT_LOOKUP = false;
+    const IGNORE_TRUNCATION = false;
+    const DOMAIN_EXACT = true;
+    const HAS_CONSTRAINT = false;
+    const LOSSY_VIEW = true;
+    const SYMMETRY_ACTIVE = false;
+    const ORBIT_LOOKUP_USED = false;
+    const TRUNCATED = false;
+    const QUEUE_EMPTY = true;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = invariant(State::inv_soundness);
+}
+
+model bug_domain_mismatch_guard {
+    const SKIP_CONSTRAINT_GUARD = false;
+    const SKIP_VIEW_GUARD = false;
+    const SKIP_DOMAIN_GUARD = true;
+    const SKIP_ORBIT_LOOKUP = false;
+    const IGNORE_TRUNCATION = false;
+    const DOMAIN_EXACT = false;
+    const HAS_CONSTRAINT = false;
+    const LOSSY_VIEW = false;
+    const SYMMETRY_ACTIVE = false;
+    const ORBIT_LOOKUP_USED = false;
+    const TRUNCATED = false;
+    const QUEUE_EMPTY = true;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = invariant(State::inv_soundness);
+}
+
+model bug_symmetry_orbit_lookup {
+    const SKIP_CONSTRAINT_GUARD = false;
+    const SKIP_VIEW_GUARD = false;
+    const SKIP_DOMAIN_GUARD = false;
+    const SKIP_ORBIT_LOOKUP = true;
+    const IGNORE_TRUNCATION = false;
+    const DOMAIN_EXACT = true;
+    const HAS_CONSTRAINT = false;
+    const LOSSY_VIEW = false;
+    const SYMMETRY_ACTIVE = true;
+    const ORBIT_LOOKUP_USED = false;
+    const TRUNCATED = false;
+    const QUEUE_EMPTY = true;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = invariant(State::inv_soundness);
+}
+
+model bug_truncated_false_unreachable {
+    const SKIP_CONSTRAINT_GUARD = false;
+    const SKIP_VIEW_GUARD = false;
+    const SKIP_DOMAIN_GUARD = false;
+    const SKIP_ORBIT_LOOKUP = false;
+    const IGNORE_TRUNCATION = true;
+    const DOMAIN_EXACT = true;
+    const HAS_CONSTRAINT = false;
+    const LOSSY_VIEW = false;
+    const SYMMETRY_ACTIVE = false;
+    const ORBIT_LOOKUP_USED = false;
+    const TRUNCATED = true;
+    const QUEUE_EMPTY = false;
+    const CTI_REACHED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::inv_soundness];
+    deadlock = false;
+    expect = invariant(State::inv_soundness);
+}

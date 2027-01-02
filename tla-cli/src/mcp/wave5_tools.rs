@@ -8,8 +8,8 @@ use crate::mcp::policy::{
     McpMode, McpPolicy, ToolError,
 };
 use crate::{
-    EXIT_AUDIT_WEAK, EXIT_INDUCTIVE_INCONCLUSIVE, EXIT_REFINEMENT_FAILED,
-    EXIT_WITNESS_INCONCLUSIVE, EXIT_WITNESS_UNREACHABLE,
+    EXIT_AUDIT_WEAK, EXIT_INDUCTIVE_GAP_UNREACHABLE, EXIT_INDUCTIVE_INCONCLUSIVE,
+    EXIT_REFINEMENT_FAILED, EXIT_WITNESS_INCONCLUSIVE, EXIT_WITNESS_UNREACHABLE,
 };
 
 const FAST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -56,6 +56,7 @@ pub(crate) fn dispatch(
         "tlcrs_trace_validate_batch" => {
             crate::mcp::trace_tools::run_trace_validate_batch_tool(args, policy)
         }
+        "tlcrs_inductive_gap" => run_inductive_gap(args, policy),
         _ => Err(ToolError::InvalidParams(format!("unknown tool: {name}"))),
     }
 }
@@ -308,6 +309,61 @@ fn run_symbolic(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolE
         "{{\"tool\":\"tlcrs_symbolic_check\",\"exit\":{code},\"ok\":{},\"report_5w2h\":\"{}\",\"stderr\":\"{}\"}}",
         code == 0,
         json_escape(stdout.trim_end()),
+        json_escape(stderr.trim_end())
+    );
+    Ok((body, is_err))
+}
+
+fn run_inductive_gap(args: &JVal, policy: &McpPolicy) -> Result<(String, bool), ToolError> {
+    let (spec_abs, cfg_abs) = resolve_spec_cfg(args, policy)?;
+    let mut cmd_args = vec!["--tlcrs-inductive-gap".to_string()];
+    if args.get("full").and_then(JVal::as_bool) == Some(true) {
+        cmd_args.push("--tlcrs-inductive-gap-full".to_string());
+    }
+    if let Some(max_states) = args.get("max_states").and_then(JVal::as_i64) {
+        if max_states < 1 {
+            return Err(ToolError::InvalidParams(
+                "max_states must be >= 1".to_string(),
+            ));
+        }
+        cmd_args.push("--tlcrs-inductive-gap-max-states".to_string());
+        cmd_args.push(max_states.to_string());
+    }
+    if let Some(max_depth) = args.get("max_depth").and_then(JVal::as_i64) {
+        if max_depth < 0 {
+            return Err(ToolError::InvalidParams(
+                "max_depth must be >= 0".to_string(),
+            ));
+        }
+        cmd_args.push("-depth".to_string());
+        cmd_args.push(max_depth.to_string());
+    }
+    if let Some(sym_depth) = args.get("symbolic_depth").and_then(JVal::as_i64) {
+        if !(1..=64).contains(&sym_depth) {
+            return Err(ToolError::InvalidParams(
+                "symbolic_depth must be between 1 and 64".to_string(),
+            ));
+        }
+        cmd_args.push("--tlcrs-symbolic-depth".to_string());
+        cmd_args.push(sym_depth.to_string());
+    }
+    if let Some(ext) = args.get("ext").and_then(JVal::as_bool) {
+        cmd_args.push(format!("--tlcrs-ext={}", if ext { "on" } else { "off" }));
+    }
+    if let Some(cfg) = &cfg_abs {
+        cmd_args.push("-config".to_string());
+        cmd_args.push(cfg.display().to_string());
+    }
+    cmd_args.push(spec_abs.display().to_string());
+    let (code, stdout, stderr) = exec_sync(&cmd_args, policy.root.as_deref(), FAST_TIMEOUT)?;
+    let payload = json_or_null(&stdout);
+    let is_err = code != 0
+        && code != 12
+        && code != EXIT_INDUCTIVE_INCONCLUSIVE
+        && code != EXIT_INDUCTIVE_GAP_UNREACHABLE;
+    let body = format!(
+        "{{\"tool\":\"tlcrs_inductive_gap\",\"exit\":{code},\"ok\":{},\"result\":{payload},\"stderr\":\"{}\"}}",
+        code == 0,
         json_escape(stderr.trim_end())
     );
     Ok((body, is_err))

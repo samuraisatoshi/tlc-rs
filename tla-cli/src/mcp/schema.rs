@@ -120,7 +120,18 @@ pub fn tools_list_json() -> &'static str {
         "\"trace_map\":{\"type\":\"string\",\"description\":\"Optional confined path to tlcrs.trace_map.v1 JSON\"},",
         "\"traces\":{\"type\":\"array\",\"description\":\"Array of trace file paths or objects with trace/trace_jsonl\"},",
         "\"ext\":{\"type\":\"boolean\",\"description\":\"Control --tlcrs-ext (default true)\"}",
-        "},\"required\":[\"spec\",\"traces\"]}}",
+        "},\"required\":[\"spec\",\"traces\"]}},",
+        "{\"name\":\"tlcrs_inductive_gap\",",
+        "\"description\":\"Classify 4D/4F inductive counterexamples to induction (CTI) into INDUCTIVE_PROVED (exit 0), REACHABLE_BUG (exit 12), UNREACHABLE_EXHAUSTIVE (exit 17), or UNKNOWN_BOUNDED (exit 7) with strict reachability guards.\",",
+        "\"inputSchema\":{\"type\":\"object\",\"properties\":{",
+        "\"spec\":{\"type\":\"string\",\"description\":\"Path to <Spec>.tla\"},",
+        "\"config\":{\"type\":\"string\",\"description\":\"Optional path to <Cfg>.cfg\"},",
+        "\"full\":{\"type\":\"boolean\",\"description\":\"Emit uncapped step_delta trace\"},",
+        "\"max_states\":{\"type\":\"integer\",\"description\":\"Optional BFS distinct-state cap (>= 1)\"},",
+        "\"max_depth\":{\"type\":\"integer\",\"description\":\"Optional BFS depth cap (>= 0)\"},",
+        "\"symbolic_depth\":{\"type\":\"integer\",\"description\":\"Optional 4F symbolic fallback depth (1..=64)\"},",
+        "\"ext\":{\"type\":\"boolean\",\"description\":\"Control --tlcrs-ext (default true)\"}",
+        "},\"required\":[\"spec\"]}}",
         "]}"
     )
 }

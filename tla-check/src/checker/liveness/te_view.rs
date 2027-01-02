@@ -15,6 +15,19 @@ use super::te_ast::{resolve_op_with_args, subst_context};
 use super::te_domain::{DomainAtom, DomainSpec};
 use super::te_extract::TeObligation;
 
+pub(crate) fn is_view_lossless(tool: &ToolInner) -> bool {
+    let (view_opt, var_count) = {
+        let spec = lock(&tool.spec);
+        (spec.view, spec.variables.len())
+    };
+    let Some(view_nid) = view_opt else {
+        return true;
+    };
+    let con = Context::empty();
+    let view_slots = view_identity_var_slots(tool, view_nid, &con, 0);
+    (0..var_count).all(|slot| view_slots.contains(&slot))
+}
+
 pub(super) fn check_view_soundness(tool: &ToolInner, obs: &[TeObligation]) -> VResult<()> {
     let Some(view_nid) = lock(&tool.spec).view else {
         return Ok(());
